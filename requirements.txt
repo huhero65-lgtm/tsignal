@@ -1,0 +1,6 @@
+pandas>=2.0
+numpy>=1.24
+numba>=0.58
+pyarrow>=14
+scikit-learn>=1.3   # 仅 research/composite2.py、walkforward.py 用到
+pytest>=7

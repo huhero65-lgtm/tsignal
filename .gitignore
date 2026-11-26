@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+secrets.env
+data/
+research/*.parquet
+research/*.npy
+research/*.csv
+research/model*.json
+research/scores*.parquet

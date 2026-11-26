@@ -1,0 +1,202 @@
+"""四个合并顶底指标（生产用）。输入单只股票日K（复权价 open/high/low/close + amount），输出 -100~100。
+分数 > 0 偏顶（高抛），< 0 偏底（低吸）。只用当日及以前数据。"""
+import json
+import os
+import numpy as np
+import pandas as pd
+
+try:
+    from numba import njit
+except ImportError:  # 没装 numba 也能跑，只是慢一点
+    def njit(*a, **k):
+        return (lambda f: f) if not (a and callable(a[0])) else a[0]
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_MODEL = None
+
+
+def _model():
+    global _MODEL
+    if _MODEL is None:
+        _MODEL = json.load(open(os.path.join(HERE, "model_v1.json"), encoding="utf-8"))
+    return _MODEL
+
+
+@njit(cache=True)
+def chan_fractals(h, l):
+    n = len(h)
+    top = np.zeros(n, np.bool_); bot = np.zeros(n, np.bool_)
+    mh = np.empty(n); ml = np.empty(n)
+    mh[0] = h[0]; ml[0] = l[0]; m = 1
+    for i in range(1, n):
+        ph, pl = mh[m - 1], ml[m - 1]
+        if (h[i] <= ph and l[i] >= pl) or (h[i] >= ph and l[i] <= pl):
+            up = True if m < 2 else mh[m - 1] > mh[m - 2]
+            if up:
+                mh[m - 1] = max(ph, h[i]); ml[m - 1] = max(pl, l[i])
+            else:
+                mh[m - 1] = min(ph, h[i]); ml[m - 1] = min(pl, l[i])
+        else:
+            mh[m] = h[i]; ml[m] = l[i]; m += 1
+            if m >= 3:
+                a, b, c = m - 3, m - 2, m - 1
+                if mh[b] > mh[a] and mh[b] > mh[c]:
+                    top[i] = True
+                elif ml[b] < ml[a] and ml[b] < ml[c]:
+                    bot[i] = True
+    return top, bot
+
+
+def base_features(df):
+    """df 列: date, open, high, low, close, amount（复权价）。返回带全部中间特征的 DataFrame。"""
+    g = df.sort_values("date").reset_index(drop=True).copy()
+    o, h, l, c, v = (g[k].astype(float) for k in ("open", "high", "low", "close", "amount"))
+    pc = c.shift(1)
+    tr = pd.concat([h - l, (h - pc).abs(), (l - pc).abs()], axis=1).max(axis=1)
+    atr = tr.rolling(20, min_periods=20).mean()
+    g["atr"] = atr
+    g["ma20"] = c.rolling(20).mean(); g["ma60"] = c.rolling(60).mean()
+    g["dev20"] = (c - g.ma20) / atr
+    hh60, ll60 = h.rolling(60).max(), l.rolling(60).min()
+    g["pos60"] = (c - ll60) / (hh60 - ll60)
+    d = c.diff()
+    gain = d.clip(lower=0).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    loss = (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    g["rsi"] = 100 - 100 / (1 + gain / loss.replace(0, np.nan))
+    g["ma60_slope"] = (g.ma60 / g.ma60.shift(10) - 1) / (atr / c)
+    v5p = v.rolling(5).mean().shift(1); v20 = v.rolling(20).mean()
+    body = (c - o).abs(); rng = h - l
+    up_sh = h - np.maximum(o, c); dn_sh = np.minimum(o, c) - l
+    ret_atr = (c - pc) / atr
+    clv = (c - l) / rng.replace(0, np.nan)
+    hh20, ll20 = h.rolling(20).max(), l.rolling(20).min()
+    dif = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    tf = (h.shift(1) > h.shift(2)) & (h.shift(1) > h) & (l.shift(1) > l.shift(2)) & (l.shift(1) > l)
+    bf = (l.shift(1) < l.shift(2)) & (l.shift(1) < l) & (h.shift(1) < h.shift(2)) & (h.shift(1) < h)
+    ct, cb = chan_fractals(h.to_numpy(np.float64), l.to_numpy(np.float64))
+    S = {
+        "T_frac": tf, "T_frac_strong": tf & (c < l.shift(2)), "T_chan": ct,
+        "T_upshadow": (up_sh >= 2 * body) & (up_sh >= 0.5 * rng) & (rng >= atr) & ((h - pc) / atr >= 1),
+        "T_volfall": (c < o) & (ret_atr <= -1) & (v >= 2 * v5p) & (clv <= 0.33),
+        "T_engulf": (c.shift(1) > o.shift(1)) & (c < o) & (o >= c.shift(1)) & (c <= o.shift(1)) & (body >= 0.5 * atr),
+        "T_voldiv": (h >= hh20) & (v.rolling(5).mean() < 0.8 * v20),
+        "T_rsi": g.rsi >= 75,
+        "T_macddiv": (h >= hh20) & (dif < dif.rolling(20).max().shift(1)) & (dif > 0),
+        "T_maxvol": (v >= v.rolling(60).max()) & (c < o),
+        "B_frac": bf, "B_frac_strong": bf & (c > h.shift(2)), "B_chan": cb,
+        "B_dnshadow": (dn_sh >= 2 * body) & (dn_sh >= 0.5 * rng) & (rng >= atr) & ((pc - l) / atr >= 1),
+        "B_volrise": (c > o) & (ret_atr >= 1) & (v >= 2 * v5p) & (clv >= 0.67),
+        "B_engulf": (c.shift(1) < o.shift(1)) & (c > o) & (o <= c.shift(1)) & (c >= o.shift(1)) & (body >= 0.5 * atr),
+        "B_voldiv": (l <= ll20) & (v.rolling(5).mean() < 0.8 * v20),
+        "B_rsi": g.rsi <= 25,
+        "B_macddiv": (l <= ll20) & (dif > dif.rolling(20).min().shift(1)) & (dif < 0),
+        "B_minvol": v <= v.rolling(60).min(),
+    }
+    S["B_volrise_q"] = S["B_volrise"] & (v5p < 0.8 * v20.shift(1))
+    # 借鉴 Sequoia-X：上升趋势中的大跌（≈跌停）次日反包；涨停后缩量回踩
+    ret = c / pc - 1
+    uptrend = (c > g.ma60) & (g.ma20 > g.ma60)
+    S["B_limitdown_rev"] = uptrend.shift(1) & (ret.shift(1) <= -0.09) & (c > o.shift(1))
+    lim_up_recent = (ret >= 0.095).rolling(5).max().shift(1).fillna(0) > 0
+    S["B_limitup_pullback"] = lim_up_recent & (v < 0.6 * v5p) & (l <= g.ma20 * 1.02) & (c > g.ma20)
+    for k, s in S.items():
+        g[k] = pd.Series(s).fillna(False).astype(bool).to_numpy()
+    g["ret5"] = ((c / c.shift(5) - 1) / (atr / c)).clip(-6, 6)
+    g["volr"] = np.log((v / v20).clip(0.1, 10))
+    return g
+
+
+# ---------- 指标1：综合分（数据拟合，2016-2020 训练）----------
+LIN_BIN = ["T_frac", "T_chan", "T_upshadow", "T_volfall", "T_engulf", "T_voldiv", "T_rsi", "T_macddiv", "T_maxvol",
+           "B_frac", "B_chan", "B_dnshadow", "B_volrise", "B_engulf", "B_voldiv", "B_rsi", "B_macddiv", "B_minvol"]
+
+
+def score_composite(g):
+    M = _model()
+    X = pd.DataFrame({"dev20": g.dev20.clip(-4, 4), "pos60": g.pos60 - 0.5, "rsi": (g.rsi - 50) / 50,
+                      "slope": g.ma60_slope.clip(-3, 3), "ret5": g.ret5, "volr": g.volr})
+    for b in LIN_BIN:
+        X[b] = g[b].astype(float)
+    X = X[M["cols"]]
+    p = (((X - pd.Series(M["mu"])) / pd.Series(M["sd"])).to_numpy() @ np.array(M["w"]))
+    s = -np.interp(p, M["quantiles"], np.linspace(-100, 100, len(M["quantiles"])))
+    s[X.isna().any(axis=1).to_numpy()] = np.nan
+    return s
+
+
+# ---------- 指标2：均值回归分（规则透明）----------
+def score_meanrev(g):
+    a = (g.dev20 / 3).clip(-1, 1)
+    b = ((g.rsi - 50) / 30).clip(-1, 1)
+    c = ((g.pos60 - 0.5) * 2).clip(-1, 1)
+    return (100 * (0.5 * a + 0.3 * b + 0.2 * c)).to_numpy()
+
+
+# ---------- 指标3：缠论分 ----------
+def score_chan(g):
+    """包含处理后的分型 × 位置强度；分型出现后 3 天内衰减。"""
+    hi = ((g.pos60 - 0.5) * 2).clip(0, 1) * 0.5 + (g.dev20 / 3).clip(0, 1) * 0.5
+    lo = ((0.5 - g.pos60) * 2).clip(0, 1) * 0.5 + (-g.dev20 / 3).clip(0, 1) * 0.5
+    top = g.T_chan.astype(float); bot = g.B_chan.astype(float)
+    decay = lambda s: np.maximum.reduce([s, 0.6 * s.shift(1).fillna(0), 0.3 * s.shift(2).fillna(0)])
+    return (100 * (decay(top) * hi - decay(bot) * lo)).clip(-100, 100).to_numpy()
+
+
+# ---------- 指标4：经典形态分 ----------
+PAT_T = {"T_frac_strong": 20, "T_upshadow": 20, "T_volfall": 30, "T_engulf": 20, "T_voldiv": 25, "T_maxvol": 25,
+         "T_macddiv": 15}
+PAT_B = {"B_frac_strong": 20, "B_dnshadow": 20, "B_volrise_q": 30, "B_engulf": 20, "B_voldiv": 15,
+         "B_minvol": 15, "B_macddiv": 15, "B_limitdown_rev": 30, "B_limitup_pullback": 25}
+
+
+def score_pattern(g):
+    hi = ((g.pos60 >= 0.7) | (g.dev20 >= 1)).astype(float)
+    lo = ((g.pos60 <= 0.3) | (g.dev20 <= -1)).astype(float)
+    t = sum(g[k].astype(float) * w for k, w in PAT_T.items())
+    b = sum(g[k].astype(float) * w for k, w in PAT_B.items())
+    # 借鉴的两条底部规则不要求低位（它们本身就是上升趋势中的回踩）
+    b_free = g.B_limitdown_rev.astype(float) * 30 + g.B_limitup_pullback.astype(float) * 25
+    return ((t * hi) - ((b - b_free) * lo + b_free)).clip(-100, 100).to_numpy()
+
+
+INDICATORS = {
+    "composite": ("综合分", score_composite),
+    "meanrev": ("均值回归分", score_meanrev),
+    "chan": ("缠论分", score_chan),
+    "pattern": ("经典形态分", score_pattern),
+}
+
+# 每个指标的操作阈值（由回测确定，见 backtest_all.py）
+THRESHOLDS = {"composite": (90, -20), "meanrev": (60, -60), "chan": (50, -50), "pattern": (40, -40)}
+
+SIGNAL_NAMES = {
+    "T_frac": "顶分型", "T_frac_strong": "强顶分型", "T_chan": "缠论顶分型", "T_upshadow": "长上影线",
+    "T_volfall": "放量大阴线", "T_engulf": "看跌吞没", "T_voldiv": "新高缩量(量价背离)", "T_rsi": "RSI超买",
+    "T_macddiv": "MACD顶背离", "T_maxvol": "天量阴线",
+    "B_frac": "底分型", "B_frac_strong": "强底分型", "B_chan": "缠论底分型", "B_dnshadow": "长下影线",
+    "B_volrise": "放量大阳线", "B_volrise_q": "地量后放量阳线", "B_engulf": "看涨吞没", "B_voldiv": "新低缩量",
+    "B_rsi": "RSI超卖", "B_macddiv": "MACD底背离", "B_minvol": "地量", "B_limitdown_rev": "上升趋势跌停反包",
+    "B_limitup_pullback": "涨停后缩量回踩",
+}
+
+
+def compute_all(df):
+    g = base_features(df)
+    for k, (_, fn) in INDICATORS.items():
+        g["score_" + k] = fn(g)
+    return g
+
+
+def label(score, k):
+    S, B = THRESHOLDS[k]
+    if pd.isna(score):
+        return "数据不足"
+    if score >= S:
+        return "顶部信号"
+    if score >= S * 0.6:
+        return "偏顶"
+    if score <= B:
+        return "底部信号"
+    if score <= B * 0.6:
+        return "偏底"
+    return "中性"
