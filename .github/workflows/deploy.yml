@@ -4,7 +4,7 @@
 #   SERVER_USER     SSH 用户（一般是 ubuntu）
 #   SERVER_SSH_KEY  SSH 私钥（与 quant-system 相同的那把即可）
 #   ADMIN_PASSWORD  网站管理员 admin 的初始密码（只在还没有任何用户时使用；至少 8 位，含字母和数字）
-#   TSP_TOKEN       TSP 开放接口 Token（权限 read:market；第一次部署后在 TSP 里创建，再填进来重新部署）
+#   TSP_TOKEN       （已不用，可删）
 #   WECOM_WEBHOOK   企业微信群机器人 Webhook 地址
 #   CRM_URL / CRM_TOKEN  CRM 持仓接口（可选，接入时再配）
 name: 部署到服务器

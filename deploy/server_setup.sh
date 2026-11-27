@@ -7,8 +7,6 @@ set -euo pipefail
 IP="${1:?需要服务器公网 IP}"
 PORT="${2:-8444}"                  # 网站端口：80/443 属于其他站点，8443 属于 quant-system
 APP_PORT=8090                      # 网站进程只监听本机
-TSP_PORT="${TSP_PORT:-3018}"       # TSP 只监听本机
-TSP_IMAGE="${TSP_IMAGE:-ghcr.io/shy3130/tick-stock-panel:v0.4.1}"
 D=/srv/tsignal
 
 . /etc/os-release
@@ -24,19 +22,15 @@ export DEBIAN_FRONTEND=noninteractive
 need=()
 for p in python3-venv nginx rsync curl openssl; do dpkg -s "$p" >/dev/null 2>&1 || need+=("$p"); done
 if ((${#need[@]})); then apt-get update -q && apt-get install -y -q "${need[@]}"; fi
-if ! command -v docker >/dev/null 2>&1; then
-  apt-get update -q && apt-get install -y -q docker.io && systemctl enable --now docker
-fi
 
 echo "== 用户与目录"
 id tsignal >/dev/null 2>&1 || useradd --system --home-dir $D --shell /usr/sbin/nologin tsignal
-mkdir -p $D/{db,logs,backup,releases,incoming,tsp-data,tls}
+mkdir -p $D/{db,logs,backup,releases,incoming,tls}
 chown -R tsignal:tsignal $D/{db,logs,backup}
 chmod 700 $D/incoming
 if [[ ! -f $D/secrets.env ]]; then
   ( umask 077
     echo "# tsignal 密钥（root 600）。由部署流程从 GitHub Secrets 合并写入，不要提交到代码库。"
-    echo "TSP_AUTH_PASSWORD=$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
   ) > $D/secrets.env
 fi
 chown root:root $D/secrets.env; chmod 600 $D/secrets.env
@@ -48,51 +42,13 @@ TSIGNAL_BACKUP_DIR=$D/backup
 TSIGNAL_HOST=127.0.0.1
 TSIGNAL_PORT=$APP_PORT
 TSIGNAL_SOURCE=tencent
-TSP_BASE_URL=http://127.0.0.1:$TSP_PORT
 PUBLIC_URL=https://$IP:$PORT
 PYTHONUNBUFFERED=1
 NUMBA_CACHE_DIR=$D/logs/.numba
 C
 
-echo "== TSP（官方镜像，固定版本，只监听本机 $TSP_PORT）"
-if ! docker ps --format '{{.Names}}' | grep -qx tsignal-tsp; then
-  if docker ps -a --format '{{.Names}}' | grep -qx tsignal-tsp; then
-    docker start tsignal-tsp
-  else
-    if ss -ltn "( sport = :$TSP_PORT )" | grep -q LISTEN; then
-      echo "✗ 本机 $TSP_PORT 端口已被占用：设置 TSP_PORT 换一个端口再部署"; exit 1
-    fi
-    # 从 ghcr.io 拉镜像在国内可能要几十分钟：放到后台临时服务里拉，部署不等它。
-    # 拉完自动启动容器；进度看 journalctl -u tsignal-tsp-pull -f
-    cat > $D/tsp_start.sh <<C
-#!/usr/bin/env bash
-set -euo pipefail
-# 本机已有镜像就不下载；否则先试 ghcr.io，再试国内镜像站，每次最多 20 分钟，防止连接卡死
-if ! docker image inspect "$TSP_IMAGE" >/dev/null 2>&1; then
-  for src in "$TSP_IMAGE" "${TSP_IMAGE/ghcr.io/ghcr.nju.edu.cn}"; do
-    if timeout 1200 docker pull "\$src"; then
-      [[ "\$src" == "$TSP_IMAGE" ]] || docker tag "\$src" "$TSP_IMAGE"
-      break
-    fi
-  done
-fi
-docker image inspect "$TSP_IMAGE" >/dev/null
-pw=\$(grep '^TSP_AUTH_PASSWORD=' $D/secrets.env | cut -d= -f2-)
-docker run -d --name tsignal-tsp --restart unless-stopped -p 127.0.0.1:$TSP_PORT:3018 \\
-  -e DATA_DIR=/app/data -e TZ=Asia/Shanghai -e AUTH_PASSWORD="\$pw" -v $D/tsp-data:/app/data "$TSP_IMAGE" >/dev/null
-echo "已启动 TSP（$TSP_IMAGE）"
-C
-    chmod 700 $D/tsp_start.sh
-    if systemctl is-active -q tsignal-tsp-pull 2>/dev/null; then
-      echo "TSP 镜像仍在后台下载（journalctl -u tsignal-tsp-pull -f 查看进度）"
-    else
-      systemctl reset-failed tsignal-tsp-pull 2>/dev/null || true
-      systemd-run --unit tsignal-tsp-pull --description "下载并启动 TSP" /bin/bash $D/tsp_start.sh >/dev/null
-      echo "TSP 镜像在后台下载，完成后自动启动。首次使用需要在 TSP 里创建开放接口 Token，见 deploy/README.md"
-    fi
-  fi
-fi
-
+# 行情直接取腾讯（免 Key），不再部署 TSP。旧版本装过的 tsignal-tsp 容器不会被自动删除，
+# 需要时手动执行：sudo docker rm -f tsignal-tsp
 echo "== 证书（自签；本系统走单独端口）"
 if [[ ! -e $D/tls/fullchain.pem || ! -e $D/tls/privkey.pem ]]; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$IP" -addext "subjectAltName=IP:$IP" \
@@ -147,7 +103,7 @@ unit() {   # unit <名字> <说明> <命令> [额外]
   cat > /etc/systemd/system/$1.service <<C
 [Unit]
 Description=$2
-After=network-online.target docker.service
+After=network-online.target
 Wants=network-online.target
 [Service]
 Type=oneshot

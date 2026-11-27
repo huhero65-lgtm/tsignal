@@ -16,7 +16,7 @@
 | 目录 | 内容 |
 |---|---|
 | `indicators/` | 指标包：4 个合并指标，统一接口 `compute_all(日K)`，带阈值、简称、版本号 |
-| `app/` | 系统：数据源（腾讯行情 / TSP）、证券列表联想、买卖信号状态机、定时任务、推送、账号、网页接口 |
+| `app/` | 系统：数据源（腾讯行情）、证券列表联想、买卖信号状态机、定时任务、推送、账号、网页接口 |
 | `web/` | 网页（原生 HTML + JS，K 线用 lightweight-charts） |
 | `research/` | 回测与研究脚本（数据：astock-data release data-v1） |
 | `deploy/` | 服务器初始化、版本切换、状态检查脚本 |
@@ -24,7 +24,7 @@
 
 ## 架构
 
-- **行情**：默认取腾讯行情的前复权日 K（免 Key，交易时段最后一根是当天实时蜡烛；没有成交额字段，用成交量×均价近似）。也可以切到 tick-stock-panel（TSP）开放接口（`TSIGNAL_SOURCE=tsp`）；2026-11 部署时 TSP 的免费上游 TickFlow 对服务器返回 403，所以线上改用腾讯。
+- **行情**：默认取腾讯行情的前复权日 K（免 Key，交易时段最后一根是当天实时蜡烛；没有成交额字段，用成交量×均价近似）。最初方案是经 tick-stock-panel（TSP）取数，2026-11 部署时 TSP 的上游（TickFlow 免费档、fuyao）在这台服务器上都取不到数据，已放弃；代码里还留着 `TSPSource`，设 `TSIGNAL_SOURCE=tsp` 可以再接。
 - **证券列表**：添加自选时按代码、名称、拼音首字母（如 gzmt）联想。列表取自新浪全市场 A 股和 ETF（失败时改用东方财富），存在本地 `instrument` 表；为空或超过 7 天时在后台刷新，收盘任务也会顺带检查。列表还没下载好时，联想临时走腾讯的搜索接口。
 - **算分与信号**：
   1. 指标包对所有用户自选股的并集计算分数。
@@ -46,7 +46,7 @@ python -m app.cli close --no-wait                           # 收盘任务（没
 python -m app.cli serve                                     # http://127.0.0.1:8090
 ```
 
-默认数据源是腾讯行情（`TSIGNAL_SOURCE=tencent`）；接 TSP 时设置 `TSIGNAL_SOURCE=tsp`、`TSP_BASE_URL`、`TSP_TOKEN`。全部配置项见 `app/config.py`。
+默认数据源是腾讯行情（`TSIGNAL_SOURCE=tencent`）。全部配置项见 `app/config.py`。
 
 ## 复现回测
 

@@ -26,9 +26,9 @@
 
 ### 1.2 输入数据
 
-- 单只股票的日 K：`date, open, high, low, close, amount`，使用前复权价。线上从 TSP `/api/kline/daily` 取，本身就是前复权。
+- 单只股票的日 K：`date, open, high, low, close, amount`，使用前复权价。线上取腾讯行情的前复权日 K（`app/datasource.py` 的 `TencentSource`）；成交额用成交量×均价近似。
 - 至少需要 60 根 K 线，60 日区间、MA60 等特征才能算出来。不足 60 根时分数为空，显示"数据不足"，不出信号。
-- 14:30 盘中估算用 TSP 注入的当日实时蜡烛，`is_live = true`，把它当作当天收盘来算。估算分只用于预警，不改变信号状态。
+- 14:30 盘中估算用 腾讯行情交易时段的当日实时蜡烛，`is_live = true`，把它当作当天收盘来算。估算分只用于预警，不改变信号状态。
 
 ### 1.3 公共基础特征（`base_features`）
 
