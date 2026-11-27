@@ -68,7 +68,7 @@ jobs:
           ok=0
           for try in 1 2 3 4 5; do
             timeout 600 rsync -az --delete --relative --exclude '__pycache__' --exclude '*.nbi' --exclude '*.nbc' \
-              --rsync-path="sudo rsync" app indicators research/__init__.py research/engine.py web deploy tests requirements.txt \
+              --rsync-path="sudo rsync" app indicators research/__init__.py research/engine.py research/engine2.py web deploy tests requirements.txt \
               "srv:/srv/tsignal/releases/$SHA/" && { ok=1; break; }
             echo "上传失败，第 $try 次重试"; sleep 5
           done
