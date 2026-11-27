@@ -1,19 +1,19 @@
-# 部署 f8dbdfdd · 2026-11-27 13:31:31 · success
+# 部署 1e82a6ec · 2026-11-27 13:45:50 · success
 
-提交：自选、详情页、跟踪中显示实时现价（腾讯行情，交易时段每 10 秒刷新）
+提交：推送只发量价；其他指标改为“页面显示，不推送”
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+新增指标用途 show（页面显示、不推送），与 on（推送 + 页面）、board（只上排行榜）并列。
 
 ## 部署输出
 
 ```
-..........................                                               [100%]
+...........................                                              [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
-tests/test_app.py: 9 warnings
+tests/test_app.py: 10 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -23,7 +23,7 @@ tests/test_sources.py: 1 warning
           
     @app.on_event("startup")
 
-tests/test_app.py: 9 warnings
+tests/test_app.py: 10 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-26 passed, 21 warnings in 17.30s
+27 passed, 23 warnings in 21.03s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-26 passed, 21 warnings in 29.42s
+27 passed, 23 warnings in 36.21s
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 f8dbdfdd667b239a79d80f7a87b9de3aeb944027
+✓ 已启用版本 1e82a6ec8b0ab250e18eb16c0c44f0d74d2a62cc
 ```
 
 ## 服务器状态
 
 ```
-版本：f8dbdfdd667b239a79d80f7a87b9de3aeb944027
+版本：1e82a6ec8b0ab250e18eb16c0c44f0d74d2a62cc
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,14 +70,14 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST PASSED UNIT                   ACTIVATES
-Fri 2026-11-27 14:30:00 CST    58min -         - tsignal-intraday.timer tsignal-intraday.service
-Fri 2026-11-27 15:30:00 CST 1h 58min -         - tsignal-close.timer    tsignal-close.service
+Fri 2026-11-27 14:30:00 CST    44min -         - tsignal-intraday.timer tsignal-intraday.service
+Fri 2026-11-27 15:30:00 CST 1h 44min -         - tsignal-close.timer    tsignal-close.service
 Fri 2026-11-27 20:30:00 CST       6h -         - tsignal-backup.timer   tsignal-backup.service
 
 3 timers listed.
 
 最近任务日志：
 
-/dev/vda2        40G   38G  443M  99% /
-Mem:            3723        1516        1051           3        1438        2206
+/dev/vda2        40G   38G  439M  99% /
+Mem:            3723        1409        1151           3        1445        2313
 ```
