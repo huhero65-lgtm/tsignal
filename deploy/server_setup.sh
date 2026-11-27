@@ -67,7 +67,15 @@ if ! docker ps --format '{{.Names}}' | grep -qx tsignal-tsp; then
     cat > $D/tsp_start.sh <<C
 #!/usr/bin/env bash
 set -euo pipefail
-for i in 1 2 3; do docker pull "$TSP_IMAGE" && break; sleep 30; done
+# 本机已有镜像就不下载；否则先试 ghcr.io，再试国内镜像站，每次最多 20 分钟，防止连接卡死
+if ! docker image inspect "$TSP_IMAGE" >/dev/null 2>&1; then
+  for src in "$TSP_IMAGE" "${TSP_IMAGE/ghcr.io/ghcr.nju.edu.cn}"; do
+    if timeout 1200 docker pull "\$src"; then
+      [[ "\$src" == "$TSP_IMAGE" ]] || docker tag "\$src" "$TSP_IMAGE"
+      break
+    fi
+  done
+fi
 docker image inspect "$TSP_IMAGE" >/dev/null
 pw=\$(grep '^TSP_AUTH_PASSWORD=' $D/secrets.env | cut -d= -f2-)
 docker run -d --name tsignal-tsp --restart unless-stopped -p 127.0.0.1:$TSP_PORT:3018 \\
