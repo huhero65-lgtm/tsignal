@@ -101,3 +101,4 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
   td,th{padding:10px 10px}
   .btn{min-height:44px}.btn.sm{min-height:34px}
 }
+@keyframes qflash{from{background:#FFF3C4}to{background:transparent}} .flash{animation:qflash 1.2s ease-out}

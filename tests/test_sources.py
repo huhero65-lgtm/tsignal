@@ -148,3 +148,17 @@ def test_list_filter_by_code_name_abbr(env):
     assert m("茅台") == ["600519.SH"] and m("6005") == ["600519.SH"] and m("gz") == ["600519.SH"]
     assert m("") == ["300088.SZ", "600519.SH"]
     assert instruments.text_abbr("张三") == "zs"
+
+
+def test_quotes_parse_and_api(env, monkeypatch):
+    from app import quotes
+    body = ('v_sh600519="1~贵州茅台~600519~1464.50~1469.00~1469.99~21173~1~1~1464.50~4~1~2~1~1~1~1~1~1~1~1~1~2~1~2~1~24~1~1~~'
+            '20261127132757~-4.50~-0.31~1473.88~1452.99~x"; v_sz000002="51~万科A~000002~0.00~6.50~0.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~~'
+            '20261127132757~0~0~0~0~x";')
+    q = quotes.parse(body)
+    assert q["600519.SH"]["price"] == 1464.5 and round(q["600519.SH"]["chg"], 5) == round(1464.5 / 1469 - 1, 5)
+    assert q["600519.SH"]["time"] == "2026-11-27 13:27:57"
+    assert q["000002.SZ"]["halted"] and q["000002.SZ"]["price"] == 6.5 and q["000002.SZ"]["chg"] is None
+    import datetime as dt
+    assert quotes.session_open(dt.datetime(2026, 11, 27, 13, 30)) and not quotes.session_open(dt.datetime(2026, 11, 27, 12, 0))
+    assert not quotes.session_open(dt.datetime(2026, 11, 28, 10, 0))          # 周六

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 import indicators as ind
 from indicators import INDICATORS
 
-from . import auth, board, config, datasource, db, evaluate, instruments, jobs, market, params, push, store
+from . import auth, board, config, datasource, db, evaluate, instruments, jobs, market, params, push, quotes, store
 from .signals import REASON_NAMES
 
 log = logging.getLogger("tsignal.api")
@@ -254,6 +254,15 @@ class GroupIn(BaseModel):
 def set_group(symbol: str, body: GroupIn, u=Depends(current_user)):
     db.ex("UPDATE watchlist SET group_name=? WHERE user_id=? AND symbol=?", (body.group.strip()[:20], u["id"], symbol))
     return {"ok": True}
+
+
+@r.get("/quotes")
+def live_quotes(symbols: str = "", u=Depends(current_user)):
+    """实时现价（页面显示用）。不传 symbols 时取自己的全部自选；只能取自己能看的股票。"""
+    mine = _my_symbols(u)
+    want = [market.to_symbol(x) for x in symbols.split(",") if x.strip()] if symbols else mine
+    want = [s for s in want if s and (s in mine or _can_see(u, s))][:300]
+    return {"quotes": quotes.get(want), "live": quotes.session_open(), "now": market.now().isoformat(timespec="seconds")}
 
 
 @r.get("/search")

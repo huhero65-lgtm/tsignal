@@ -70,7 +70,7 @@
 <nav class="tabbar" id="tabbar"></nav>
 <script src="assets/app.js"></script>
 <script>
-let OV, TODAY, TR = [], PR = [], SU = { rows: [] };
+let OV, TODAY, TR = [], PR = [], SU = { rows: [] }, QT = {};
 const Q = () => document.getElementById("q").value;
 const empty = (n, txt) => `<tr><td colspan="${n}" class="empty">${Q() ? "没有符合筛选的股票" : txt}</td></tr>`;
 function posBar(t) {
@@ -107,7 +107,10 @@ function renderToday() {
 }
 async function loadTracks() { TR = (await T.api("/api/tracks")).rows; renderTracks(); }
 function renderTracks() {
-  document.getElementById("tracks").innerHTML = TR.filter(t => T.match(t, Q())).map(t => `<tr>
+  // 现价用实时行情；信号以来和位置随之更新
+  const live = t => { const q = QT[t.symbol]; if (!q || q.price == null) return t;
+    return { ...t, close: q.price, since_pct: t.base ? q.price / t.base - 1 : t.since_pct }; };
+  document.getElementById("tracks").innerHTML = TR.filter(t => T.match(t, Q())).map(live).map(t => `<tr>
     <td><a href="stock.html?s=${t.symbol}"><b>${T.esc(t.name)}</b></a></td><td>${t.short}</td><td>${t.sell_date}</td>
     <td class="r num">${t.pending_open ? '<span class="mute">待开盘</span>' : T.px(t.base)}</td><td class="r num">${T.px(t.close)}</td>
     <td class="r num">${T.pctc(t.since_pct)}</td><td>${posBar(t)}</td><td class="r num">${t.days_left ?? "—"}</td></tr>`).join("")
@@ -160,6 +163,7 @@ T.shell("signals.html").then(async me => {
   document.getElementById("f-ind").innerHTML += opts;
   document.getElementById("h-ind").innerHTML += opts;
   await Promise.all([loadToday(), loadTracks(), loadPairs(), loadSuit()]).catch(e => T.toast(e.message, true));
+  T.liveQuotes(() => [...new Set(TR.map(t => t.symbol))], q => { QT = Object.assign(QT, q); renderTracks(); })();
   if (location.hash) document.querySelector(location.hash === "#buy" ? "#sell" : location.hash)?.scrollIntoView();
 });
 </script>

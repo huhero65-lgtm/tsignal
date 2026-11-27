@@ -1,0 +1,93 @@
+"""实时行情（腾讯 qt.gtimg.cn，免 Key）。只用于页面显示现价，不参与算分。
+
+一次请求最多 60 只；结果在内存里缓存 8 秒，多个用户同时刷新也只打一次接口。
+"""
+import datetime as dt
+import threading
+import time
+
+import httpx
+
+from . import market
+
+URL = "https://qt.gtimg.cn/q="
+BATCH = 60
+TTL = 8.0
+_cache = {}            # symbol -> (fetched_at, quote)
+_lock = threading.Lock()
+_http = None
+
+
+def _client():
+    global _http
+    if _http is None:
+        _http = httpx.Client(timeout=6, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+    return _http
+
+
+def _key(symbol):
+    code, ex = symbol.split(".")
+    return ex.lower() + code
+
+
+def parse(text):
+    """解析 v_sh600519="1~名称~代码~现价~昨收~今开~…~时间(30)~涨跌(31)~涨跌幅%(32)~最高(33)~最低(34)…"; """
+    out = {}
+    for part in text.split(";"):
+        part = part.strip()
+        if not part.startswith("v_") or '="' not in part:
+            continue
+        key, body = part[2:].split('="', 1)
+        f = body.rstrip('"').split("~")
+        if len(f) < 35:
+            continue
+        try:
+            price, prev = float(f[3]), float(f[4])
+        except ValueError:
+            continue
+        ts = f[30]
+        t = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]} {ts[8:10]}:{ts[10:12]}:{ts[12:14]}" if len(ts) >= 14 else ""
+        sym = f"{key[2:]}.{key[:2].upper()}"
+        if price <= 0:                          # 停牌或集合竞价前没有成交价：用昨收，涨跌记空
+            out[sym] = {"price": prev or None, "prev_close": prev or None, "chg": None, "time": t, "halted": True}
+            continue
+        out[sym] = {"price": price, "prev_close": prev, "chg": (price / prev - 1) if prev else None,
+                    "high": _f(f[33]), "low": _f(f[34]), "time": t, "halted": False}
+    return out
+
+
+def _f(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def get(symbols):
+    """返回 {symbol: quote}。取不到的不在结果里（页面退回显示收盘价）。"""
+    now = time.time()
+    with _lock:
+        need = [s for s in dict.fromkeys(symbols) if s and (s not in _cache or now - _cache[s][0] > TTL)]
+    for i in range(0, len(need), BATCH):
+        chunk = need[i:i + BATCH]
+        try:
+            r = _client().get(URL + ",".join(_key(s) for s in chunk))
+            r.raise_for_status()
+            r.encoding = "gbk"
+            got = parse(r.text)
+        except (httpx.HTTPError, ValueError):
+            continue
+        with _lock:
+            for s, q in got.items():
+                _cache[s] = (now, q)
+    with _lock:
+        return {s: _cache[s][1] for s in symbols if s in _cache}
+
+
+def session_open(now=None):
+    """是否在交易时段（含集合竞价）：页面据此决定要不要每 10 秒刷新。"""
+    now = now or market.now()
+    if not market.is_trading_day(now.date()):
+        return False
+    t = now.time()
+    return dt.time(9, 15) <= t <= dt.time(11, 31) or dt.time(12, 59) <= t <= dt.time(15, 1)

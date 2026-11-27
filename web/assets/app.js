@@ -107,3 +107,24 @@ T.saveNav = function (rows, from) {
   try { sessionStorage.setItem("tsignal.nav", JSON.stringify({ from, list: rows.map(r => ({ symbol: r.symbol, name: r.name, abbr: r.abbr || "" })) })); } catch (e) { }
 };
 T.loadNav = function () { try { return JSON.parse(sessionStorage.getItem("tsignal.nav") || "null"); } catch (e) { return null; } };
+
+/* 实时现价：交易时段每 10 秒刷新一次，切回页面时立即刷新。onUpdate(quotes, live) */
+T.liveQuotes = function (symbolsFn, onUpdate) {
+  let timer = null, busy = false;
+  async function tick() {
+    clearTimeout(timer);
+    if (document.hidden || busy) return;
+    const syms = symbolsFn();
+    if (!syms.length) return;
+    busy = true;
+    try {
+      const r = await T.api("/api/quotes?symbols=" + encodeURIComponent(syms.join(",")));
+      onUpdate(r.quotes, r.live);
+      if (r.live) timer = setTimeout(tick, 10000);
+    } catch (e) { timer = setTimeout(tick, 30000); }
+    finally { busy = false; }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  return tick;
+};
+T.qtime = function (q) { return q && q.time ? q.time.slice(11, 19) : ""; };

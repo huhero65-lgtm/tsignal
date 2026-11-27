@@ -189,7 +189,7 @@ async function load() {
   const m = D.latest[D.main] || {};
   document.getElementById("title").innerHTML = `${T.esc(D.name)} <span class="small mute">${SYM}</span><span class="caret">▾ 切换</span>`;
   renderNav();
-  document.getElementById("head-r").innerHTML = `<span class="num" style="font-size:20px;font-weight:700">${T.px(D.close)}</span> ${T.pctc(D.chg, 2)}
+  document.getElementById("head-r").innerHTML = `<span class="num" style="font-size:20px;font-weight:700" id="h-px">${T.px(D.close)}</span> <span id="h-chg">${T.pctc(D.chg, 2)}</span> <span class="small mute" id="h-qt"></span>
     <span class="small">${D.names[D.main].short}分 <b>${T.sc(m.score)}</b></span> ${m.label ? T.labelPill(m.label) : ""}
     <span class="small mute">流派共识：${D.consensus.top.length} / ${D.consensus.total} 看顶${D.consensus.bottom.length ? `，${D.consensus.bottom.length} 看底` : ""}</span>`;
   const bn = [];
@@ -199,8 +199,14 @@ async function load() {
   const sel = document.getElementById("ind");
   if (!IND) IND = D.main;
   sel.innerHTML = Object.keys(D.names).map(k => `<option value="${k}" ${k === IND ? "selected" : ""}>${D.names[k].short}的信号</option>`).join("");
-  drawCharts(); renderTables();
+  drawCharts(); renderTables(); quoteTick();
 }
+const quoteTick = T.liveQuotes(() => SYM ? [SYM] : [], (q, live) => {
+  const x = q[SYM]; if (!x || !document.getElementById("h-px")) return;
+  document.getElementById("h-px").textContent = T.px(x.price);
+  document.getElementById("h-chg").innerHTML = T.pctc(x.chg, 2);
+  document.getElementById("h-qt").textContent = x.halted ? "停牌/未开盘" : live ? `实时 ${T.qtime(x)}` : `${x.time.slice(5, 10)} 收盘`;
+});
 document.getElementById("ind").onchange = e => { IND = e.target.value; drawCharts(); renderTables(); };
 document.querySelectorAll(".seg [data-d]").forEach(b => b.classList.toggle("on", +b.dataset.d === DAYS));
 document.querySelectorAll(".seg [data-d]").forEach(b => b.onclick = () => {
