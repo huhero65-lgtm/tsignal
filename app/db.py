@@ -1,0 +1,190 @@
+"""SQLite 存储。表结构见 docs/functional-design.md“数据模型与接口”。"""
+import json
+import sqlite3
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+
+from . import config
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  pw_hash TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',          -- admin | user
+  wecom_at TEXT NOT NULL DEFAULT '',          -- 企业微信成员 ID 或手机号
+  mention_on INTEGER NOT NULL DEFAULT 1,
+  crm_user_id TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  must_change_pw INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  last_login TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS login_failures (
+  username TEXT NOT NULL,
+  ts TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS stocks (
+  symbol TEXT PRIMARY KEY,                    -- 600519.SH
+  name TEXT NOT NULL DEFAULT '',
+  anchor_date TEXT,                           -- 信号回放起点（首次进入系统时往前 250 个交易日，之后固定）
+  list_date TEXT,
+  first_bar TEXT,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS watchlist (
+  user_id INTEGER NOT NULL,
+  symbol TEXT NOT NULL,
+  group_name TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  added_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  PRIMARY KEY (user_id, symbol)
+);
+CREATE TABLE IF NOT EXISTS bars (
+  symbol TEXT NOT NULL, date TEXT NOT NULL,
+  open REAL, high REAL, low REAL, close REAL, amount REAL,
+  PRIMARY KEY (symbol, date)
+);
+CREATE TABLE IF NOT EXISTS score (
+  symbol TEXT NOT NULL, date TEXT NOT NULL, indicator TEXT NOT NULL, basis TEXT NOT NULL,  -- close | est
+  score REAL, label TEXT, triggers TEXT, version TEXT,
+  PRIMARY KEY (symbol, date, indicator, basis)
+);
+CREATE TABLE IF NOT EXISTS signal (
+  symbol TEXT NOT NULL, date TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,   -- sell | buy
+  pair_no INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', score REAL, close REAL,
+  next_open REAL, base REAL, atr REAL, tp_price REAL, sl_price REAL, triggers TEXT,
+  ret5 REAL, ret10 REAL, ret20 REAL, version TEXT,
+  PRIMARY KEY (symbol, indicator, date, side)
+);
+CREATE INDEX IF NOT EXISTS signal_date ON signal(date);
+CREATE TABLE IF NOT EXISTS track (
+  symbol TEXT NOT NULL, indicator TEXT NOT NULL,
+  state TEXT NOT NULL,                        -- wait_sell | wait_buy
+  sell_date TEXT, base REAL, atr REAL, tp_price REAL, sl_price REAL, days_used INTEGER,
+  max_days INTEGER, params TEXT, updated_at TEXT,
+  PRIMARY KEY (symbol, indicator)
+);
+CREATE TABLE IF NOT EXISTS evaluation (
+  symbol TEXT NOT NULL, indicator TEXT NOT NULL,
+  start TEXT, end TEXT, years REAL, ann_excess REAL, rounds_py REAL, winrate REAL,
+  computed_at TEXT,
+  PRIMARY KEY (symbol, indicator)
+);
+CREATE TABLE IF NOT EXISTS run (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL,
+  started TEXT, finished TEXT, note TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS run_step (
+  run_id INTEGER NOT NULL, step TEXT NOT NULL, status TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '', ts TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  PRIMARY KEY (run_id, step)
+);
+CREATE TABLE IF NOT EXISTS push_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL,
+  retries INTEGER NOT NULL DEFAULT 0, users TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '', digest TEXT NOT NULL DEFAULT '',
+  ts TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS setting (
+  key TEXT PRIMARY KEY, value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cache (
+  key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT
+);
+"""
+
+_local = threading.local()
+_init_lock = threading.Lock()
+_inited = set()
+
+
+def _connect(path):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path, timeout=30, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    con.execute("PRAGMA busy_timeout=30000")
+    return con
+
+
+def conn():
+    path = config.S.db_path
+    c = getattr(_local, "c", None)
+    if c is None or getattr(_local, "path", None) != path:
+        c = _connect(path)
+        _local.c, _local.path = c, path
+    if path not in _inited:
+        with _init_lock:
+            if path not in _inited:
+                c.executescript(SCHEMA)
+                c.commit()
+                _inited.add(path)
+    return c
+
+
+def reset_for_tests():
+    c = getattr(_local, "c", None)
+    if c is not None:
+        c.close()
+    _local.c = None
+    _inited.clear()
+
+
+@contextmanager
+def tx():
+    c = conn()
+    try:
+        yield c
+        c.commit()
+    except Exception:
+        c.rollback()
+        raise
+
+
+def q(sql, args=()):
+    return [dict(r) for r in conn().execute(sql, args).fetchall()]
+
+
+def q1(sql, args=()):
+    r = conn().execute(sql, args).fetchone()
+    return dict(r) if r else None
+
+
+def ex(sql, args=()):
+    c = conn()
+    cur = c.execute(sql, args)
+    c.commit()
+    return cur
+
+
+def get_setting(key, default=None):
+    r = q1("SELECT value FROM setting WHERE key=?", (key,))
+    return json.loads(r["value"]) if r else default
+
+
+def put_setting(key, value):
+    ex("INSERT INTO setting(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+       (key, json.dumps(value, ensure_ascii=False)))
+
+
+def get_cache(key, default=None):
+    r = q1("SELECT value FROM cache WHERE key=?", (key,))
+    return json.loads(r["value"]) if r else default
+
+
+def put_cache(key, value):
+    ex("INSERT INTO cache(key,value,updated_at) VALUES(?,?,datetime('now','localtime')) "
+       "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+       (key, json.dumps(value, ensure_ascii=False)))

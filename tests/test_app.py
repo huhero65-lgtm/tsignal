@@ -1,0 +1,183 @@
+"""接口与任务：登录、多用户隔离、自选、收盘任务推送、盘中预警。"""
+import json
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def app_env(env):
+    from app import auth, main
+    auth.create_user("admin", "张三", "admin", "Admin1234", wecom_at="ZhangSan", must_change=False)
+    auth.create_user("lisi", "李四", "user", "Lisi12345", wecom_at="13900000000", must_change=False)
+    app = main.create_app()
+    env["app"] = app
+    return env
+
+
+def client(app_env, user, pw):
+    c = TestClient(app_env["app"])
+    r = c.post("/api/auth/login", json={"username": user, "password": pw})
+    assert r.status_code == 200, r.text
+    return c
+
+
+def test_login_lockout_and_pages(app_env):
+    c = TestClient(app_env["app"])
+    assert c.get("/index.html", follow_redirects=False).status_code == 302
+    assert c.get("/login.html").status_code == 200
+    for i in range(4):
+        r = c.post("/api/auth/login", json={"username": "lisi", "password": "wrong"})
+        assert r.status_code == 401 and "还可以再试" in r.json()["detail"]
+    r = c.post("/api/auth/login", json={"username": "lisi", "password": "wrong"})
+    assert "分钟后再试" in r.json()["detail"]
+    r = c.post("/api/auth/login", json={"username": "lisi", "password": "Lisi12345"})
+    assert r.status_code == 401        # 锁定期内正确密码也不行
+    assert c.get("/api/watchlist").status_code == 401
+
+
+def test_multi_user_watchlists_and_isolation(app_env):
+    a = client(app_env, "admin", "Admin1234")
+    b = client(app_env, "lisi", "Lisi12345")
+    r = a.post("/api/watchlist", json={"code": "600519", "group": "白酒"})
+    assert r.status_code == 200, r.text
+    assert a.post("/api/watchlist", json={"code": "600519"}).status_code == 409
+    assert b.post("/api/watchlist", json={"code": "000001"}).status_code == 200
+    assert b.post("/api/watchlist", json={"code": "abc"}).status_code == 400
+    wa = a.get("/api/watchlist").json()["rows"]
+    wb = b.get("/api/watchlist").json()["rows"]
+    assert [x["symbol"] for x in wa] == ["600519.SH"] and [x["symbol"] for x in wb] == ["000001.SZ"]
+    assert wa[0]["group"] == "白酒" and wa[0]["scores"]["composite"]["score"] is not None
+    # 普通用户看不到别人的股票详情，管理员可以
+    assert b.get("/api/stocks/600519.SH").status_code == 404
+    d = a.get("/api/stocks/000001.SZ").json()
+    assert d["bars"] and set(d["tracks"]) == {"composite", "meanrev", "chan", "pattern"}
+    # 同一只股票被两人关注：信号只有一份
+    assert b.post("/api/watchlist", json={"code": "600519.SH"}).status_code == 200
+    from app import db, store
+    assert sorted(store.universe()) == ["000001.SZ", "600519.SH"]
+    n1 = db.q1("SELECT COUNT(*) n FROM signal WHERE symbol='600519.SH'")["n"]
+    assert n1 > 0
+    p = b.get("/api/pairs").json()["rows"]
+    assert all(x["symbol"] in ("000001.SZ", "600519.SH") for x in p)
+    assert all(x["short"] in ("量价", "回归", "缠论", "形态") for x in p)
+
+
+def test_admin_rules(app_env):
+    a = client(app_env, "admin", "Admin1234")
+    b = client(app_env, "lisi", "Lisi12345")
+    assert b.put("/api/settings", json={"main": "chan"}).status_code == 403
+    assert b.get("/api/admin/users").status_code == 403
+    r = a.post("/api/admin/users", json={"username": "wangwu", "display_name": "王五"})
+    pw = r.json()["initial_password"]
+    w = client(app_env, "wangwu", pw)
+    assert w.get("/api/me").json()["user"]["must_change_pw"] == 1
+    assert w.post("/api/me/password", json={"old": pw, "new": "short"}).status_code == 400
+    assert w.post("/api/me/password", json={"old": pw, "new": "NewPass123"}).status_code == 200
+    me = a.get("/api/me").json()["user"]
+    r = a.put(f"/api/admin/users/{me['id']}", json={"role": "user"})
+    assert r.status_code == 400 and "至少" in r.json()["detail"]
+    uid = b.get("/api/me").json()["user"]["id"]
+    assert a.put(f"/api/admin/users/{uid}", json={"enabled": False}).status_code == 200
+    assert b.get("/api/me").status_code == 401      # 停用后会话失效
+    r = a.put("/api/settings", json={"thresholds": {"composite": [95, -60]}})
+    assert r.status_code == 200 and r.json()["effective_from"] and r.json()["differs"]
+    assert a.put("/api/settings", json={"thresholds": {"composite": [10, 20]}}).status_code == 400
+    r = a.put("/api/settings", json={"modes": {"pattern": "board"}, "main": "chan"})
+    assert r.json()["modes"]["pattern"] == "board" and r.json()["main"] == "chan"
+
+
+def _first_signal_day(symbol, env):
+    from app import db
+    return db.q1("SELECT date FROM signal WHERE symbol=? ORDER BY date DESC LIMIT 1", (symbol,))["date"]
+
+
+def test_close_job_pushes_per_user_with_mentions(app_env, monkeypatch):
+    from app import config, db, jobs
+    a = client(app_env, "admin", "Admin1234")
+    b = client(app_env, "lisi", "Lisi12345")
+    for code in ("600519", "000001", "600036", "000333", "601318", "000858"):
+        a.post("/api/watchlist", json={"code": code})
+    b.post("/api/watchlist", json={"code": "600036"})
+    # 把“今天”挪到最近一个有信号的日子，验证推送内容
+    day = db.q1("SELECT date, COUNT(*) n FROM signal GROUP BY date ORDER BY n DESC, date DESC LIMIT 1")["date"]
+    monkeypatch.setenv("TSIGNAL_TODAY", day)
+    config.reload()
+    rid = jobs.run_close(wait=False)
+    run = db.q1("SELECT * FROM run WHERE id=?", (rid,))
+    steps = {s["step"]: s for s in db.q("SELECT * FROM run_step WHERE run_id=?", (rid,))}
+    assert run["status"] in ("ok", "warn"), (run, steps)
+    sent = app_env["sent"]
+    assert steps["推送"]["status"] == "ok", steps["推送"]
+    text = "\n".join(p["markdown"]["content"] for p in sent if p["msgtype"] == "markdown")
+    assert "<@ZhangSan>" in text and "张三 的自选" in text
+    assert any(w in text for w in ("卖出**", "买入**"))
+    sigs = db.q("SELECT * FROM signal WHERE date=?", (day,))
+    has_lisi = any(s["symbol"] == "600036.SH" for s in sigs)
+    if has_lisi:
+        assert any(p["msgtype"] == "text" and "13900000000" in p["text"]["mentioned_mobile_list"] for p in sent)
+    # 再跑一次：清单没变就不重复推送
+    n = len(sent)
+    rid2 = jobs.run_close(wait=False)
+    st2 = db.q1("SELECT * FROM run_step WHERE run_id=? AND step='推送'", (rid2,))
+    assert st2["status"] == "skipped" and len(sent) == n
+
+
+def test_close_job_skips_non_trading_day(app_env, monkeypatch):
+    from app import config, db, jobs
+    monkeypatch.setenv("TSIGNAL_TODAY", "2024-06-01")    # 周六
+    config.reload()
+    rid = jobs.run_close(wait=False)
+    assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "skipped"
+
+
+def test_close_job_waits_and_alerts_when_no_data(app_env, monkeypatch):
+    from app import config, db, jobs
+    a = client(app_env, "admin", "Admin1234")
+    a.post("/api/watchlist", json={"code": "600519"})
+    last = app_env["today"]
+    nxt = (pd.Timestamp(last) + pd.offsets.BDay(1)).strftime("%Y-%m-%d")
+    monkeypatch.setenv("TSIGNAL_TODAY", nxt)              # 数据源没有这天的K线
+    config.reload()
+    rid = jobs.run_close(wait=False)
+    assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "failed"
+    assert any("任务失败" in p.get("markdown", {}).get("content", "") for p in app_env["sent"])
+
+
+def test_intraday_estimate(app_env, monkeypatch):
+    from app import config, db, jobs, market
+    a = client(app_env, "admin", "Admin1234")
+    a.post("/api/watchlist", json={"code": "600519"})
+    last = app_env["today"]
+    nxt = (pd.Timestamp(last) + pd.offsets.BDay(1)).strftime("%Y-%m-%d")
+    monkeypatch.setenv("TSIGNAL_TODAY", nxt)
+    config.reload()
+    src = app_env["src"]
+    prev = src.bars("600519.SH").iloc[-1]
+    src.live["600519.SH"] = {"date": nxt, "open": prev.close, "high": prev.close * 1.08, "low": prev.close,
+                             "close": prev.close * 1.07, "amount": prev.amount}
+    rid = jobs.run_intraday()
+    assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "ok"
+    est = db.q("SELECT * FROM score WHERE basis='est' AND date=?", (nxt,))
+    assert len(est) == 4
+    # 估算不改变信号状态
+    assert not db.q("SELECT * FROM signal WHERE date=?", (nxt,))
+
+
+def test_backup(app_env):
+    from app import jobs
+    from pathlib import Path
+    p = jobs.backup()
+    assert Path(p).exists() and Path(p).stat().st_size > 0
+
+
+def test_unverified_and_symbols():
+    from app import market
+    assert market.to_symbol("600519") == "600519.SH"
+    assert market.to_symbol("sz000001") == "000001.SZ"
+    assert market.to_symbol("830799") == "830799.BJ"
+    assert market.to_symbol("xx") is None
+    assert market.unverified_reason("688981.SH") == "科创板"
+    assert market.unverified_reason("600519.SH", "2001-08-27") is None
+    assert market.unverified_reason("603288.SH", "2016-01-05") == "2015 年后上市"

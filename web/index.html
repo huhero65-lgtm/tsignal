@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的自选 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb" id="crumb">—</div><h1>我的自选</h1></div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="分数口径">
+          <button id="b-close" class="on">收盘确认分</button><button id="b-est" title="14:30 后可选">14:30 估算分</button>
+        </div>
+        <button class="btn primary" id="add">＋ 添加自选</button>
+      </div>
+    </div>
+    <div id="banners"></div>
+    <div class="cards4">
+      <a class="stat" href="signals.html#sell"><div class="k">今日卖出信号（各指标）</div><div class="v num" id="c-sell" style="color:var(--sell)">—</div></a>
+      <a class="stat" href="signals.html#buy"><div class="k">今日买入信号（各指标）</div><div class="v num" id="c-buy" style="color:var(--buy)">—</div></a>
+      <a class="stat" href="signals.html#track"><div class="k">等待买入（跟踪中）</div><div class="v num" id="c-track">—</div></a>
+      <div class="stat" style="cursor:default"><div class="k">今日状态</div><div style="font-size:13px;margin-top:6px" id="c-run">—</div></div>
+    </div>
+    <section class="card" aria-labelledby="h-list">
+      <div class="card-h">
+        <h2 id="h-list">自选股 <span class="mute small" id="cnt"></span></h2>
+        <div class="row">
+          <select class="input" id="f-group" aria-label="分组"><option value="">全部分组</option></select>
+          <select class="input" id="f-label" aria-label="结论">
+            <option value="">全部结论</option><option>顶部区域</option><option>偏顶</option><option>中性</option><option>偏底</option><option>底部区域</option><option value="sig">今日有信号</option><option value="track">跟踪中</option>
+          </select>
+        </div>
+      </div>
+      <div class="scroll desk">
+        <table>
+          <thead><tr>
+            <th>股票</th><th class="r">现价</th><th class="r">涨跌</th>
+            <th><span id="main-h">量价</span>分 <button class="btn sm" id="sort" style="height:22px;padding:0 6px">排序</button></th>
+            <th>结论</th><th>其他指标</th><th>信号跟踪</th><th>分组</th><th></th>
+          </tr></thead>
+          <tbody id="rows"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="mcards pad" id="mrows"></div>
+    </section>
+    <p class="small mute" id="note">只显示你自己的自选股；信号所有人共用一份，别人关注同一只股票看到的信号相同。分数 ≥ 卖出阈值为顶部区域、≤ 底部阈值为底部区域；买卖信号按“先卖后买”在每个指标内成对产生。</p>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js"></script>
+<script>
+let DATA = null, OV = null, basis = "close", sortDesc = null;
+
+function trackCell(r, main) {
+  const parts = [];
+  for (const s of r.today_signals) parts.push(T.sigPill("今日" + s.title + (s.side === "buy" && s.reason_name ? " · " + s.reason_name : ""), s.side));
+  const t = r.tracks[main];
+  if (t && t.state === "wait_buy" && !r.today_signals.some(s => s.indicator === main)) {
+    const since = t.since_pct !== null && t.since_pct !== undefined ? `，信号以来 ${T.pct(t.since_pct)}` : "";
+    parts.push(`<span class="pill gray">${OV.short[main]}跟踪中（剩 ${t.days_left ?? "—"} 天${since}）</span>`);
+  }
+  const others = Object.entries(r.tracks).filter(([k, v]) => k !== main && v.state === "wait_buy").map(([k]) => OV.short[k]);
+  if (others.length) parts.push(`<span class="small mute">${others.join("、")}跟踪中</span>`);
+  return parts.length ? parts.join(" ") : `<span class="mute">—</span>`;
+}
+
+function flagHtml(r) {
+  let h = "";
+  if (r.unverified) h += ` <span class="pill warn" title="回测未覆盖：${T.esc(r.unverified)}，照常算分和提示">未验证</span>`;
+  if (r.status === "数据不足") h += ` <span class="pill gray">数据不足</span>`;
+  else if (r.status === "未更新") h += ` <span class="pill gray" title="最近一个交易日没有收盘数据（停牌或数据未到）">未更新</span>`;
+  return h;
+}
+
+function render() {
+  const main = DATA.main, ks = DATA.enabled;
+  document.getElementById("main-h").textContent = OV.short[main];
+  const g = document.getElementById("f-group").value, lf = document.getElementById("f-label").value;
+  let rows = DATA.rows.filter(r => (!g || r.group === g));
+  const sc = r => { const s = basis === "est" ? r.est[main] : r.scores[main]; return s ? s : {}; };
+  if (lf === "sig") rows = rows.filter(r => r.today_signals.length);
+  else if (lf === "track") rows = rows.filter(r => Object.values(r.tracks).some(t => t.state === "wait_buy"));
+  else if (lf) rows = rows.filter(r => sc(r).label === lf);
+  if (sortDesc !== null) rows.sort((a, b) => ((sc(b).score ?? -999) - (sc(a).score ?? -999)) * (sortDesc ? 1 : -1));
+  document.getElementById("cnt").textContent = `${rows.length} 只`;
+  const tb = document.getElementById("rows"), mb = document.getElementById("mrows");
+  if (!DATA.rows.length) {
+    const e = `<div class="empty">还没有自选股。<br><button class="btn primary" onclick="openAdd()" style="margin-top:10px">＋ 添加自选</button></div>`;
+    tb.innerHTML = `<tr><td colspan="9">${e}</td></tr>`; mb.innerHTML = e; return;
+  }
+  tb.innerHTML = rows.map(r => {
+    const s = sc(r);
+    const others = ks.filter(k => k !== main).map(k => {
+      const o = (basis === "est" ? r.est[k] : r.scores[k]) || {};
+      const col = o.score >= 0 ? "var(--sell)" : "var(--buy)";
+      return `<span class="small" title="${T.esc(o.label || "")}">${OV.short[k]} <b class="num" style="color:${o.score === undefined || o.score === null ? "var(--mute)" : col}">${T.sc(o.score)}</b></span>`;
+    }).join("　");
+    return `<tr>
+      <td><a href="stock.html?s=${r.symbol}"><b>${T.esc(r.name)}</b></a> <span class="small mute">${r.code}</span>${flagHtml(r)}</td>
+      <td class="r num">${T.px(r.close)}</td><td class="r num">${T.pctc(r.chg, 2)}</td>
+      <td>${T.scoreBar(s.score)}</td><td>${s.label ? T.labelPill(s.label) : "—"}${basis === "est" ? ' <span class="small mute">估算</span>' : ""}</td>
+      <td>${others}</td><td>${trackCell(r, main)}</td>
+      <td class="small mute">${T.esc(r.group || "")}</td>
+      <td class="r"><a class="btn sm" href="stock.html?s=${r.symbol}">详情</a> <button class="btn sm danger" data-del="${r.symbol}" data-name="${T.esc(r.name)}">移除</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="9" class="empty">没有符合条件的股票</td></tr>`;
+  mb.innerHTML = rows.map(r => {
+    const s = sc(r);
+    return `<a class="mcard" href="stock.html?s=${r.symbol}" style="color:inherit;text-decoration:none">
+      <div class="row"><b>${T.esc(r.name)}</b><span class="small mute">${r.code}</span>${flagHtml(r)}<span class="spacer"></span><span class="num">${T.px(r.close)}</span> ${T.pctc(r.chg, 2)}</div>
+      <div class="row">${T.scoreBar(s.score)} ${s.label ? T.labelPill(s.label) : ""}</div>
+      <div>${trackCell(r, main)}</div></a>`;
+  }).join("");
+  tb.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm(`从自选中移除 ${b.dataset.name}？历史信号会保留，重新加入后照常显示。`)) return;
+    await T.api("/api/watchlist/" + b.dataset.del, { method: "DELETE" });
+    T.toast("已移除"); load();
+  });
+}
+
+async function load() {
+  [OV, DATA] = await Promise.all([T.api("/api/overview"), T.api("/api/watchlist")]);
+  document.getElementById("crumb").textContent = `数据日期 ${OV.date}${OV.trading_day ? "" : " · 今天非交易日"}`;
+  document.getElementById("c-sell").textContent = OV.counts.sell;
+  document.getElementById("c-buy").textContent = OV.counts.buy;
+  document.getElementById("c-track").textContent = OV.counts.tracking;
+  let runTxt = T.runText(OV.close_run);
+  if (OV.close_run && OV.close_run.date !== OV.today) runTxt = `上次 ${OV.close_run.date} ${runTxt}`;
+  document.getElementById("c-run").innerHTML = `<a href="settings.html">${T.esc(runTxt)}</a><br><span class="small mute">${OV.pushed ? "今日已推送" : "今日未推送"}</span>`;
+  const bn = [];
+  if (OV.params_differ) bn.push(`<div class="banner warn">信号参数与回测口径不同，信号表现可能和回测不一致。<a href="settings.html">查看设置</a></div>`);
+  if (OV.close_run && OV.close_run.status === "failed") bn.push(`<div class="banner bad">最近一次收盘算分失败：${T.esc(OV.close_run.note)} <a href="settings.html">查看运行状态</a></div>`);
+  document.getElementById("banners").innerHTML = bn.join("");
+  const hasEst = DATA.rows.some(r => Object.keys(r.est).length);
+  document.getElementById("b-est").disabled = !hasEst;
+  if (!hasEst && basis === "est") basis = "close";
+  const groups = [...new Set(DATA.rows.map(r => r.group).filter(Boolean))];
+  const gs = document.getElementById("f-group"), cur = gs.value;
+  gs.innerHTML = `<option value="">全部分组</option>` + groups.map(g => `<option ${g === cur ? "selected" : ""}>${T.esc(g)}</option>`).join("");
+  render();
+}
+
+document.getElementById("b-close").onclick = () => { basis = "close"; document.getElementById("b-close").classList.add("on"); document.getElementById("b-est").classList.remove("on"); render(); };
+document.getElementById("b-est").onclick = () => { basis = "est"; document.getElementById("b-est").classList.add("on"); document.getElementById("b-close").classList.remove("on"); render(); };
+document.getElementById("f-group").onchange = render;
+document.getElementById("f-label").onchange = render;
+document.getElementById("sort").onclick = () => { sortDesc = sortDesc === null ? true : !sortDesc; render(); };
+document.getElementById("add").onclick = () => openAdd();
+
+function openAdd() {
+  T.dialog(`<h3>添加自选</h3>
+    <label class="f">股票代码或名称<input class="input" id="q" placeholder="例如 600519、茅台、gzmt" autocomplete="off"></label>
+    <div class="sug hide" id="sug"></div>
+    <div id="pv"></div>
+    <label class="f">分组（可选）<input class="input" id="grp" maxlength="20" list="grps"></label>
+    <datalist id="grps">${[...new Set(DATA.rows.map(r => r.group).filter(Boolean))].map(g => `<option>${T.esc(g)}</option>`).join("")}</datalist>
+    <div class="small mute">加入的是你自己的自选；这只股票若已有其他人关注，信号和历史买卖对直接沿用。</div>
+    <div class="row"><span class="spacer"></span><button class="btn" id="cancel">取消</button><button class="btn primary" id="ok" disabled>加入自选</button></div>`,
+    (d, close) => {
+      let picked = null, timer = null;
+      const q = d.querySelector("#q"), sug = d.querySelector("#sug"), pv = d.querySelector("#pv"), ok = d.querySelector("#ok");
+      q.focus();
+      d.querySelector("#cancel").onclick = close;
+      q.oninput = () => {
+        clearTimeout(timer); picked = null; ok.disabled = true; pv.innerHTML = "";
+        const v = q.value.trim(); if (!v) { sug.classList.add("hide"); return; }
+        timer = setTimeout(async () => {
+          try {
+            const r = await T.api("/api/search?q=" + encodeURIComponent(v));
+            sug.innerHTML = r.results.map(x => `<div data-s="${x.symbol}" data-n="${T.esc(x.name)}" data-in="${x.in_watchlist ? 1 : 0}"><span><b>${T.esc(x.name)}</b> <span class="mute small">${x.symbol}</span></span>${x.in_watchlist ? '<span class="small mute">已在自选</span>' : ""}</div>`).join("") || `<div class="mute">没有找到</div>`;
+            sug.classList.remove("hide");
+            sug.querySelectorAll("[data-s]").forEach(el => el.onclick = () => pick(el.dataset.s, el.dataset.n, el.dataset.in === "1"));
+          } catch (e) { sug.innerHTML = `<div class="mute">${T.esc(e.message)}</div>`; sug.classList.remove("hide"); }
+        }, 250);
+      };
+      async function pick(sym, name, inList) {
+        sug.classList.add("hide"); q.value = `${name} ${sym}`;
+        if (inList) { pv.innerHTML = `<div class="banner info">已在你的自选中。<a href="stock.html?s=${sym}">查看详情</a></div>`; return; }
+        pv.innerHTML = `<div class="banner info">正在补齐日K并做历史信号回测…（首次可能要十几秒）</div>`;
+        try {
+          const r = await T.api("/api/preview/" + sym);
+          const su = r.suitability, e = su.eval;
+          const vcls = { "适合": "ok", "谨慎": "warn", "未验证": "warn" }[su.verdict] || "gray";
+          pv.innerHTML = `<div class="card pad"><div class="row"><b>${T.esc(r.name)}</b><span class="mute small">${sym}</span><span class="spacer"></span>${T.px(r.close)} ${T.pctc(r.chg, 2)}</div>
+            <div class="row" style="margin-top:8px"><span class="pill ${vcls}">${su.verdict}</span><span class="small mute">${T.esc(su.reason || "")}</span></div>
+            ${e ? `<div class="small mute" style="margin-top:6px">主指标历史回测（${e.start}~${e.end}）：相对一直持有年化 ${T.pct(e.ann_excess, 2)}，每年 ${e.rounds_py.toFixed(1)} 轮，单轮胜率 ${(e.winrate * 100).toFixed(0)}%</div>` : ""}</div>`;
+          picked = sym; ok.disabled = false;
+        } catch (x) { pv.innerHTML = `<div class="banner bad">${T.esc(x.message)}</div>`; }
+      }
+      ok.onclick = async () => {
+        if (!picked) return; ok.disabled = true;
+        try { await T.api("/api/watchlist", { method: "POST", body: { code: picked, group: d.querySelector("#grp").value } }); close(); T.toast("已加入自选"); load(); }
+        catch (x) { T.toast(x.message, true); ok.disabled = false; }
+      };
+    });
+}
+
+T.shell("index.html").then(me => me && load().catch(e => T.toast(e.message, true)));
+</script>
+</body>
+</html>

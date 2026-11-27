@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>用户管理 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head"><div><div class="crumb"><a href="index.html">我的自选</a> / 用户管理</div><h1>用户管理 <span class="tag">仅管理员</span></h1></div></div>
+    <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start">
+      <section class="card" aria-labelledby="h-users">
+        <div class="card-h"><h2 id="h-users">用户 <span class="small mute" id="cnt"></span></h2><span class="small mute" id="uni"></span></div>
+        <div class="scroll"><table>
+          <thead><tr><th>显示名</th><th>用户名</th><th>角色</th><th>企业微信 @</th><th class="r">自选</th><th>最近登录</th><th>状态</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <div class="pad small mute">停用后不能登录、推送里不再 @，自选保留。系统至少保留一个启用的管理员。</div>
+      </section>
+      <section class="card" aria-labelledby="h-new">
+        <h2 id="h-new">新增用户</h2>
+        <form class="pad" id="nf" style="display:flex;flex-direction:column;gap:10px">
+          <label class="f">显示名<input class="input" name="display_name" maxlength="20" required></label>
+          <label class="f">用户名（登录用，字母数字）<input class="input" name="username" maxlength="32" required pattern="[A-Za-z0-9_.]+"></label>
+          <label class="f">角色<select class="input" name="role"><option value="user">普通用户</option><option value="admin">管理员</option></select></label>
+          <label class="f">企业微信成员 ID 或手机号（用于 @，可由本人稍后填写）<input class="input" name="wecom_at" maxlength="64"></label>
+          <div class="small mute">初始密码自动生成，首次登录强制修改。</div>
+          <button class="btn primary" style="justify-content:center">创建</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js"></script>
+<script>
+function showPw(user, pw) {
+  T.dialog(`<h3>${T.esc(user)} 的初始密码</h3><div class="card pad num" style="font-size:20px;font-weight:700;text-align:center">${T.esc(pw)}</div>
+    <div class="small mute">只显示这一次，请转交给本人；首次登录会要求修改。</div><div class="row"><span class="spacer"></span><button class="btn primary" id="x">我已记下</button></div>`,
+    (d, close) => d.querySelector("#x").onclick = close);
+}
+async function load() {
+  const r = await T.api("/api/admin/users");
+  document.getElementById("cnt").textContent = `（${r.rows.length}）`;
+  document.getElementById("uni").textContent = `自选并集 ${r.universe} 只 · 每天按并集算分`;
+  document.getElementById("rows").innerHTML = r.rows.map(u => `<tr>
+    <td><b>${T.esc(u.display_name)}</b>${u.id === T.me.id ? ' <span class="small mute">（我）</span>' : ""}</td><td class="mute">${T.esc(u.username)}</td>
+    <td><span class="pill ${u.role === "admin" ? "dark" : "gray"}">${u.role === "admin" ? "管理员" : "普通用户"}</span></td>
+    <td style="color:${u.wecom_at ? "inherit" : "var(--bad)"}">${T.esc(u.wecom_at || "未填写")}</td>
+    <td class="r num">${u.watch_count}</td><td class="mute small">${u.last_login || "从未"}</td>
+    <td><span class="pill ${u.enabled ? "ok" : "gray"}">${u.enabled ? "启用" : "已停用"}</span></td>
+    <td class="r"><button class="btn sm" data-reset="${u.id}" data-n="${T.esc(u.display_name)}">重置密码</button>
+      <button class="btn sm" data-role="${u.id}" data-to="${u.role === "admin" ? "user" : "admin"}">${u.role === "admin" ? "设为普通" : "设为管理员"}</button>
+      <button class="btn sm ${u.enabled ? "danger" : ""}" data-en="${u.id}" data-to="${u.enabled ? 0 : 1}">${u.enabled ? "停用" : "恢复"}</button></td></tr>`).join("");
+  const act = async (id, body, msg) => {
+    try { const x = await T.api("/api/admin/users/" + id, { method: "PUT", body }); if (x.new_password) showPw(msg, x.new_password); else T.toast("已更新"); load(); }
+    catch (e) { T.toast(e.message, true); }
+  };
+  document.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => confirm(`重置 ${b.dataset.n} 的密码？对方会被退出登录。`) && act(b.dataset.reset, { reset_password: true }, b.dataset.n));
+  document.querySelectorAll("[data-role]").forEach(b => b.onclick = () => act(b.dataset.role, { role: b.dataset.to }));
+  document.querySelectorAll("[data-en]").forEach(b => b.onclick = () => act(b.dataset.en, { enabled: b.dataset.to === "1" }));
+}
+document.getElementById("nf").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    const r = await T.api("/api/admin/users", { method: "POST", body: { display_name: f.display_name.value, username: f.username.value, role: f.role.value, wecom_at: f.wecom_at.value } });
+    f.reset(); showPw(r.username, r.initial_password); load();
+  } catch (x) { T.toast(x.message, true); }
+};
+T.shell("users.html").then(me => {
+  if (!me) return;
+  if (me.role !== "admin") { location.href = "index.html"; return; }
+  load().catch(e => T.toast(e.message, true));
+});
+</script>
+</body>
+</html>

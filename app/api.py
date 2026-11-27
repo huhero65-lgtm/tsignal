@@ -1,0 +1,614 @@
+"""页面用的 JSON 接口（前缀 /api，需登录）。普通用户只能看到自己的自选。"""
+import csv
+import io
+import json
+import logging
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+import indicators as ind
+from indicators import INDICATORS
+
+from . import auth, board, config, datasource, db, evaluate, jobs, market, params, push, store
+from .signals import REASON_NAMES
+
+log = logging.getLogger("tsignal.api")
+r = APIRouter(prefix="/api")
+MAX_WATCH = 200
+
+
+# ---------------- 鉴权 ----------------
+def current_user(request: Request):
+    u = auth.user_from_token(request.cookies.get(auth.COOKIE))
+    if not u:
+        raise HTTPException(401, "请先登录")
+    return u
+
+
+def admin_user(u=Depends(current_user)):
+    if u["role"] != "admin":
+        raise HTTPException(403, "只有管理员可以操作")
+    return u
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+    remember: bool = True
+
+
+@r.post("/auth/login")
+def login(body: LoginIn, response: Response):
+    token, u, err = auth.login(body.username, body.password, body.remember)
+    if err:
+        raise HTTPException(401, err)
+    response.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", secure=config.S.cookie_secure,
+                        max_age=(30 if body.remember else 7) * 86400, path="/")
+    return {"user": auth.public(u)}
+
+
+@r.post("/auth/logout")
+def logout(request: Request, response: Response):
+    auth.logout(request.cookies.get(auth.COOKIE))
+    response.delete_cookie(auth.COOKIE, path="/")
+    return {"ok": True}
+
+
+@r.get("/me")
+def me(u=Depends(current_user)):
+    return {"user": auth.public(u), "watch_count": db.q1("SELECT COUNT(*) n FROM watchlist WHERE user_id=?",
+                                                          (u["id"],))["n"]}
+
+
+class MeIn(BaseModel):
+    display_name: str | None = None
+    wecom_at: str | None = None
+    mention_on: bool | None = None
+    crm_user_id: str | None = None
+
+
+@r.put("/me")
+def update_me(body: MeIn, u=Depends(current_user)):
+    f = {}
+    if body.display_name is not None:
+        if not body.display_name.strip() or len(body.display_name) > 20:
+            raise HTTPException(400, "显示名 1–20 个字")
+        f["display_name"] = body.display_name.strip()
+    if body.wecom_at is not None:
+        if len(body.wecom_at) > 64:
+            raise HTTPException(400, "企业微信 ID 太长")
+        f["wecom_at"] = body.wecom_at.strip()
+    if body.mention_on is not None:
+        f["mention_on"] = int(body.mention_on)
+    if body.crm_user_id is not None:
+        f["crm_user_id"] = body.crm_user_id.strip()[:64]
+    if f:
+        db.ex(f"UPDATE users SET {','.join(k + '=?' for k in f)} WHERE id=?", (*f.values(), u["id"]))
+    return {"user": auth.public(db.q1("SELECT * FROM users WHERE id=?", (u["id"],)))}
+
+
+class PwIn(BaseModel):
+    old: str
+    new: str
+
+
+@r.post("/me/password")
+def change_password(body: PwIn, request: Request, response: Response, u=Depends(current_user)):
+    if not auth.check_pw(body.old, u["pw_hash"]):
+        raise HTTPException(400, "原密码不对")
+    try:
+        auth.validate_new_password(body.new)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    db.ex("UPDATE users SET pw_hash=?, must_change_pw=0 WHERE id=?", (auth.hash_pw(body.new), u["id"]))
+    keep = request.cookies.get(auth.COOKIE)
+    db.ex("DELETE FROM sessions WHERE user_id=? AND token_hash!=?", (u["id"], auth._th(keep or "")))
+    return {"ok": True}
+
+
+# ---------------- 公用 ----------------
+def _my_symbols(u):
+    return [x["symbol"] for x in db.q("SELECT symbol FROM watchlist WHERE user_id=? ORDER BY added_at", (u["id"],))]
+
+
+def _can_see(u, symbol):
+    return u["role"] == "admin" or db.q1("SELECT 1 FROM watchlist WHERE user_id=? AND symbol=?", (u["id"], symbol))
+
+
+def _quote(symbol):
+    rows = db.q("SELECT date,close FROM bars WHERE symbol=? ORDER BY date DESC LIMIT 2", (symbol,))
+    if not rows:
+        return {"close": None, "chg": None, "date": None}
+    chg = rows[0]["close"] / rows[1]["close"] - 1 if len(rows) > 1 else None
+    return {"close": rows[0]["close"], "chg": chg, "date": rows[0]["date"]}
+
+
+def _latest_scores(symbol, basis="close"):
+    d = db.q1("SELECT MAX(date) d FROM score WHERE symbol=? AND basis=?", (symbol, basis))["d"]
+    if not d:
+        return None, {}
+    rows = db.q("SELECT indicator,score,label,triggers FROM score WHERE symbol=? AND date=? AND basis=?",
+                (symbol, d, basis))
+    return d, {x["indicator"]: {"score": x["score"], "label": x["label"], "triggers": json.loads(x["triggers"] or "[]")}
+               for x in rows}
+
+
+def _track_view(t, symbol):
+    if not t:
+        return {"state": "wait_sell"}
+    v = {"state": t["state"]}
+    if t["state"] == "wait_buy":
+        q = _quote(symbol)
+        v.update(sell_date=t["sell_date"], base=t["base"], tp_price=t["tp_price"], sl_price=t["sl_price"],
+                 days_used=t["days_used"], max_days=t["max_days"],
+                 days_left=(t["max_days"] - t["days_used"]) if t["max_days"] is not None else None,
+                 close=q["close"],
+                 since_pct=(q["close"] / t["base"] - 1) if t["base"] and q["close"] else None,
+                 pending_open=t["base"] is None)
+        if t["base"] is None:
+            s = db.q1("SELECT close, atr FROM signal WHERE symbol=? AND indicator=? AND date=? AND side='sell'",
+                      (symbol, t["indicator"], t["sell_date"]))
+            v["sell_close"] = s and s["close"]
+    return v
+
+
+def _flags(symbol):
+    st = db.q1("SELECT * FROM stocks WHERE symbol=?", (symbol,)) or {}
+    return {"unverified": market.unverified_reason(symbol, st.get("list_date")),
+            "status": store.stock_status(symbol)}
+
+
+def _sig_out(s):
+    d = dict(s)
+    d["name"] = store.name_of(s["symbol"])
+    d["title"] = params.signal_name(s["indicator"], s["side"])
+    d["short"] = params.short(s["indicator"])
+    d["reason_name"] = REASON_NAMES.get(s["reason"], "")
+    d["triggers"] = json.loads(s.get("triggers") or "[]")
+    return d
+
+
+# ---------------- 自选 ----------------
+@r.get("/overview")
+def overview(u=Depends(current_user)):
+    syms = _my_symbols(u)
+    date = str(store.expected_date())
+    ks = params.enabled_indicators()
+    cnt = {"sell": 0, "buy": 0, "tracking": 0}
+    if syms and ks:
+        ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
+        for x in db.q(f"SELECT side, COUNT(*) n FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk}) "
+                      "GROUP BY side", (date, *syms, *ks)):
+            cnt[x["side"]] = x["n"]
+        cnt["tracking"] = db.q1(f"SELECT COUNT(DISTINCT symbol) n FROM track WHERE state='wait_buy' AND symbol IN ({ph}) "
+                                f"AND indicator IN ({pk})", (*syms, *ks))["n"]
+    run = db.q1("SELECT * FROM run WHERE task IN ('close','rescore') ORDER BY id DESC LIMIT 1")
+    est = db.q1("SELECT * FROM run WHERE task='intraday' AND date=? ORDER BY id DESC LIMIT 1", (str(market.today()),))
+    pushed = push.already_sent(date, "close")
+    return {"date": date, "today": str(market.today()), "trading_day": market.is_trading_day(market.today()),
+            "counts": cnt, "close_run": run, "intraday_run": est, "pushed": bool(pushed),
+            "params_differ": params.differs_from_backtest(), "main": params.main_indicator(),
+            "enabled": ks, "short": {k: params.short(k) for k in INDICATORS}}
+
+
+@r.get("/watchlist")
+def watchlist(u=Depends(current_user)):
+    rows = db.q("SELECT * FROM watchlist WHERE user_id=? ORDER BY added_at", (u["id"],))
+    ks = params.enabled_indicators()
+    today = str(market.today())
+    date = str(store.expected_date())
+    out = []
+    for w in rows:
+        s = w["symbol"]
+        sd, scores = _latest_scores(s)
+        _, est = _latest_scores(s, "est")
+        est_date = db.q1("SELECT MAX(date) d FROM score WHERE symbol=? AND basis='est'", (s,))["d"]
+        tracks = {t["indicator"]: _track_view(t, s) for t in db.q("SELECT * FROM track WHERE symbol=?", (s,))}
+        sigs = [_sig_out(x) for x in db.q("SELECT * FROM signal WHERE symbol=? AND date=?", (s, date))
+                if x["indicator"] in ks]
+        out.append({"symbol": s, "code": market.code_of(s), "name": store.name_of(s), "group": w["group_name"],
+                    **_quote(s), "score_date": sd, "scores": scores,
+                    "est": est if est_date == today else {}, "tracks": {k: tracks.get(k, {"state": "wait_sell"}) for k in ks},
+                    "today_signals": sigs, **_flags(s)})
+    return {"rows": out, "date": date, "main": params.main_indicator(), "enabled": ks}
+
+
+class WatchIn(BaseModel):
+    code: str
+    group: str = ""
+
+
+@r.post("/watchlist")
+def add_watch(body: WatchIn, u=Depends(current_user)):
+    sym = market.to_symbol(body.code)
+    if not sym:
+        raise HTTPException(400, "代码格式不对，例如 600519 或 600519.SH")
+    if db.q1("SELECT 1 FROM watchlist WHERE user_id=? AND symbol=?", (u["id"], sym)):
+        raise HTTPException(409, "已在你的自选中")
+    if db.q1("SELECT COUNT(*) n FROM watchlist WHERE user_id=?", (u["id"],))["n"] >= MAX_WATCH:
+        raise HTTPException(400, f"自选最多 {MAX_WATCH} 只")
+    try:
+        jobs.add_stock(u["id"], sym, body.group.strip()[:20])
+    except datasource.SourceError as e:
+        raise HTTPException(502, f"补齐日K失败：{e}")
+    if not db.q1("SELECT 1 FROM bars WHERE symbol=? LIMIT 1", (sym,)):
+        db.ex("DELETE FROM watchlist WHERE user_id=? AND symbol=?", (u["id"], sym))
+        raise HTTPException(404, "没有取到这只股票的日K，请检查代码")
+    return {"symbol": sym, "name": store.name_of(sym), "suitability": evaluate.suitability(sym)}
+
+
+@r.delete("/watchlist/{symbol}")
+def del_watch(symbol: str, u=Depends(current_user)):
+    db.ex("DELETE FROM watchlist WHERE user_id=? AND symbol=?", (u["id"], symbol))
+    return {"ok": True}
+
+
+class GroupIn(BaseModel):
+    group: str
+
+
+@r.put("/watchlist/{symbol}")
+def set_group(symbol: str, body: GroupIn, u=Depends(current_user)):
+    db.ex("UPDATE watchlist SET group_name=? WHERE user_id=? AND symbol=?", (body.group.strip()[:20], u["id"], symbol))
+    return {"ok": True}
+
+
+@r.get("/search")
+def search(q: str, u=Depends(current_user)):
+    q = q.strip()
+    if not q:
+        return {"results": []}
+    try:
+        res = datasource.get().search(q, 12)
+    except datasource.SourceError as e:
+        raise HTTPException(502, str(e))
+    mine = set(_my_symbols(u))
+    for x in res:
+        x["in_watchlist"] = x["symbol"] in mine
+    return {"results": res}
+
+
+@r.get("/preview/{symbol}")
+def preview(symbol: str, u=Depends(current_user)):
+    """添加自选前的评估：已有数据直接用，否则补齐日K并回测。"""
+    sym = market.to_symbol(symbol)
+    if not sym:
+        raise HTTPException(400, "代码格式不对")
+    try:
+        if not db.q1("SELECT 1 FROM bars WHERE symbol=? LIMIT 1", (sym,)):
+            store.refresh(sym)
+        if not db.q1("SELECT 1 FROM evaluation WHERE symbol=? LIMIT 1", (sym,)):
+            evaluate.evaluate(sym)
+    except datasource.SourceError as e:
+        raise HTTPException(502, str(e))
+    sd, scores = _latest_scores(sym)
+    return {"symbol": sym, "name": store.name_of(sym), **_quote(sym), "scores": scores,
+            "suitability": evaluate.suitability(sym), "flags": _flags(sym),
+            "tracks": {t["indicator"]: _track_view(t, sym) for t in db.q("SELECT * FROM track WHERE symbol=?", (sym,))}}
+
+
+# ---------------- 信号中心 ----------------
+@r.get("/signals/today")
+def signals_today(indicator: str = "", date: str = "", u=Depends(current_user)):
+    syms = _my_symbols(u)
+    date = date or str(store.expected_date())
+    ks = [indicator] if indicator in INDICATORS else params.enabled_indicators()
+    if not syms or not ks:
+        return {"date": date, "sell": [], "buy": []}
+    ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
+    rows = db.q(f"SELECT * FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk})", (date, *syms, *ks))
+    order = {k: i for i, k in enumerate(params.enabled_indicators())}
+    out = {"sell": [], "buy": []}
+    for s in sorted(rows, key=lambda x: (order.get(x["indicator"], 9), x["symbol"])):
+        d = _sig_out(s)
+        if s["side"] == "buy":
+            p = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND pair_no=? AND side='sell'",
+                      (s["symbol"], s["indicator"], s["pair_no"]))
+            d["pair"] = p
+            d["est_spread"] = (p["next_open"] - s["close"]) / p["next_open"] if p and p["next_open"] else None
+        else:
+            # 同一只股票同一天其他指标是否也看顶
+            d["same_day"] = [params.short(x["indicator"]) for x in rows
+                             if x["symbol"] == s["symbol"] and x["side"] == "sell" and x["indicator"] != s["indicator"]]
+        out[s["side"]].append(d)
+    return {"date": date, **out}
+
+
+@r.get("/tracks")
+def tracks(u=Depends(current_user)):
+    syms = _my_symbols(u)
+    ks = params.enabled_indicators()
+    if not syms or not ks:
+        return {"rows": []}
+    ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
+    out = []
+    for t in db.q(f"SELECT * FROM track WHERE state='wait_buy' AND symbol IN ({ph}) AND indicator IN ({pk})",
+                  (*syms, *ks)):
+        v = _track_view(t, t["symbol"])
+        v.update(symbol=t["symbol"], name=store.name_of(t["symbol"]), indicator=t["indicator"],
+                 short=params.short(t["indicator"]))
+        out.append(v)
+    out.sort(key=lambda x: (x.get("days_left") if x.get("days_left") is not None else 999))
+    return {"rows": out}
+
+
+@r.get("/pairs")
+def pair_history(start: str = "", end: str = "", code: str = "", indicator: str = "", reason: str = "",
+                 format: str = "json", u=Depends(current_user)):
+    syms = _my_symbols(u)
+    if code:
+        sym = market.to_symbol(code)
+        syms = [s for s in syms if s == sym]
+    rows = board.pairs(syms, start or None, indicator if indicator in INDICATORS else None, end or None)
+    if reason == "tracking":
+        rows = [x for x in rows if x["status"] != "done"]
+    elif reason in REASON_NAMES:
+        rows = [x for x in rows if x["reason"] == reason]
+    for x in rows:
+        x["name"] = store.name_of(x["symbol"])
+        x["short"] = params.short(x["indicator"])
+        x["reason_name"] = REASON_NAMES.get(x["reason"] or "", "跟踪中" if not x["buy_date"] else "")
+    if format == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["股票", "代码", "指标", "卖出信号日", "卖出价(次日开盘)", "买入信号日", "买入价(次日开盘)",
+                    "买入原因", "天数", "这一轮价差"])
+        for x in rows:
+            w.writerow([x["name"], x["symbol"], x["short"], x["sell_date"], x["sell_px"] or "", x["buy_date"] or "",
+                        x["buy_px"] or "", x["reason_name"], x["days"],
+                        f"{x['spread']:.4f}" if x["spread"] is not None else ""])
+        return StreamingResponse(iter(["﻿" + buf.getvalue()]), media_type="text/csv",
+                                 headers={"Content-Disposition": "attachment; filename=tsignal-pairs.csv"})
+    return {"rows": rows}
+
+
+@r.get("/suitability")
+def suitability_all(u=Depends(current_user)):
+    out = []
+    for s in _my_symbols(u):
+        e = evaluate.suitability(s)
+        out.append({"symbol": s, "name": store.name_of(s), **e})
+    return {"rows": out, "main": params.main_indicator()}
+
+
+# ---------------- 个股详情 ----------------
+@r.get("/stocks/{symbol}")
+def stock_detail(symbol: str, days: int = 250, u=Depends(current_user)):
+    if not _can_see(u, symbol):
+        raise HTTPException(404, "不在你的自选中")
+    st = db.q1("SELECT * FROM stocks WHERE symbol=?", (symbol,))
+    if not st:
+        raise HTTPException(404, "没有这只股票的数据")
+    bars = db.q("SELECT date,open,high,low,close,amount FROM bars WHERE symbol=? ORDER BY date DESC LIMIT ?",
+                (symbol, max(60, min(days, 1000))))[::-1]
+    d0 = bars[0]["date"] if bars else "9999"
+    scores = {}
+    for x in db.q("SELECT date,indicator,score FROM score WHERE symbol=? AND basis='close' AND date>=? ORDER BY date",
+                  (symbol, d0)):
+        scores.setdefault(x["indicator"], []).append([x["date"], x["score"]])
+    sigs = [_sig_out(x) for x in db.q("SELECT * FROM signal WHERE symbol=? ORDER BY date", (symbol,))]
+    tracks = {t["indicator"]: _track_view(t, symbol) for t in db.q("SELECT * FROM track WHERE symbol=?", (symbol,))}
+    sd, latest = _latest_scores(symbol)
+    evals = {x["indicator"]: x for x in db.q("SELECT * FROM evaluation WHERE symbol=?", (symbol,))}
+    P = params.current()
+    votes = [k for k, v in latest.items() if v["score"] is not None and v["score"] >= P["thresholds"][k][0] * 0.6]
+    low = [k for k, v in latest.items() if v["score"] is not None and v["score"] <= P["thresholds"][k][1] * 0.6]
+    return {"symbol": symbol, "name": store.name_of(symbol), **_quote(symbol), "bars": bars, "scores": scores,
+            "signals": sigs, "tracks": tracks, "latest": latest, "score_date": sd, "evaluation": evals,
+            "suitability": evaluate.suitability(symbol), "flags": _flags(symbol), "thresholds": P["thresholds"],
+            "consensus": {"top": [params.short(k) for k in votes], "bottom": [params.short(k) for k in low],
+                          "total": len(latest)},
+            "names": {k: {"short": params.short(k), "full": params.full_name(k)} for k in INDICATORS},
+            "main": params.main_indicator(), "enabled": params.enabled_indicators()}
+
+
+@r.post("/stocks/{symbol}/evaluate")
+def re_evaluate(symbol: str, u=Depends(current_user)):
+    if not _can_see(u, symbol):
+        raise HTTPException(404, "不在你的自选中")
+    try:
+        evaluate.evaluate(symbol)
+    except datasource.SourceError as e:
+        raise HTTPException(502, str(e))
+    return {"suitability": evaluate.suitability(symbol)}
+
+
+# ---------------- 排行榜 ----------------
+@r.get("/leaderboard")
+def leaderboard(period: str = "all", scope: str = "mine", group: str = "", u=Depends(current_user)):
+    if period not in board.PERIODS:
+        period = "all"
+    if scope == "all":
+        cached = db.get_cache(f"board:all:{period}")
+        return cached or board.leaderboard(None, period)
+    syms = _my_symbols(u)
+    if group:
+        syms = [x["symbol"] for x in db.q("SELECT symbol FROM watchlist WHERE user_id=? AND group_name=?",
+                                          (u["id"], group))]
+    return board.leaderboard(syms, period)
+
+
+# ---------------- 运行状态与设置 ----------------
+@r.get("/runs/today")
+def runs_today(u=Depends(current_user)):
+    out = []
+    for run in db.q("SELECT * FROM run WHERE date=? ORDER BY id DESC LIMIT 6", (str(market.today()),)):
+        run["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY ts", (run["id"],))
+        out.append(run)
+    last = db.q1("SELECT * FROM run WHERE task IN ('close','rescore') ORDER BY id DESC LIMIT 1")
+    if last and (not out or last["id"] not in [x["id"] for x in out]):
+        last["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY ts", (last["id"],))
+        out.append(last)
+    return {"runs": out, "today": str(market.today()), "trading_day": market.is_trading_day(market.today()),
+            "pushes": db.q("SELECT date,kind,status,retries,ts FROM push_log ORDER BY id DESC LIMIT 10")}
+
+
+@r.post("/runs/rescore")
+def rescore(u=Depends(admin_user)):
+    running = db.q1("SELECT * FROM run WHERE status='running' AND task IN ('close','rescore') "
+                    "AND started>=datetime('now','localtime','-2 hours')")
+    if running:
+        raise HTTPException(409, "收盘任务正在运行，请稍后")
+    rid = jobs.run_close(manual=True)
+    return {"run_id": rid, "run": db.q1("SELECT * FROM run WHERE id=?", (rid,))}
+
+
+@r.get("/logs")
+def logs(u=Depends(admin_user)):
+    f = Path(config.S.log_dir) / "tsignal.log"
+    if not f.exists():
+        return {"lines": []}
+    return {"lines": f.read_text(encoding="utf-8", errors="replace").splitlines()[-200:]}
+
+
+@r.get("/settings")
+def get_settings(u=Depends(current_user)):
+    P = params.current()
+    return {"params": P, "backtest": params.BASE, "differs": params.differs_from_backtest(),
+            "main": params.main_indicator(), "modes": params.modes(), "push": params.push_switches(),
+            "webhook_configured": bool(config.S.wecom_webhook), "public_url": config.S.public_url,
+            "names": {k: {"short": params.short(k), "full": params.full_name(k)} for k in INDICATORS},
+            "history": params.history(), "can_edit": u["role"] == "admin"}
+
+
+class SettingsIn(BaseModel):
+    main: str | None = None
+    modes: dict | None = None
+    push: dict | None = None
+    thresholds: dict | None = None
+    tp_atr: float | None = None
+    sl_atr: float | None = None
+    max_days: int | None = None
+    reset: bool = False
+
+
+def _effective_from():
+    """参数修改从下一个尚未收盘的交易日起生效。"""
+    d = market.today()
+    n = market.now()
+    if market.is_trading_day(d) and (n.hour, n.minute) < (15, 30):
+        return str(d)
+    while True:
+        import datetime as dt
+        d = d + dt.timedelta(days=1)
+        if market.is_trading_day(d):
+            return str(d)
+
+
+@r.put("/settings")
+def put_settings(body: SettingsIn, u=Depends(admin_user)):
+    if body.main is not None:
+        if body.main not in INDICATORS:
+            raise HTTPException(400, "没有这个指标")
+        db.put_setting("main_indicator", body.main)
+    if body.modes is not None:
+        m = params.modes()
+        for k, v in body.modes.items():
+            if k in INDICATORS and v in ("on", "board"):
+                m[k] = v
+        db.put_setting("indicator_modes", m)
+    if body.push is not None:
+        p = params.push_switches()
+        for k in params.DEFAULT_PUSH:
+            if k in body.push:
+                p[k] = bool(body.push[k])
+        db.put_setting("push_switches", p)
+    eff = None
+    if body.reset:
+        eff = _effective_from()
+        params.reset_to_backtest(eff)
+    else:
+        new = {k: v for k, v in (("thresholds", body.thresholds), ("tp_atr", body.tp_atr), ("sl_atr", body.sl_atr),
+                                 ("max_days", body.max_days)) if v is not None}
+        if new:
+            eff = _effective_from()
+            try:
+                params.update(new, eff)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+    out = get_settings(u)
+    out["effective_from"] = eff
+    return out
+
+
+@r.post("/push/test")
+def push_test(u=Depends(admin_user)):
+    try:
+        push.send([{"msgtype": "markdown", "markdown": {"content":
+                    f"**做T信号 · 测试消息**\n> 发送人：{u['display_name']}\n> 时间：{market.now():%Y-%m-%d %H:%M:%S}"}}],
+                  retries=0)
+    except push.PushError as e:
+        raise HTTPException(502, str(e))
+    return {"ok": True}
+
+
+# ---------------- 用户管理 ----------------
+@r.get("/admin/users")
+def list_users(u=Depends(admin_user)):
+    rows = db.q("SELECT u.*, (SELECT COUNT(*) FROM watchlist w WHERE w.user_id=u.id) n FROM users u ORDER BY u.id")
+    return {"rows": [{**auth.public(x), "watch_count": x["n"]} for x in rows],
+            "universe": len(store.universe())}
+
+
+class NewUserIn(BaseModel):
+    username: str
+    display_name: str
+    role: str = "user"
+    wecom_at: str = ""
+    password: str = ""
+
+
+@r.post("/admin/users")
+def create_user(body: NewUserIn, u=Depends(admin_user)):
+    try:
+        pw = auth.create_user(body.username, body.display_name, body.role, body.password or None, body.wecom_at)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"username": body.username, "initial_password": pw}
+
+
+class EditUserIn(BaseModel):
+    display_name: str | None = None
+    role: str | None = None
+    enabled: bool | None = None
+    wecom_at: str | None = None
+    reset_password: bool = False
+
+
+def _admins_left(excluding):
+    return db.q1("SELECT COUNT(*) n FROM users WHERE role='admin' AND enabled=1 AND id!=?", (excluding,))["n"]
+
+
+@r.put("/admin/users/{uid}")
+def edit_user(uid: int, body: EditUserIn, u=Depends(admin_user)):
+    t = db.q1("SELECT * FROM users WHERE id=?", (uid,))
+    if not t:
+        raise HTTPException(404, "没有这个用户")
+    losing_admin = t["role"] == "admin" and t["enabled"] and (
+        (body.role is not None and body.role != "admin") or body.enabled is False)
+    if losing_admin and _admins_left(uid) == 0:
+        raise HTTPException(400, "系统至少要保留一个启用的管理员")
+    f = {}
+    if body.display_name is not None:
+        f["display_name"] = body.display_name.strip()[:20] or t["username"]
+    if body.role is not None:
+        if body.role not in ("admin", "user"):
+            raise HTTPException(400, "角色不对")
+        f["role"] = body.role
+    if body.enabled is not None:
+        f["enabled"] = int(body.enabled)
+    if body.wecom_at is not None:
+        f["wecom_at"] = body.wecom_at.strip()[:64]
+    pw = None
+    if body.reset_password:
+        pw = auth.generate_password()
+        f["pw_hash"] = auth.hash_pw(pw)
+        f["must_change_pw"] = 1
+    if f:
+        db.ex(f"UPDATE users SET {','.join(k + '=?' for k in f)} WHERE id=?", (*f.values(), uid))
+    if body.enabled is False or body.reset_password:
+        auth.logout_user(uid)
+    return {"ok": True, "new_password": pw}

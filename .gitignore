@@ -8,3 +8,6 @@ research/*.npy
 research/*.csv
 research/model*.json
 research/scores*.parquet
+*.nbi
+*.nbc
+.pytest_cache/

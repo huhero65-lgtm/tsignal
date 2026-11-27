@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设置与运行状态 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head"><div><div class="crumb"><a href="index.html">我的自选</a> / 设置</div><h1>设置与运行状态</h1></div></div>
+    <div id="must" class="banner warn hide">首次登录请先修改密码。</div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr));align-items:start">
+      <div class="grid">
+        <section class="card" aria-labelledby="h-run">
+          <div class="card-h"><h2 id="h-run">今日任务 <span class="small mute" id="run-date"></span></h2>
+            <div class="row admin-only hide"><button class="btn sm" id="rescore">立即重新算分</button><button class="btn sm" id="logs">查看日志</button></div></div>
+          <div class="pad" id="runs">加载中…</div>
+        </section>
+        <section class="card" aria-labelledby="h-par">
+          <div class="card-h"><h2 id="h-par">信号参数（全局） <span class="tag admin-tag">仅管理员可改</span></h2></div>
+          <div class="pad" style="display:flex;flex-direction:column;gap:12px">
+            <div id="par-warn" class="banner warn hide" style="margin:0">与回测口径不同，信号表现可能和回测不一致。</div>
+            <label class="f">主指标（自选列表、排序、适合度用它）<select class="input" id="main"></select></label>
+            <div class="scroll"><table>
+              <thead><tr><th>指标</th><th>用途</th><th>卖出阈值</th><th>底部阈值</th><th class="small">回测口径</th></tr></thead>
+              <tbody id="inds"></tbody>
+            </table></div>
+            <div class="row">
+              <label class="f">止盈 ATR 倍数<input class="input" id="tp" type="number" step="0.1" min="0.5" max="10" style="width:110px"></label>
+              <label class="f">止损 ATR 倍数<input class="input" id="sl" type="number" step="0.1" min="0.5" max="10" style="width:110px"></label>
+              <label class="f">最长跟踪天数<input class="input" id="md" type="number" step="1" min="5" max="250" style="width:110px"></label>
+            </div>
+            <div class="small mute">“只上排行榜”的指标照常计算和记录，但不进推送和今日信号。阈值等参数修改从下一个尚未收盘的交易日起生效，只影响之后的新信号；正在跟踪的一轮按卖出当天的参数走完。</div>
+            <div class="row admin-only hide"><button class="btn" id="reset">恢复回测口径</button><span class="spacer"></span><button class="btn primary" id="save-par">保存参数</button></div>
+            <details><summary class="small mute">参数修改记录</summary><div id="hist" class="small" style="margin-top:8px"></div></details>
+          </div>
+        </section>
+      </div>
+      <div class="grid">
+        <section class="card" aria-labelledby="h-me">
+          <h2 id="h-me">我的资料</h2>
+          <div class="pad" style="display:flex;flex-direction:column;gap:10px">
+            <label class="f">显示名<input class="input" id="dn" maxlength="20"></label>
+            <label class="f">企业微信成员 ID 或手机号（推送里 @ 我）<input class="input" id="wa" maxlength="64" placeholder="例如 ZhangSan 或 13800000000"></label>
+            <label class="row" style="font-size:13px;min-height:36px"><input type="checkbox" id="mo"> 我有信号时在群里 @ 我</label>
+            <label class="f">CRM 用户 ID（接入持仓接口后使用）<input class="input" id="crm" maxlength="64" placeholder="未接入"></label>
+            <div class="row"><span class="spacer"></span><button class="btn primary" id="save-me">保存</button></div>
+          </div>
+        </section>
+        <section class="card" id="pw" aria-labelledby="h-pw">
+          <h2 id="h-pw">修改密码</h2>
+          <form class="pad" id="pwf" style="display:flex;flex-direction:column;gap:10px">
+            <label class="f">原密码<input class="input" type="password" id="old" autocomplete="current-password" required></label>
+            <label class="f">新密码（至少 8 位，包含字母和数字）<input class="input" type="password" id="new1" autocomplete="new-password" required></label>
+            <label class="f">再输一次新密码<input class="input" type="password" id="new2" autocomplete="new-password" required></label>
+            <div class="row"><span class="spacer"></span><button class="btn primary">修改密码</button></div>
+          </form>
+        </section>
+        <section class="card" aria-labelledby="h-push">
+          <div class="card-h"><h2 id="h-push">推送（企业微信群机器人） <span class="tag">仅管理员可改</span></h2></div>
+          <div class="pad" style="display:flex;flex-direction:column;gap:6px">
+            <div class="small">Webhook：<b id="wh">—</b> <span class="mute">（在服务器上配置，网页不可查看和修改）</span></div>
+            <div id="sw"></div>
+            <div class="row admin-only hide"><button class="btn" id="test">发送测试消息</button><span class="spacer"></span><button class="btn primary" id="save-push">保存</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js"></script>
+<script>
+let S, ME;
+const STATUS = { ok: "完成", warn: "完成（有提醒）", failed: "失败", running: "运行中", skipped: "跳过" };
+const TASK = { close: "15:30 收盘确认", rescore: "手动重算", intraday: "14:30 盘中预警" };
+async function loadRuns() {
+  const r = await T.api("/api/runs/today");
+  document.getElementById("run-date").textContent = `${r.today}${r.trading_day ? "" : " · 非交易日，不运行任务"}`;
+  document.getElementById("runs").innerHTML = r.runs.map(run => `<div style="margin-bottom:12px">
+      <div class="row"><b>${TASK[run.task] || run.task}</b><span class="small mute">${run.date} ${run.started ? run.started.slice(11, 16) : ""}${run.finished ? " – " + run.finished.slice(11, 16) : ""}</span><span class="spacer"></span><span class="pill ${run.status === "failed" ? "bad" : run.status === "running" ? "buy-l" : run.status === "warn" ? "warn" : "ok"}">${STATUS[run.status] || run.status}</span></div>
+      <div class="timeline">${run.steps.map(s => `<div class="it"><span class="dot ${s.status}"></span><div style="flex:1"><div>${T.esc(s.step)} <span class="small mute">${STATUS[s.status] || s.status} · ${s.ts.slice(11, 16)}</span></div>${s.note ? `<div class="small mute">${T.esc(s.note)}</div>` : ""}</div></div>`).join("")}</div>
+    </div>`).join("") || `<div class="mute">今天还没有任务记录</div>`;
+}
+function fillParams() {
+  const ed = S.can_edit, P = S.params;
+  document.querySelectorAll(".admin-only").forEach(x => x.classList.toggle("hide", !ed));
+  document.getElementById("par-warn").classList.toggle("hide", !S.differs);
+  document.getElementById("main").innerHTML = Object.entries(S.names).map(([k, v]) => `<option value="${k}" ${k === S.main ? "selected" : ""}>${v.short} · ${v.full}</option>`).join("");
+  document.getElementById("inds").innerHTML = Object.entries(S.names).map(([k, v]) => `<tr>
+    <td><b>${v.short}</b> <span class="small mute">${v.full}</span></td>
+    <td><select class="input" data-mode="${k}" style="height:30px;font-size:12px"><option value="on" ${S.modes[k] === "on" ? "selected" : ""}>启用（推送 + 今日信号）</option><option value="board" ${S.modes[k] === "board" ? "selected" : ""}>只上排行榜</option></select></td>
+    <td><input class="input" data-s="${k}" type="number" step="1" value="${P.thresholds[k][0]}" style="width:76px;height:30px"></td>
+    <td><input class="input" data-b="${k}" type="number" step="1" value="${P.thresholds[k][1]}" style="width:76px;height:30px"></td>
+    <td class="small mute">${S.backtest.thresholds[k][0]} / ${S.backtest.thresholds[k][1]}</td></tr>`).join("");
+  document.getElementById("tp").value = P.tp_atr; document.getElementById("sl").value = P.sl_atr; document.getElementById("md").value = P.max_days;
+  document.querySelectorAll("#h-par ~ * input, #h-par ~ * select, #main").forEach(x => x.disabled = !ed);
+  document.querySelectorAll("#inds input, #inds select, #tp, #sl, #md").forEach(x => x.disabled = !ed);
+  document.getElementById("hist").innerHTML = S.history.slice().reverse().map(h => `<div>${h.from === "1900-01-01" ? "初始（回测口径）" : h.from + " 起"}：` +
+    Object.entries(h.thresholds || {}).map(([k, v]) => `${S.names[k].short} ${v[0]}/${v[1]}`).join("，") + `；ATR ${h.tp_atr}/${h.sl_atr}，${h.max_days} 天</div>`).join("");
+  document.getElementById("wh").textContent = S.webhook_configured ? "已配置" : "未配置";
+  const lab = { intraday: "14:30 盘中预警", close: "15:30 收盘确认", failure: "任务失败告警（@ 管理员）", empty: "无信号也推送“今日无信号”" };
+  document.getElementById("sw").innerHTML = Object.entries(lab).map(([k, v]) => `<label class="row" style="justify-content:space-between;min-height:36px;font-size:13px">${v}<input type="checkbox" data-sw="${k}" ${S.push[k] ? "checked" : ""} ${ed ? "" : "disabled"} style="width:20px;height:20px"></label>`).join("");
+}
+async function load() {
+  S = await T.api("/api/settings");
+  fillParams();
+  document.getElementById("dn").value = ME.display_name; document.getElementById("wa").value = ME.wecom_at;
+  document.getElementById("mo").checked = !!ME.mention_on; document.getElementById("crm").value = ME.crm_user_id;
+  await loadRuns();
+}
+document.getElementById("save-me").onclick = async () => {
+  try {
+    const r = await T.api("/api/me", { method: "PUT", body: { display_name: document.getElementById("dn").value, wecom_at: document.getElementById("wa").value,
+      mention_on: document.getElementById("mo").checked, crm_user_id: document.getElementById("crm").value } });
+    ME = r.user; T.toast("已保存");
+  } catch (e) { T.toast(e.message, true); }
+};
+document.getElementById("pwf").onsubmit = async e => {
+  e.preventDefault();
+  const n1 = document.getElementById("new1").value;
+  if (n1 !== document.getElementById("new2").value) return T.toast("两次输入的新密码不一样", true);
+  try { await T.api("/api/me/password", { method: "POST", body: { old: document.getElementById("old").value, new: n1 } });
+    T.toast("密码已修改"); e.target.reset(); document.getElementById("must").classList.add("hide");
+    if (ME.must_change_pw) setTimeout(() => location.href = "index.html", 800);
+  } catch (x) { T.toast(x.message, true); }
+};
+document.getElementById("save-par").onclick = async () => {
+  const thresholds = {}, modes = {};
+  document.querySelectorAll("[data-s]").forEach(i => thresholds[i.dataset.s] = [+i.value, +document.querySelector(`[data-b="${i.dataset.s}"]`).value]);
+  document.querySelectorAll("[data-mode]").forEach(s => modes[s.dataset.mode] = s.value);
+  try {
+    S = await T.api("/api/settings", { method: "PUT", body: { main: document.getElementById("main").value, modes, thresholds,
+      tp_atr: +document.getElementById("tp").value, sl_atr: +document.getElementById("sl").value, max_days: +document.getElementById("md").value } });
+    fillParams(); T.toast(S.effective_from ? `已保存，${S.effective_from} 起生效` : "已保存");
+  } catch (e) { T.toast(e.message, true); }
+};
+document.getElementById("reset").onclick = async () => {
+  if (!confirm("恢复回测口径的阈值和跟踪参数？从下一个交易日起生效。")) return;
+  S = await T.api("/api/settings", { method: "PUT", body: { reset: true } }); fillParams(); T.toast("已恢复回测口径");
+};
+document.getElementById("save-push").onclick = async () => {
+  const push = {}; document.querySelectorAll("[data-sw]").forEach(c => push[c.dataset.sw] = c.checked);
+  try { S = await T.api("/api/settings", { method: "PUT", body: { push } }); T.toast("已保存"); } catch (e) { T.toast(e.message, true); }
+};
+document.getElementById("test").onclick = async () => {
+  try { await T.api("/api/push/test", { method: "POST" }); T.toast("测试消息已发送"); } catch (e) { T.toast(e.message, true); }
+};
+document.getElementById("rescore").onclick = async e => {
+  if (!confirm("立即重新算分？只重跑收盘算分，已发过的推送不重复；信号有变化时发一条“更正”。")) return;
+  e.target.disabled = true; T.toast("正在重新算分…");
+  try { const r = await T.api("/api/runs/rescore", { method: "POST" }); T.toast(T.runText(r.run)); } catch (x) { T.toast(x.message, true); }
+  e.target.disabled = false; loadRuns();
+};
+document.getElementById("logs").onclick = async () => {
+  const r = await T.api("/api/logs");
+  T.dialog(`<h3>最近 200 行日志</h3><pre style="font-size:11px;white-space:pre-wrap;background:#F6F6F4;padding:10px;border-radius:8px;max-height:60vh;overflow:auto">${T.esc(r.lines.join("\n")) || "（空）"}</pre>`);
+};
+T.shell("settings.html").then(me => {
+  if (!me) return;
+  ME = me;
+  if (me.must_change_pw) document.getElementById("must").classList.remove("hide");
+  load().then(() => { if (location.hash === "#pw") document.getElementById("pw").scrollIntoView(); }).catch(e => T.toast(e.message, true));
+  if (!location.hash) setInterval(loadRuns, 60000);
+});
+</script>
+</body>
+</html>

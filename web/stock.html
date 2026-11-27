@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个股详情 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+#tip{position:absolute;left:8px;top:8px;z-index:5;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;pointer-events:none;max-width:300px}
+tr.hl td{background:#FFF8E1}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / 个股详情</div>
+        <h1 id="title">—</h1></div>
+      <div class="row" id="head-r"></div>
+    </div>
+    <div id="banners"></div>
+    <div class="grid">
+      <section class="card" aria-labelledby="h-k">
+        <div class="card-h">
+          <h2 id="h-k">日K（前复权）</h2>
+          <div class="row">
+            <select class="input" id="ind" aria-label="显示哪个指标的信号"></select>
+            <div class="seg" role="group" aria-label="区间"><button data-d="60">60 日</button><button data-d="120">120 日</button><button data-d="250">250 日</button><button data-d="500">500 日</button></div>
+          </div>
+        </div>
+        <div class="chart" id="kc"><div id="tip" class="hide"></div></div>
+        <div class="chart-score" id="sc"></div>
+        <div class="pad small mute" id="legend">▼ 卖出信号（K线上方）　▲ 买入信号（K线下方），同一对用虚线相连　橙虚线 回补价 / 灰虚线 止损价（跟踪中）　下方为该指标分数，虚线为卖出 / 底部阈值</div>
+      </section>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
+        <section class="card" aria-labelledby="h-sch">
+          <h2 id="h-sch">流派明细 <span class="small mute" id="sch-date"></span></h2>
+          <div class="scroll"><table><thead><tr><th>指标</th><th>分数</th><th>结论</th><th>状态</th><th>当天触发的子信号</th></tr></thead><tbody id="schools"></tbody></table></div>
+        </section>
+        <section class="card" aria-labelledby="h-bt">
+          <h2 id="h-bt">历史信号回测 <button class="btn sm" id="reeval">重新评估</button></h2>
+          <div class="scroll"><table><thead><tr><th>指标</th><th class="r">年化超额</th><th class="r">每年轮数</th><th class="r">单轮胜率</th></tr></thead><tbody id="evals"></tbody></table></div>
+          <div class="pad small mute" id="bt-note"></div>
+        </section>
+      </div>
+      <section class="card" aria-labelledby="h-rec">
+        <h2 id="h-rec">信号记录 <span class="small mute" id="rec-ind"></span></h2>
+        <div class="scroll"><table>
+          <thead><tr><th>#</th><th>卖出信号</th><th class="r">卖出价（次日开盘）</th><th>买入信号</th><th class="r">买入价（次日开盘）</th><th class="r">天数</th><th class="r">这一轮价差</th></tr></thead>
+          <tbody id="recs"></tbody>
+        </table></div>
+      </section>
+    </div>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/lightweight-charts.js"></script>
+<script src="assets/app.js"></script>
+<script>
+const SYM = T.qs("s");
+let D = null, IND = null, DAYS = innerWidth < 860 ? 60 : 120, kchart, schart;
+
+function pairsOf(ind) {
+  const sig = D.signals.filter(s => s.indicator === ind);
+  const by = {};
+  for (const s of sig) { by[s.pair_no] = by[s.pair_no] || {}; by[s.pair_no][s.side] = s; }
+  return Object.entries(by).map(([n, p]) => ({ n: +n, ...p })).sort((a, b) => b.n - a.n);
+}
+
+function drawCharts() {
+  const el = document.getElementById("kc"), se = document.getElementById("sc");
+  el.querySelectorAll(".tv-lightweight-charts").forEach(x => x.remove());
+  se.innerHTML = "";
+  const bars = D.bars.slice(-DAYS);
+  const first = bars.length ? bars[0].date : "9999";
+  const opt = { layout: { background: { color: "#FFFFFF" }, textColor: "#5F6368", fontFamily: "Inter, PingFang SC, sans-serif" },
+    grid: { vertLines: { color: "#F4F4F1" }, horzLines: { color: "#F4F4F1" } },
+    rightPriceScale: { borderColor: "#E4E4E0", minimumWidth: 72 }, timeScale: { borderColor: "#E4E4E0" }, crosshair: { mode: 0 },
+    localization: { locale: "zh-CN" } };
+  kchart = LightweightCharts.createChart(el, { ...opt, height: el.clientHeight });
+  const cs = kchart.addCandlestickSeries({ upColor: "#D93025", downColor: "#188038", borderUpColor: "#D93025", borderDownColor: "#188038", wickUpColor: "#D93025", wickDownColor: "#188038" });
+  cs.setData(bars.map(b => ({ time: b.date, open: b.open, high: b.high, low: b.low, close: b.close })));
+  const byDate = Object.fromEntries(bars.map(b => [b.date, b]));
+  const sig = D.signals.filter(s => s.indicator === IND && s.date >= first);
+  const sh = D.names[IND].short;
+  cs.setMarkers(sig.map(s => s.side === "sell"
+    ? { time: s.date, position: "aboveBar", color: "#C2410C", shape: "arrowDown", text: `${sh}卖 ${T.sc(s.score)}` }
+    : { time: s.date, position: "belowBar", color: "#1D4ED8", shape: "arrowUp", text: `${sh}买 · ${s.reason_name}` }));
+  // 同一对用虚线连起来
+  for (const p of pairsOf(IND)) {
+    if (!p.sell || !p.buy || p.sell.date < first || !byDate[p.sell.date] || !byDate[p.buy.date]) continue;
+    const ls = kchart.addLineSeries({ color: "#9AA0A6", lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    ls.setData([{ time: p.sell.date, value: byDate[p.sell.date].high }, { time: p.buy.date, value: byDate[p.buy.date].low }]);
+  }
+  // 跟踪中：回补价、止损价虚线到今天
+  const t = D.tracks[IND];
+  if (t && t.state === "wait_buy" && t.tp_price && bars.length) {
+    const from = bars.find(b => b.date > t.sell_date);
+    if (from) {
+      const last = bars[bars.length - 1].date;
+      for (const [v, c, name] of [[t.tp_price, "#C2410C", "回补价"], [t.sl_price, "#5F6368", "止损价"]]) {
+        const ls = kchart.addLineSeries({ color: c, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: true, title: name, crosshairMarkerVisible: false });
+        ls.setData(from.date === last ? [{ time: last, value: v }] : [{ time: from.date, value: v }, { time: last, value: v }]);
+      }
+    }
+  }
+  // 分数副图
+  schart = LightweightCharts.createChart(se, { ...opt, height: se.clientHeight, timeScale: { visible: false, borderColor: "#E4E4E0" } });
+  const ss = schart.addLineSeries({ color: "#1A1A1A", lineWidth: 1.5, priceLineVisible: false });
+  const scores = (D.scores[IND] || []).filter(x => x[0] >= first && x[1] !== null);
+  ss.setData(scores.map(([d, v]) => ({ time: d, value: v })));
+  const [sTh, bTh] = D.thresholds[IND];
+  ss.createPriceLine({ price: sTh, color: "#C2410C", lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "卖出" });
+  ss.createPriceLine({ price: bTh, color: "#1D4ED8", lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "底部" });
+  schart.priceScale("right").applyOptions({ autoScale: false, scaleMargins: { top: 0.05, bottom: 0.05 } });
+  ss.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: -100, maxValue: 100 } }) });
+  let syncing = false;
+  const sync = (from, to) => from.timeScale().subscribeVisibleTimeRangeChange(r => {
+    if (syncing || !r) return; syncing = true; try { to.timeScale().setVisibleRange(r); } catch (e) {} syncing = false; });
+  schart.timeScale().fitContent();
+  sync(kchart, schart);
+  kchart.timeScale().fitContent();
+  schart.applyOptions({ handleScroll: false, handleScale: false });
+  const scoreBy = Object.fromEntries(scores);
+  const sigBy = {}; sig.forEach(s => { (sigBy[s.date] = sigBy[s.date] || []).push(s); });
+  const tip = document.getElementById("tip");
+  kchart.subscribeCrosshairMove(p => {
+    if (!p.time || !byDate[p.time]) { tip.classList.add("hide"); return; }
+    const b = byDate[p.time];
+    let h = `<b>${p.time}</b>　开 ${T.px(b.open)} 高 ${T.px(b.high)} 低 ${T.px(b.low)} 收 ${T.px(b.close)}<br>${sh}分 <b>${T.sc(scoreBy[p.time])}</b>`;
+    for (const s of sigBy[p.time] || []) {
+      const pr = pairsOf(IND).find(x => x.n === s.pair_no);
+      const spread = pr && pr.sell && pr.buy && pr.sell.next_open && pr.buy.next_open ? (pr.sell.next_open - pr.buy.next_open) / pr.sell.next_open : null;
+      h += `<br>${T.sigPill(s.title, s.side)} ${s.side === "sell" ? T.esc(s.triggers.slice(0, 3).join("、")) : T.esc(s.reason_name)}${spread !== null ? ` · 这一轮 ${T.pct(spread)}` : ""}`;
+    }
+    tip.innerHTML = h; tip.classList.remove("hide");
+  });
+  kchart.subscribeClick(p => {
+    if (!p.time || !sigBy[p.time]) return;
+    const row = document.querySelector(`[data-pair="${sigBy[p.time][0].pair_no}"]`);
+    if (row) { document.querySelectorAll("tr.hl").forEach(x => x.classList.remove("hl")); row.classList.add("hl"); row.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  });
+}
+
+function renderTables() {
+  const st = { wait_sell: "等待卖出", wait_buy: "等待买入" };
+  document.getElementById("sch-date").textContent = D.score_date || "";
+  document.getElementById("schools").innerHTML = Object.keys(D.names).map(k => {
+    const v = D.latest[k] || {}, t = D.tracks[k] || {};
+    const off = !D.enabled.includes(k);
+    return `<tr><td><b>${D.names[k].short}</b> <span class="small mute">${D.names[k].full}${k === D.main ? " · 主指标" : ""}${off ? " · 只上排行榜" : ""}</span></td>
+      <td>${T.scoreBar(v.score)}</td><td>${v.label ? T.labelPill(v.label) : "—"}</td>
+      <td class="small">${t.state === "wait_buy" ? `<span class="pill gray">等待买入 · 剩 ${t.days_left ?? "—"} 天</span>` : st[t.state || "wait_sell"]}</td>
+      <td class="small" style="white-space:normal">${T.esc((v.triggers || []).join("、")) || '<span class="mute">—</span>'}</td></tr>`;
+  }).join("");
+  document.getElementById("evals").innerHTML = Object.keys(D.names).map(k => {
+    const e = D.evaluation[k];
+    return `<tr><td>${D.names[k].short}</td><td class="r num">${e ? T.pctc(e.ann_excess, 2) : "—"}</td><td class="r num">${e ? e.rounds_py.toFixed(1) : "—"}</td><td class="r num">${e ? (e.winrate * 100).toFixed(0) + "%" : "—"}</td></tr>`;
+  }).join("");
+  const anyE = Object.values(D.evaluation)[0];
+  const su = D.suitability;
+  document.getElementById("bt-note").innerHTML = (anyE ? `回测区间 ${anyE.start} ~ ${anyE.end}（${anyE.years} 年${anyE.years < 3 ? "，数据不足 3 年" : ""}）。` : "暂无回测结果。") +
+    ` 主指标建议：<b>${su.verdict}</b> ${T.esc(su.reason || "")}`;
+  document.getElementById("rec-ind").textContent = `· ${D.names[IND].short}，按买卖对`;
+  document.getElementById("recs").innerHTML = pairsOf(IND).map(p => {
+    const s = p.sell, b = p.buy;
+    const spread = s && b && s.next_open && b.next_open ? (s.next_open - b.next_open) / s.next_open : null;
+    const days = s && b ? D.bars.filter(x => x.date > s.date && x.date <= b.date).length : null;
+    return `<tr data-pair="${p.n}"><td class="mute">${p.n}</td>
+      <td>${s ? `<span style="color:var(--sell);font-weight:600">${s.date}</span> · ${T.sc(s.score)}` : "—"}</td>
+      <td class="r num">${s && s.next_open ? T.px(s.next_open) : "待开盘"}</td>
+      <td>${b ? `<span style="color:var(--buy);font-weight:600">${b.date}</span> · ${T.esc(b.reason_name)}${b.reason === "bottom" ? " " + T.sc(b.score) : ""}` : '<span class="mute">等待买入</span>'}</td>
+      <td class="r num">${b ? (b.next_open ? T.px(b.next_open) : "待开盘") : "—"}</td>
+      <td class="r num">${days ?? "—"}</td><td class="r num"><b>${spread !== null ? T.pctc(spread) : '<span class="mute">跟踪中</span>'}</b></td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="empty">回放区间内还没有信号</td></tr>`;
+}
+
+async function load() {
+  D = await T.api(`/api/stocks/${encodeURIComponent(SYM)}?days=600`);
+  document.title = `${D.name} · 做T信号`;
+  const m = D.latest[D.main] || {};
+  document.getElementById("title").innerHTML = `${T.esc(D.name)} <span class="small mute">${SYM}</span>`;
+  document.getElementById("head-r").innerHTML = `<span class="num" style="font-size:20px;font-weight:700">${T.px(D.close)}</span> ${T.pctc(D.chg, 2)}
+    <span class="small">${D.names[D.main].short}分 <b>${T.sc(m.score)}</b></span> ${m.label ? T.labelPill(m.label) : ""}
+    <span class="small mute">流派共识：${D.consensus.top.length} / ${D.consensus.total} 看顶${D.consensus.bottom.length ? `，${D.consensus.bottom.length} 看底` : ""}</span>`;
+  const bn = [];
+  if (D.flags.unverified) bn.push(`<div class="banner warn">未验证：${T.esc(D.flags.unverified)}，回测没有覆盖这类股票，信号照常显示，仅供参考。</div>`);
+  if (D.flags.status !== "ok") bn.push(`<div class="banner warn">数据状态：${D.flags.status}（最近一个交易日没有收盘数据时不出信号，也不推进跟踪天数）。</div>`);
+  document.getElementById("banners").innerHTML = bn.join("");
+  const sel = document.getElementById("ind");
+  if (!IND) IND = D.main;
+  sel.innerHTML = Object.keys(D.names).map(k => `<option value="${k}" ${k === IND ? "selected" : ""}>${D.names[k].short}的信号</option>`).join("");
+  drawCharts(); renderTables();
+}
+document.getElementById("ind").onchange = e => { IND = e.target.value; drawCharts(); renderTables(); };
+document.querySelectorAll(".seg [data-d]").forEach(b => b.classList.toggle("on", +b.dataset.d === DAYS));
+document.querySelectorAll(".seg [data-d]").forEach(b => b.onclick = () => {
+  DAYS = +b.dataset.d; document.querySelectorAll(".seg [data-d]").forEach(x => x.classList.toggle("on", x === b)); drawCharts();
+});
+document.getElementById("reeval").onclick = async e => {
+  e.target.disabled = true; T.toast("正在回测…");
+  try { await T.api(`/api/stocks/${SYM}/evaluate`, { method: "POST" }); await load(); T.toast("已更新"); } catch (x) { T.toast(x.message, true); }
+  e.target.disabled = false;
+};
+window.addEventListener("resize", () => { if (kchart) { kchart.applyOptions({ width: document.getElementById("kc").clientWidth }); schart.applyOptions({ width: document.getElementById("sc").clientWidth }); } });
+T.shell("").then(me => me && load().catch(e => { document.getElementById("title").textContent = e.message; }));
+</script>
+</body>
+</html>

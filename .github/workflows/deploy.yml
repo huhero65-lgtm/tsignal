@@ -1,0 +1,98 @@
+# 推送到 release 分支 → 测试 → 部署到腾讯云服务器 → 把结果写进 deploy-log 分支。
+# 仓库 Settings → Secrets and variables → Actions 需要配置：
+#   SERVER_HOST     服务器公网 IP（与 quant-system 相同）
+#   SERVER_USER     SSH 用户（一般是 ubuntu）
+#   SERVER_SSH_KEY  SSH 私钥（与 quant-system 相同的那把即可）
+#   ADMIN_PASSWORD  网站管理员 admin 的初始密码（只在还没有任何用户时使用；至少 8 位，含字母和数字）
+#   TSP_TOKEN       TSP 开放接口 Token（权限 read:market；第一次部署后在 TSP 里创建，再填进来重新部署）
+#   WECOM_WEBHOOK   企业微信群机器人 Webhook 地址
+#   CRM_URL / CRM_TOKEN  CRM 持仓接口（可选，接入时再配）
+name: 部署到服务器
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tsignal-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      HOST: ${{ secrets.SERVER_HOST }}
+      SSH_USER: ${{ secrets.SERVER_USER }}
+      SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+      ADMIN_PW: ${{ secrets.ADMIN_PASSWORD }}
+      TSP_TOKEN: ${{ secrets.TSP_TOKEN }}
+      WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+      CRM_URL: ${{ secrets.CRM_URL }}
+      CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+      SHA: ${{ github.sha }}
+      COMMIT_MSG: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 测试
+        run: |
+          pip install -q -r requirements.txt
+          python -m pytest -q -p no:cacheprovider tests 2>&1 | tee -a deploy.log | tail -3
+          test ${PIPESTATUS[0]} -eq 0
+
+      - name: 准备 SSH
+        run: |
+          test -n "$HOST" || { echo "缺少 SERVER_HOST"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 20 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host srv\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  ServerAliveInterval 30\n  ConnectTimeout 20\n' \
+            "$HOST" "${SSH_USER:-ubuntu}" > ~/.ssh/config
+          ssh srv 'sudo -n true' || { echo "SSH 用户没有免密 sudo 权限"; exit 1; }
+
+      - name: 服务器初始化
+        run: ssh srv "sudo bash -s -- '$HOST'" < deploy/server_setup.sh 2>&1 | tee -a deploy.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: 上传代码与密钥
+        run: |
+          ok=0
+          for try in 1 2 3 4 5; do
+            timeout 600 rsync -az --delete --relative --exclude '__pycache__' --exclude '*.nbi' --exclude '*.nbc' \
+              --rsync-path="sudo rsync" app indicators research/__init__.py research/engine.py web deploy tests requirements.txt \
+              "srv:/srv/tsignal/releases/$SHA/" && { ok=1; break; }
+            echo "上传失败，第 $try 次重试"; sleep 5
+          done
+          test $ok = 1
+          if [ -n "$ADMIN_PW" ]; then
+            printf '%s' "$ADMIN_PW" | ssh srv 'sudo install -m 600 /dev/stdin /srv/tsignal/incoming/.admin_pw'
+          fi
+          {
+            [ -n "$TSP_TOKEN" ] && printf 'TSP_TOKEN=%s\n' "$TSP_TOKEN"
+            [ -n "$WECOM_WEBHOOK" ] && printf 'WECOM_WEBHOOK=%s\n' "$WECOM_WEBHOOK"
+            [ -n "$CRM_URL" ] && printf 'CRM_URL=%s\n' "$CRM_URL"
+            [ -n "$CRM_TOKEN" ] && printf 'CRM_TOKEN=%s\n' "$CRM_TOKEN"
+            true
+          } | ssh srv 'sudo install -m 600 /dev/stdin /srv/tsignal/incoming/.secrets'
+
+      - name: 启用新版本（自检、切换、健康检查，失败自动回退）
+        run: ssh srv "sudo bash /srv/tsignal/releases/$SHA/deploy/activate.sh $SHA" 2>&1 | tee -a deploy.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: 写部署记录
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "# 部署 ${SHA:0:8} · $(TZ=Asia/Shanghai date '+%F %T') · ${STATUS}"
+            echo; printf '提交：%s\n' "$COMMIT_MSG" | head -3
+            echo; echo '## 部署输出'; echo; echo '```'; tail -150 deploy.log 2>/dev/null; echo '```'
+            ssh -o BatchMode=yes srv 'sudo bash -s' < deploy/status.sh 2>/dev/null || echo "（取不到服务器状态）"
+          } > report.md
+          [ -n "$HOST" ] && sed -i "s/${HOST//./\\.}/<服务器IP>/g" report.md
+          bash deploy/push_log.sh report.md "deploy-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M)-${SHA:0:8}.md"

@@ -1,0 +1,73 @@
+"""命令行：python -m app.cli <命令>
+
+  serve                 启动网页服务
+  close [--no-wait]     15:30 收盘确认（systemd 定时器调用）
+  intraday              14:30 盘中预警
+  rescore               手动重算（跳过等待，有变化时发更正）
+  backup                备份数据库（保留 30 天）
+  create-admin          创建管理员（读环境变量 ADMIN_USERNAME / ADMIN_PASSWORD，已存在则跳过）
+  add USER CODE...      给用户加自选（初始化 / 测试用）
+  evaluate CODE         重跑某只股票的历史评估
+"""
+import os
+import sys
+
+from . import auth, config, db, jobs, main, market, store
+
+
+def run(argv):
+    main.setup_logging()
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd, args = argv[0], argv[1:]
+    if cmd == "serve":
+        import uvicorn
+        uvicorn.run("app.main:app", host=config.S.host, port=config.S.port, proxy_headers=True,
+                    forwarded_allow_ips="127.0.0.1", log_level="info")
+    elif cmd == "close":
+        rid = jobs.run_close(wait="--no-wait" not in args)
+        return _exit(rid)
+    elif cmd == "intraday":
+        return _exit(jobs.run_intraday())
+    elif cmd == "rescore":
+        return _exit(jobs.run_close(manual=True))
+    elif cmd == "backup":
+        print(jobs.backup())
+    elif cmd == "create-admin":
+        u = os.environ.get("ADMIN_USERNAME", "admin")
+        pw = os.environ.get("ADMIN_PASSWORD", "")
+        if db.q1("SELECT 1 FROM users WHERE username=?", (u,)):
+            print(f"管理员 {u} 已存在，跳过")
+            return 0
+        if not pw:
+            print("需要环境变量 ADMIN_PASSWORD", file=sys.stderr)
+            return 2
+        auth.create_user(u, os.environ.get("ADMIN_NAME", "管理员"), "admin", pw, must_change=False)
+        print(f"已创建管理员 {u}")
+    elif cmd == "add":
+        user = db.q1("SELECT * FROM users WHERE username=?", (args[0],))
+        if not user:
+            print("没有这个用户", file=sys.stderr)
+            return 2
+        for c in args[1:]:
+            sym = market.to_symbol(c)
+            jobs.add_stock(user["id"], sym)
+            print("已加入", sym, store.name_of(sym))
+    elif cmd == "evaluate":
+        from . import evaluate
+        print(evaluate.evaluate(market.to_symbol(args[0])))
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+def _exit(run_id):
+    r = db.q1("SELECT status, note FROM run WHERE id=?", (run_id,))
+    print(r["status"], r["note"])
+    return 1 if r["status"] == "failed" else 0
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv[1:]))

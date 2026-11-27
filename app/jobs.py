@@ -1,0 +1,293 @@
+"""定时任务：14:30 盘中预警、15:30 收盘确认、手动重算、备份。每一步写运行记录。"""
+import json
+import logging
+import shutil
+import sqlite3
+import time
+from pathlib import Path
+
+import indicators as ind
+
+from . import board, config, datasource, db, engine, evaluate, market, params, push, store
+
+log = logging.getLogger("tsignal.jobs")
+
+CLOSE_STEPS = ["交易日检查", "等待数据", "算分与信号", "推送", "排行榜"]
+INTRADAY_STEPS = ["交易日检查", "取实时行情", "估算分", "推送"]
+
+
+class Run:
+    def __init__(self, task, date=None):
+        self.date = str(date or market.today())
+        self.task = task
+        db.ex("UPDATE run SET status='failed', note='任务中途退出', finished=datetime('now','localtime') "
+              "WHERE status='running' AND task=? AND started < datetime('now','localtime','-6 hours')", (task,))
+        cur = db.ex("INSERT INTO run(date,task,status,started) VALUES(?,?,?,datetime('now','localtime'))",
+                    (self.date, task, "running"))
+        self.id = cur.lastrowid
+
+    def step(self, name, status, note=""):
+        db.ex("INSERT INTO run_step(run_id,step,status,note) VALUES(?,?,?,?) ON CONFLICT(run_id,step) DO UPDATE SET "
+              "status=excluded.status, note=excluded.note, ts=datetime('now','localtime')", (self.id, name, status, note))
+        log.info("[%s] %s %s %s", self.task, name, status, note)
+
+    def finish(self, status, note=""):
+        db.ex("UPDATE run SET status=?, finished=datetime('now','localtime'), note=? WHERE id=?",
+              (status, note, self.id))
+
+
+def _alert(step, reason, affected=()):
+    if not params.push_switches().get("failure"):
+        return
+    try:
+        push.send(push.failure_alert(step, reason, affected), retries=1, wait=5)
+    except push.PushError as e:
+        log.error("失败告警也没发出去：%s", e)
+
+
+def _has_final_bar(symbol, date):
+    bars, _ = datasource.get().daily(symbol, market.prev_trading_day(market.today(), 5))
+    if bars.empty:
+        return "none"
+    last = bars.iloc[-1]
+    if str(last["date"]) < date:
+        return "none"
+    return "live" if bool(last["is_live"]) else "final"
+
+
+def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
+    """15:30 收盘确认。manual=True 为手动重算：跳过等待，信号有变化时发“更正”。"""
+    R = Run("rescore" if manual else "close")
+    date = R.date
+    try:
+        if not market.is_trading_day(market.today()):
+            R.step("交易日检查", "skipped", "非交易日")
+            R.finish("skipped", "非交易日")
+            return R.id
+        R.step("交易日检查", "ok")
+        syms = store.universe()
+        if not syms:
+            R.step("等待数据", "skipped", "没有自选股")
+            R.finish("ok", "没有自选股")
+            return R.id
+
+        # 等待当天日K到位
+        live_ok = set()
+        missing = list(syms)
+        if not manual:
+            R.step("等待数据", "running", f"0/{len(syms)}")
+            while True:
+                status = {}
+                for s in missing:
+                    try:
+                        status[s] = _has_final_bar(s, date)
+                    except datasource.SourceError as e:
+                        status[s] = "none"
+                        last_err = str(e)
+                missing = [s for s, v in status.items() if v != "final"]
+                live_ok = {s for s, v in status.items() if v == "live"}
+                R.step("等待数据", "running", f"{len(syms) - len(missing)}/{len(syms)} 已有当天日K")
+                n = market.now()
+                if not missing or not wait or (n.hour, n.minute) >= deadline:
+                    break
+                time.sleep(interval)
+            if missing:
+                none = [s for s in missing if s not in live_ok]
+                note = f"{len(missing)} 只缺当天正式日K"
+                if live_ok:
+                    note += f"，其中 {len(live_ok)} 只用收盘实时价代替"
+                R.step("等待数据", "warn", note)
+                if none:
+                    if len(none) == len(syms):
+                        R.step("算分与信号", "failed", "全部股票都没有当天数据")
+                        _alert("等待数据", "到截止时间全部股票都没有当天日K", none)
+                        R.finish("failed", "无当天数据")
+                        return R.id
+                    _alert("等待数据", f"到截止时间仍有 {len(none)} 只没有当天日K，其余照常算分", none)
+            else:
+                R.step("等待数据", "ok", f"{len(syms)}/{len(syms)}")
+        else:
+            R.step("等待数据", "skipped", "手动重算")
+
+        # 算分与信号
+        failed = []
+        for s in syms:
+            try:
+                store.refresh(s, include_live=(s in live_ok))
+            except Exception as e:      # 单只失败不影响其他
+                log.exception("算分失败 %s", s)
+                failed.append(s)
+        if failed:
+            R.step("算分与信号", "warn", f"{len(syms) - len(failed)}/{len(syms)}，失败：" +
+                   "、".join(store.name_of(s) for s in failed[:5]))
+            _alert("算分与信号", f"{len(failed)} 只计算失败，其余照常", failed)
+        else:
+            R.step("算分与信号", "ok", f"{len(syms)} 只")
+
+        # 推送
+        _push_close(R, date, failed, manual)
+
+        # 排行榜（含随机对照）
+        try:
+            board.refresh_cache()
+            R.step("排行榜", "ok")
+        except Exception as e:
+            log.exception("排行榜")
+            R.step("排行榜", "warn", type(e).__name__)
+        R.finish("ok" if not failed else "warn")
+    except Exception as e:
+        log.exception("收盘任务失败")
+        R.finish("failed", f"{type(e).__name__}: {e}"[:200])
+        _alert("收盘任务", f"{type(e).__name__}")
+    return R.id
+
+
+def _push_close(R, date, failed, manual):
+    sw = params.push_switches()
+    if not sw.get("close"):
+        R.step("推送", "skipped", "推送开关已关")
+        return
+    payloads, mobiles, lines = push.build_close(date, failed)
+    prev = push.already_sent(date, "close")
+    if prev:
+        old = json.loads(prev["summary"] or "[]")
+        if push.digest_of(lines) == prev["digest"]:
+            R.step("推送", "skipped", "今天已推送，清单没有变化")
+            return
+        payloads = [push.correction(date, old, lines)]
+    if not payloads:
+        R.step("推送", "skipped", "今日无信号")
+        return
+    if mobiles:
+        payloads.append(push.mobile_mention(mobiles))
+    try:
+        n = push.send(payloads)
+        push.record(date, "close", "ok", n, summary=lines, digest=push.digest_of(lines))
+        R.step("推送", "ok", f"{len(payloads)} 条" + ("（更正）" if prev else ""))
+    except push.PushError as e:
+        push.record(date, "close", "failed", 3, summary=lines)
+        R.step("推送", "failed", str(e))
+
+
+def run_intraday():
+    R = Run("intraday")
+    date = R.date
+    try:
+        if not market.is_trading_day(market.today()):
+            R.step("交易日检查", "skipped", "非交易日")
+            R.finish("skipped", "非交易日")
+            return R.id
+        R.step("交易日检查", "ok")
+        syms = store.universe()
+        frac = market.elapsed_trading_fraction()
+        P = params.current()
+        ks = params.enabled_indicators()
+        est, nolive, rows = {}, [], []
+        for s in syms:
+            try:
+                bars, meta, live = store.fetch(s, include_live=False)
+            except Exception:
+                nolive.append(s)
+                continue
+            if live is None or str(live["date"]) != date:
+                nolive.append(s)
+                continue
+            b = engine.with_estimated_today(bars, live, frac)
+            g = ind.compute_all(b)
+            i = len(g) - 1
+            atr = float(g["atr"].iat[i]) if g["atr"].iat[i] == g["atr"].iat[i] else None
+            close = float(g["close"].iat[i])
+            for k in ind.INDICATORS:
+                sc = g["score_" + k].iat[i]
+                sc = None if sc != sc else float(sc)
+                rows.append((s, date, k, "est", None if sc is None else round(sc, 2),
+                             ind.label(sc, k) if sc is not None else "数据不足", "[]", ind.__version__))
+                if k not in ks or sc is None:
+                    continue
+                tr = db.q1("SELECT * FROM track WHERE symbol=? AND indicator=?", (s, k))
+                s_th, b_th = P["thresholds"][k]
+                name = params.short(k)
+                if not tr or tr["state"] == "wait_sell":
+                    if sc >= s_th - 5:
+                        est.setdefault(s, []).append({"indicator": k, "kind": "sell", "score": sc,
+                                                      "text": f"估 <font color=\"warning\">{sc:+.0f}</font>　{name}可能卖出"})
+                else:
+                    tp, sl = tr["tp_price"], tr["sl_price"]
+                    a = tr["atr"] or atr or 0
+                    bth = json.loads(tr["params"] or "{}").get("bottom", b_th)
+                    hint = None
+                    if sc <= bth + 5:
+                        hint = f"估 <font color=\"info\">{sc:+.0f}</font>　{name}可能买入"
+                    elif tp and close <= tp + 0.5 * a:
+                        hint = f"现价 {close:.2f} / 回补价 {tp:.2f}　接近{name}买入（止盈）"
+                    elif sl and close >= sl - 0.5 * a:
+                        hint = f"现价 {close:.2f} / 止损价 {sl:.2f}　接近{name}买入（止损）"
+                    if hint:
+                        est.setdefault(s, []).append({"indicator": k, "kind": "buy", "score": sc, "text": hint})
+        if rows:
+            with db.tx() as c:
+                c.execute("DELETE FROM score WHERE date=? AND basis='est'", (date,))
+                c.executemany("INSERT OR REPLACE INTO score VALUES(?,?,?,?,?,?,?,?)", rows)
+        if len(nolive) == len(syms) and syms:
+            R.step("取实时行情", "failed", "没有拿到实时行情")
+            R.finish("failed", "无实时行情")
+            _alert("14:30 盘中预警", "没有拿到实时行情（TSP 行情服务未运行或非交易时段）")
+            return R.id
+        R.step("取实时行情", "ok" if not nolive else "warn",
+               f"{len(syms) - len(nolive)}/{len(syms)}" + (f"，缺 {len(nolive)} 只" if nolive else ""))
+        R.step("估算分", "ok", f"{sum(len(v) for v in est.values())} 条预警")
+        if not params.push_switches().get("intraday"):
+            R.step("推送", "skipped", "推送开关已关")
+        elif push.already_sent(date, "intraday"):
+            R.step("推送", "skipped", "今天已推送")
+        else:
+            payloads, mobiles = push.build_intraday(date, est)
+            if not payloads:
+                R.step("推送", "skipped", "没有预警")
+            else:
+                if mobiles:
+                    payloads.append(push.mobile_mention(mobiles))
+                try:
+                    push.send(payloads, retries=0)
+                    push.record(date, "intraday", "ok")
+                    R.step("推送", "ok", f"{len(payloads)} 条")
+                except push.PushError as e:
+                    push.record(date, "intraday", "failed")
+                    R.step("推送", "failed", str(e))     # 14:30 允许失败，只记录不重试
+        R.finish("ok")
+    except Exception as e:
+        log.exception("盘中预警失败")
+        R.finish("failed", f"{type(e).__name__}: {e}"[:200])
+    return R.id
+
+
+def add_stock(user_id, symbol, group=""):
+    """加自选：补齐日K、回放信号、跑历史评估。已被别人关注的股票直接用现有结果。"""
+    st = store.ensure_stock(symbol)
+    exists = db.q1("SELECT 1 FROM signal WHERE symbol=? LIMIT 1", (symbol,)) or db.q1(
+        "SELECT 1 FROM bars WHERE symbol=? LIMIT 1", (symbol,))
+    if not exists:
+        store.refresh(symbol)
+    if not db.q1("SELECT 1 FROM evaluation WHERE symbol=? LIMIT 1", (symbol,)):
+        try:
+            evaluate.evaluate(symbol)
+        except Exception:
+            log.exception("评估失败 %s", symbol)
+    db.ex("INSERT OR IGNORE INTO watchlist(user_id,symbol,group_name) VALUES(?,?,?)", (user_id, symbol, group))
+    return st
+
+
+def backup(keep_days=30):
+    d = Path(config.S.backup_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    dst = d / f"tsignal-{market.today():%Y%m%d}.db"
+    src = sqlite3.connect(config.S.db_path)
+    out = sqlite3.connect(dst)
+    with out:
+        src.backup(out)
+    src.close()
+    out.close()
+    files = sorted(d.glob("tsignal-*.db"))
+    for f in files[:-keep_days]:
+        f.unlink()
+    return str(dst)
