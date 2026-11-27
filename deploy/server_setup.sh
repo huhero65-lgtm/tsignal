@@ -127,7 +127,18 @@ proxy_read_timeout 180s;
 C
 ln -sfn /etc/nginx/sites-available/tsignal /etc/nginx/sites-enabled/tsignal
 if ufw status 2>/dev/null | grep -q "Status: active" && ! ufw status | grep -q "^$PORT/tcp"; then ufw allow "$PORT/tcp" comment 'tsignal web'; fi
-if nginx -t -q; then systemctl reload nginx; else
+if nginx -t -q; then
+  systemctl reload nginx
+  # reload 可能被 nginx 静默拒绝（例如其他站点改了 limit_req_zone 的 key，必须完整重启才生效）
+  for i in 1 2 3 4 5; do ss -ltn "( sport = :$PORT )" | grep -q LISTEN && break; sleep 1; done
+  if ! ss -ltn "( sport = :$PORT )" | grep -q LISTEN; then
+    echo "✗ nginx 重载后 $PORT 端口没有监听。nginx 拒绝了新配置，最近的错误："
+    tail -3 /var/log/nginx/error.log || true
+    echo "  这通常需要完整重启 nginx（会让本机所有站点中断约 1 秒），本脚本不自动重启。"
+    echo "  请在服务器上执行：sudo nginx -t && sudo systemctl restart nginx，然后重新部署。"
+    exit 1
+  fi
+else
   echo "✗ nginx 配置检查不通过，撤下本系统站点，其他站点不受影响"; rm -f /etc/nginx/sites-enabled/tsignal; nginx -t -q && systemctl reload nginx; exit 1
 fi
 
