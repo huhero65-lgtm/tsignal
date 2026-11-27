@@ -436,11 +436,11 @@ def leaderboard(period: str = "all", scope: str = "mine", group: str = "", u=Dep
 def runs_today(u=Depends(current_user)):
     out = []
     for run in db.q("SELECT * FROM run WHERE date=? ORDER BY id DESC LIMIT 6", (str(market.today()),)):
-        run["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY ts", (run["id"],))
+        run["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY rowid", (run["id"],))
         out.append(run)
     last = db.q1("SELECT * FROM run WHERE task IN ('close','rescore') ORDER BY id DESC LIMIT 1")
     if last and (not out or last["id"] not in [x["id"] for x in out]):
-        last["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY ts", (last["id"],))
+        last["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY rowid", (last["id"],))
         out.append(last)
     return {"runs": out, "today": str(market.today()), "trading_day": market.is_trading_day(market.today()),
             "pushes": db.q("SELECT date,kind,status,retries,ts FROM push_log ORDER BY id DESC LIMIT 10")}
