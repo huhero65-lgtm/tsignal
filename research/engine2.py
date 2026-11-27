@@ -5,8 +5,8 @@
 - 信号在 K 线收盘时判断，下一根 K 线开盘价成交；开盘涨停不能卖、开盘跌停不能买（成交不了就顺延到再下一根）。
 - 正T 平仓（买回）：分数 ≤ 底部阈值 / 收盘 ≤ 基准价 − tp×ATR（止盈）/ 收盘 ≥ 基准价 + sl×ATR（止损）/ 满 max_bars 根（超时）。
 - 反T 平仓（卖出）：分数 ≥ 卖出阈值 / 收盘 ≥ 基准价 + tp×ATR（止盈）/ 收盘 ≤ 基准价 − sl×ATR（止损）/ 满 max_bars 根（超时）。
-- 平仓那根 K 线不开新的一对，从下一根起才能开。
-- 基准价 = 开仓成交价；ATR 取开仓信号那根的值。
+- 平仓信号那根 K 线不开新的一对，从下一根起才能开。开仓成交那根收盘起就检查平仓条件；持有根数从开仓信号那根算。
+- 基准价 = 开仓那根的开盘价（止盈止损按它算）；收益按含滑点的成交价算。ATR 取开仓信号那根的值。（与 app/signals.py 一致，tests/test_signals.py 核对）
 
 每对收益（含成本）：
 - 正T：(卖出净额 − 买回成本) / 卖出价
@@ -32,53 +32,51 @@ def run_pairs(o, c, atr, score, can_sell, can_buy, stamp, sell_th, bot_th, tp, s
     k = 0
     state = 0          # 0 空闲；-1 正T 持有中（已卖出，等买回）；+1 反T 持有中（已买入，等卖出）
     pending = 0        # 待成交：-1 开正T 卖出，+1 开反T 买入，-2 平正T 买回，+2 平反T 卖出
-    entry_px = 0.0; entry_i = 0; base_atr = 0.0; reason = 0; cool = -1
+    entry_px = 0.0; base = 0.0; entry_i = 0; sig_i = 0; base_atr = 0.0; reason = 0
     for i in range(st, en):
         # 1) 开盘成交上一根的信号
         if pending != 0:
             if pending == -1 and can_sell[i]:
-                entry_px = o[i] * (1 - SLIP); entry_i = i; state = -1; pending = 0
+                entry_px = o[i] * (1 - SLIP); base = o[i]; entry_i = i; state = -1; pending = 0
             elif pending == 1 and can_buy[i]:
-                entry_px = o[i] * (1 + SLIP); entry_i = i; state = 1; pending = 0
+                entry_px = o[i] * (1 + SLIP); base = o[i]; entry_i = i; state = 1; pending = 0
             elif pending == -2 and can_buy[i]:
                 px = o[i] * (1 + SLIP)
                 sell_net = entry_px * (1 - COMM - stamp[entry_i])
                 rets[k] = (sell_net - px * (1 + COMM)) / entry_px
                 kinds[k] = -1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
-                state = 0; pending = 0; cool = i
+                state = 0; pending = 0
             elif pending == 2 and can_sell[i]:
                 px = o[i] * (1 - SLIP)
                 rets[k] = (px * (1 - COMM - stamp[i]) - entry_px * (1 + COMM)) / entry_px
                 kinds[k] = 1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
-                state = 0; pending = 0; cool = i
+                state = 0; pending = 0
         if pending != 0 or i == en - 1:
             continue
         # 2) 收盘判断
         s = score[i]
         if state == 0:
-            if i == cool:
-                continue
             if allow_short and s >= sell_th and atr[i] > 0:
-                pending = -1; base_atr = atr[i]
+                pending = -1; base_atr = atr[i]; sig_i = i
             elif allow_long and s <= bot_th and atr[i] > 0:
-                pending = 1; base_atr = atr[i]
-        elif state == -1 and i > entry_i:
-            held = i - entry_i
+                pending = 1; base_atr = atr[i]; sig_i = i
+        elif state == -1:
+            held = i - sig_i
             if s <= bot_th:
                 reason = 1; pending = -2
-            elif c[i] <= entry_px - tp * base_atr:
+            elif c[i] <= base - tp * base_atr:
                 reason = 2; pending = -2
-            elif c[i] >= entry_px + sl * base_atr:
+            elif c[i] >= base + sl * base_atr:
                 reason = 3; pending = -2
             elif held >= max_bars:
                 reason = 4; pending = -2
-        elif state == 1 and i > entry_i:
-            held = i - entry_i
+        elif state == 1:
+            held = i - sig_i
             if s >= sell_th:
                 reason = 1; pending = 2
-            elif c[i] >= entry_px + tp * base_atr:
+            elif c[i] >= base + tp * base_atr:
                 reason = 2; pending = 2
-            elif c[i] <= entry_px - sl * base_atr:
+            elif c[i] <= base - sl * base_atr:
                 reason = 3; pending = 2
             elif held >= max_bars:
                 reason = 4; pending = 2

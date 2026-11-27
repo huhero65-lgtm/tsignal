@@ -23,7 +23,7 @@
     <div class="cards4">
       <a class="stat" href="signals.html#sell"><div class="k">今日卖出信号（各指标）</div><div class="v num" id="c-sell" style="color:var(--sell)">—</div></a>
       <a class="stat" href="signals.html#buy"><div class="k">今日买入信号（各指标）</div><div class="v num" id="c-buy" style="color:var(--buy)">—</div></a>
-      <a class="stat" href="signals.html#track"><div class="k">等待买入（跟踪中）</div><div class="v num" id="c-track">—</div></a>
+      <a class="stat" href="signals.html#track"><div class="k">做T进行中（正T + 反T）</div><div class="v num" id="c-track">—</div></a>
       <div class="stat" style="cursor:default"><div class="k">今日状态</div><div style="font-size:13px;margin-top:6px" id="c-run">—</div></div>
     </div>
     <section class="card" aria-labelledby="h-list">
@@ -33,7 +33,7 @@
           <input class="input" id="f-q" placeholder="筛选：代码 / 名称 / 简拼" aria-label="筛选自选股" style="width:190px" autocomplete="off">
           <select class="input" id="f-group" aria-label="分组"><option value="">全部分组</option></select>
           <select class="input" id="f-label" aria-label="结论">
-            <option value="">全部结论</option><option>顶部区域</option><option>偏顶</option><option>中性</option><option>偏底</option><option>底部区域</option><option value="sig">今日有信号</option><option value="track">跟踪中</option>
+            <option value="">全部结论</option><option>顶部区域</option><option>偏顶</option><option>中性</option><option>偏底</option><option>底部区域</option><option value="sig">今日有信号</option><option value="track">做T进行中</option>
           </select>
         </div>
       </div>
@@ -63,14 +63,15 @@ const pxCells = r => `<td class="r num" data-px="${r.symbol}">${T.px(px(r))}</td
 
 function trackCell(r, main) {
   const parts = [];
-  for (const s of r.today_signals) parts.push(T.sigPill("今日" + s.title + (s.side === "buy" && s.reason_name ? " · " + s.reason_name : ""), s.side));
+  const open = t => t && (t.state === "short" || t.state === "long");
+  for (const s of r.today_signals) parts.push(T.sigPill("今日" + s.title + `（${s.direction_name}${s.role_name}${s.role === "close" && s.reason_name ? " · " + s.reason_name : ""}）`, s.side));
   const t = r.tracks[main];
-  if (t && t.state === "wait_buy" && !r.today_signals.some(s => s.indicator === main)) {
-    const since = t.since_pct !== null && t.since_pct !== undefined ? `，信号以来 ${T.pct(t.since_pct)}` : "";
-    parts.push(`<span class="pill gray">${OV.short[main]}跟踪中（剩 ${t.days_left ?? "—"} 天${since}）</span>`);
+  if (open(t) && !r.today_signals.some(s => s.indicator === main)) {
+    const pnl = t.pnl_pct !== null && t.pnl_pct !== undefined ? `，按现价 ${T.pct(t.pnl_pct)}` : "";
+    parts.push(`<span class="pill gray">${OV.short[main]}${t.direction_name}进行中（剩 ${t.days_left ?? "—"} 天${pnl}）</span>`);
   }
-  const others = Object.entries(r.tracks).filter(([k, v]) => k !== main && v.state === "wait_buy").map(([k]) => OV.short[k]);
-  if (others.length) parts.push(`<span class="small mute">${others.join("、")}跟踪中</span>`);
+  const others = Object.entries(r.tracks).filter(([k, v]) => k !== main && open(v)).map(([k, v]) => OV.short[k] + v.direction_name);
+  if (others.length) parts.push(`<span class="small mute">${others.join("、")}进行中</span>`);
   return parts.length ? parts.join(" ") : `<span class="mute">—</span>`;
 }
 
@@ -90,7 +91,7 @@ function render() {
   let rows = DATA.rows.filter(r => (!g || r.group === g) && T.match(r, fq));
   const sc = r => { const s = basis === "est" ? r.est[main] : r.scores[main]; return s ? s : {}; };
   if (lf === "sig") rows = rows.filter(r => r.today_signals.length);
-  else if (lf === "track") rows = rows.filter(r => Object.values(r.tracks).some(t => t.state === "wait_buy"));
+  else if (lf === "track") rows = rows.filter(r => Object.values(r.tracks).some(t => t.state === "short" || t.state === "long"));
   else if (lf) rows = rows.filter(r => sc(r).label === lf);
   if (sortDesc !== null) rows.sort((a, b) => ((sc(b).score ?? -999) - (sc(a).score ?? -999)) * (sortDesc ? 1 : -1));
   document.getElementById("cnt").textContent = rows.length === DATA.rows.length ? `${rows.length} 只` : `${rows.length} / ${DATA.rows.length} 只`;
@@ -221,7 +222,7 @@ function openAdd() {
           const vcls = { "适合": "ok", "谨慎": "warn", "未验证": "warn" }[su.verdict] || "gray";
           pv.innerHTML = `<div class="card pad"><div class="row"><b>${T.esc(r.name)}</b><span class="mute small">${sym}</span><span class="spacer"></span>${T.px(r.close)} ${T.pctc(r.chg, 2)}</div>
             <div class="row" style="margin-top:8px"><span class="pill ${vcls}">${su.verdict}</span><span class="small mute">${T.esc(su.reason || "")}</span></div>
-            ${e ? `<div class="small mute" style="margin-top:6px">主指标历史回测（${e.start}~${e.end}）：相对一直持有年化 ${T.pct(e.ann_excess, 2)}，每年 ${e.rounds_py.toFixed(1)} 轮，单轮胜率 ${(e.winrate * 100).toFixed(0)}%</div>` : ""}</div>`;
+            ${e ? `<div class="small mute" style="margin-top:6px">主指标历史回测（${e.start}~${e.end}）：双向做T每年降低持仓成本 ${T.pct(e.ann_excess, 2)}，每年 ${e.rounds_py.toFixed(1)} 轮，单轮胜率 ${(e.winrate * 100).toFixed(0)}%</div>` : ""}</div>`;
           picked = sym; ok.disabled = false;
         } catch (x) { pv.innerHTML = `<div class="banner bad">${T.esc(x.message)}</div>`; }
       }

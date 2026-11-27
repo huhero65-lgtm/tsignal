@@ -1,11 +1,13 @@
 """单只股票的历史信号回测（“适合 / 谨慎”评估），口径与研究回测一致：
-60% 底仓 + 40% 机动仓一份，收盘信号次日开盘成交，开盘涨跌停不能成交，含佣金、印花税、滑点。"""
+双向做T（正T + 反T，一轮最长 15 个交易日），机动仓 25%，收盘信号次日开盘成交，开盘涨跌停不能成交，含佣金、印花税、滑点。"""
 import datetime as dt
 
 import numpy as np
 
 import indicators as ind
-from research.engine import run_stock
+from research.engine2 import run_pairs
+
+SWING = 0.25          # 机动仓：持仓的 25%
 
 from . import datasource, db, market, params, store
 
@@ -45,13 +47,13 @@ def evaluate(symbol, years=4):
     for k in ind.INDICATORS:
         s_th, b_th = P["thresholds"][k]
         sc = g["score_" + k].to_numpy(float)
-        sell = np.nan_to_num(sc, nan=-999) >= s_th
-        buy = np.nan_to_num(sc, nan=999) <= b_th
-        ex, rounds, wins = run_stock(o, c, atr, can_sell, can_buy, stamp, sell, buy, 0.4, 1,
-                                     float(P["tp_atr"]), float(P["sl_atr"]), int(P["max_days"]), 1, first, end, 0.0005)
+        # 双向做T（正T + 反T），规则与线上信号一致；ann_excess 存“年降成本”：机动仓 25% × 每年各对价差之和
+        _, _, _, rets, _ = run_pairs(o, c, atr, np.nan_to_num(sc, nan=0.0), can_sell, can_buy, stamp, float(s_th), float(b_th),
+                                     float(P["tp_atr"]), float(P["sl_atr"]), int(P["max_days"]), True, True, first, end + 1)
         yrs = (end - first + 1) / 244
         out[k] = {"start": dates[first], "end": dates[end], "years": round(yrs, 2),
-                  "ann_excess": float(ex / yrs), "rounds_py": float(rounds / yrs), "winrate": float(wins / max(rounds, 1))}
+                  "ann_excess": float(SWING * rets.sum() / yrs), "rounds_py": float(len(rets) / yrs),
+                  "winrate": float((rets > 0).mean()) if len(rets) else 0.0}
     _save(symbol, out, bars)
     return out
 
@@ -78,4 +80,4 @@ def suitability(symbol, indicator=None):
     if not e:
         return {"verdict": "—", "reason": "历史数据不足或尚未评估", "eval": None}
     v = "适合" if e["ann_excess"] >= 0 else "谨慎"
-    return {"verdict": v, "reason": "" if v == "适合" else "强趋势股易卖飞", "eval": e}
+    return {"verdict": v, "reason": "" if v == "适合" else "历史上按信号做T没有降低成本", "eval": e}

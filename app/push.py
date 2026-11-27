@@ -7,7 +7,7 @@ import time
 import httpx
 
 from . import config, db, market, params, store
-from .signals import REASON_NAMES
+from .signals import DIRECTION_NAMES, REASON_NAMES
 
 log = logging.getLogger("tsignal.push")
 MAX_BYTES = 3800          # 企业微信 markdown 上限 4096 字节，留余量
@@ -93,18 +93,24 @@ def _signal_lines(sig_by_symbol, symbols):
         name = store.name_of(s["symbol"])
         color = "warning" if s["side"] == "sell" else "info"
         title = params.signal_name(s["indicator"], s["side"])
+        dname = DIRECTION_NAMES.get(s.get("direction") or "short", "")
+        role = "开仓" if (s.get("role") or "open") == "open" else "平仓"
         sc = "" if s["score"] is None else f"　{s['score']:+.0f}"
-        line = f"> <font color=\"{color}\">**{title}**</font> {name}　收 {s['close']:.2f}{sc}"
-        if s["side"] == "sell":
+        line = f"> <font color=\"{color}\">**{title}**</font>（{dname}{role}）{name}　收 {s['close']:.2f}{sc}"
+        if role == "开仓":
             trig = json.loads(s.get("triggers") or "[]")
-            if trig:
-                line += f"\n> 　<font color=\"comment\">{'、'.join(trig[:3])}</font>"
+            back = "买回" if s["side"] == "sell" else "卖出"
+            extra = ("、".join(trig[:3]) + " · " if trig else "") + f"之后等{back}"
+            line += f"\n> 　<font color=\"comment\">{extra}</font>"
         else:
             pair = s.get("pair")
             extra = REASON_NAMES.get(s["reason"], s["reason"])
             if pair:
-                spread = (pair["next_open"] - s["close"]) / pair["next_open"] if pair.get("next_open") else None
-                extra += f" · 配对 {pair['date'][5:]} {params.signal_name(s['indicator'], 'sell')}"
+                spread = None
+                if pair.get("next_open"):
+                    spread = ((pair["next_open"] - s["close"]) / pair["next_open"] if s.get("direction") == "short"
+                              else (s["close"] - pair["next_open"]) / pair["next_open"])
+                extra += f" · 配对 {pair['date'][5:]} {params.signal_name(s['indicator'], pair['side'])}"
                 if spread is not None:
                     extra += f" · 这一轮按收盘估 {spread:+.1%}"
             line += f"\n> 　<font color=\"comment\">{extra}</font>"
@@ -121,8 +127,8 @@ def today_signals(date):
     rows = db.q(f"SELECT * FROM signal WHERE date=? AND indicator IN ({ph})", (date, *ks))
     by = {}
     for r in rows:
-        if r["side"] == "buy":
-            r["pair"] = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND pair_no=? AND side='sell'",
+        if r.get("role") == "close":
+            r["pair"] = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND pair_no=? AND role='open'",
                               (r["symbol"], r["indicator"], r["pair_no"]))
         by.setdefault(r["symbol"], []).append(r)
     return by

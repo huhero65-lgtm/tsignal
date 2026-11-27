@@ -13,7 +13,7 @@ import indicators as ind
 from indicators import INDICATORS
 
 from . import auth, board, config, datasource, db, evaluate, instruments, jobs, market, params, push, quotes, store
-from .signals import REASON_NAMES
+from .signals import DIRECTION_NAMES, REASON_NAMES, STATE_NAMES
 
 log = logging.getLogger("tsignal.api")
 r = APIRouter(prefix="/api")
@@ -137,21 +137,20 @@ def _latest_scores(symbol, basis="close"):
 
 
 def _track_view(t, symbol):
-    if not t:
-        return {"state": "wait_sell"}
-    v = {"state": t["state"]}
-    if t["state"] == "wait_buy":
-        q = _quote(symbol)
-        v.update(sell_date=t["sell_date"], base=t["base"], tp_price=t["tp_price"], sl_price=t["sl_price"],
-                 days_used=t["days_used"], max_days=t["max_days"],
-                 days_left=(t["max_days"] - t["days_used"]) if t["max_days"] is not None else None,
-                 close=q["close"],
-                 since_pct=(q["close"] / t["base"] - 1) if t["base"] and q["close"] else None,
-                 pending_open=t["base"] is None)
-        if t["base"] is None:
-            s = db.q1("SELECT close, atr FROM signal WHERE symbol=? AND indicator=? AND date=? AND side='sell'",
-                      (symbol, t["indicator"], t["sell_date"]))
-            v["sell_close"] = s and s["close"]
+    """一个指标当前的做T状态。state: idle 空闲 | short 正T 等待买回 | long 反T 等待卖出。
+    pnl_pct：按现价估算这一轮到目前的价差（正数表示有利，正T 跌了有利、反T 涨了有利）。"""
+    if not t or t["state"] not in ("short", "long"):
+        return {"state": "idle", "state_name": STATE_NAMES["idle"]}
+    q = _quote(symbol)
+    d = t["state"]
+    v = {"state": d, "state_name": STATE_NAMES[d], "direction": d, "direction_name": DIRECTION_NAMES[d],
+         "open_date": t["sell_date"], "base": t["base"], "tp_price": t["tp_price"], "sl_price": t["sl_price"],
+         "days_used": t["days_used"], "max_days": t["max_days"],
+         "days_left": (t["max_days"] - t["days_used"]) if t["max_days"] is not None else None,
+         "close": q["close"], "pending_open": t["base"] is None,
+         "since_pct": (q["close"] / t["base"] - 1) if t["base"] and q["close"] else None}
+    if v["since_pct"] is not None:
+        v["pnl_pct"] = -v["since_pct"] if d == "short" else v["since_pct"]
     return v
 
 
@@ -167,6 +166,8 @@ def _sig_out(s):
     d["title"] = params.signal_name(s["indicator"], s["side"])
     d["short"] = params.short(s["indicator"])
     d["reason_name"] = REASON_NAMES.get(s["reason"], "")
+    d["direction_name"] = DIRECTION_NAMES.get(s.get("direction") or "short", "")
+    d["role_name"] = "开仓" if (s.get("role") or "open") == "open" else "平仓"
     d["triggers"] = json.loads(s.get("triggers") or "[]")
     return d
 
@@ -183,7 +184,7 @@ def overview(u=Depends(current_user)):
         for x in db.q(f"SELECT side, COUNT(*) n FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk}) "
                       "GROUP BY side", (date, *syms, *ks)):
             cnt[x["side"]] = x["n"]
-        cnt["tracking"] = db.q1(f"SELECT COUNT(DISTINCT symbol) n FROM track WHERE state='wait_buy' AND symbol IN ({ph}) "
+        cnt["tracking"] = db.q1(f"SELECT COUNT(DISTINCT symbol) n FROM track WHERE state IN ('short','long') AND symbol IN ({ph}) "
                                 f"AND indicator IN ({pk})", (*syms, *ks))["n"]
     run = db.q1("SELECT * FROM run WHERE task IN ('close','rescore') ORDER BY id DESC LIMIT 1")
     est = db.q1("SELECT * FROM run WHERE task='intraday' AND date=? ORDER BY id DESC LIMIT 1", (str(market.today()),))
@@ -211,7 +212,7 @@ def watchlist(u=Depends(current_user)):
                 if x["indicator"] in ks]
         out.append({"symbol": s, "code": market.code_of(s), "name": store.name_of(s), "group": w["group_name"],
                     **_quote(s), "score_date": sd, "scores": scores,
-                    "est": est if est_date == today else {}, "tracks": {k: tracks.get(k, {"state": "wait_sell"}) for k in ks},
+                    "est": est if est_date == today else {}, "tracks": {k: tracks.get(k, {"state": "idle", "state_name": STATE_NAMES["idle"]}) for k in ks},
                     "today_signals": sigs, **_flags(s)})
     return {"rows": instruments.fill_abbr(out), "date": date, "main": params.main_indicator(), "enabled": ks}
 
@@ -324,15 +325,19 @@ def signals_today(indicator: str = "", date: str = "", u=Depends(current_user)):
     out = {"sell": [], "buy": []}
     for s in sorted(rows, key=lambda x: (order.get(x["indicator"], 9), x["symbol"])):
         d = _sig_out(s)
-        if s["side"] == "buy":
-            p = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND pair_no=? AND side='sell'",
+        if s.get("role") == "close":
+            p = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND pair_no=? AND role='open'",
                       (s["symbol"], s["indicator"], s["pair_no"]))
             d["pair"] = p
-            d["est_spread"] = (p["next_open"] - s["close"]) / p["next_open"] if p and p["next_open"] else None
+            d["est_spread"] = None
+            if p and p["next_open"]:
+                d["est_spread"] = ((p["next_open"] - s["close"]) / p["next_open"] if s.get("direction") == "short"
+                                   else (s["close"] - p["next_open"]) / p["next_open"])
         else:
-            # 同一只股票同一天其他指标是否也看顶
+            # 同一只股票同一天其他指标是否也同方向开仓
             d["same_day"] = [params.short(x["indicator"]) for x in rows
-                             if x["symbol"] == s["symbol"] and x["side"] == "sell" and x["indicator"] != s["indicator"]]
+                             if x["symbol"] == s["symbol"] and x["side"] == s["side"] and x.get("role") == "open"
+                             and x["indicator"] != s["indicator"]]
         out[s["side"]].append(d)
     for side in out.values():
         instruments.fill_abbr(side)
@@ -347,7 +352,7 @@ def tracks(u=Depends(current_user)):
         return {"rows": []}
     ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
     out = []
-    for t in db.q(f"SELECT * FROM track WHERE state='wait_buy' AND symbol IN ({ph}) AND indicator IN ({pk})",
+    for t in db.q(f"SELECT * FROM track WHERE state IN ('short','long') AND symbol IN ({ph}) AND indicator IN ({pk})",
                   (*syms, *ks)):
         v = _track_view(t, t["symbol"])
         v.update(symbol=t["symbol"], name=store.name_of(t["symbol"]), indicator=t["indicator"],
@@ -372,18 +377,18 @@ def pair_history(start: str = "", end: str = "", code: str = "", indicator: str 
     for x in rows:
         x["name"] = store.name_of(x["symbol"])
         x["short"] = params.short(x["indicator"])
-        x["reason_name"] = REASON_NAMES.get(x["reason"] or "", "跟踪中" if not x["buy_date"] else "")
+        x["reason_name"] = REASON_NAMES.get(x["reason"] or "", "跟踪中" if not x["close_date"] else "")
     instruments.fill_abbr(rows)
     if q:
         rows = [x for x in rows if instruments.matches(x, q)]
     if format == "csv":
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(["股票", "代码", "指标", "卖出信号日", "卖出价(次日开盘)", "买入信号日", "买入价(次日开盘)",
-                    "买入原因", "天数", "这一轮价差"])
+        w.writerow(["股票", "代码", "指标", "方向", "开仓信号日", "开仓价(次日开盘)", "平仓信号日", "平仓价(次日开盘)",
+                    "平仓原因", "天数", "这一轮价差"])
         for x in rows:
-            w.writerow([x["name"], x["symbol"], x["short"], x["sell_date"], x["sell_px"] or "", x["buy_date"] or "",
-                        x["buy_px"] or "", x["reason_name"], x["days"],
+            w.writerow([x["name"], x["symbol"], x["short"], x["direction_name"], x["open_date"], x["open_px"] or "",
+                        x["close_date"] or "", x["close_px"] or "", x["reason_name"], x["days"],
                         f"{x['spread']:.4f}" if x["spread"] is not None else ""])
         return StreamingResponse(iter(["﻿" + buf.getvalue()]), media_type="text/csv",
                                  headers={"Content-Disposition": "attachment; filename=tsignal-pairs.csv"})

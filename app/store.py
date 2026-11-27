@@ -82,12 +82,12 @@ def persist(symbol, bars, res):
                                json.dumps(trig, ensure_ascii=False), version))
         for e in res["events"][k]:
             fr = engine.forward_returns(g, e.idx)
-            trig = engine.triggers_of(g, e.idx, e.side) if e.side == "sell" else []
+            trig = engine.triggers_of(g, e.idx, e.side) if e.role == "open" else []
             sig_rows.append((symbol, e.date, k, e.side, e.pair_no, e.reason, e.score, e.close, e.next_open,
                              e.base, e.atr, e.tp_price, e.sl_price, json.dumps(trig, ensure_ascii=False),
-                             fr["ret5"], fr["ret10"], fr["ret20"], version))
+                             fr["ret5"], fr["ret10"], fr["ret20"], version, e.direction, e.role))
         st = res["states"][k].as_dict()
-        track_rows.append((symbol, k, st["state"], st.get("sell_date"), st.get("base"), st.get("atr"),
+        track_rows.append((symbol, k, st["state"], st.get("open_date"), st.get("direction"), st.get("base"), st.get("atr"),
                            st.get("tp_price"), st.get("sl_price"), st.get("days_used"), st.get("max_days"),
                            json.dumps(st.get("params") or {}, ensure_ascii=False)))
     with db.tx() as c:
@@ -96,10 +96,11 @@ def persist(symbol, bars, res):
         c.executemany("INSERT OR REPLACE INTO score VALUES(?,?,?,?,?,?,?,?)", score_rows)
         c.execute("DELETE FROM signal WHERE symbol=?", (symbol,))
         c.executemany("INSERT INTO signal(symbol,date,indicator,side,pair_no,reason,score,close,next_open,base,atr,"
-                      "tp_price,sl_price,triggers,ret5,ret10,ret20,version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      "tp_price,sl_price,triggers,ret5,ret10,ret20,version,direction,role) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       sig_rows)
-        c.executemany("INSERT OR REPLACE INTO track(symbol,indicator,state,sell_date,base,atr,tp_price,sl_price,"
-                      "days_used,max_days,params,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))",
+        c.execute("DELETE FROM track WHERE symbol=?", (symbol,))
+        c.executemany("INSERT OR REPLACE INTO track(symbol,indicator,state,sell_date,direction,base,atr,tp_price,sl_price,"
+                      "days_used,max_days,params,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))",
                       track_rows)
         c.execute("UPDATE stocks SET first_bar=COALESCE(first_bar,?), updated_at=datetime('now','localtime') "
                   "WHERE symbol=?", (dates[0] if dates else None, symbol))

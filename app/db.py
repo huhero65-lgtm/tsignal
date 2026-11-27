@@ -72,13 +72,17 @@ CREATE TABLE IF NOT EXISTS signal (
   pair_no INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', score REAL, close REAL,
   next_open REAL, base REAL, atr REAL, tp_price REAL, sl_price REAL, triggers TEXT,
   ret5 REAL, ret10 REAL, ret20 REAL, version TEXT,
+  direction TEXT NOT NULL DEFAULT 'short',     -- short 正T（先卖后买）| long 反T（先买后卖）
+  role TEXT NOT NULL DEFAULT 'open',           -- open 开仓 | close 平仓
   PRIMARY KEY (symbol, indicator, date, side)
 );
 CREATE INDEX IF NOT EXISTS signal_date ON signal(date);
 CREATE TABLE IF NOT EXISTS track (
   symbol TEXT NOT NULL, indicator TEXT NOT NULL,
-  state TEXT NOT NULL,                        -- wait_sell | wait_buy
-  sell_date TEXT, base REAL, atr REAL, tp_price REAL, sl_price REAL, days_used INTEGER,
+  state TEXT NOT NULL,                        -- idle | short（正T 等买回）| long（反T 等卖出）
+  sell_date TEXT,                             -- 开仓信号日期（历史列名，正T 是卖出日、反T 是买入日）
+  direction TEXT,
+  base REAL, atr REAL, tp_price REAL, sl_price REAL, days_used INTEGER,
   max_days INTEGER, params TEXT, updated_at TEXT,
   PRIMARY KEY (symbol, indicator)
 );
@@ -128,6 +132,18 @@ def _connect(path):
     return con
 
 
+MIGRATIONS = [("signal", "direction", "TEXT NOT NULL DEFAULT 'short'"), ("signal", "role", "TEXT NOT NULL DEFAULT 'open'"),
+              ("track", "direction", "TEXT")]
+
+
+def _migrate(c):
+    """给旧库补列（CREATE TABLE IF NOT EXISTS 不会改已有表）。"""
+    for table, col, decl in MIGRATIONS:
+        cols = {r[1] for r in c.execute(f"PRAGMA table_info({table})")}
+        if col not in cols:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+
+
 def conn():
     path = config.S.db_path
     c = getattr(_local, "c", None)
@@ -138,6 +154,7 @@ def conn():
         with _init_lock:
             if path not in _inited:
                 c.executescript(SCHEMA)
+                _migrate(c)
                 c.commit()
                 _inited.add(path)
     return c

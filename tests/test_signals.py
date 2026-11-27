@@ -1,13 +1,13 @@
-"""买卖信号状态机：严格交替、与研究回测引擎一致、参数按生效日期。"""
+"""买卖信号状态机：双向成对、与研究回测引擎一致、参数按生效日期。"""
 import numpy as np
 
 import indicators as ind
 from app import params
 from app.signals import replay
 from conftest import fake_bars
-from research.engine import run_stock
+from research.engine2 import run_pairs
 
-P = {"thresholds": {k: list(v) for k, v in ind.THRESHOLDS.items()}, "tp_atr": 2.0, "sl_atr": 2.0, "max_days": 40}
+P = {"thresholds": {k: list(v) for k, v in ind.THRESHOLDS.items()}, "tp_atr": 2.0, "sl_atr": 2.0, "max_days": 15}
 
 
 def _run(seed, k):
@@ -19,43 +19,53 @@ def _run(seed, k):
     return g, ev, st, start
 
 
-def test_strict_alternation():
-    total = 0
+def test_pairs_two_way():
+    """一次只做一对：开仓、平仓交替；正T 先卖后买、反T 先买后卖；平仓当天不开新的一对。"""
+    total = longs = 0
     for seed in range(6):
         for k in ind.INDICATORS:
             g, ev, st, _ = _run(seed, k)
             total += len(ev)
             for i, e in enumerate(ev):
-                assert e.side == ("sell" if i % 2 == 0 else "buy"), (seed, k, i)
+                assert e.role == ("open" if i % 2 == 0 else "close"), (seed, k, i)
                 assert e.pair_no == i // 2 + 1
-                if e.side == "buy":
-                    sell = ev[i - 1]
-                    assert e.idx > sell.idx
-                    assert e.reason in ("bottom", "tp", "sl", "timeout")
-                    assert sell.base == g.open.iat[sell.idx + 1]          # 基准价 = 卖出次日开盘
-                    assert abs(sell.tp_price - (sell.base - 2 * sell.atr)) < 1e-9
-            # 买入当天不会再出卖出信号
-            buy_days = {e.idx for e in ev if e.side == "buy"}
-            assert not any(e.side == "sell" and e.idx in buy_days for e in ev)
-            assert st.state == ("wait_buy" if len(ev) % 2 else "wait_sell")
-    assert total > 20
+                if e.role == "open":
+                    assert e.side == ("sell" if e.direction == "short" else "buy")
+                    longs += e.direction == "long"
+                else:
+                    op = ev[i - 1]
+                    assert e.direction == op.direction and e.side != op.side and e.idx > op.idx
+                    assert e.reason in (("bottom", "tp", "sl", "timeout") if op.direction == "short" else ("top", "tp", "sl", "timeout"))
+                    assert op.base == g.open.iat[op.idx + 1]                 # 基准价 = 开仓次日开盘
+                    sign = -1 if op.direction == "short" else 1
+                    assert abs(op.tp_price - (op.base + sign * 2 * op.atr)) < 1e-9
+                    assert abs(op.sl_price - (op.base - sign * 2 * op.atr)) < 1e-9
+                    assert e.idx - op.idx <= P["max_days"]
+            close_days = {e.idx for e in ev if e.role == "close"}
+            assert not any(e.role == "open" and e.idx in close_days for e in ev)
+            assert st.state == ((ev[-1].direction if ev[-1].role == "open" else "idle") if ev else "idle")
+    assert total > 20 and longs > 5
 
 
 def test_matches_research_engine():
-    """在不受涨跌停限制时，回放的买入次数 = 回测引擎的交易轮数。"""
+    """不受涨跌停限制时，回放的每一对（方向、开仓、平仓、原因）与双向回测引擎完全一致。"""
+    codes = {"bottom": 1, "top": 1, "tp": 2, "sl": 3, "timeout": 4}
     for seed in range(5):
         g = ind.compute_all(fake_bars(600, seed))
         o, c = g.open.to_numpy(float), g.close.to_numpy(float)
         atr = g.atr.fillna(0).to_numpy(float)
-        start, end = int(np.argmax(atr > 0)), len(g) - 1
+        start, end = int(np.argmax(atr > 0)), len(g)
         ok = np.ones(len(g), bool)
         for k in ind.INDICATORS:
             s, b = P["thresholds"][k]
             sc = g["score_" + k].to_numpy(float)
-            _, rounds, _ = run_stock(o, c, atr, ok, ok, np.full(len(g), 0.0005), np.nan_to_num(sc, nan=-999) >= s,
-                                     np.nan_to_num(sc, nan=999) <= b, 0.4, 1, 2.0, 2.0, 40, 1, start, end, 0.0005)
+            kinds, opens, closes, _, reasons = run_pairs(o, c, atr, np.nan_to_num(sc, nan=0.0), ok, ok, np.full(len(g), 0.0005),
+                                                         float(s), float(b), 2.0, 2.0, P["max_days"], True, True, start, end)
             ev, _ = replay(g.date.tolist(), o, c, g.atr.to_numpy(float), sc, k, lambda d: P, start)
-            assert len([e for e in ev if e.side == "buy" and e.idx < end]) == rounds, (seed, k)
+            got = [(-1 if e.direction == "short" else 1, e.idx + 1, x.idx + 1, codes[x.reason])
+                   for e, x in zip(ev[0::2], ev[1::2]) if x.idx + 1 < end]
+            want = list(zip(kinds.tolist(), opens.tolist(), closes.tolist(), reasons.tolist()))
+            assert got == want, (seed, k, got[:3], want[:3])
 
 
 def test_params_effective_date_does_not_rewrite_history():
@@ -82,13 +92,11 @@ def test_tracking_round_keeps_sell_day_params():
     dates = g.date.tolist()
     start = int(np.argmax(np.nan_to_num(atr) > 0))
     ev, _ = replay(dates, o, c, atr, sc, "composite", lambda d: P, start)
-    sell = next(e for e in ev if e.side == "sell")
+    op = ev[0]                                          # 第一对的开仓
     later = {**P, "max_days": 5, "tp_atr": 0.6, "sl_atr": 0.6}
-    ev2, _ = replay(dates, o, c, atr, sc, "composite", lambda d: P if d <= sell.date else later, start)
-    s2 = next(e for e in ev2 if e.side == "sell")
-    b1 = next(e for e in ev if e.side == "buy")
-    b2 = next(e for e in ev2 if e.side == "buy")
-    assert s2.params["max_days"] == 40 and (b1.date, b1.reason) == (b2.date, b2.reason)
+    ev2, _ = replay(dates, o, c, atr, sc, "composite", lambda d: P if d <= op.date else later, start)
+    assert ev2[0].params["max_days"] == P["max_days"]
+    assert (ev[1].date, ev[1].reason) == (ev2[1].date, ev2[1].reason)   # 这一轮按开仓当天的参数走完
 
 
 def test_param_history(env):

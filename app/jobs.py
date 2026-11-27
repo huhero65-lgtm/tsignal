@@ -214,23 +214,36 @@ def run_intraday():
                 tr = db.q1("SELECT * FROM track WHERE symbol=? AND indicator=?", (s, k))
                 s_th, b_th = P["thresholds"][k]
                 name = params.short(k)
-                if not tr or tr["state"] == "wait_sell":
+                state = tr["state"] if tr else "idle"
+                hint, kind = None, None
+                if state not in ("short", "long"):             # 空闲：可能开正T（卖出）或反T（买入）
                     if sc >= s_th - 5:
-                        est.setdefault(s, []).append({"indicator": k, "kind": "sell", "score": sc,
-                                                      "text": f"估 <font color=\"warning\">{sc:+.0f}</font>　{name}可能卖出"})
+                        hint, kind = f"估 <font color=\"warning\">{sc:+.0f}</font>　{name}可能卖出（正T开仓）", "sell"
+                    elif sc <= b_th + 5:
+                        hint, kind = f"估 <font color=\"info\">{sc:+.0f}</font>　{name}可能买入（反T开仓）", "buy"
                 else:
                     tp, sl = tr["tp_price"], tr["sl_price"]
                     a = tr["atr"] or atr or 0
-                    bth = json.loads(tr["params"] or "{}").get("bottom", b_th)
-                    hint = None
-                    if sc <= bth + 5:
-                        hint = f"估 <font color=\"info\">{sc:+.0f}</font>　{name}可能买入"
-                    elif tp and close <= tp + 0.5 * a:
-                        hint = f"现价 {close:.2f} / 回补价 {tp:.2f}　接近{name}买入（止盈）"
-                    elif sl and close >= sl - 0.5 * a:
-                        hint = f"现价 {close:.2f} / 止损价 {sl:.2f}　接近{name}买入（止损）"
-                    if hint:
-                        est.setdefault(s, []).append({"indicator": k, "kind": "buy", "score": sc, "text": hint})
+                    snap = json.loads(tr["params"] or "{}")
+                    sth, bth = snap.get("sell", s_th), snap.get("bottom", b_th)
+                    if state == "short":                        # 正T：等买回
+                        kind = "buy"
+                        if sc <= bth + 5:
+                            hint = f"估 <font color=\"info\">{sc:+.0f}</font>　{name}可能买回（正T平仓）"
+                        elif tp and close <= tp + 0.5 * a:
+                            hint = f"现价 {close:.2f} / 回补价 {tp:.2f}　接近{name}买回（止盈）"
+                        elif sl and close >= sl - 0.5 * a:
+                            hint = f"现价 {close:.2f} / 止损价 {sl:.2f}　接近{name}买回（止损）"
+                    else:                                       # 反T：等卖出
+                        kind = "sell"
+                        if sc >= sth - 5:
+                            hint = f"估 <font color=\"warning\">{sc:+.0f}</font>　{name}可能卖出（反T平仓）"
+                        elif tp and close >= tp - 0.5 * a:
+                            hint = f"现价 {close:.2f} / 止盈价 {tp:.2f}　接近{name}卖出（止盈）"
+                        elif sl and close <= sl + 0.5 * a:
+                            hint = f"现价 {close:.2f} / 止损价 {sl:.2f}　接近{name}卖出（止损）"
+                if hint:
+                    est.setdefault(s, []).append({"indicator": k, "kind": kind, "score": sc, "text": hint})
         if rows:
             with db.tx() as c:
                 c.execute("DELETE FROM score WHERE date=? AND basis='est'", (date,))

@@ -31,12 +31,12 @@
       </section>
 
       <section class="card" id="track" aria-labelledby="h-track">
-        <div class="card-h"><h2 id="h-track">等待买入（跟踪中） <span class="small mute">· 触发任一回补条件即发出买入信号</span></h2></div>
+        <div class="card-h"><h2 id="h-track">做T进行中 <span class="small mute">· 正T 等买回、反T 等卖出，触发任一平仓条件即发出信号</span></h2></div>
         <div class="scroll"><table>
-          <thead><tr><th>股票</th><th>指标</th><th>卖出日</th><th class="r">基准价</th><th class="r">现价</th><th class="r">信号以来</th><th>位置（回补价 ← 现价 → 止损价）</th><th class="r">剩余天数</th></tr></thead>
+          <thead><tr><th>股票</th><th>指标</th><th>方向</th><th>开仓日</th><th class="r">基准价</th><th class="r">现价</th><th class="r">这一轮（按现价）</th><th>位置（止盈价 ← 现价 → 止损价）</th><th class="r">剩余天数</th></tr></thead>
           <tbody id="tracks"></tbody>
         </table></div>
-        <div class="pad small mute">回补条件：该指标分 ≤ 底部阈值 / 收盘 ≤ 回补价（止盈）/ 收盘 ≥ 止损价（止损）/ 满 40 个交易日（超时）。基准价 = 该指标卖出信号次日开盘价。</div>
+        <div class="pad small mute">正T 平仓（买回）：分数 ≤ 底部阈值 / 收盘 ≤ 回补价（止盈）/ 收盘 ≥ 止损价（止损）/ 满 15 个交易日（超时）。反T 平仓（卖出）：分数 ≥ 卖出阈值 / 收盘 ≥ 止盈价 / 收盘 ≤ 止损价 / 满 15 个交易日。基准价 = 开仓信号次日开盘价；“这一轮”为正表示目前有利。</div>
       </section>
 
       <section class="card" aria-labelledby="h-his">
@@ -45,24 +45,24 @@
           <div class="row">
             <input class="input" type="date" id="h-from" aria-label="开始日期">
             <select class="input" id="h-ind" aria-label="指标"><option value="">全部指标</option></select>
-            <select class="input" id="h-reason" aria-label="买入原因"><option value="">全部原因</option><option value="bottom">底部</option><option value="tp">止盈</option><option value="sl">止损</option><option value="timeout">超时</option><option value="tracking">跟踪中</option></select>
+            <select class="input" id="h-reason" aria-label="平仓原因"><option value="">全部原因</option><option value="bottom">底部</option><option value="top">顶部</option><option value="tp">止盈</option><option value="sl">止损</option><option value="timeout">超时</option><option value="tracking">进行中</option></select>
             <button class="btn sm" id="h-csv">导出 CSV</button>
           </div>
         </div>
         <div class="scroll"><table>
-          <thead><tr><th>股票</th><th>指标</th><th>卖出</th><th>买入</th><th>买入原因</th><th class="r">天数</th><th class="r">这一轮价差</th></tr></thead>
+          <thead><tr><th>股票</th><th>指标</th><th>方向</th><th>卖出</th><th>买入</th><th>平仓原因</th><th class="r">天数</th><th class="r">这一轮价差</th></tr></thead>
           <tbody id="pairs"></tbody>
         </table></div>
-        <div class="pad small mute">价差 = (卖出后次日开盘价 − 买入后次日开盘价) / 卖出后次日开盘价，为正表示这一轮做T有利。</div>
+        <div class="pad small mute">价差：正T =（卖出价 − 买回价）/ 卖出价，反T =（卖出价 − 买入价）/ 买入价，价格均为信号次日开盘价；为正表示这一轮做T有利、持仓成本降低。</div>
       </section>
 
       <section class="card" aria-labelledby="h-suit">
         <div class="card-h"><h2 id="h-suit">自选股信号适合度 <span class="small mute" id="suit-main"></span></h2></div>
         <div class="scroll"><table>
-          <thead><tr><th>股票</th><th>建议</th><th class="r">历史回测年化超额</th><th class="r">每年轮数</th><th class="r">单轮胜率</th><th>回测区间</th></tr></thead>
+          <thead><tr><th>股票</th><th>建议</th><th class="r">历史回测年降成本</th><th class="r">每年轮数</th><th class="r">单轮胜率</th><th>回测区间</th></tr></thead>
           <tbody id="suit"></tbody>
         </table></div>
-        <div class="pad small mute">年化超额相对“一直持有”，口径同回测：40% 机动仓，次日开盘成交，含交易成本。≥ 0 为“适合”，&lt; 0 为“谨慎：强趋势股易卖飞”。</div>
+        <div class="pad small mute">年降成本：按信号双向做T（正T + 反T，一轮最长 15 个交易日），机动仓为持仓的 25%，次日开盘成交，含交易成本；≥ 0 为“适合”，&lt; 0 为“谨慎”。</div>
       </section>
     </div>
   </main>
@@ -80,9 +80,11 @@ function posBar(t) {
 }
 function todayRow(s) {
   let note = "";
-  if (s.side === "buy" && s.pair) note = `配对 ${s.pair.date} ${OV.short[s.indicator]}卖出 · 这一轮按收盘估 ${T.pct(s.est_spread)}`;
-  if (s.side === "sell") note = (s.same_day && s.same_day.length ? `同日 ${s.same_day.join("、")} 也看顶 · ` : "") + `开始等待${OV.short[s.indicator]}买入（≤40 日）`;
-  const why = s.side === "sell" ? (s.triggers.slice(0, 3).join("、") || "分数达到卖出阈值") : s.reason_name;
+  const sh = OV.short[s.indicator];
+  if (s.role === "close" && s.pair) note = `平掉 ${s.pair.date} 开的${s.direction_name}（${sh}${s.pair.side === "sell" ? "卖出" : "买入"}）· 这一轮按收盘估 ${T.pct(s.est_spread)}`;
+  if (s.role !== "close") note = (s.same_day && s.same_day.length ? `同日 ${s.same_day.join("、")} 也${s.side === "sell" ? "看顶" : "看底"} · ` : "") +
+    `${s.direction_name}开仓，之后等${sh}${s.side === "sell" ? "买回" : "卖出"}（≤15 个交易日）`;
+  const why = s.role !== "close" ? (s.triggers.slice(0, 3).join("、") || (s.side === "sell" ? "分数达到卖出阈值" : "分数达到底部阈值")) : s.reason_name;
   return { note, why };
 }
 async function loadToday() {
@@ -96,7 +98,7 @@ function renderToday() {
   document.getElementById("t-date").textContent = `${TODAY.date} · ${all.length === tot ? tot : all.length + " / " + tot} 条`;
   document.getElementById("today").innerHTML = all.map(s => {
     const { note, why } = todayRow(s);
-    return `<tr><td>${T.sigPill(s.title, s.side)}</td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
+    return `<tr><td>${T.sigPill(s.title, s.side)} <span class="small mute">${s.direction_name}${s.role_name}</span></td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
       <td class="r num">${T.px(s.close)}</td><td class="r num">${T.sc(s.score)}</td><td>${T.esc(why)}</td><td class="small mute">${T.esc(note)}</td></tr>`;
   }).join("") || empty(6, "今日无信号");
   document.getElementById("m-today").innerHTML = all.map(s => {
@@ -109,12 +111,13 @@ async function loadTracks() { TR = (await T.api("/api/tracks")).rows; renderTrac
 function renderTracks() {
   // 现价用实时行情；信号以来和位置随之更新
   const live = t => { const q = QT[t.symbol]; if (!q || q.price == null) return t;
-    return { ...t, close: q.price, since_pct: t.base ? q.price / t.base - 1 : t.since_pct }; };
+    const since = t.base ? q.price / t.base - 1 : t.since_pct;
+    return { ...t, close: q.price, since_pct: since, pnl_pct: since == null ? null : (t.state === "short" ? -since : since) }; };
   document.getElementById("tracks").innerHTML = TR.filter(t => T.match(t, Q())).map(live).map(t => `<tr>
-    <td><a href="stock.html?s=${t.symbol}"><b>${T.esc(t.name)}</b></a></td><td>${t.short}</td><td>${t.sell_date}</td>
+    <td><a href="stock.html?s=${t.symbol}"><b>${T.esc(t.name)}</b></a></td><td>${t.short}</td><td><span class="pill ${t.state === "short" ? "sell-l" : "buy-l"}">${t.direction_name}</span></td><td>${t.open_date}</td>
     <td class="r num">${t.pending_open ? '<span class="mute">待开盘</span>' : T.px(t.base)}</td><td class="r num">${T.px(t.close)}</td>
-    <td class="r num">${T.pctc(t.since_pct)}</td><td>${posBar(t)}</td><td class="r num">${t.days_left ?? "—"}</td></tr>`).join("")
-    || empty(8, "没有处于跟踪中的股票");
+    <td class="r num">${T.pctc(t.pnl_pct)}</td><td>${posBar(t)}</td><td class="r num">${t.days_left ?? "—"}</td></tr>`).join("")
+    || empty(9, "没有进行中的做T");
 }
 function pairQuery() {
   const p = new URLSearchParams();
@@ -127,12 +130,12 @@ async function loadPairs() { PR = (await T.api("/api/pairs?" + pairQuery())).row
 function renderPairs() {
   const rows = PR.filter(x => T.match(x, Q()));
   document.getElementById("pairs").innerHTML = rows.slice(0, 300).map(x => `<tr>
-    <td><a href="stock.html?s=${x.symbol}"><b>${T.esc(x.name)}</b></a></td><td>${x.short}</td>
-    <td>${x.sell_date} · <span class="num">${x.sell_px ? T.px(x.sell_px) : "待开盘"}</span></td>
+    <td><a href="stock.html?s=${x.symbol}"><b>${T.esc(x.name)}</b></a></td><td>${x.short}</td><td><span class="pill ${x.direction === "short" ? "sell-l" : "buy-l"}">${x.direction_name}</span></td>
+    <td>${x.sell_date ? `${x.sell_date} · <span class="num">${x.sell_px ? T.px(x.sell_px) : "待开盘"}</span>` : '<span class="mute">—</span>'}</td>
     <td>${x.buy_date ? `${x.buy_date} · <span class="num">${x.buy_px ? T.px(x.buy_px) : "待开盘"}</span>` : '<span class="mute">—</span>'}</td>
-    <td>${x.status === "tracking" ? '<span class="pill gray">跟踪中</span>' : T.esc(x.reason_name)}</td>
+    <td>${x.status === "tracking" ? '<span class="pill gray">进行中</span>' : T.esc(x.reason_name)}</td>
     <td class="r num">${x.days}</td><td class="r num"><b>${T.pctc(x.spread)}</b></td></tr>`).join("")
-    || empty(7, "没有记录");
+    || empty(8, "没有记录");
 }
 async function loadSuit() { SU = await T.api("/api/suitability"); renderSuit(); }
 function renderSuit() {

@@ -316,7 +316,7 @@ THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (60, -40), "
 SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态", "chan2": "背驰"}
 
 # 回补（买入）规则参数，与回测口径一致：止盈 / 止损 = 基准价 ∓ 2 ATR，最长 40 个交易日
-TRACK_PARAMS = {"tp_atr": 2.0, "sl_atr": 2.0, "max_days": 40}
+TRACK_PARAMS = {"tp_atr": 2.0, "sl_atr": 2.0, "max_days": 15}   # 一轮最长 15 个交易日（2026-11-27 用户要求）
 
 SIGNAL_NAMES = {
     "T_frac": "顶分型", "T_frac_strong": "强顶分型", "T_chan": "缠论顶分型", "T_upshadow": "长上影线",

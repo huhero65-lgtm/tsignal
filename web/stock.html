@@ -38,7 +38,7 @@ tr.hl td{background:#FFF8E1}
         </div>
         <div class="chart" id="kc"><div id="tip" class="hide"></div></div>
         <div class="chart-score" id="sc"></div>
-        <div class="pad small mute" id="legend">▼ 卖出信号（K线上方）　▲ 买入信号（K线下方），同一对用虚线相连　橙虚线 回补价 / 灰虚线 止损价（跟踪中）　下方为该指标分数，虚线为卖出 / 底部阈值</div>
+        <div class="pad small mute" id="legend">▼ 卖出（K线上方）　▲ 买入（K线下方）；正T 先卖后买、反T 先买后卖，同一对用虚线相连　橙虚线 止盈（回补）价 / 灰虚线 止损价（进行中）　下方为该指标分数，虚线为卖出 / 底部阈值</div>
       </section>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
         <section class="card" aria-labelledby="h-sch">
@@ -47,14 +47,14 @@ tr.hl td{background:#FFF8E1}
         </section>
         <section class="card" aria-labelledby="h-bt">
           <h2 id="h-bt">历史信号回测 <button class="btn sm" id="reeval">重新评估</button></h2>
-          <div class="scroll"><table><thead><tr><th>指标</th><th class="r">年化超额</th><th class="r">每年轮数</th><th class="r">单轮胜率</th></tr></thead><tbody id="evals"></tbody></table></div>
+          <div class="scroll"><table><thead><tr><th>指标</th><th class="r">年降成本</th><th class="r">每年轮数</th><th class="r">单轮胜率</th></tr></thead><tbody id="evals"></tbody></table></div>
           <div class="pad small mute" id="bt-note"></div>
         </section>
       </div>
       <section class="card" aria-labelledby="h-rec">
         <h2 id="h-rec">信号记录 <span class="small mute" id="rec-ind"></span></h2>
         <div class="scroll"><table>
-          <thead><tr><th>#</th><th>卖出信号</th><th class="r">卖出价（次日开盘）</th><th>买入信号</th><th class="r">买入价（次日开盘）</th><th class="r">天数</th><th class="r">这一轮价差</th></tr></thead>
+          <thead><tr><th>#</th><th>方向</th><th>开仓信号</th><th class="r">开仓价（次日开盘）</th><th>平仓信号</th><th class="r">平仓价（次日开盘）</th><th class="r">天数</th><th class="r">这一轮价差</th></tr></thead>
           <tbody id="recs"></tbody>
         </table></div>
       </section>
@@ -71,7 +71,7 @@ let D = null, IND = null, DAYS = innerWidth < 860 ? 60 : 120, kchart, schart;
 function pairsOf(ind) {
   const sig = D.signals.filter(s => s.indicator === ind);
   const by = {};
-  for (const s of sig) { by[s.pair_no] = by[s.pair_no] || {}; by[s.pair_no][s.side] = s; }
+  for (const s of sig) { const p = (by[s.pair_no] = by[s.pair_no] || {}); p[s.side] = s; p[s.role || "open"] = s; }
   return Object.entries(by).map(([n, p]) => ({ n: +n, ...p })).sort((a, b) => b.n - a.n);
 }
 
@@ -91,22 +91,25 @@ function drawCharts() {
   const byDate = Object.fromEntries(bars.map(b => [b.date, b]));
   const sig = D.signals.filter(s => s.indicator === IND && s.date >= first);
   const sh = D.names[IND].short;
+  // 标注：卖出在 K 线上方、买入在下方；开仓写方向（正T/反T），平仓写原因
+  const tag = s => s.role === "close" ? s.reason_name : `${s.direction_name}开 ${T.sc(s.score)}`;
   cs.setMarkers(sig.map(s => s.side === "sell"
-    ? { time: s.date, position: "aboveBar", color: "#C2410C", shape: "arrowDown", text: `${sh}卖 ${T.sc(s.score)}` }
-    : { time: s.date, position: "belowBar", color: "#1D4ED8", shape: "arrowUp", text: `${sh}买 · ${s.reason_name}` }));
+    ? { time: s.date, position: "aboveBar", color: "#C2410C", shape: "arrowDown", text: `${sh}卖 · ${tag(s)}` }
+    : { time: s.date, position: "belowBar", color: "#1D4ED8", shape: "arrowUp", text: `${sh}买 · ${tag(s)}` }));
   // 同一对用虚线连起来
   for (const p of pairsOf(IND)) {
-    if (!p.sell || !p.buy || p.sell.date < first || !byDate[p.sell.date] || !byDate[p.buy.date]) continue;
+    if (!p.sell || !p.buy || p.open.date < first || !byDate[p.sell.date] || !byDate[p.buy.date]) continue;
     const ls = kchart.addLineSeries({ color: "#9AA0A6", lineWidth: 1, lineStyle: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-    ls.setData([{ time: p.sell.date, value: byDate[p.sell.date].high }, { time: p.buy.date, value: byDate[p.buy.date].low }]);
+    ls.setData([{ time: p.sell.date, value: byDate[p.sell.date].high }, { time: p.buy.date, value: byDate[p.buy.date].low }]
+      .sort((x, y) => (x.time < y.time ? -1 : 1)));            // 反T 是先买后卖，按时间排序
   }
   // 跟踪中：回补价、止损价虚线到今天
   const t = D.tracks[IND];
-  if (t && t.state === "wait_buy" && t.tp_price && bars.length) {
-    const from = bars.find(b => b.date > t.sell_date);
+  if (t && (t.state === "short" || t.state === "long") && t.tp_price && bars.length) {
+    const from = bars.find(b => b.date > t.open_date);
     if (from) {
       const last = bars[bars.length - 1].date;
-      for (const [v, c, name] of [[t.tp_price, "#C2410C", "回补价"], [t.sl_price, "#5F6368", "止损价"]]) {
+      for (const [v, c, name] of [[t.tp_price, "#C2410C", t.state === "short" ? "回补价" : "止盈价"], [t.sl_price, "#5F6368", "止损价"]]) {
         const ls = kchart.addLineSeries({ color: c, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: true, title: name, crosshairMarkerVisible: false });
         ls.setData(from.date === last ? [{ time: last, value: v }] : [{ time: from.date, value: v }, { time: last, value: v }]);
       }
@@ -151,14 +154,14 @@ function drawCharts() {
 }
 
 function renderTables() {
-  const st = { wait_sell: "等待卖出", wait_buy: "等待买入" };
+  const st = { idle: "空闲（等开仓）", short: "正T 等待买回", long: "反T 等待卖出" };
   document.getElementById("sch-date").textContent = D.score_date || "";
   document.getElementById("schools").innerHTML = Object.keys(D.names).map(k => {
     const v = D.latest[k] || {}, t = D.tracks[k] || {};
     const off = !D.enabled.includes(k);
     return `<tr><td><b>${D.names[k].short}</b> <span class="small mute">${D.names[k].full}${k === D.main ? " · 主指标" : ""}${off ? " · 只上排行榜" : ""}</span></td>
       <td>${T.scoreBar(v.score)}</td><td>${v.label ? T.labelPill(v.label) : "—"}</td>
-      <td class="small">${t.state === "wait_buy" ? `<span class="pill gray">等待买入 · 剩 ${t.days_left ?? "—"} 天</span>` : st[t.state || "wait_sell"]}</td>
+      <td class="small">${t.state === "short" || t.state === "long" ? `<span class="pill gray">${st[t.state]} · 剩 ${t.days_left ?? "—"} 天</span>` : st.idle}</td>
       <td class="small" style="white-space:normal">${T.esc((v.triggers || []).join("、")) || '<span class="mute">—</span>'}</td></tr>`;
   }).join("");
   document.getElementById("evals").innerHTML = Object.keys(D.names).map(k => {
@@ -170,17 +173,20 @@ function renderTables() {
   document.getElementById("bt-note").innerHTML = (anyE ? `回测区间 ${anyE.start} ~ ${anyE.end}（${anyE.years} 年${anyE.years < 3 ? "，数据不足 3 年" : ""}）。` : "暂无回测结果。") +
     ` 主指标建议：<b>${su.verdict}</b> ${T.esc(su.reason || "")}`;
   document.getElementById("rec-ind").textContent = `· ${D.names[IND].short}，按买卖对`;
+  // 价差：正T =（卖出 − 买回）/ 卖出；反T =（卖出 − 买入）/ 买入。为正表示这一轮有利
+  const sideCol = s => `<span style="color:var(--${s.side === "sell" ? "sell" : "buy"});font-weight:600">${s.side === "sell" ? "卖出" : "买入"} ${s.date}</span>`;
   document.getElementById("recs").innerHTML = pairsOf(IND).map(p => {
-    const s = p.sell, b = p.buy;
-    const spread = s && b && s.next_open && b.next_open ? (s.next_open - b.next_open) / s.next_open : null;
-    const days = s && b ? D.bars.filter(x => x.date > s.date && x.date <= b.date).length : null;
-    return `<tr data-pair="${p.n}"><td class="mute">${p.n}</td>
-      <td>${s ? `<span style="color:var(--sell);font-weight:600">${s.date}</span> · ${T.sc(s.score)}` : "—"}</td>
-      <td class="r num">${s && s.next_open ? T.px(s.next_open) : "待开盘"}</td>
-      <td>${b ? `<span style="color:var(--buy);font-weight:600">${b.date}</span> · ${T.esc(b.reason_name)}${b.reason === "bottom" ? " " + T.sc(b.score) : ""}` : '<span class="mute">等待买入</span>'}</td>
-      <td class="r num">${b ? (b.next_open ? T.px(b.next_open) : "待开盘") : "—"}</td>
-      <td class="r num">${days ?? "—"}</td><td class="r num"><b>${spread !== null ? T.pctc(spread) : '<span class="mute">跟踪中</span>'}</b></td></tr>`;
-  }).join("") || `<tr><td colspan="7" class="empty">回放区间内还没有信号</td></tr>`;
+    const o = p.open, c = p.close, s = p.sell, b = p.buy;
+    const short = o && o.direction !== "long";
+    const spread = s && b && s.next_open && b.next_open ? (s.next_open - b.next_open) / (short ? s.next_open : b.next_open) : null;
+    const days = o && c ? D.bars.filter(x => x.date > o.date && x.date <= c.date).length : null;
+    return `<tr data-pair="${p.n}"><td class="mute">${p.n}</td><td>${o ? `<span class="pill ${short ? "sell-l" : "buy-l"}">${o.direction_name}</span>` : "—"}</td>
+      <td>${o ? `${sideCol(o)} · ${T.sc(o.score)}` : "—"}</td>
+      <td class="r num">${o && o.next_open ? T.px(o.next_open) : "待开盘"}</td>
+      <td>${c ? `${sideCol(c)} · ${T.esc(c.reason_name)}${c.reason === "bottom" || c.reason === "top" ? " " + T.sc(c.score) : ""}` : `<span class="mute">等待${short ? "买回" : "卖出"}</span>`}</td>
+      <td class="r num">${c ? (c.next_open ? T.px(c.next_open) : "待开盘") : "—"}</td>
+      <td class="r num">${days ?? "—"}</td><td class="r num"><b>${spread !== null ? T.pctc(spread) : '<span class="mute">进行中</span>'}</b></td></tr>`;
+  }).join("") || `<tr><td colspan="8" class="empty">回放区间内还没有信号</td></tr>`;
 }
 
 async function load() {

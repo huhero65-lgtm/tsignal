@@ -118,7 +118,8 @@ def test_close_job_pushes_per_user_with_mentions(app_env, monkeypatch):
     assert "<@ZhangSan>" in text and "张三 的自选" in text
     assert any(w in text for w in ("卖出**", "买入**"))
     sigs = db.q("SELECT * FROM signal WHERE date=?", (day,))
-    has_lisi = any(s["symbol"] == "600036.SH" for s in sigs)
+    from app import params
+    has_lisi = any(s["symbol"] == "600036.SH" and s["indicator"] in params.push_indicators() for s in sigs)
     if has_lisi:
         assert any(p["msgtype"] == "text" and "13900000000" in p["text"]["mentioned_mobile_list"] for p in sent)
     # 再跑一次：清单没变就不重复推送
@@ -200,7 +201,7 @@ def test_only_main_indicator_is_pushed_others_shown(app_env, monkeypatch):
     day = db.q1("SELECT date FROM signal WHERE indicator<>'composite' GROUP BY date ORDER BY COUNT(*) DESC LIMIT 1")["date"]
     monkeypatch.setenv("TSIGNAL_TODAY", day)
     config.reload()
-    page = a.get("/api/signals/today").json()
+    page = a.get("/api/signals/today", params={"date": day}).json()
     shown = {s["indicator"] for s in page["sell"] + page["buy"]}
     assert shown - {"composite"}, shown                      # 页面显示其他指标
     jobs.run_close(wait=False)

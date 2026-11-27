@@ -8,42 +8,55 @@ from indicators import INDICATORS
 
 from . import db, market, params
 
-SWING = 0.4            # 机动仓比例（回测口径）
+SWING = 0.25           # 机动仓比例：持仓的 25%（用户：10 万股里拿两三万股反复做）
 COST = 0.002           # 一轮往返成本：佣金×2 + 印花税 + 滑点×2 + 过户费，约 0.2%
-OOS = {"composite": 0.35, "meanrev": 0.32, "chan": 0.16, "pattern": -0.05, "chan2": 0.39}     # 回测样本外年化超额 %
-BT_ROUNDS = {"composite": 4.1, "meanrev": 3.9, "chan": 2.1, "pattern": 0.4, "chan2": 1.6}    # 回测每年轮数
+# 回测参考（双向做T、一轮最长 15 天、线上阈值；管理员自选 5 只 2024-01~2026-11，research/exp_watch5.py）
+OOS = {"composite": 0.12, "chan": 1.76}                                                        # 年降成本 %
+BT_ROUNDS = {"composite": 14.1, "meanrev": 13.6, "chan": 8.0, "pattern": 6.4, "chan2": 4.0}    # 每只每年对数
 PERIODS = {"all": None, "3m": 91, "1y": 365}
 
 
 def pairs(symbols=None, since=None, indicator=None, until=None):
-    sql = ("SELECT s.symbol, s.indicator, s.pair_no, s.date sell_date, s.next_open sell_px, s.score sell_score, "
-           "s.close sell_close, b.date buy_date, b.next_open buy_px, b.close buy_close, b.reason, b.score buy_score, "
-           "(SELECT COUNT(*) FROM bars x WHERE x.symbol=s.symbol AND x.date>s.date AND x.date<=COALESCE(b.date,'9999')) days "
-           "FROM signal s LEFT JOIN signal b ON b.symbol=s.symbol AND b.indicator=s.indicator AND b.pair_no=s.pair_no "
-           "AND b.side='buy' WHERE s.side='sell'")
+    """买卖对：开仓信号 + 对应的平仓信号。正T 开仓是卖出、平仓是买回；反T 开仓是买入、平仓是卖出。
+    为了页面统一，每对都给出 sell_* / buy_*（卖出那一边、买入那一边），以及 open_* / close_*。"""
+    sql = ("SELECT o.symbol, o.indicator, o.pair_no, o.direction, o.side open_side, o.date open_date, o.next_open open_px, "
+           "o.score open_score, o.close open_close, c.date close_date, c.next_open close_px, c.close close_close, "
+           "c.reason, c.score close_score, "
+           "(SELECT COUNT(*) FROM bars x WHERE x.symbol=o.symbol AND x.date>o.date AND x.date<=COALESCE(c.date,'9999')) days "
+           "FROM signal o LEFT JOIN signal c ON c.symbol=o.symbol AND c.indicator=o.indicator AND c.pair_no=o.pair_no "
+           "AND c.role='close' WHERE o.role='open'")
     args = []
     if since:
-        sql += " AND s.date>=?"; args.append(since)
+        sql += " AND o.date>=?"; args.append(since)
     if until:
-        sql += " AND s.date<=?"; args.append(until)
+        sql += " AND o.date<=?"; args.append(until)
     if indicator:
-        sql += " AND s.indicator=?"; args.append(indicator)
+        sql += " AND o.indicator=?"; args.append(indicator)
     if symbols is not None:
         if not symbols:
             return []
-        sql += f" AND s.symbol IN ({','.join('?' * len(symbols))})"; args += list(symbols)
-    sql += " ORDER BY s.date DESC"
+        sql += f" AND o.symbol IN ({','.join('?' * len(symbols))})"; args += list(symbols)
+    sql += " ORDER BY o.date DESC"
     out = []
     for r in db.q(sql, args):
-        done = r["buy_date"] is not None and r["buy_px"] is not None and r["sell_px"] is not None
-        r["status"] = "done" if done else ("pending_open" if r["buy_date"] else "tracking")
-        r["spread"] = (r["sell_px"] - r["buy_px"]) / r["sell_px"] if done else None
+        short = (r["direction"] or "short") == "short"
+        r["direction"] = "short" if short else "long"
+        r["direction_name"] = "正T" if short else "反T"
+        sell, buy = ("open", "close") if short else ("close", "open")
+        for side, src in (("sell", sell), ("buy", buy)):
+            r[f"{side}_date"], r[f"{side}_px"], r[f"{side}_close"] = r[f"{src}_date"], r[f"{src}_px"], r[f"{src}_close"]
+        done = r["close_date"] is not None and r["close_px"] is not None and r["open_px"] is not None
+        r["status"] = "done" if done else ("pending_open" if r["close_date"] else "tracking")
+        if done:
+            r["spread"] = (r["sell_px"] - r["buy_px"]) / (r["sell_px"] if short else r["buy_px"])
+        else:
+            r["spread"] = None
         out.append(r)
     return out
 
 
 def _random_spreads(symbol_pairs, reps=20, seed=7):
-    """同一批股票、同样数量和持续天数的随机卖出买回。返回每次重复的平均每对价差列表。"""
+    """同一批股票、同样数量、同样方向和持续天数的随机做T。symbol_pairs: [(symbol, [(天数, 方向)], since)]。"""
     rng = np.random.default_rng(seed)
     per_rep = [[] for _ in range(reps)]
     for sym, durs, since in symbol_pairs:
@@ -52,13 +65,13 @@ def _random_spreads(symbol_pairs, reps=20, seed=7):
         if len(o) < 30:
             continue
         for rep in range(reps):
-            for d in durs:
+            for d, direction in durs:
                 d = max(int(d), 1)
                 if len(o) - d - 2 <= 0:
                     continue
                 s = rng.integers(0, len(o) - d - 2)
                 a, b = o[s + 1], o[s + 1 + d]
-                per_rep[rep].append((a - b) / a)
+                per_rep[rep].append((a - b) / a if direction == "short" else (b - a) / a)
     return [float(np.mean(x)) if x else None for x in per_rep]
 
 
@@ -85,7 +98,7 @@ def leaderboard(symbols=None, period="all"):
         excess = sum(SWING * (s - COST) for s in spreads) / stock_years * 100 if spreads and stock_years else None
         by_sym = {}
         for p in done:
-            by_sym.setdefault(p["symbol"], []).append(p["days"])
+            by_sym.setdefault(p["symbol"], []).append((p["days"], p["direction"]))
         rnd = [x for x in _random_spreads([(s, d, since) for s, d in by_sym.items()]) if x is not None]
         rnd_excess = (sum(SWING * (r - COST) for r in rnd) / len(rnd) * len(spreads) / stock_years * 100
                       if rnd and stock_years else None)
