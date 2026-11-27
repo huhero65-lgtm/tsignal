@@ -154,7 +154,7 @@ document.getElementById("b-est").onclick = () => { basis = "est"; document.getEl
 document.getElementById("f-group").onchange = render;
 T.filterBox(document.getElementById("f-q"), render);
 // 按 / 键快速聚焦筛选框
-document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector(".dlg-back")) { e.preventDefault(); document.getElementById("f-q").focus(); } });
+document.addEventListener("keydown", e => { if ((e.key === "/" || e.code === "Slash") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector(".dlg-back")) { e.preventDefault(); document.getElementById("f-q").focus(); } });
 document.getElementById("f-label").onchange = render;
 document.getElementById("sort").onclick = () => { sortDesc = sortDesc === null ? true : !sortDesc; render(); };
 document.getElementById("add").onclick = () => openAdd();

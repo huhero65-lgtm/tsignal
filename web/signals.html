@@ -152,7 +152,7 @@ document.getElementById("f-ind").onchange = loadToday;
 ["h-from", "h-ind", "h-reason"].forEach(id => document.getElementById(id).onchange = loadPairs);
 document.getElementById("h-csv").onclick = () => { const p = pairQuery(); if (Q()) p.set("q", Q()); p.set("format", "csv"); location.href = "/api/pairs?" + p; };
 T.filterBox(document.getElementById("q"), () => { renderToday(); renderTracks(); renderPairs(); renderSuit(); });
-document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); document.getElementById("q").focus(); } });
+document.addEventListener("keydown", e => { if ((e.key === "/" || e.code === "Slash") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); document.getElementById("q").focus(); } });
 T.shell("signals.html").then(async me => {
   if (!me) return;
   OV = await T.api("/api/overview");
