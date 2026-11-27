@@ -44,7 +44,7 @@ async function load() {
   document.getElementById("rows").innerHTML = r.rows.map(x => {
     const st = { "主指标": "dark", "对照": "gray", "观察": "gray" }[x.status];
     return `<tr><td><b>${x.short}</b> <span class="small mute">${x.name}</span></td>
-      <td><span class="pill ${st}">${x.status}</span>${x.mode === "board" ? ' <span class="small mute">只上排行榜</span>' : ""}</td>
+      <td><span class="pill ${st}">${x.status}</span>${x.mode === "board" ? ' <span class="small mute">只上排行榜</span>' : x.mode === "show" ? ' <span class="small mute">不推送</span>' : ' <span class="small mute">推送</span>'}</td>
       <td class="r num">${x.pairs}${x.open_pairs ? ` <span class="small mute">+${x.open_pairs} 跟踪中</span>` : ""}</td>
       <td class="r num">${T.pctc(x.avg_spread, 2)}</td><td class="r num">${x.win_ratio === null ? "—" : (x.win_ratio * 100).toFixed(0) + "%"}</td>
       <td class="r num"><b>${x.excess === null ? "—" : T.pctc(x.excess / 100, 2)}</b></td>

@@ -113,7 +113,8 @@ def _signal_lines(sig_by_symbol, symbols):
 
 
 def today_signals(date):
-    ks = params.enabled_indicators()
+    """推送用：只取 mode = on 的指标。"""
+    ks = params.push_indicators()
     if not ks:
         return {}
     ph = ",".join("?" * len(ks))
@@ -165,7 +166,8 @@ def build_intraday(date, est):
     sections, mobiles = [], []
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
     for u in _users():
-        rows = [(sym, e) for sym in _user_symbols(u["id"]) for e in est.get(sym, [])]
+        pk = set(params.push_indicators())
+        rows = [(sym, e) for sym in _user_symbols(u["id"]) for e in est.get(sym, []) if e["indicator"] in pk]
         if not rows:
             continue
         rows.sort(key=lambda x: (x[1]["kind"] != "sell", order.get(x[1]["indicator"], 99)))

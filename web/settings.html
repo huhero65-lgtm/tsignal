@@ -32,7 +32,7 @@
               <label class="f">止损 ATR 倍数<input class="input" id="sl" type="number" step="0.1" min="0.5" max="10" style="width:110px"></label>
               <label class="f">最长跟踪天数<input class="input" id="md" type="number" step="1" min="5" max="250" style="width:110px"></label>
             </div>
-            <div class="small mute">“只上排行榜”的指标照常计算和记录，但不进推送和今日信号。阈值等参数修改从下一个尚未收盘的交易日起生效，只影响之后的新信号；正在跟踪的一轮按卖出当天的参数走完。</div>
+            <div class="small mute">“推送 + 页面显示”的指标进企业微信推送；“页面显示，不推送”的指标在自选、今日信号、详情页照常显示，但不推送；“只上排行榜”的指标照常计算和记录，只在排行榜出现。用途修改立即生效。阈值等参数修改从下一个尚未收盘的交易日起生效，只影响之后的新信号；正在跟踪的一轮按卖出当天的参数走完。</div>
             <div class="row admin-only hide"><button class="btn" id="reset">恢复回测口径</button><span class="spacer"></span><button class="btn primary" id="save-par">保存参数</button></div>
             <details><summary class="small mute">参数修改记录</summary><div id="hist" class="small" style="margin-top:8px"></div></details>
           </div>
@@ -72,7 +72,7 @@ function fillParams() {
   document.getElementById("main").innerHTML = Object.entries(S.names).map(([k, v]) => `<option value="${k}" ${k === S.main ? "selected" : ""}>${v.short} · ${v.full}</option>`).join("");
   document.getElementById("inds").innerHTML = Object.entries(S.names).map(([k, v]) => `<tr>
     <td><b>${v.short}</b> <span class="small mute">${v.full}</span></td>
-    <td><select class="input" data-mode="${k}" style="height:30px;font-size:12px"><option value="on" ${S.modes[k] === "on" ? "selected" : ""}>启用（推送 + 今日信号）</option><option value="board" ${S.modes[k] === "board" ? "selected" : ""}>只上排行榜</option></select></td>
+    <td><select class="input" data-mode="${k}" style="height:30px;font-size:12px"><option value="on" ${S.modes[k] === "on" ? "selected" : ""}>推送 + 页面显示</option><option value="show" ${S.modes[k] === "show" ? "selected" : ""}>页面显示，不推送</option><option value="board" ${S.modes[k] === "board" ? "selected" : ""}>只上排行榜</option></select></td>
     <td><input class="input" data-s="${k}" type="number" step="1" value="${P.thresholds[k][0]}" style="width:76px;height:30px"></td>
     <td><input class="input" data-b="${k}" type="number" step="1" value="${P.thresholds[k][1]}" style="width:76px;height:30px"></td>
     <td class="small mute">${S.backtest.thresholds[k][0]} / ${S.backtest.thresholds[k][1]}</td></tr>`).join("");

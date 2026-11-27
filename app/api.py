@@ -532,7 +532,7 @@ def put_settings(body: SettingsIn, u=Depends(admin_user)):
     if body.modes is not None:
         m = params.modes()
         for k, v in body.modes.items():
-            if k in INDICATORS and v in ("on", "board"):
+            if k in INDICATORS and v in params.MODE_NAMES:
                 m[k] = v
         db.put_setting("indicator_modes", m)
     if body.push is not None:

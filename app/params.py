@@ -12,7 +12,9 @@ from . import db
 BASE = {"thresholds": {k: list(v) for k, v in THRESHOLDS.items()}, **TRACK_PARAMS}
 DEFAULT_PUSH = {"intraday": True, "close": True, "failure": True, "empty": False}
 # 新指标上线默认“只上排行榜”，实盘表现稳定后由管理员改为“启用”（docs/strategy.md 第 7 节）
-DEFAULT_MODES = {"chan2": "board"}
+# 默认只推送主指标（量价）；其他指标在页面显示、不推送（2026-11-27 真样本外检验后的决定，见 docs/strategy.md 4.1）
+DEFAULT_MODES = {"meanrev": "show", "chan": "show", "pattern": "show", "chan2": "show"}
+MODE_NAMES = {"on": "推送 + 页面显示", "show": "页面显示，不推送", "board": "只上排行榜"}
 
 
 def indicator_keys():
@@ -37,17 +39,23 @@ def main_indicator():
 
 
 def modes():
-    """每个指标的用途：on = 推送 + 今日信号；board = 只上排行榜。"""
+    """每个指标的用途：on = 推送 + 页面显示；show = 页面显示（今日信号、自选、详情），不推送；board = 只上排行榜。"""
     m = db.get_setting("indicator_modes", {}) or {}
-    return {k: (m.get(k) if m.get(k) in ("on", "board") else DEFAULT_MODES.get(k, "on")) for k in INDICATORS}
+    return {k: (m.get(k) if m.get(k) in MODE_NAMES else DEFAULT_MODES.get(k, "on")) for k in INDICATORS}
 
 
 def enabled_indicators():
-    """启用的指标，主指标排在最前。"""
+    """页面上显示的指标（推送的 + 只显示的），主指标排在最前。"""
     md = modes()
     main = main_indicator()
-    ks = [k for k in INDICATORS if md[k] == "on"]
+    ks = [k for k in INDICATORS if md[k] in ("on", "show")]
     return sorted(ks, key=lambda k: (k != main, list(INDICATORS).index(k)))
+
+
+def push_indicators():
+    """进企业微信推送的指标（mode = on），主指标排在最前。"""
+    md = modes()
+    return [k for k in enabled_indicators() if md[k] == "on"]
 
 
 def history():
