@@ -11,8 +11,8 @@ from . import db, market, params
 SWING = 0.25           # 机动仓比例：持仓的 25%（用户：10 万股里拿两三万股反复做）
 COST = 0.002           # 一轮往返成本：佣金×2 + 印花税 + 滑点×2 + 过户费，约 0.2%
 # 回测参考（双向做T、一轮最长 15 天、线上阈值；管理员自选 5 只 2024-01~2026-11，research/exp_watch5.py）
-OOS = {"composite": 0.12, "chan": 4.32}       # 缠论按 33 / −47                                                        # 年降成本 %
-BT_ROUNDS = {"composite": 14.1, "meanrev": 13.6, "chan": 10.7, "pattern": 6.4, "chan2": 4.0}    # 每只每年对数
+OOS = {"chan": 4.6}       # 缠论 33 / −21、止盈 2 / 止损 1.5，验证 A（2024-01~2026-11）年降成本；全组合回测见 docs/strategy.md 4.3                                                        # 年降成本 %
+BT_ROUNDS = {"chan": 15.0}    # 每只每年对数
 PERIODS = {"all": None, "3m": 91, "1y": 365}
 
 
