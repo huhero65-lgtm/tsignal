@@ -1,0 +1,35 @@
+# 研究任务（只手动触发）：在 GitHub 的机器上跑一个研究脚本（沙盒连不上行情网站），
+# 脚本输出写到 out/，整体强制推到指定分支（单个提交，覆盖旧内容），不合并到 main。
+name: 研究任务
+on:
+  workflow_dispatch:
+    inputs:
+      cmd:
+        description: 要运行的命令（输出写到 out/）
+        default: "python research/fetch_minute.py research/data/pool.csv out"
+      branch:
+        description: 结果推到哪个分支
+        default: "research-minute"
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q httpx pandas pyarrow
+      - name: 运行
+        run: ${{ inputs.cmd }}
+      - name: 推送结果
+        if: always()
+        run: |
+          [ -d out ] || exit 0
+          cd out
+          git init -q -b "${{ inputs.branch }}"
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "研究结果 $(date +%F)" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "${{ inputs.branch }}"
