@@ -25,7 +25,7 @@ def test_score_range_and_warmup():
         s = g["score_" + k].iloc[80:]
         assert s.notna().all(), k
         assert s.between(-100, 100).all(), k
-    assert label(g.score_composite.iloc[-1], "composite") in {"顶部信号", "偏顶", "中性", "偏底", "底部信号"}
+    assert label(g.score_composite.iloc[-1], "composite") in {"顶部区域", "偏顶", "中性", "偏底", "底部区域"}
 
 
 def test_no_lookahead():
