@@ -1,6 +1,6 @@
-# 部署 1bb7a01e · 2026-11-27 13:06:00 · success
+# 部署 2b972d0b · 2026-11-27 13:10:14 · success
 
-提交：简拼：只给常见多音字补第二读音，避免生僻读音让筛选变杂
+提交：快捷键 / 同时识别按键码
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-25 passed, 21 warnings in 17.72s
+25 passed, 21 warnings in 17.22s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-25 passed, 21 warnings in 28.91s
+25 passed, 21 warnings in 28.62s
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 1bb7a01e5a550c580716ec20f78ffe0a4183eab2
+✓ 已启用版本 2b972d0b3a4570e1d0b6d4c7dde25dfd3fa66f31
 ```
 
 ## 服务器状态
 
 ```
-版本：1bb7a01e5a550c580716ec20f78ffe0a4183eab2
+版本：2b972d0b3a4570e1d0b6d4c7dde25dfd3fa66f31
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,14 +70,14 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST PASSED UNIT                   ACTIVATES
-Fri 2026-11-27 14:30:00 CST 1h 23min -         - tsignal-intraday.timer tsignal-intraday.service
-Fri 2026-11-27 15:30:00 CST 2h 23min -         - tsignal-close.timer    tsignal-close.service
+Fri 2026-11-27 14:30:00 CST 1h 19min -         - tsignal-intraday.timer tsignal-intraday.service
+Fri 2026-11-27 15:30:00 CST 2h 19min -         - tsignal-close.timer    tsignal-close.service
 Fri 2026-11-27 20:30:00 CST       7h -         - tsignal-backup.timer   tsignal-backup.service
 
 3 timers listed.
 
 最近任务日志：
 
-/dev/vda2        40G   38G  448M  99% /
-Mem:            3723        1533        1113           3        1358        2189
+/dev/vda2        40G   38G  446M  99% /
+Mem:            3723        1654         921           3        1430        2068
 ```
