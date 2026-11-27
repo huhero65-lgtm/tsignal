@@ -13,7 +13,9 @@ BASE = {"thresholds": {k: list(v) for k, v in THRESHOLDS.items()}, **TRACK_PARAM
 DEFAULT_PUSH = {"intraday": True, "close": True, "failure": True, "empty": False}
 # 新指标上线默认“只上排行榜”，实盘表现稳定后由管理员改为“启用”（docs/strategy.md 第 7 节）
 # 默认只推送主指标（量价）；其他指标在页面显示、不推送（2026-11-27 真样本外检验后的决定，见 docs/strategy.md 4.1）
-DEFAULT_MODES = {"meanrev": "show", "chan": "show", "pattern": "show", "chan2": "show"}
+# 2026-11-27 改为：主指标缠论（推送），其他指标页面显示、不推送（docs/strategy.md 4.2）
+DEFAULT_MAIN = "chan"
+DEFAULT_MODES = {"composite": "show", "meanrev": "show", "chan": "on", "pattern": "show", "chan2": "show"}
 MODE_NAMES = {"on": "推送 + 页面显示", "show": "页面显示，不推送", "board": "只上排行榜"}
 
 
@@ -34,8 +36,8 @@ def signal_name(k, side):
 
 
 def main_indicator():
-    m = db.get_setting("main_indicator", "composite")
-    return m if m in INDICATORS else "composite"
+    m = db.get_setting("main_indicator", DEFAULT_MAIN)
+    return m if m in INDICATORS else DEFAULT_MAIN
 
 
 def modes():

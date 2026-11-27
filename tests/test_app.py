@@ -190,26 +190,26 @@ def test_unverified_and_symbols():
 
 
 def test_only_main_indicator_is_pushed_others_shown(app_env, monkeypatch):
-    """默认只推送量价；其他指标页面照常显示（今日信号里有），推送里没有。"""
+    """默认只推送主指标（缠论）；其他指标页面照常显示（今日信号里有），推送里没有。"""
     from app import config, db, jobs, params
     a = client(app_env, "admin", "Admin1234")
     for code in ("600519", "000001", "600036", "000333", "601318", "000858"):
         a.post("/api/watchlist", json={"code": code})
-    assert params.push_indicators() == ["composite"]
+    assert params.main_indicator() == "chan" and params.push_indicators() == ["chan"]
     assert set(params.enabled_indicators()) == set(params.INDICATORS)
     # 找一天：有非量价信号
-    day = db.q1("SELECT date FROM signal WHERE indicator<>'composite' GROUP BY date ORDER BY COUNT(*) DESC LIMIT 1")["date"]
+    day = db.q1("SELECT date FROM signal WHERE indicator<>'chan' GROUP BY date ORDER BY COUNT(*) DESC LIMIT 1")["date"]
     monkeypatch.setenv("TSIGNAL_TODAY", day)
     config.reload()
     page = a.get("/api/signals/today", params={"date": day}).json()
     shown = {s["indicator"] for s in page["sell"] + page["buy"]}
-    assert shown - {"composite"}, shown                      # 页面显示其他指标
+    assert shown - {"chan"}, shown                      # 页面显示其他指标
     jobs.run_close(wait=False)
     text = "\n".join(p["markdown"]["content"] for p in app_env["sent"] if p["msgtype"] == "markdown")
     for k in params.INDICATORS:
-        if k != "composite":
+        if k != "chan":
             assert params.signal_name(k, "sell") not in text and params.signal_name(k, "buy") not in text
     # 改成推送后才进推送
-    assert a.put("/api/settings", json={"modes": {"chan": "on"}}).status_code == 200
-    assert params.push_indicators() == ["composite", "chan"]
-    assert a.put("/api/settings", json={"modes": {"chan": "bogus"}}).json()["modes"]["chan"] == "on"
+    assert a.put("/api/settings", json={"modes": {"composite": "on"}}).status_code == 200
+    assert params.push_indicators() == ["chan", "composite"]
+    assert a.put("/api/settings", json={"modes": {"composite": "bogus"}}).json()["modes"]["composite"] == "on"

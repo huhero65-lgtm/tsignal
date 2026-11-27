@@ -310,7 +310,8 @@ INDICATORS = {
 }
 
 # 每个指标的操作阈值（由回测确定，见 backtest_all.py）
-THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (60, -40), "pattern": (45, -20), "chan2": (50, -50)}
+# 缠论 33 / −47：双向做T、提高灵敏度后的阈值（管理员自选 5 只回测，docs/strategy.md 4.2；2026-11-27 起为主指标）
+THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (33, -47), "pattern": (45, -20), "chan2": (50, -50)}
 
 # 信号显示用的简称：信号名 = 简称 + 卖出 / 买入，如"量价卖出""缠论买入"
 SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态", "chan2": "背驰"}
