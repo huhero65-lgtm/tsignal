@@ -30,6 +30,7 @@
       <div class="card-h">
         <h2 id="h-list">自选股 <span class="mute small" id="cnt"></span></h2>
         <div class="row">
+          <input class="input" id="f-q" placeholder="筛选：代码 / 名称 / 简拼" aria-label="筛选自选股" style="width:190px" autocomplete="off">
           <select class="input" id="f-group" aria-label="分组"><option value="">全部分组</option></select>
           <select class="input" id="f-label" aria-label="结论">
             <option value="">全部结论</option><option>顶部区域</option><option>偏顶</option><option>中性</option><option>偏底</option><option>底部区域</option><option value="sig">今日有信号</option><option value="track">跟踪中</option>
@@ -81,13 +82,15 @@ function render() {
   const main = DATA.main, ks = DATA.enabled;
   document.getElementById("main-h").textContent = OV.short[main];
   const g = document.getElementById("f-group").value, lf = document.getElementById("f-label").value;
-  let rows = DATA.rows.filter(r => (!g || r.group === g));
+  const fq = document.getElementById("f-q").value;
+  let rows = DATA.rows.filter(r => (!g || r.group === g) && T.match(r, fq));
   const sc = r => { const s = basis === "est" ? r.est[main] : r.scores[main]; return s ? s : {}; };
   if (lf === "sig") rows = rows.filter(r => r.today_signals.length);
   else if (lf === "track") rows = rows.filter(r => Object.values(r.tracks).some(t => t.state === "wait_buy"));
   else if (lf) rows = rows.filter(r => sc(r).label === lf);
   if (sortDesc !== null) rows.sort((a, b) => ((sc(b).score ?? -999) - (sc(a).score ?? -999)) * (sortDesc ? 1 : -1));
-  document.getElementById("cnt").textContent = `${rows.length} 只`;
+  document.getElementById("cnt").textContent = rows.length === DATA.rows.length ? `${rows.length} 只` : `${rows.length} / ${DATA.rows.length} 只`;
+  T.saveNav(rows.length ? rows : DATA.rows, "自选");
   const tb = document.getElementById("rows"), mb = document.getElementById("mrows");
   if (!DATA.rows.length) {
     const e = `<div class="empty">还没有自选股。<br><button class="btn primary" onclick="openAdd()" style="margin-top:10px">＋ 添加自选</button></div>`;
@@ -131,10 +134,11 @@ async function load() {
   document.getElementById("c-track").textContent = OV.counts.tracking;
   let runTxt = T.runText(OV.close_run);
   if (OV.close_run && OV.close_run.date !== OV.today) runTxt = `上次 ${OV.close_run.date} ${runTxt}`;
-  document.getElementById("c-run").innerHTML = `<a href="settings.html">${T.esc(runTxt)}</a><br><span class="small mute">${OV.pushed ? "今日已推送" : "今日未推送"}</span>`;
+  const runLink = t => T.me.role === "admin" ? `<a href="settings.html">${t}</a>` : t;
+  document.getElementById("c-run").innerHTML = `${runLink(T.esc(runTxt))}<br><span class="small mute">${OV.pushed ? "今日已推送" : "今日未推送"}</span>`;
   const bn = [];
-  if (OV.params_differ) bn.push(`<div class="banner warn">信号参数与回测口径不同，信号表现可能和回测不一致。<a href="settings.html">查看设置</a></div>`);
-  if (OV.close_run && OV.close_run.status === "failed") bn.push(`<div class="banner bad">最近一次收盘算分失败：${T.esc(OV.close_run.note)} <a href="settings.html">查看运行状态</a></div>`);
+  if (OV.params_differ) bn.push(`<div class="banner warn">信号参数与回测口径不同，信号表现可能和回测不一致。${runLink("查看设置")}</div>`);
+  if (OV.close_run && OV.close_run.status === "failed") bn.push(`<div class="banner bad">最近一次收盘算分失败：${T.esc(OV.close_run.note)} ${runLink("查看运行状态")}${T.me.role === "admin" ? "" : "（已通知管理员）"}</div>`);
   document.getElementById("banners").innerHTML = bn.join("");
   const hasEst = DATA.rows.some(r => Object.keys(r.est).length);
   document.getElementById("b-est").disabled = !hasEst;
@@ -148,6 +152,9 @@ async function load() {
 document.getElementById("b-close").onclick = () => { basis = "close"; document.getElementById("b-close").classList.add("on"); document.getElementById("b-est").classList.remove("on"); render(); };
 document.getElementById("b-est").onclick = () => { basis = "est"; document.getElementById("b-est").classList.add("on"); document.getElementById("b-close").classList.remove("on"); render(); };
 document.getElementById("f-group").onchange = render;
+T.filterBox(document.getElementById("f-q"), render);
+// 按 / 键快速聚焦筛选框
+document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector(".dlg-back")) { e.preventDefault(); document.getElementById("f-q").focus(); } });
 document.getElementById("f-label").onchange = render;
 document.getElementById("sort").onclick = () => { sortDesc = sortDesc === null ? true : !sortDesc; render(); };
 document.getElementById("add").onclick = () => openAdd();

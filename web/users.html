@@ -13,7 +13,7 @@
     <div class="head"><div><div class="crumb"><a href="index.html">我的自选</a> / 用户管理</div><h1>用户管理 <span class="tag">仅管理员</span></h1></div></div>
     <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start">
       <section class="card" aria-labelledby="h-users">
-        <div class="card-h"><h2 id="h-users">用户 <span class="small mute" id="cnt"></span></h2><span class="small mute" id="uni"></span></div>
+        <div class="card-h"><h2 id="h-users">用户 <span class="small mute" id="cnt"></span></h2><div class="row"><span class="small mute" id="uni"></span><input class="input" id="q" placeholder="筛选：姓名 / 用户名 / 简拼" aria-label="筛选用户" style="width:200px" autocomplete="off"></div></div>
         <div class="scroll"><table>
           <thead><tr><th>显示名</th><th>用户名</th><th>角色</th><th>企业微信 @</th><th class="r">自选</th><th>最近登录</th><th>状态</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
@@ -42,11 +42,13 @@ function showPw(user, pw) {
     <div class="small mute">只显示这一次，请转交给本人；首次登录会要求修改。</div><div class="row"><span class="spacer"></span><button class="btn primary" id="x">我已记下</button></div>`,
     (d, close) => d.querySelector("#x").onclick = close);
 }
-async function load() {
-  const r = await T.api("/api/admin/users");
-  document.getElementById("cnt").textContent = `（${r.rows.length}）`;
+let U = { rows: [], universe: 0 };
+async function load() { U = await T.api("/api/admin/users"); render(); }
+function render() {
+  const r = U, q = document.getElementById("q").value, rows = r.rows.filter(u => T.match(u, q));
+  document.getElementById("cnt").textContent = rows.length === r.rows.length ? `（${r.rows.length}）` : `（${rows.length} / ${r.rows.length}）`;
   document.getElementById("uni").textContent = `自选并集 ${r.universe} 只 · 每天按并集算分`;
-  document.getElementById("rows").innerHTML = r.rows.map(u => `<tr>
+  document.getElementById("rows").innerHTML = rows.map(u => `<tr>
     <td><b>${T.esc(u.display_name)}</b>${u.id === T.me.id ? ' <span class="small mute">（我）</span>' : ""}</td><td class="mute">${T.esc(u.username)}</td>
     <td><span class="pill ${u.role === "admin" ? "dark" : "gray"}">${u.role === "admin" ? "管理员" : "普通用户"}</span></td>
     <td style="color:${u.wecom_at ? "inherit" : "var(--bad)"}">${T.esc(u.wecom_at || "未填写")}</td>
@@ -54,7 +56,8 @@ async function load() {
     <td><span class="pill ${u.enabled ? "ok" : "gray"}">${u.enabled ? "启用" : "已停用"}</span></td>
     <td class="r"><button class="btn sm" data-reset="${u.id}" data-n="${T.esc(u.display_name)}">重置密码</button>
       <button class="btn sm" data-role="${u.id}" data-to="${u.role === "admin" ? "user" : "admin"}">${u.role === "admin" ? "设为普通" : "设为管理员"}</button>
-      <button class="btn sm ${u.enabled ? "danger" : ""}" data-en="${u.id}" data-to="${u.enabled ? 0 : 1}">${u.enabled ? "停用" : "恢复"}</button></td></tr>`).join("");
+      <button class="btn sm ${u.enabled ? "danger" : ""}" data-en="${u.id}" data-to="${u.enabled ? 0 : 1}">${u.enabled ? "停用" : "恢复"}</button></td></tr>`).join("")
+    || `<tr><td colspan="8" class="empty">没有符合筛选的用户</td></tr>`;
   const act = async (id, body, msg) => {
     try { const x = await T.api("/api/admin/users/" + id, { method: "PUT", body }); if (x.new_password) showPw(msg, x.new_password); else T.toast("已更新"); load(); }
     catch (e) { T.toast(e.message, true); }
@@ -71,6 +74,7 @@ document.getElementById("nf").onsubmit = async e => {
     f.reset(); showPw(r.username, r.initial_password); load();
   } catch (x) { T.toast(x.message, true); }
 };
+T.filterBox(document.getElementById("q"), render);
 T.shell("users.html").then(me => {
   if (!me) return;
   if (me.role !== "admin") { location.href = "index.html"; return; }

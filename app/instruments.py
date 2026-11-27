@@ -227,3 +227,52 @@ def search(q, limit=12):
 def name_of(symbol):
     r = db.q1("SELECT name FROM instrument WHERE symbol=?", (symbol,))
     return r["name"] if r else ""
+
+
+_abbr_cache = {}
+
+
+def abbrs(pairs):
+    """[(symbol, name)] → {symbol: "主读音|其他读音"}。优先用证券列表，没有就按名称现算。"""
+    pairs = [(s, n) for s, n in pairs if s]
+    if not pairs:
+        return {}
+    syms = list({s for s, _ in pairs})
+    found = {}
+    for i in range(0, len(syms), 500):
+        chunk = syms[i:i + 500]
+        for r in db.q(f"SELECT symbol, abbr FROM instrument WHERE symbol IN ({','.join('?' * len(chunk))})", chunk):
+            found[r["symbol"]] = r["abbr"]
+    for s, n in pairs:
+        if s not in found and n:
+            if n not in _abbr_cache:
+                _abbr_cache[n] = _abbr(n)
+            found[s] = _abbr_cache[n]
+    return found
+
+
+def fill_abbr(rows, sym_key="symbol", name_key="name"):
+    """给每行加上 abbr（列表页按简拼筛选用），原地修改并返回。"""
+    m = abbrs([(r.get(sym_key), r.get(name_key, "")) for r in rows])
+    for r in rows:
+        r["abbr"] = m.get(r.get(sym_key), "")
+    return rows
+
+
+def text_abbr(text):
+    """任意文字（如用户显示名）的简拼。"""
+    if not text:
+        return ""
+    if text not in _abbr_cache:
+        _abbr_cache[text] = _abbr(text)
+    return _abbr_cache[text]
+
+
+def matches(row, q):
+    """列表筛选：代码 / 名称 / 简拼（任一读音）包含 q 即命中。与前端 T.match 规则一致。"""
+    q = (q or "").strip().lower()
+    if not q:
+        return True
+    sym = str(row.get("symbol", "")).lower()
+    name = str(row.get("name", "")).lower()
+    return q in sym or q in name or any(q in v for v in str(row.get("abbr", "")).split("|") if v)

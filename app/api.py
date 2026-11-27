@@ -213,7 +213,7 @@ def watchlist(u=Depends(current_user)):
                     **_quote(s), "score_date": sd, "scores": scores,
                     "est": est if est_date == today else {}, "tracks": {k: tracks.get(k, {"state": "wait_sell"}) for k in ks},
                     "today_signals": sigs, **_flags(s)})
-    return {"rows": out, "date": date, "main": params.main_indicator(), "enabled": ks}
+    return {"rows": instruments.fill_abbr(out), "date": date, "main": params.main_indicator(), "enabled": ks}
 
 
 class WatchIn(BaseModel):
@@ -325,6 +325,8 @@ def signals_today(indicator: str = "", date: str = "", u=Depends(current_user)):
             d["same_day"] = [params.short(x["indicator"]) for x in rows
                              if x["symbol"] == s["symbol"] and x["side"] == "sell" and x["indicator"] != s["indicator"]]
         out[s["side"]].append(d)
+    for side in out.values():
+        instruments.fill_abbr(side)
     return {"date": date, **out}
 
 
@@ -343,12 +345,12 @@ def tracks(u=Depends(current_user)):
                  short=params.short(t["indicator"]))
         out.append(v)
     out.sort(key=lambda x: (x.get("days_left") if x.get("days_left") is not None else 999))
-    return {"rows": out}
+    return {"rows": instruments.fill_abbr(out)}
 
 
 @r.get("/pairs")
 def pair_history(start: str = "", end: str = "", code: str = "", indicator: str = "", reason: str = "",
-                 format: str = "json", u=Depends(current_user)):
+                 q: str = "", format: str = "json", u=Depends(current_user)):
     syms = _my_symbols(u)
     if code:
         sym = market.to_symbol(code)
@@ -362,6 +364,9 @@ def pair_history(start: str = "", end: str = "", code: str = "", indicator: str 
         x["name"] = store.name_of(x["symbol"])
         x["short"] = params.short(x["indicator"])
         x["reason_name"] = REASON_NAMES.get(x["reason"] or "", "跟踪中" if not x["buy_date"] else "")
+    instruments.fill_abbr(rows)
+    if q:
+        rows = [x for x in rows if instruments.matches(x, q)]
     if format == "csv":
         buf = io.StringIO()
         w = csv.writer(buf)
@@ -382,7 +387,7 @@ def suitability_all(u=Depends(current_user)):
     for s in _my_symbols(u):
         e = evaluate.suitability(s)
         out.append({"symbol": s, "name": store.name_of(s), **e})
-    return {"rows": out, "main": params.main_indicator()}
+    return {"rows": instruments.fill_abbr(out), "main": params.main_indicator()}
 
 
 # ---------------- 个股详情 ----------------
@@ -444,7 +449,7 @@ def leaderboard(period: str = "all", scope: str = "mine", group: str = "", u=Dep
 
 # ---------------- 运行状态与设置 ----------------
 @r.get("/runs/today")
-def runs_today(u=Depends(current_user)):
+def runs_today(u=Depends(admin_user)):
     out = []
     for run in db.q("SELECT * FROM run WHERE date=? ORDER BY id DESC LIMIT 6", (str(market.today()),)):
         run["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY rowid", (run["id"],))
@@ -476,7 +481,7 @@ def logs(u=Depends(admin_user)):
 
 
 @r.get("/settings")
-def get_settings(u=Depends(current_user)):
+def get_settings(u=Depends(admin_user)):
     P = params.current()
     return {"params": P, "backtest": params.BASE, "differs": params.differs_from_backtest(),
             "main": params.main_indicator(), "modes": params.modes(), "push": params.push_switches(),
@@ -560,7 +565,7 @@ def push_test(u=Depends(admin_user)):
 @r.get("/admin/users")
 def list_users(u=Depends(admin_user)):
     rows = db.q("SELECT u.*, (SELECT COUNT(*) FROM watchlist w WHERE w.user_id=u.id) n FROM users u ORDER BY u.id")
-    return {"rows": [{**auth.public(x), "watch_count": x["n"]} for x in rows],
+    return {"rows": [{**auth.public(x), "watch_count": x["n"], "abbr": instruments.text_abbr(x["display_name"])} for x in rows],
             "universe": len(store.universe())}
 
 

@@ -8,6 +8,12 @@
 <style>
 #tip{position:absolute;left:8px;top:8px;z-index:5;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;pointer-events:none;max-width:300px}
 tr.hl td{background:#FFF8E1}
+.pick{all:unset;cursor:pointer;display:inline-flex;align-items:baseline;gap:8px;border-radius:8px;padding:2px 6px;margin-left:-6px}
+.pick:hover,.pick:focus-visible{background:var(--line2)}
+.pick .caret{font-size:13px;color:var(--mute)}
+.nav2{display:inline-flex;align-items:center;gap:4px}
+.nav2 .pos{font-size:12px;color:var(--mute);min-width:52px;text-align:center}
+.sug h4{margin:0;padding:8px 12px 4px;font-size:12px;color:var(--mute);font-weight:500;border-bottom:1px solid var(--line2)}
 </style>
 </head>
 <body>
@@ -15,8 +21,9 @@ tr.hl td{background:#FFF8E1}
   <nav id="side" class="side" aria-label="主导航"></nav>
   <main>
     <div class="head">
-      <div><div class="crumb"><a href="index.html">我的自选</a> / 个股详情</div>
-        <h1 id="title">—</h1></div>
+      <div><div class="crumb"><a href="index.html" id="back">我的自选</a> / 个股详情
+          <span class="nav2" style="margin-left:10px"><button class="btn sm" id="prev" title="上一只（←）" aria-label="上一只">‹ 上一只</button><span class="pos" id="pos"></span><button class="btn sm" id="next" title="下一只（→）" aria-label="下一只">下一只 ›</button></span></div>
+        <h1><button class="pick" id="title" title="切换股票（/）" aria-haspopup="dialog">—</button></h1></div>
       <div class="row" id="head-r"></div>
     </div>
     <div id="banners"></div>
@@ -58,7 +65,7 @@ tr.hl td{background:#FFF8E1}
 <script src="assets/lightweight-charts.js"></script>
 <script src="assets/app.js"></script>
 <script>
-const SYM = T.qs("s");
+let SYM = T.qs("s"), NAV = null, NAV_FROM = "自选";
 let D = null, IND = null, DAYS = innerWidth < 860 ? 60 : 120, kchart, schart;
 
 function pairsOf(ind) {
@@ -180,7 +187,8 @@ async function load() {
   D = await T.api(`/api/stocks/${encodeURIComponent(SYM)}?days=600`);
   document.title = `${D.name} · 做T信号`;
   const m = D.latest[D.main] || {};
-  document.getElementById("title").innerHTML = `${T.esc(D.name)} <span class="small mute">${SYM}</span>`;
+  document.getElementById("title").innerHTML = `${T.esc(D.name)} <span class="small mute">${SYM}</span><span class="caret">▾ 切换</span>`;
+  renderNav();
   document.getElementById("head-r").innerHTML = `<span class="num" style="font-size:20px;font-weight:700">${T.px(D.close)}</span> ${T.pctc(D.chg, 2)}
     <span class="small">${D.names[D.main].short}分 <b>${T.sc(m.score)}</b></span> ${m.label ? T.labelPill(m.label) : ""}
     <span class="small mute">流派共识：${D.consensus.top.length} / ${D.consensus.total} 看顶${D.consensus.bottom.length ? `，${D.consensus.bottom.length} 看底` : ""}</span>`;
@@ -204,7 +212,95 @@ document.getElementById("reeval").onclick = async e => {
   e.target.disabled = false;
 };
 window.addEventListener("resize", () => { if (kchart) { kchart.applyOptions({ width: document.getElementById("kc").clientWidth }); schart.applyOptions({ width: document.getElementById("sc").clientWidth }); } });
-T.shell("").then(me => me && load().catch(e => { document.getElementById("title").textContent = e.message; }));
+
+/* ---------- 切换股票：上一只 / 下一只 / 搜索 ---------- */
+async function ensureNav() {
+  const saved = T.loadNav();
+  if (saved && saved.list && saved.list.some(x => x.symbol === SYM)) { NAV = saved.list; NAV_FROM = saved.from || "自选"; return; }
+  const w = await T.api("/api/watchlist");
+  NAV = w.rows.map(r => ({ symbol: r.symbol, name: r.name, abbr: r.abbr || "" })); NAV_FROM = "自选";
+}
+function renderNav() {
+  const i = NAV ? NAV.findIndex(x => x.symbol === SYM) : -1, n = NAV ? NAV.length : 0;
+  document.getElementById("pos").textContent = i >= 0 ? `${i + 1} / ${n}` : n ? `不在${NAV_FROM}` : "";
+  const pv = document.getElementById("prev"), nx = document.getElementById("next");
+  pv.disabled = nx.disabled = n < 2 && i >= 0 || n === 0;
+  const nm = k => NAV[(i + k + n) % n];
+  if (n) { pv.title = `上一只：${(i >= 0 ? nm(-1) : NAV[n - 1]).name}（←）`; nx.title = `下一只：${(i >= 0 ? nm(1) : NAV[0]).name}（→）`; }
+}
+function step(k) {
+  if (!NAV || !NAV.length) return;
+  const i = NAV.findIndex(x => x.symbol === SYM), n = NAV.length;
+  go(NAV[i < 0 ? (k > 0 ? 0 : n - 1) : (i + k + n) % n].symbol);
+}
+async function go(sym) {
+  if (!sym || sym === SYM) return;
+  SYM = sym;
+  history.replaceState(null, "", "stock.html?s=" + encodeURIComponent(sym));
+  document.getElementById("title").innerHTML = `<span class="mute">加载中…</span>`;
+  try { await load(); } catch (e) { T.toast(e.message, true); document.getElementById("title").textContent = e.message; }
+}
+function openPicker() {
+  T.dialog(`<h3>切换股票</h3>
+    <input class="input" id="pq" placeholder="代码 / 名称 / 简拼，↑↓ 选择，回车打开" autocomplete="off">
+    <div class="sug" id="pl" style="max-height:360px"></div>
+    <div class="small mute">先列出${T.esc(NAV_FROM)}里的股票；输入后也会搜全市场，不在自选里的可以直接加入并查看。</div>`,
+    (d, close) => {
+      const q = d.querySelector("#pq"), pl = d.querySelector("#pl");
+      let act = 0, seq = 0, timer = null, market = [];
+      const items = () => [...pl.querySelectorAll("[data-s]")];
+      const setAct = k => { const xs = items(); if (!xs.length) return; act = (k + xs.length) % xs.length; xs.forEach((el, j) => el.classList.toggle("on", j === act)); xs[act].scrollIntoView({ block: "nearest" }); };
+      const draw = () => {
+        const v = q.value, mine = NAV.filter(x => T.match(x, v)), inNav = new Set(NAV.map(x => x.symbol));
+        const ext = v.trim() ? market.filter(x => !inNav.has(x.symbol)) : [];
+        pl.innerHTML = (mine.length ? `<h4>${T.esc(NAV_FROM)}（${mine.length}）</h4>` : "") +
+          mine.map(x => `<div data-s="${x.symbol}"><span><b>${T.esc(x.name)}</b> <span class="small mute">${x.symbol.slice(0, 6)}</span></span>${x.symbol === SYM ? '<span class="small mute">当前</span>' : ""}</div>`).join("") +
+          (ext.length ? `<h4>全市场</h4>` + ext.map(x => `<div data-s="${x.symbol}" data-add="1"><span><b>${T.esc(x.name)}</b> <span class="small mute">${x.code || x.symbol.slice(0, 6)}${x.kind === "etf" ? " · ETF" : ""}</span></span><span class="small" style="color:var(--buy)">${x.in_watchlist ? "已在自选" : "加入自选并查看"}</span></div>`).join("") : "") ||
+          `<div class="mute">没有找到</div>`;
+        items().forEach((el, j) => { el.onclick = () => choose(el); el.onmouseenter = () => setAct(j); });
+        setAct(0);
+      };
+      async function choose(el) {
+        const sym = el.dataset.s;
+        if (el.dataset.add && !el.textContent.includes("已在自选")) {
+          el.querySelector(".small:last-child").textContent = "正在加入（首次要补日K并回测）…";
+          try { await T.api("/api/watchlist", { method: "POST", body: { code: sym } }); T.toast("已加入自选"); }
+          catch (e) { T.toast(e.message, true); return; }
+          const w = await T.api("/api/watchlist");
+          NAV = w.rows.map(r => ({ symbol: r.symbol, name: r.name, abbr: r.abbr || "" })); NAV_FROM = "自选";
+        }
+        close(); go(sym);
+      }
+      q.oninput = () => {
+        draw(); clearTimeout(timer); const v = q.value.trim(), my = ++seq;
+        if (!v) { market = []; return; }
+        timer = setTimeout(async () => { try { const r = await T.api("/api/search?q=" + encodeURIComponent(v)); if (my === seq) { market = r.results; draw(); } } catch (e) { } }, 150);
+      };
+      q.onkeydown = e => {
+        if (e.key === "ArrowDown") { e.preventDefault(); setAct(act + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); setAct(act - 1); }
+        else if (e.key === "Enter") { e.preventDefault(); const el = items()[act]; if (el) choose(el); }
+      };
+      draw(); q.focus();
+      const cur = items().findIndex(el => el.dataset.s === SYM); if (cur >= 0) setAct(cur);
+    });
+}
+document.getElementById("title").onclick = openPicker;
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+document.addEventListener("keydown", e => {
+  if (document.querySelector(".dlg-back") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+  else if (e.key === "/") { e.preventDefault(); openPicker(); }
+});
+T.shell("").then(async me => {
+  if (!me) return;
+  await ensureNav().catch(() => { NAV = []; });
+  if (!SYM && NAV.length) SYM = NAV[0].symbol;
+  document.getElementById("back").textContent = NAV_FROM === "自选" ? "我的自选" : NAV_FROM;
+  load().catch(e => { document.getElementById("title").textContent = e.message; renderNav(); });
+});
 </script>
 </body>
 </html>

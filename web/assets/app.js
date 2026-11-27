@@ -24,29 +24,29 @@ const T = {
   },
   me: null,
   async shell(active) {
-    const navs = [
-      ["index.html", "我的自选"], ["signals.html", "信号中心"], ["board.html", "信号排行榜"],
-      ["settings.html", "设置与运行状态"],
-    ];
+    const navs = [["index.html", "我的自选"], ["signals.html", "信号中心"], ["board.html", "信号排行榜"]];
     let me;
     try { me = (await T.api("/api/me")).user; } catch (e) { return null; }
     T.me = me;
-    if (me.must_change_pw && !location.pathname.endsWith("settings.html")) {
-      location.href = "settings.html#pw"; return null;
+    if (me.must_change_pw && !location.pathname.endsWith("account.html")) {
+      location.href = "account.html#pw"; return null;
     }
+    const admin = me.role === "admin";
     const side = document.getElementById("side");
     if (side) {
       side.innerHTML = `<div class="brand">做T信号</div>` +
         navs.map(([h, n]) => `<a class="nav ${active === h ? "on" : ""}" href="${h}">${n}</a>`).join("") +
-        (me.role === "admin" ? `<a class="nav ${active === "users.html" ? "on" : ""}" href="users.html">用户管理 <span class="tag">管理员</span></a>` : "") +
+        (admin ? `<div class="nav-sep small mute">管理</div>` +
+          `<a class="nav ${active === "settings.html" ? "on" : ""}" href="settings.html">设置与运行状态</a>` +
+          `<a class="nav ${active === "users.html" ? "on" : ""}" href="users.html">用户管理</a>` : "") +
         `<div class="me"><div class="avatar" aria-hidden="true">${T.esc(me.display_name.slice(0, 1))}</div>
-          <div style="min-width:0"><div style="font-size:13px;font-weight:600">${T.esc(me.display_name)}</div>
-          <div class="small mute">${me.role === "admin" ? "管理员" : "普通用户"} · <a href="#" id="logout">退出</a></div></div></div>`;
+          <div style="min-width:0"><a href="account.html" class="${active === "account.html" ? "on" : ""}" style="font-size:13px;font-weight:600;color:inherit" title="我的账号：资料、企业微信 @、修改密码">${T.esc(me.display_name)}</a>
+          <div class="small mute">${admin ? "管理员" : "普通用户"} · <a href="account.html">我的账号</a> · <a href="#" id="logout">退出</a></div></div></div>`;
       side.querySelector("#logout").onclick = async e => { e.preventDefault(); await T.api("/api/auth/logout", { method: "POST" }); location.href = "login.html"; };
     }
     const tb = document.getElementById("tabbar");
     if (tb) {
-      const mob = [["index.html", "自选"], ["signals.html", "今日信号"], ["board.html", "排行榜"], ["settings.html", "我的"]];
+      const mob = [["index.html", "自选"], ["signals.html", "今日信号"], ["board.html", "排行榜"], ...(admin ? [["settings.html", "设置"]] : []), ["account.html", "我的"]];
       tb.innerHTML = mob.map(([h, n]) => `<a class="${active === h ? "on" : ""}" href="${h}">${n}</a>`).join("");
     }
     return me;
@@ -84,3 +84,26 @@ const T = {
     return `${run.task === "intraday" ? "14:30 估算" : "收盘算分"} ${m[run.status] || run.status}${run.note ? "：" + run.note : ""}`;
   },
 };
+
+/* 列表筛选：代码 / 名称 / 简拼（含多音字的其他读音）。和后端 instruments.matches 一致。 */
+T.match = function (row, q) {
+  q = (q || "").trim().toLowerCase();
+  if (!q) return true;
+  const sym = String(row.symbol || row.code || "").toLowerCase(), name = String(row.name || row.display_name || "").toLowerCase();
+  const user = String(row.username || "").toLowerCase();
+  return sym.includes(q) || name.includes(q) || user.includes(q) || String(row.abbr || "").split("|").some(v => v && v.includes(q));
+};
+
+/* 筛选框：输入即过滤（120ms 防抖），Esc 清空。返回取值函数。 */
+T.filterBox = function (input, onChange) {
+  let t = null;
+  input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(onChange, 120); });
+  input.addEventListener("keydown", e => { if (e.key === "Escape" && input.value) { e.stopPropagation(); input.value = ""; onChange(); } });
+  return () => input.value;
+};
+
+/* 详情页上一只 / 下一只用的顺序：列表页渲染时保存当前显示顺序。 */
+T.saveNav = function (rows, from) {
+  try { sessionStorage.setItem("tsignal.nav", JSON.stringify({ from, list: rows.map(r => ({ symbol: r.symbol, name: r.name, abbr: r.abbr || "" })) })); } catch (e) { }
+};
+T.loadNav = function () { try { return JSON.parse(sessionStorage.getItem("tsignal.nav") || "null"); } catch (e) { return null; } };

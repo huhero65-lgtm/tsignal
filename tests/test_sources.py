@@ -137,3 +137,14 @@ def test_smartbox_parsing():
     http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=body)))
     res = instruments.smartbox("x", http=http)
     assert [(x["symbol"], x["name"], x["kind"]) for x in res] == [("600519.SH", "贵州茅台", "stock"), ("510300.SH", "300ETF", "etf")]
+
+
+def test_list_filter_by_code_name_abbr(env):
+    instruments.save([("300088.SZ", "300088", "长信科技", "stock")])
+    rows = instruments.fill_abbr([{"symbol": "300088.SZ", "name": "长信科技"}, {"symbol": "600519.SH", "name": "贵州茅台"}])
+    assert rows[1]["abbr"].split("|")[0] == "gzmt"              # 不在证券列表的按名称现算
+    m = lambda q: [r["symbol"] for r in rows if instruments.matches(r, q)]
+    assert m("cxkj") == ["300088.SZ"] and m("zxkj") == ["300088.SZ"]
+    assert m("茅台") == ["600519.SH"] and m("6005") == ["600519.SH"] and m("gz") == ["600519.SH"]
+    assert m("") == ["300088.SZ", "600519.SH"]
+    assert instruments.text_abbr("张三") == "zs"

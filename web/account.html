@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的账号 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head"><div><div class="crumb"><a href="index.html">我的自选</a> / 我的账号</div><h1>我的账号</h1></div></div>
+    <div id="must" class="banner warn hide">首次登录请先修改密码。</div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr));align-items:start">
+        <section class="card" aria-labelledby="h-me">
+          <h2 id="h-me">我的资料</h2>
+          <div class="pad" style="display:flex;flex-direction:column;gap:10px">
+            <label class="f">显示名<input class="input" id="dn" maxlength="20"></label>
+            <label class="f">企业微信成员 ID 或手机号（推送里 @ 我）<input class="input" id="wa" maxlength="64" placeholder="例如 ZhangSan 或 13800000000"></label>
+            <label class="row" style="font-size:13px;min-height:36px"><input type="checkbox" id="mo"> 我有信号时在群里 @ 我</label>
+            <label class="f">CRM 用户 ID（接入持仓接口后使用）<input class="input" id="crm" maxlength="64" placeholder="未接入"></label>
+            <div class="row"><span class="spacer"></span><button class="btn primary" id="save-me">保存</button></div>
+          </div>
+        </section>
+        <section class="card" id="pw" aria-labelledby="h-pw">
+          <h2 id="h-pw">修改密码</h2>
+          <form class="pad" id="pwf" style="display:flex;flex-direction:column;gap:10px">
+            <label class="f">原密码<input class="input" type="password" id="old" autocomplete="current-password" required></label>
+            <label class="f">新密码（至少 8 位，包含字母和数字）<input class="input" type="password" id="new1" autocomplete="new-password" required></label>
+            <label class="f">再输一次新密码<input class="input" type="password" id="new2" autocomplete="new-password" required></label>
+            <div class="row"><span class="spacer"></span><button class="btn primary">修改密码</button></div>
+          </form>
+        </section>
+    </div>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js"></script>
+<script>
+let ME;
+function fill() {
+  document.getElementById("dn").value = ME.display_name; document.getElementById("wa").value = ME.wecom_at;
+  document.getElementById("mo").checked = !!ME.mention_on; document.getElementById("crm").value = ME.crm_user_id;
+}
+document.getElementById("save-me").onclick = async () => {
+  try {
+    const r = await T.api("/api/me", { method: "PUT", body: { display_name: document.getElementById("dn").value, wecom_at: document.getElementById("wa").value,
+      mention_on: document.getElementById("mo").checked, crm_user_id: document.getElementById("crm").value } });
+    ME = r.user; T.toast("已保存");
+  } catch (e) { T.toast(e.message, true); }
+};
+document.getElementById("pwf").onsubmit = async e => {
+  e.preventDefault();
+  const n1 = document.getElementById("new1").value;
+  if (n1 !== document.getElementById("new2").value) return T.toast("两次输入的新密码不一样", true);
+  try { await T.api("/api/me/password", { method: "POST", body: { old: document.getElementById("old").value, new: n1 } });
+    T.toast("密码已修改"); e.target.reset(); document.getElementById("must").classList.add("hide");
+    if (ME.must_change_pw) setTimeout(() => location.href = "index.html", 800);
+  } catch (x) { T.toast(x.message, true); }
+};
+T.shell("account.html").then(me => {
+  if (!me) return;
+  ME = me; fill();
+  if (me.must_change_pw) document.getElementById("must").classList.remove("hide");
+  if (location.hash === "#pw") document.getElementById("pw").scrollIntoView();
+});
+</script>
+</body>
+</html>

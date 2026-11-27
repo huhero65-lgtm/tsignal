@@ -30,7 +30,7 @@ f.onsubmit = async e => {
       username: f.username.value, password: f.password.value, remember: f.remember.checked } });
     let next = T.qs("next");
     if (!next.startsWith("/") || next.startsWith("//")) next = "/index.html";
-    location.href = r.user.must_change_pw ? "/settings.html#pw" : next;
+    location.href = r.user.must_change_pw ? "/account.html#pw" : next;
   } catch (x) { err.textContent = x.message; err.classList.remove("hide"); btn.disabled = false; }
 };
 </script>

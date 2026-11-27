@@ -69,6 +69,9 @@ def test_admin_rules(app_env):
     a = client(app_env, "admin", "Admin1234")
     b = client(app_env, "lisi", "Lisi12345")
     assert b.put("/api/settings", json={"main": "chan"}).status_code == 403
+    assert b.get("/api/settings").status_code == 403            # 设置与运行状态只给管理员
+    assert b.get("/api/runs/today").status_code == 403
+    assert b.get("/account.html").status_code == 200
     assert b.get("/api/admin/users").status_code == 403
     r = a.post("/api/admin/users", json={"username": "wangwu", "display_name": "王五"})
     pw = r.json()["initial_password"]

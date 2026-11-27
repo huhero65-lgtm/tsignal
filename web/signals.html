@@ -12,7 +12,7 @@
   <main>
     <div class="head">
       <div><div class="crumb"><a href="index.html">我的自选</a> / 信号中心</div><h1>信号中心</h1></div>
-      <div class="row"><span class="small mute">建议次日 9:15–9:25 集合竞价执行，是否操作由你决定</span></div>
+      <div class="row"><input class="input" id="q" placeholder="筛选股票：代码 / 名称 / 简拼" aria-label="筛选股票" style="width:210px" autocomplete="off"><span class="small mute">建议次日 9:15–9:25 集合竞价执行，是否操作由你决定</span></div>
     </div>
     <div class="grid">
       <section class="card" id="sell" aria-labelledby="h-today">
@@ -44,10 +44,9 @@
           <h2 id="h-his">历史买卖对</h2>
           <div class="row">
             <input class="input" type="date" id="h-from" aria-label="开始日期">
-            <input class="input" id="h-code" placeholder="代码" style="width:96px" aria-label="代码">
             <select class="input" id="h-ind" aria-label="指标"><option value="">全部指标</option></select>
             <select class="input" id="h-reason" aria-label="买入原因"><option value="">全部原因</option><option value="bottom">底部</option><option value="tp">止盈</option><option value="sl">止损</option><option value="timeout">超时</option><option value="tracking">跟踪中</option></select>
-            <button class="btn sm" id="h-go">查询</button><button class="btn sm" id="h-csv">导出 CSV</button>
+            <button class="btn sm" id="h-csv">导出 CSV</button>
           </div>
         </div>
         <div class="scroll"><table>
@@ -71,7 +70,9 @@
 <nav class="tabbar" id="tabbar"></nav>
 <script src="assets/app.js"></script>
 <script>
-let OV, TODAY;
+let OV, TODAY, TR = [], PR = [], SU = { rows: [] };
+const Q = () => document.getElementById("q").value;
+const empty = (n, txt) => `<tr><td colspan="${n}" class="empty">${Q() ? "没有符合筛选的股票" : txt}</td></tr>`;
 function posBar(t) {
   if (!t.tp_price || !t.sl_price || !t.close) return `<span class="small mute">${t.pending_open ? "待次日开盘定基准价" : "—"}</span>`;
   const p = Math.max(0, Math.min(1, (t.close - t.tp_price) / (t.sl_price - t.tp_price)));
@@ -87,63 +88,71 @@ function todayRow(s) {
 async function loadToday() {
   const ind = document.getElementById("f-ind").value;
   TODAY = await T.api("/api/signals/today" + (ind ? "?indicator=" + ind : ""));
-  document.getElementById("t-date").textContent = `${TODAY.date} · ${TODAY.sell.length + TODAY.buy.length} 条`;
-  const all = [...TODAY.sell, ...TODAY.buy];
+  renderToday();
+}
+function renderToday() {
+  const tot = TODAY.sell.length + TODAY.buy.length;
+  const all = [...TODAY.sell, ...TODAY.buy].filter(s => T.match(s, Q()));
+  document.getElementById("t-date").textContent = `${TODAY.date} · ${all.length === tot ? tot : all.length + " / " + tot} 条`;
   document.getElementById("today").innerHTML = all.map(s => {
     const { note, why } = todayRow(s);
     return `<tr><td>${T.sigPill(s.title, s.side)}</td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
       <td class="r num">${T.px(s.close)}</td><td class="r num">${T.sc(s.score)}</td><td>${T.esc(why)}</td><td class="small mute">${T.esc(note)}</td></tr>`;
-  }).join("") || `<tr><td colspan="6" class="empty">今日无信号</td></tr>`;
+  }).join("") || empty(6, "今日无信号");
   document.getElementById("m-today").innerHTML = all.map(s => {
     const { note, why } = todayRow(s);
     return `<a class="mcard" href="stock.html?s=${s.symbol}" style="color:inherit;text-decoration:none"><div class="row">${T.sigPill(s.title, s.side)}<b>${T.esc(s.name)}</b><span class="small mute">${s.symbol.slice(0, 6)}</span><span class="spacer"></span><span class="num">${T.px(s.close)}</span></div>
       <div class="small">${T.esc(why)}　<span class="mute">${T.esc(note)}</span></div></a>`;
-  }).join("") || `<div class="empty">今日无信号</div>`;
+  }).join("") || `<div class="empty">${Q() ? "没有符合筛选的股票" : "今日无信号"}</div>`;
 }
-async function loadTracks() {
-  const r = await T.api("/api/tracks");
-  document.getElementById("tracks").innerHTML = r.rows.map(t => `<tr>
+async function loadTracks() { TR = (await T.api("/api/tracks")).rows; renderTracks(); }
+function renderTracks() {
+  document.getElementById("tracks").innerHTML = TR.filter(t => T.match(t, Q())).map(t => `<tr>
     <td><a href="stock.html?s=${t.symbol}"><b>${T.esc(t.name)}</b></a></td><td>${t.short}</td><td>${t.sell_date}</td>
     <td class="r num">${t.pending_open ? '<span class="mute">待开盘</span>' : T.px(t.base)}</td><td class="r num">${T.px(t.close)}</td>
     <td class="r num">${T.pctc(t.since_pct)}</td><td>${posBar(t)}</td><td class="r num">${t.days_left ?? "—"}</td></tr>`).join("")
-    || `<tr><td colspan="8" class="empty">没有处于跟踪中的股票</td></tr>`;
+    || empty(8, "没有处于跟踪中的股票");
 }
 function pairQuery() {
   const p = new URLSearchParams();
-  const f = document.getElementById("h-from").value, c = document.getElementById("h-code").value.trim();
+  const f = document.getElementById("h-from").value;
   const i = document.getElementById("h-ind").value, rs = document.getElementById("h-reason").value;
-  if (f) p.set("start", f); if (c) p.set("code", c); if (i) p.set("indicator", i); if (rs) p.set("reason", rs);
+  if (f) p.set("start", f); if (i) p.set("indicator", i); if (rs) p.set("reason", rs);
   return p;
 }
-async function loadPairs() {
-  const r = await T.api("/api/pairs?" + pairQuery());
-  document.getElementById("pairs").innerHTML = r.rows.slice(0, 300).map(x => `<tr>
+async function loadPairs() { PR = (await T.api("/api/pairs?" + pairQuery())).rows; renderPairs(); }
+function renderPairs() {
+  const rows = PR.filter(x => T.match(x, Q()));
+  document.getElementById("pairs").innerHTML = rows.slice(0, 300).map(x => `<tr>
     <td><a href="stock.html?s=${x.symbol}"><b>${T.esc(x.name)}</b></a></td><td>${x.short}</td>
     <td>${x.sell_date} · <span class="num">${x.sell_px ? T.px(x.sell_px) : "待开盘"}</span></td>
     <td>${x.buy_date ? `${x.buy_date} · <span class="num">${x.buy_px ? T.px(x.buy_px) : "待开盘"}</span>` : '<span class="mute">—</span>'}</td>
     <td>${x.status === "tracking" ? '<span class="pill gray">跟踪中</span>' : T.esc(x.reason_name)}</td>
     <td class="r num">${x.days}</td><td class="r num"><b>${T.pctc(x.spread)}</b></td></tr>`).join("")
-    || `<tr><td colspan="7" class="empty">没有记录</td></tr>`;
+    || empty(7, "没有记录");
 }
-async function loadSuit() {
-  const r = await T.api("/api/suitability");
+async function loadSuit() { SU = await T.api("/api/suitability"); renderSuit(); }
+function renderSuit() {
+  const r = SU;
   document.getElementById("suit-main").textContent = `· 主指标：${OV.short[r.main]}`;
-  document.getElementById("suit").innerHTML = r.rows.map(x => {
+  document.getElementById("suit").innerHTML = r.rows.filter(x => T.match(x, Q())).map(x => {
     const e = x.eval, cls = { "适合": "ok", "谨慎": "warn", "未验证": "warn" }[x.verdict] || "gray";
     return `<tr><td><a href="stock.html?s=${x.symbol}"><b>${T.esc(x.name)}</b></a></td>
       <td><span class="pill ${cls}">${x.verdict}</span> <span class="small mute">${T.esc(x.reason || "")}</span></td>
       <td class="r num">${e ? T.pctc(e.ann_excess, 2) : "—"}</td><td class="r num">${e ? e.rounds_py.toFixed(1) : "—"}</td>
       <td class="r num">${e ? (e.winrate * 100).toFixed(0) + "%" : "—"}</td><td class="small mute">${e ? e.start + " ~ " + e.end : ""}</td></tr>`;
-  }).join("") || `<tr><td colspan="6" class="empty">还没有自选股</td></tr>`;
+  }).join("") || empty(6, "还没有自选股");
 }
 document.getElementById("copy").onclick = async () => {
-  const lines = [...TODAY.sell, ...TODAY.buy].map(s => `${s.title}\t${s.name}\t${s.symbol.slice(0, 6)}\t收${T.px(s.close)}\t${s.side === "buy" ? s.reason_name : (s.triggers[0] || "")}`);
+  const lines = [...TODAY.sell, ...TODAY.buy].filter(s => T.match(s, Q())).map(s => `${s.title}\t${s.name}\t${s.symbol.slice(0, 6)}\t收${T.px(s.close)}\t${s.side === "buy" ? s.reason_name : (s.triggers[0] || "")}`);
   const txt = `做T信号 ${TODAY.date}\n` + (lines.join("\n") || "今日无信号");
   try { await navigator.clipboard.writeText(txt); T.toast("已复制"); } catch (e) { T.toast("复制失败，请手动选择", true); }
 };
 document.getElementById("f-ind").onchange = loadToday;
-document.getElementById("h-go").onclick = loadPairs;
-document.getElementById("h-csv").onclick = () => { const p = pairQuery(); p.set("format", "csv"); location.href = "/api/pairs?" + p; };
+["h-from", "h-ind", "h-reason"].forEach(id => document.getElementById(id).onchange = loadPairs);
+document.getElementById("h-csv").onclick = () => { const p = pairQuery(); if (Q()) p.set("q", Q()); p.set("format", "csv"); location.href = "/api/pairs?" + p; };
+T.filterBox(document.getElementById("q"), () => { renderToday(); renderTracks(); renderPairs(); renderSuit(); });
+document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); document.getElementById("q").focus(); } });
 T.shell("signals.html").then(async me => {
   if (!me) return;
   OV = await T.api("/api/overview");
