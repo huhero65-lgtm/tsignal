@@ -62,11 +62,26 @@ if ! docker ps --format '{{.Names}}' | grep -qx tsignal-tsp; then
     if ss -ltn "( sport = :$TSP_PORT )" | grep -q LISTEN; then
       echo "✗ 本机 $TSP_PORT 端口已被占用：设置 TSP_PORT 换一个端口再部署"; exit 1
     fi
-    pw=$(grep '^TSP_AUTH_PASSWORD=' $D/secrets.env | cut -d= -f2-)
-    docker pull "$TSP_IMAGE"
-    docker run -d --name tsignal-tsp --restart unless-stopped -p 127.0.0.1:$TSP_PORT:3018 \
-      -e DATA_DIR=/app/data -e TZ=Asia/Shanghai -e AUTH_PASSWORD="$pw" -v $D/tsp-data:/app/data "$TSP_IMAGE" >/dev/null
-    echo "已启动 TSP（$TSP_IMAGE）。首次使用需要在 TSP 里创建开放接口 Token，见 deploy/README.md"
+    # 从 ghcr.io 拉镜像在国内可能要几十分钟：放到后台临时服务里拉，部署不等它。
+    # 拉完自动启动容器；进度看 journalctl -u tsignal-tsp-pull -f
+    cat > $D/tsp_start.sh <<C
+#!/usr/bin/env bash
+set -euo pipefail
+for i in 1 2 3; do docker pull "$TSP_IMAGE" && break; sleep 30; done
+docker image inspect "$TSP_IMAGE" >/dev/null
+pw=\$(grep '^TSP_AUTH_PASSWORD=' $D/secrets.env | cut -d= -f2-)
+docker run -d --name tsignal-tsp --restart unless-stopped -p 127.0.0.1:$TSP_PORT:3018 \\
+  -e DATA_DIR=/app/data -e TZ=Asia/Shanghai -e AUTH_PASSWORD="\$pw" -v $D/tsp-data:/app/data "$TSP_IMAGE" >/dev/null
+echo "已启动 TSP（$TSP_IMAGE）"
+C
+    chmod 700 $D/tsp_start.sh
+    if systemctl is-active -q tsignal-tsp-pull 2>/dev/null; then
+      echo "TSP 镜像仍在后台下载（journalctl -u tsignal-tsp-pull -f 查看进度）"
+    else
+      systemctl reset-failed tsignal-tsp-pull 2>/dev/null || true
+      systemd-run --unit tsignal-tsp-pull --description "下载并启动 TSP" /bin/bash $D/tsp_start.sh >/dev/null
+      echo "TSP 镜像在后台下载，完成后自动启动。首次使用需要在 TSP 里创建开放接口 Token，见 deploy/README.md"
+    fi
   fi
 fi
 
