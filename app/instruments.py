@@ -23,22 +23,41 @@ EM_UNIVERSES = {
 }
 SMARTBOX_URL = "https://smartbox.gtimg.cn/s3/"
 STALE_DAYS = 7
-VERSION = "2"         # 首字母格式变了就加一，部署后自动重新下载
+VERSION = "3"         # 首字母格式变了就加一，部署后自动重新下载
 MIN_ITEMS = 1000      # 少于这个数说明下载不完整，不覆盖旧列表
 _lock = threading.Lock()
 _refreshing = False
 
 
+# 股票名称里常见、确实有两种读法的字。只给这些字补第二种首字母，其余字只用词组判断出的主读音，
+# 避免“信(shen)”“地(de)”这类生僻读音让筛选结果变杂。
+HETERONYMS = {"长": "cz", "重": "cz", "行": "hx", "乐": "ly", "厦": "xs", "藏": "zc", "盛": "sc", "传": "cz",
+              "调": "dt", "曾": "zc", "单": "ds", "朝": "cz", "解": "jx", "石": "sd", "省": "sx", "屯": "tz",
+              "宿": "sx", "覃": "qt", "仇": "cq", "区": "qo", "查": "cz", "参": "cs", "柏": "bb", "沈": "s",
+              "会": "hk", "降": "jx", "茄": "qj", "伺": "sc", "车": "cj", "露": "ll", "薄": "bb", "差": "cc"}
+
+
 def _abbr(name, max_variants=8):
     """拼音首字母（小写）。返回 "主读音|其他读音…"：主读音按词组判断（长江→cj、银行→yh），
-    再补上多音字的其他组合（长信 → zx|cx），避免词库没收录时搜不到。字母数字原样保留。"""
-    from pypinyin import Style, lazy_pinyin, pinyin
+    再给常见多音字补另一种读法（长信 → zx|cx），避免词库没收录时搜不到。字母数字原样保留。"""
+    from pypinyin import Style, lazy_pinyin
+    letters = lazy_pinyin(name, style=Style.FIRST_LETTER, errors="default")
     keep = lambda t: "".join(ch for ch in t.lower() if ch.isalnum())
-    primary = keep("".join(lazy_pinyin(name, style=Style.FIRST_LETTER, errors="default")))
+    # lazy_pinyin 对连续的非汉字会合成一段，按字符对齐时逐个展开
+    per_char, i = [], 0
+    for seg in letters:
+        if len(seg) > 1 and not ("\u4e00" <= name[i] <= "\u9fff"):
+            for ch in seg:
+                per_char.append((name[i] if i < len(name) else ch, keep(ch)))
+                i += 1
+        else:
+            per_char.append((name[i] if i < len(name) else "", keep(seg)))
+            i += 1
+    primary = "".join(l for _, l in per_char)
     variants = [""]
-    for opts in pinyin(name, style=Style.FIRST_LETTER, heteronym=True, errors="default"):
-        letters = list(dict.fromkeys(keep(o) for o in opts)) or [""]
-        variants = [v + l for v in variants for l in letters][: max_variants * 4]
+    for ch, l in per_char:
+        opts = list(dict.fromkeys([l] + [x for x in HETERONYMS.get(ch, "") if x != l])) if l else [""]
+        variants = [v + o for v in variants for o in opts][: max_variants * 2]
     out = [primary] + [v for v in dict.fromkeys(variants) if v != primary]
     return "|".join(out[:max_variants])
 
