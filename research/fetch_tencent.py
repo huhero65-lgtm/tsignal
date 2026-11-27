@@ -1,6 +1,6 @@
 """研究用：从腾讯行情下载股票池的日K（前复权 + 不复权），供 2024 年以后的样本外检验。
 
-在 GitHub Actions 上跑（沙盒连不上腾讯）：工作流「研究数据下载」，产物 tencent_daily.parquet。
+在 GitHub Actions 上跑（沙盒连不上腾讯）：工作流「研究数据下载」，结果推到 research-data 分支。
   python research/fetch_tencent.py research/data/pool.csv 2022-06-01 out.parquet
 
 输出列：code, date, open, high, low, close（前复权）, vol（手）, ropen, rclose（不复权）, name
@@ -24,16 +24,16 @@ def key_of(code):
 def fetch(http, key, start, fq):
     rows_all, end, name = [], "", ""
     for _ in range(20):
-        for attempt in range(4):
+        for attempt in range(5):
             try:
                 r = http.get(URL, params={"param": f"{key},day,{start},{end},{PAGE},{fq}"})
                 r.raise_for_status()
                 d = r.json()["data"][key]
                 break
             except Exception:
-                if attempt == 3:
+                if attempt == 4:
                     raise
-                time.sleep(2 * (attempt + 1))
+                time.sleep(3 * (attempt + 1) ** 2)
         rows = d.get("qfqday" if fq else "day") or d.get("day") or []
         qt = (d.get("qt") or {}).get(key) or []
         name = name or (qt[1] if len(qt) > 1 else "")
@@ -71,7 +71,7 @@ def main(pool_csv, start, out):
             failed.append((cd, repr(e)[:80]))
             return None
 
-    with ThreadPoolExecutor(6) as ex:
+    with ThreadPoolExecutor(3) as ex:
         for i, df in enumerate(ex.map(job, codes), 1):
             if df is not None and len(df):
                 parts.append(df)

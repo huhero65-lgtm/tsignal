@@ -1,4 +1,4 @@
-# 研究数据下载（只手动触发）：从腾讯行情下载股票池日K，作为构建产物保存 30 天。
+# 研究数据下载（只手动触发）：从腾讯行情下载股票池日K，强制推到 research-data 分支（单个提交，覆盖旧数据）。
 # 用途：2024 年以后的样本外检验，见 docs/strategy.md 第 4 节。
 name: 研究数据下载
 on:
@@ -8,7 +8,7 @@ on:
         description: 起始日期
         default: "2022-06-01"
 permissions:
-  contents: read
+  contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -20,8 +20,12 @@ jobs:
       - run: pip install -q httpx pandas pyarrow
       - name: 下载
         run: python research/fetch_tencent.py research/data/pool.csv "${{ inputs.start }}" tencent_daily.parquet
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tencent_daily
-          path: tencent_daily.parquet
-          retention-days: 30
+      - name: 保存到 research-data 分支（只放数据，不合并到 main）
+        run: |
+          mkdir /tmp/out && mv tencent_daily.parquet /tmp/out/
+          cd /tmp/out
+          git init -q -b research-data
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add tencent_daily.parquet
+          git commit -qm "研究数据：腾讯日K ${{ inputs.start }} ~ $(date +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" research-data
