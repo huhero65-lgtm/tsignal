@@ -10,8 +10,8 @@ from . import db, market, params
 
 SWING = 0.4            # 机动仓比例（回测口径）
 COST = 0.002           # 一轮往返成本：佣金×2 + 印花税 + 滑点×2 + 过户费，约 0.2%
-OOS = {"composite": 0.35, "meanrev": 0.32, "chan": 0.16, "pattern": -0.05}     # 回测样本外年化超额 %
-BT_ROUNDS = {"composite": 4.1, "meanrev": 3.9, "chan": 2.1, "pattern": 0.4}    # 回测每年轮数
+OOS = {"composite": 0.35, "meanrev": 0.32, "chan": 0.16, "pattern": -0.05, "chan2": 0.39}     # 回测样本外年化超额 %
+BT_ROUNDS = {"composite": 4.1, "meanrev": 3.9, "chan": 2.1, "pattern": 0.4, "chan2": 1.6}    # 回测每年轮数
 PERIODS = {"all": None, "3m": 91, "1y": 365}
 
 

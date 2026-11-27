@@ -47,6 +47,127 @@ def chan_fractals(h, l):
     return top, bot
 
 
+# 缠论 v2 事件权重（生产只用背驰，见 docs/strategy.md 2.5）
+W_PLAIN, W_1, W_2, W_3 = 0.0, 60.0, 0.0, 0.0
+
+
+@njit(cache=True)
+def _ema(x, span):
+    a = 2.0 / (span + 1.0)
+    out = np.empty_like(x)
+    out[0] = x[0]
+    for i in range(1, len(x)):
+        out[i] = a * x[i] + (1 - a) * out[i - 1]
+    return out
+
+
+@njit(cache=True)
+def chan2_events(h, l, c, w_plain=W_PLAIN, w1=W_1, w2=W_2, w3=W_3, ratio=0.8):
+    """返回 (top_w, bot_w, kind_top, kind_bot)：当天确认的顶 / 底事件权重和类型（1/2/3 类，0 普通，-1 无）。"""
+    n = len(h)
+    dif = _ema(c, 12) - _ema(c, 26)
+    hist = dif - _ema(dif, 9)
+    top_w = np.zeros(n); bot_w = np.zeros(n)
+    kt = np.full(n, -1, np.int64); kb = np.full(n, -1, np.int64)
+    mh = np.empty(n); ml = np.empty(n); mend = np.empty(n, np.int64)   # 合并K线高低点、最后一根原始K线
+    mh[0] = h[0]; ml[0] = l[0]; mend[0] = 0; m = 1
+    # 笔端点
+    pt = np.empty(n, np.int64)      # 类型 1 顶 / -1 底
+    pm = np.empty(n, np.int64)      # 合并K线序号
+    pp = np.empty(n)                # 价格
+    pi = np.empty(n, np.int64)      # 原始K线序号（极值所在）
+    k = 0
+    last_one_sell_top = -1.0; last_one_buy_bot = -1.0
+    flag_sell2 = False; flag_buy2 = False
+    for i in range(1, n):
+        ph, pl = mh[m - 1], ml[m - 1]
+        if (h[i] <= ph and l[i] >= pl) or (h[i] >= ph and l[i] <= pl):
+            up = True if m < 2 else mh[m - 1] > mh[m - 2]
+            if up:
+                if h[i] >= ph:
+                    mend[m - 1] = i
+                mh[m - 1] = max(ph, h[i]); ml[m - 1] = max(pl, l[i])
+            else:
+                if l[i] <= pl:
+                    mend[m - 1] = i
+                mh[m - 1] = min(ph, h[i]); ml[m - 1] = min(pl, l[i])
+            continue
+        mh[m] = h[i]; ml[m] = l[i]; mend[m] = i; m += 1
+        if m < 3:
+            continue
+        a, b, cc = m - 3, m - 2, m - 1
+        typ = 0
+        if mh[b] > mh[a] and mh[b] > mh[cc]:
+            typ = 1
+        elif ml[b] < ml[a] and ml[b] < ml[cc]:
+            typ = -1
+        if typ == 0:
+            continue
+        price = mh[b] if typ == 1 else ml[b]
+        idx = mend[b]
+        new_stroke = False
+        if k == 0:
+            pt[0] = typ; pm[0] = b; pp[0] = price; pi[0] = idx; k = 1
+            continue
+        if pt[k - 1] == typ:
+            if (typ == 1 and price > pp[k - 1]) or (typ == -1 and price < pp[k - 1]):
+                pm[k - 1] = b; pp[k - 1] = price; pi[k - 1] = idx
+                new_stroke = k >= 2        # 上一笔延伸，视为该笔在此刻再次结束
+            else:
+                continue
+        else:
+            if b - pm[k - 1] < 4:
+                continue
+            if (typ == 1 and price <= pp[k - 1]) or (typ == -1 and price >= pp[k - 1]):
+                continue
+            pt[k] = typ; pm[k] = b; pp[k] = price; pi[k] = idx; k += 1
+            new_stroke = True
+        if not new_stroke or k < 2:
+            continue
+        # 刚结束的一笔：pi[k-2] → pi[k-1]
+        s0, s1 = pi[k - 2], pi[k - 1]
+        area = 0.0
+        for j in range(s0, s1 + 1):
+            v = hist[j]
+            if (typ == 1 and v > 0) or (typ == -1 and v < 0):
+                area += abs(v)
+        w = w_plain; kind = 0
+        if k >= 4:
+            q0, q1 = pi[k - 4], pi[k - 3]      # 上一笔同向笔
+            parea = 0.0
+            for j in range(q0, q1 + 1):
+                v = hist[j]
+                if (typ == 1 and v > 0) or (typ == -1 and v < 0):
+                    parea += abs(v)
+            newext = (typ == 1 and pp[k - 1] > pp[k - 3]) or (typ == -1 and pp[k - 1] < pp[k - 3])
+            if newext and parea > 0 and area < ratio * parea:
+                w = w1; kind = 1
+            elif not newext:
+                if typ == 1 and flag_sell2:
+                    w = w2; kind = 2
+                elif typ == -1 and flag_buy2:
+                    w = w2; kind = 2
+            # 中枢：此前三笔 pi[k-5..k-2]
+            if kind == 0 and k >= 5:
+                zg = 1e18; zd = -1e18
+                for s in range(k - 5, k - 2):
+                    hi_ = max(pp[s], pp[s + 1]); lo_ = min(pp[s], pp[s + 1])
+                    zg = min(zg, hi_); zd = max(zd, lo_)
+                if zg > zd:
+                    if typ == 1 and pp[k - 2] < zd and pp[k - 1] < zd:
+                        w = w3; kind = 3
+                    elif typ == -1 and pp[k - 2] > zg and pp[k - 1] > zg:
+                        w = w3; kind = 3
+        if typ == 1:
+            flag_sell2 = kind == 1
+            top_w[i] = w; kt[i] = kind
+        else:
+            flag_buy2 = kind == 1
+            bot_w[i] = w; kb[i] = kind
+    return top_w, bot_w, kt, kb
+
+
+
 def base_features(df):
     """df 列: date, open, high, low, close, amount（复权价）。返回带全部中间特征的 DataFrame。"""
     g = df.sort_values("date").reset_index(drop=True).copy()
@@ -99,6 +220,9 @@ def base_features(df):
     S["B_limitdown_rev"] = uptrend.shift(1) & (ret.shift(1) <= -0.09) & (c > o.shift(1))
     lim_up_recent = (ret >= 0.095).rolling(5).max().shift(1).fillna(0) > 0
     S["B_limitup_pullback"] = lim_up_recent & (v < 0.6 * v5p) & (l <= g.ma20 * 1.02) & (c > g.ma20)
+    _, _, kt, kb = chan2_events(h.to_numpy(np.float64), l.to_numpy(np.float64), c.to_numpy(np.float64))
+    S["T_chan_div"] = kt == 1
+    S["B_chan_div"] = kb == 1
     for k, s in S.items():
         g[k] = pd.Series(s).fillna(False).astype(bool).to_numpy()
     g["ret5"] = ((c / c.shift(5) - 1) / (atr / c)).clip(-6, 6)
@@ -142,6 +266,24 @@ def score_chan(g):
     return (100 * (decay(top) * hi - decay(bot) * lo)).clip(-100, 100).to_numpy()
 
 
+# ---------- 指标5：缠论背驰分（缠论 v2）----------
+def score_chan2(g):
+    """笔结束且出现背驰（创新高但 MACD 面积 < 上一同向笔的 0.8）时记 60 分，加位置分 0~30，3 天衰减。"""
+    hi = (((g.pos60 - 0.5) * 2).clip(0, 1) * 0.5 + (g.dev20 / 3).clip(0, 1) * 0.5).fillna(0).to_numpy()
+    lo = (((0.5 - g.pos60) * 2).clip(0, 1) * 0.5 + (-g.dev20 / 3).clip(0, 1) * 0.5).fillna(0).to_numpy()
+    t = np.where(g.T_chan_div.to_numpy(), 60 + 30 * hi, 0.0)
+    b = np.where(g.B_chan_div.to_numpy(), 60 + 30 * lo, 0.0)
+
+    def decay(x):
+        y = x.copy()
+        y[1:] = np.maximum(y[1:], 0.6 * x[:-1])
+        y[2:] = np.maximum(y[2:], 0.3 * x[:-2])
+        return y
+    out = np.clip(decay(t) - decay(b), -100, 100)
+    out[g.atr.isna().to_numpy()] = np.nan
+    return out
+
+
 # ---------- 指标4：经典形态分 ----------
 PAT_T = {"T_frac_strong": 20, "T_upshadow": 20, "T_volfall": 30, "T_engulf": 20, "T_voldiv": 25, "T_maxvol": 25,
          "T_macddiv": 15}
@@ -164,13 +306,14 @@ INDICATORS = {
     "meanrev": ("均值回归", score_meanrev),
     "chan": ("缠论", score_chan),
     "pattern": ("K线形态", score_pattern),
+    "chan2": ("缠论背驰", score_chan2),
 }
 
 # 每个指标的操作阈值（由回测确定，见 backtest_all.py）
-THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (60, -40), "pattern": (45, -20)}
+THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (60, -40), "pattern": (45, -20), "chan2": (50, -50)}
 
 # 信号显示用的简称：信号名 = 简称 + 卖出 / 买入，如"量价卖出""缠论买入"
-SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态"}
+SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态", "chan2": "背驰"}
 
 # 回补（买入）规则参数，与回测口径一致：止盈 / 止损 = 基准价 ∓ 2 ATR，最长 40 个交易日
 TRACK_PARAMS = {"tp_atr": 2.0, "sl_atr": 2.0, "max_days": 40}
@@ -182,7 +325,7 @@ SIGNAL_NAMES = {
     "B_frac": "底分型", "B_frac_strong": "强底分型", "B_chan": "缠论底分型", "B_dnshadow": "长下影线",
     "B_volrise": "放量大阳线", "B_volrise_q": "地量后放量阳线", "B_engulf": "看涨吞没", "B_voldiv": "新低缩量",
     "B_rsi": "RSI超卖", "B_macddiv": "MACD底背离", "B_minvol": "地量", "B_limitdown_rev": "上升趋势跌停反包",
-    "B_limitup_pullback": "涨停后缩量回踩",
+    "B_limitup_pullback": "涨停后缩量回踩", "T_chan_div": "缠论顶背驰", "B_chan_div": "缠论底背驰",
 }
 
 

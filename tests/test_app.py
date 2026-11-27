@@ -52,7 +52,8 @@ def test_multi_user_watchlists_and_isolation(app_env):
     # 普通用户看不到别人的股票详情，管理员可以
     assert b.get("/api/stocks/600519.SH").status_code == 404
     d = a.get("/api/stocks/000001.SZ").json()
-    assert d["bars"] and set(d["tracks"]) == {"composite", "meanrev", "chan", "pattern"}
+    import indicators
+    assert d["bars"] and set(d["tracks"]) == set(indicators.INDICATORS)
     # 同一只股票被两人关注：信号只有一份
     assert b.post("/api/watchlist", json={"code": "600519.SH"}).status_code == 200
     from app import db, store
@@ -61,7 +62,7 @@ def test_multi_user_watchlists_and_isolation(app_env):
     assert n1 > 0
     p = b.get("/api/pairs").json()["rows"]
     assert all(x["symbol"] in ("000001.SZ", "600519.SH") for x in p)
-    assert all(x["short"] in ("量价", "回归", "缠论", "形态") for x in p)
+    assert all(x["short"] in ("量价", "回归", "缠论", "形态", "背驰") for x in p)
 
 
 def test_admin_rules(app_env):
@@ -160,7 +161,8 @@ def test_intraday_estimate(app_env, monkeypatch):
     rid = jobs.run_intraday()
     assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "ok"
     est = db.q("SELECT * FROM score WHERE basis='est' AND date=?", (nxt,))
-    assert len(est) == 4
+    import indicators
+    assert len(est) == len(indicators.INDICATORS)
     # 估算不改变信号状态
     assert not db.q("SELECT * FROM signal WHERE date=?", (nxt,))
 

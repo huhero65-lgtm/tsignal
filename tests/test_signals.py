@@ -7,8 +7,7 @@ from app.signals import replay
 from conftest import fake_bars
 from research.engine import run_stock
 
-P = {"thresholds": {"composite": [90, -60], "meanrev": [70, -40], "chan": [60, -40], "pattern": [45, -20]},
-     "tp_atr": 2.0, "sl_atr": 2.0, "max_days": 40}
+P = {"thresholds": {k: list(v) for k, v in ind.THRESHOLDS.items()}, "tp_atr": 2.0, "sl_atr": 2.0, "max_days": 40}
 
 
 def _run(seed, k):

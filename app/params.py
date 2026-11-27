@@ -11,6 +11,8 @@ from . import db
 
 BASE = {"thresholds": {k: list(v) for k, v in THRESHOLDS.items()}, **TRACK_PARAMS}
 DEFAULT_PUSH = {"intraday": True, "close": True, "failure": True, "empty": False}
+# 新指标上线默认“只上排行榜”，实盘表现稳定后由管理员改为“启用”（docs/strategy.md 第 7 节）
+DEFAULT_MODES = {"chan2": "board"}
 
 
 def indicator_keys():
@@ -37,7 +39,7 @@ def main_indicator():
 def modes():
     """每个指标的用途：on = 推送 + 今日信号；board = 只上排行榜。"""
     m = db.get_setting("indicator_modes", {}) or {}
-    return {k: (m.get(k) if m.get(k) in ("on", "board") else "on") for k in INDICATORS}
+    return {k: (m.get(k) if m.get(k) in ("on", "board") else DEFAULT_MODES.get(k, "on")) for k in INDICATORS}
 
 
 def enabled_indicators():
