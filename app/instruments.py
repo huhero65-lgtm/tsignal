@@ -23,18 +23,24 @@ EM_UNIVERSES = {
 }
 SMARTBOX_URL = "https://smartbox.gtimg.cn/s3/"
 STALE_DAYS = 7
+VERSION = "2"         # 首字母格式变了就加一，部署后自动重新下载
 MIN_ITEMS = 1000      # 少于这个数说明下载不完整，不覆盖旧列表
 _lock = threading.Lock()
 _refreshing = False
 
 
-def _abbr(name):
-    """拼音首字母（小写）。多音字取常用读音；字母数字原样保留。"""
-    from pypinyin import Style, lazy_pinyin
-    out = []
-    for p in lazy_pinyin(name, style=Style.FIRST_LETTER, errors="default"):
-        out.append(p.lower())
-    return "".join(ch for ch in "".join(out) if ch.isalnum())
+def _abbr(name, max_variants=8):
+    """拼音首字母（小写）。返回 "主读音|其他读音…"：主读音按词组判断（长江→cj、银行→yh），
+    再补上多音字的其他组合（长信 → zx|cx），避免词库没收录时搜不到。字母数字原样保留。"""
+    from pypinyin import Style, lazy_pinyin, pinyin
+    keep = lambda t: "".join(ch for ch in t.lower() if ch.isalnum())
+    primary = keep("".join(lazy_pinyin(name, style=Style.FIRST_LETTER, errors="default")))
+    variants = [""]
+    for opts in pinyin(name, style=Style.FIRST_LETTER, heteronym=True, errors="default"):
+        letters = list(dict.fromkeys(keep(o) for o in opts)) or [""]
+        variants = [v + l for v in variants for l in letters][: max_variants * 4]
+    out = [primary] + [v for v in dict.fromkeys(variants) if v != primary]
+    return "|".join(out[:max_variants])
 
 
 def _symbol(code, market_flag):
@@ -139,6 +145,7 @@ def save(items):
         c.execute("DELETE FROM instrument")
         c.executemany("INSERT INTO instrument(symbol,code,name,abbr,kind,updated_at) VALUES(?,?,?,?,?,?)", rows)
     db.put_setting("instruments_updated", now)
+    db.put_setting("instruments_version", VERSION)
     return len(rows)
 
 
@@ -150,7 +157,7 @@ def refresh():
 
 def is_stale():
     last = db.get_setting("instruments_updated")
-    if not last or not db.q1("SELECT 1 FROM instrument LIMIT 1"):
+    if not last or db.get_setting("instruments_version") != VERSION or not db.q1("SELECT 1 FROM instrument LIMIT 1"):
         return True
     try:
         return market.now() - dt.datetime.fromisoformat(last) > dt.timedelta(days=STALE_DAYS)
@@ -201,15 +208,19 @@ def search(q, limit=12):
         rows = db.q(f"SELECT {cols} FROM instrument WHERE abbr LIKE ? OR lower(name) LIKE ? LIMIT 500", (like, like))
 
         def rank(r):
-            name = r["name"].lower()
-            tier = (0 if r["abbr"] == ql or name == ql else
-                    1 if r["abbr"].startswith(ql) else
-                    2 if name.startswith(ql) else
-                    3 if ql in name else 4)
+            name, vs = r["name"].lower(), r["abbr"].split("|")
+            tier = (0 if ql in vs or name == ql else
+                    1 if vs[0].startswith(ql) else
+                    2 if any(v.startswith(ql) for v in vs) or name.startswith(ql) else
+                    3 if ql in name or ql in vs[0] else 4)
             return (tier, r["kind"] != "stock", len(r["name"]), r["code"])
 
         rows = sorted(rows, key=rank)[:limit]
-    return [{"symbol": r["symbol"], "code": r["code"], "name": r["name"], "abbr": r["abbr"], "kind": r["kind"]}
+
+    def shown(r):                                      # 返回命中的那个读音，前端据此高亮
+        vs = r["abbr"].split("|")
+        return next((v for v in vs if ql in v), vs[0])
+    return [{"symbol": r["symbol"], "code": r["code"], "name": r["name"], "abbr": shown(r), "kind": r["kind"]}
             for r in rows]
 
 

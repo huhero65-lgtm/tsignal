@@ -87,6 +87,10 @@ def test_instruments_fetch_and_search(env, monkeypatch):
     assert s("300")[0] == "300750.SZ"                    # 数字：股票在 ETF 前
     assert "510300.SH" in s("300etf")
     assert instruments.search("hs300")[0]["kind"] == "etf"
+    instruments.save(items + [("300088.SZ", "300088", "长信科技", "stock"), ("600900.SH", "600900", "长江电力", "stock")])
+    assert s("cxkj") == ["300088.SZ"] and s("zxkj") == ["300088.SZ"]   # 多音字两种读音都能搜到
+    assert s("cjdl") == ["600900.SH"]
+    assert instruments.search("cxkj")[0]["abbr"] == "cxkj"
     assert not instruments.is_stale()
 
 
