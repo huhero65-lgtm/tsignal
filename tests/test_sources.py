@@ -55,7 +55,8 @@ def test_tencent_errors_are_source_errors(env):
         src.daily("600519.SH", "2024-01-01")
 
 
-def test_instruments_fetch_and_search(env):
+def test_instruments_fetch_and_search(env, monkeypatch):
+    monkeypatch.setattr(instruments, "MIN_ITEMS", 1)
     pages = {
         ("stock", 1): [{"f12": "600519", "f13": 1, "f14": "贵州茅台"}, {"f12": "600030", "f13": 1, "f14": "中信证券"},
                        {"f12": "000001", "f13": 0, "f14": "平安银行"}],
@@ -65,6 +66,8 @@ def test_instruments_fetch_and_search(env):
     }
 
     def h(req):
+        if "sina" in req.url.host:                       # 新浪不可用 → 改用东方财富
+            return httpx.Response(503)
         kind = "etf" if "MK0021" in req.url.params["fs"] else "stock"
         pn = int(req.url.params["pn"])
         total = 6 if kind == "stock" else 2
@@ -99,3 +102,34 @@ def test_search_api_uses_list_and_allows_raw_code(env):
     r = c.get("/api/search", params={"q": "000002"}).json()      # 列表里没有，按代码直接给出
     assert [x["symbol"] for x in r["results"]] == ["000002.SZ"]
     assert market.to_symbol("920992") == "920992.BJ"
+
+
+def test_instruments_from_sina(env, monkeypatch):
+    monkeypatch.setattr(instruments, "MIN_ITEMS", 1)
+    data = {("hs_a", 1): [{"symbol": "bj920000", "name": "安徽凤凰"}, {"symbol": "sh600519", "name": "贵州茅台"}],
+            ("hs_a", 2): [{"symbol": "sz000001", "name": "平安银行"}],
+            ("etf_hq_fund", 1): [{"symbol": "sh510300", "name": "沪深300ETF华泰柏瑞"}]}
+
+    def h(req):
+        rows = data.get((req.url.params["node"], int(req.url.params["page"])))
+        return httpx.Response(200, text="null" if rows is None else json.dumps(rows, ensure_ascii=False))
+
+    items = instruments.fetch_all(http=httpx.Client(transport=httpx.MockTransport(h)), page_size=2)
+    assert sorted(s for s, *_ in items) == ["000001.SZ", "510300.SH", "600519.SH", "920000.BJ"]
+    assert dict((s, k) for s, c, n, k in items)["510300.SH"] == "etf"
+
+
+def test_instruments_incomplete_list_is_rejected(env):
+    def h(req):
+        if "sina" in req.url.host:
+            return httpx.Response(200, text=json.dumps([{"symbol": "sh600519", "name": "贵州茅台"}]))
+        return httpx.Response(200, json={"data": {"total": 0, "diff": []}})
+    with pytest.raises(RuntimeError, match="只有"):
+        instruments.fetch_all(http=httpx.Client(transport=httpx.MockTransport(h)))
+
+
+def test_smartbox_parsing():
+    body = r'v_hint="jj~006005~\u8bfa\u5b89~na~KJ^sh~600519~\u8d35\u5dde\u8305\u53f0~gzmt~GP-A^sz~399401~\u4e2d\u5c0f\u76d8~zxp~ZS^sh~510300~300ETF~hs300etf~ETF^hk~01797~X~dfzx~GP"'
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=body)))
+    res = instruments.smartbox("x", http=http)
+    assert [(x["symbol"], x["name"], x["kind"]) for x in res] == [("600519.SH", "贵州茅台", "stock"), ("510300.SH", "300ETF", "etf")]

@@ -31,7 +31,7 @@
    - `ADMIN_PASSWORD`：网站管理员 admin 的初始密码，至少 8 位，含字母和数字。
    - `WECOM_WEBHOOK`：企业微信群机器人地址。
 2. **第一次推送 `release`**。服务器会装好网站，并在后台下载 TSP 容器（只监听本机 3018 端口）。
-   - 行情默认取腾讯（免 Key），股票列表取东方财富，部署完就能加自选，不需要 TSP。
+   - 行情默认取腾讯（免 Key），股票列表取新浪（备用东方财富），部署完就能加自选，不需要 TSP。
    - 腾讯云控制台的防火墙 / 安全组要放行 TCP 8444。
    - 如果 nginx 重载被拒绝（部署会报错并打印原因），在服务器上执行 `sudo nginx -t && sudo systemctl restart nginx` 后重新部署。
 3. **（可选）改用 TSP 行情**：在 TSP 里创建开放接口 Token，并在 `tsignal.env` 里把 `TSIGNAL_SOURCE` 改成 `tsp`。TSP 不对外开放，先从你的电脑建 SSH 隧道：

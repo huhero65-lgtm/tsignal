@@ -265,8 +265,9 @@ def search(q: str, u=Depends(current_user)):
     if instruments.count():
         res = instruments.search(q, 12)
     elif isinstance(datasource.get(), datasource.TencentSource):
-        loading = instruments.refresh_in_background() or True   # 列表还没下载好
-        res = []
+        instruments.refresh_in_background()                     # 列表还没下载好：先用腾讯联想
+        loading = True
+        res = instruments.smartbox(q, 12)
     else:
         try:
             res = datasource.get().search(q, 12)

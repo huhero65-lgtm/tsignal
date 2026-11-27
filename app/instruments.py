@@ -1,10 +1,11 @@
 """本地证券列表：添加自选时按代码、名称、拼音首字母联想。
 
-列表来自东方财富全市场行情列表（A 股 + ETF），拼音首字母用 pypinyin 生成。
+列表来自新浪（失败时东方财富）全市场行情列表（A 股 + ETF），拼音首字母用 pypinyin 生成。
 保存在 instrument 表；为空或超过 7 天未更新时，在后台线程里刷新，不阻塞请求。
 """
 import datetime as dt
 import logging
+import re
 import threading
 
 import httpx
@@ -13,12 +14,16 @@ from . import db, market
 
 log = logging.getLogger("tsignal.instruments")
 
-EM_URL = "https://82.push2.eastmoney.com/api/qt/clist/get"
-UNIVERSES = {
+SINA_URL = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData"
+SINA_NODES = {"stock": "hs_a", "etf": "etf_hq_fund"}
+EM_HOSTS = ["push2.eastmoney.com", "82.push2.eastmoney.com", "17.push2.eastmoney.com"]
+EM_UNIVERSES = {
     "stock": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048",   # 沪深京 A 股
     "etf": "b:MK0021,b:MK0022,b:MK0023,b:MK0024",                     # ETF
 }
+SMARTBOX_URL = "https://smartbox.gtimg.cn/s3/"
 STALE_DAYS = 7
+MIN_ITEMS = 1000      # 少于这个数说明下载不完整，不覆盖旧列表
 _lock = threading.Lock()
 _refreshing = False
 
@@ -38,27 +43,93 @@ def _symbol(code, market_flag):
     return f"{code}.SH" if int(market_flag) == 1 else f"{code}.SZ"
 
 
-def fetch_all(http=None, page_size=100):
-    """从东方财富拉全部 A 股和 ETF。返回 [(symbol, code, name, kind)]。"""
-    http = http or httpx.Client(timeout=20, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/"})
+def _client():
+    return httpx.Client(timeout=20, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"})
+
+
+def _from_sina(http, page_size=100):
     out = {}
-    for kind, fs in UNIVERSES.items():
-        pn, total = 1, None
-        while True:
-            r = http.get(EM_URL, params={"pn": pn, "pz": page_size, "po": 1, "np": 1, "fltt": 2, "invt": 2,
-                                         "fid": "f12", "fs": fs, "fields": "f12,f13,f14"})
+    for kind, node in SINA_NODES.items():
+        for page in range(1, 200):
+            r = http.get(SINA_URL, params={"page": page, "num": page_size, "sort": "symbol", "asc": 1, "node": node},
+                         headers={"Referer": "https://vip.stock.finance.sina.com.cn/"})
             r.raise_for_status()
-            data = (r.json() or {}).get("data") or {}
-            rows = data.get("diff") or []
-            total = data.get("total") or 0
-            for x in rows:
-                code, name = str(x.get("f12", "")), str(x.get("f14", "")).strip()
-                if len(code) == 6 and code.isdigit() and name and name != "-":
-                    out.setdefault(_symbol(code, x.get("f13", 0)), (code, name, kind))
-            if not rows or pn * page_size >= total:
+            rows = r.json() if r.text.strip() not in ("", "null") else []
+            for x in rows or []:
+                sym, name = str(x.get("symbol", "")), str(x.get("name", "")).strip()
+                code, ex = sym[2:], sym[:2].upper()
+                if ex in ("SH", "SZ", "BJ") and len(code) == 6 and code.isdigit() and name:
+                    out.setdefault(f"{code}.{ex}", (code, name, kind))
+            if not rows or len(rows) < page_size:
                 break
-            pn += 1
-    return [(s, c, n, k) for s, (c, n, k) in out.items()]
+    return out
+
+
+def _from_eastmoney(http, page_size=100):
+    last = None
+    for host in EM_HOSTS:
+        try:
+            out = {}
+            for kind, fs in EM_UNIVERSES.items():
+                pn = 1
+                while True:
+                    r = http.get(f"https://{host}/api/qt/clist/get",
+                                 params={"pn": pn, "pz": page_size, "po": 1, "np": 1, "fltt": 2, "invt": 2,
+                                         "fid": "f12", "fs": fs, "fields": "f12,f13,f14"},
+                                 headers={"Referer": "https://quote.eastmoney.com/"})
+                    r.raise_for_status()
+                    data = (r.json() or {}).get("data") or {}
+                    rows, total = data.get("diff") or [], data.get("total") or 0
+                    for x in rows:
+                        code, name = str(x.get("f12", "")), str(x.get("f14", "")).strip()
+                        if len(code) == 6 and code.isdigit() and name and name != "-":
+                            out.setdefault(_symbol(code, x.get("f13", 0)), (code, name, kind))
+                    if not rows or pn * page_size >= total:
+                        break
+                    pn += 1
+            return out
+        except (httpx.HTTPError, ValueError) as e:
+            last = e
+    raise last or RuntimeError("东方财富不可用")
+
+
+def fetch_all(http=None, page_size=100):
+    """拉全部 A 股和 ETF：先新浪，失败或不完整再东方财富。返回 [(symbol, code, name, kind)]。"""
+    http = http or _client()
+    errors = []
+    for name, fn in (("新浪", _from_sina), ("东方财富", _from_eastmoney)):
+        try:
+            out = fn(http, page_size)
+            if len(out) >= MIN_ITEMS:
+                return [(s, c, n, k) for s, (c, n, k) in out.items()]
+            errors.append(f"{name}只有 {len(out)} 条")
+        except Exception as e:
+            errors.append(f"{name}：{type(e).__name__} {e}"[:120])
+    raise RuntimeError("证券列表下载失败（" + "；".join(errors) + "）")
+
+
+def smartbox(q, limit=12, http=None):
+    """腾讯联想接口（证券列表还没下载好时的后备）。只保留沪深京 A 股和 ETF/LOF。"""
+    http = http or _client()
+    try:
+        r = http.get(SMARTBOX_URL, params={"v": 2, "t": "all", "q": q}, timeout=5)
+        r.raise_for_status()
+    except httpx.HTTPError:
+        return []
+    m = re.search(r'v_hint="(.*)"', r.text, re.S)
+    if not m or m.group(1) in ("", "N"):
+        return []
+    raw = m.group(1).encode("latin-1", "backslashreplace").decode("unicode_escape")
+    out = []
+    for e in raw.split("^"):
+        f = e.split("~")
+        if len(f) < 5:
+            continue
+        ex, code, name, abbr, typ = f[0].upper(), f[1], f[2], f[3], f[4]
+        if ex in ("SH", "SZ", "BJ") and len(code) == 6 and (typ.startswith("GP-A") or typ in ("ETF", "LOF")):
+            out.append({"symbol": f"{code}.{ex}", "code": code, "name": name, "abbr": abbr.lower(),
+                        "kind": "stock" if typ.startswith("GP") else "etf"})
+    return out[:limit]
 
 
 def save(items):
@@ -72,10 +143,7 @@ def save(items):
 
 
 def refresh():
-    items = fetch_all()
-    if len(items) < 1000:          # 明显不完整就不覆盖旧列表
-        raise RuntimeError(f"证券列表不完整（{len(items)} 条）")
-    n = save(items)
+    n = save(fetch_all())
     log.info("证券列表已更新：%d 条", n)
     return n
 
