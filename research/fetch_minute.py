@@ -2,7 +2,8 @@
 
   python research/fetch_minute.py research/data/pool.csv out_dir
 
-先用 3 只股票实测各数据源能取到多长历史，再按最长的来源下载全部。
+先用 3 只股票实测各数据源（baostock、东方财富、新浪）能取到多长历史，再按最长的来源下载全部。
+东方财富分钟线只给最近约一个月，新浪最多 1023 根；baostock 有 1999 年以来的 60 分钟线。
 输出 out_dir/minute60.parquet：code, dt(YYYY-MM-DD HH:MM), open, high, low, close（前复权）, vol, amount, rclose（不复权）, src
 """
 import json
@@ -40,7 +41,7 @@ def em(http, code, fqt):
 def sina(http, code):
     c, ex = code.split(".")
     r = http.get("https://quotes.sina.cn/cn/api/jsonp_v2.php/var/CN_MarketDataService.getKLineData",
-                 params={"symbol": ex.lower() + c, "scale": 60, "ma": "no", "datalen": 10000}, headers=UA, timeout=30)
+                 params={"symbol": ex.lower() + c, "scale": 60, "ma": "no", "datalen": 1023}, headers=UA, timeout=30)
     r.raise_for_status()
     t = r.text
     js = json.loads(t[t.index("(") + 1:t.rindex(")")])
@@ -48,8 +49,32 @@ def sina(http, code):
                           "low": float(x["low"]), "vol": float(x["volume"]), "amount": float("nan")} for x in js])
 
 
+def bao(code, adjust):
+    """baostock 60 分钟线（1999 年起；adjust: 2=前复权，3=不复权）。"""
+    import baostock as bs
+    c, ex = code.split(".")
+    rs = bs.query_history_k_data_plus(f"{ex.lower()}.{c}", "date,time,open,high,low,close,volume,amount",
+                                      start_date="2015-01-01", end_date="2030-12-31", frequency="60", adjustflag=str(adjust))
+    if rs.error_code != "0":
+        raise RuntimeError(rs.error_msg)
+    rows = []
+    while rs.next():
+        rows.append(rs.get_row_data())
+    d = pd.DataFrame(rows, columns=["date", "time", "open", "high", "low", "close", "vol", "amount"])
+    if d.empty:
+        return pd.DataFrame(columns=["dt", "open", "close", "high", "low", "vol", "amount"])
+    d["dt"] = d.time.str[:4] + "-" + d.time.str[4:6] + "-" + d.time.str[6:8] + " " + d.time.str[8:10] + ":" + d.time.str[10:12]
+    for k in ["open", "close", "high", "low", "vol", "amount"]:
+        d[k] = pd.to_numeric(d[k], errors="coerce")
+    return d[["dt", "open", "close", "high", "low", "vol", "amount"]]
+
+
 def one(http, code, src):
-    if src == "eastmoney":
+    if src == "baostock":
+        q = bao(code, 2)
+        r = bao(code, 3)[["dt", "close"]].rename(columns={"close": "rclose"})
+        d = q.merge(r, on="dt", how="left")
+    elif src == "eastmoney":
         q = em(http, code, 1)
         r = em(http, code, 0)[["dt", "close"]].rename(columns={"close": "rclose"})
         d = q.merge(r, on="dt", how="left")
@@ -63,7 +88,15 @@ def one(http, code, src):
 
 def probe(http, codes):
     rep = {}
-    for name, fn in (("eastmoney", lambda c: em(http, c, 1)), ("sina", lambda c: sina(http, c))):
+    srcs = [("eastmoney", lambda c: em(http, c, 1)), ("sina", lambda c: sina(http, c))]
+    try:
+        import baostock as bs
+        lg = bs.login()
+        print("baostock 登录：", lg.error_code, lg.error_msg, flush=True)
+        srcs.insert(0, ("baostock", lambda c: bao(c, 2)))
+    except Exception as e:
+        print("baostock 不可用：", repr(e)[:100], flush=True)
+    for name, fn in srcs:
         res = []
         for c in codes:
             try:
@@ -100,7 +133,7 @@ def main(pool_csv, out_dir):
                     return None
                 time.sleep(3 * (attempt + 1) ** 2)
 
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(1 if src == "baostock" else 4) as ex:
         for i, d in enumerate(ex.map(job, codes), 1):
             if d is not None and len(d):
                 parts.append(d)
