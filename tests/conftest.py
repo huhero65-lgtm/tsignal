@@ -59,6 +59,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("TSIGNAL_LOG_DIR", str(tmp_path / "logs"))
     monkeypatch.setenv("TSIGNAL_BACKUP_DIR", str(tmp_path / "bk"))
     monkeypatch.setenv("TSIGNAL_TODAY", last)
+    monkeypatch.setenv("TSIGNAL_SOURCE", "parquet")   # 测试不联网（证券列表也不下载）
     monkeypatch.setenv("WECOM_WEBHOOK", "https://example.invalid/hook")
     from app import config, datasource, db, push
     config.reload()

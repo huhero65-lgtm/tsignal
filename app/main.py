@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, api, auth, config, db
+from . import __version__, api, auth, config, db, instruments
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 PUBLIC_PAGES = {"login.html"}
@@ -31,6 +31,11 @@ def create_app():
     db.conn()
     app = FastAPI(title="做T信号", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(api.r)
+
+    @app.on_event("startup")
+    def _instruments():
+        if config.S.data_source != "parquet":     # 证券列表为空或过期时后台下载
+            instruments.refresh_in_background()
 
     @app.get("/healthz")
     def healthz():

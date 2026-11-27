@@ -12,7 +12,7 @@ from pydantic import BaseModel
 import indicators as ind
 from indicators import INDICATORS
 
-from . import auth, board, config, datasource, db, evaluate, jobs, market, params, push, store
+from . import auth, board, config, datasource, db, evaluate, instruments, jobs, market, params, push, store
 from .signals import REASON_NAMES
 
 log = logging.getLogger("tsignal.api")
@@ -261,14 +261,24 @@ def search(q: str, u=Depends(current_user)):
     q = q.strip()
     if not q:
         return {"results": []}
-    try:
-        res = datasource.get().search(q, 12)
-    except datasource.SourceError as e:
-        raise HTTPException(502, str(e))
+    loading = False
+    if instruments.count():
+        res = instruments.search(q, 12)
+    elif isinstance(datasource.get(), datasource.TencentSource):
+        loading = instruments.refresh_in_background() or True   # 列表还没下载好
+        res = []
+    else:
+        try:
+            res = datasource.get().search(q, 12)
+        except datasource.SourceError as e:
+            raise HTTPException(502, str(e))
+    sym = market.to_symbol(q)
+    if not res and sym and any(ch.isdigit() for ch in q):        # 列表里没有也允许直接按代码添加
+        res = [{"symbol": sym, "code": sym[:6], "name": store.name_of(sym) or sym[:6], "abbr": "", "kind": "stock"}]
     mine = set(_my_symbols(u))
     for x in res:
         x["in_watchlist"] = x["symbol"] in mine
-    return {"results": res}
+    return {"results": res, "loading": loading}
 
 
 @r.get("/preview/{symbol}")

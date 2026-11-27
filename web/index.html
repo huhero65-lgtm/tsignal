@@ -162,21 +162,43 @@ function openAdd() {
     <div class="small mute">加入的是你自己的自选；这只股票若已有其他人关注，信号和历史买卖对直接沿用。</div>
     <div class="row"><span class="spacer"></span><button class="btn" id="cancel">取消</button><button class="btn primary" id="ok" disabled>加入自选</button></div>`,
     (d, close) => {
-      let picked = null, timer = null;
+      let picked = null, timer = null, seq = 0, active = -1;
       const q = d.querySelector("#q"), sug = d.querySelector("#sug"), pv = d.querySelector("#pv"), ok = d.querySelector("#ok");
       q.focus();
       d.querySelector("#cancel").onclick = close;
+      const items = () => [...sug.querySelectorAll("[data-s]")];
+      const setActive = i => { const xs = items(); if (!xs.length) return; active = (i + xs.length) % xs.length;
+        xs.forEach((el, k) => el.classList.toggle("on", k === active)); xs[active].scrollIntoView({ block: "nearest" }); };
+      // 高亮匹配部分（名称直接匹配；首字母匹配时按位置高亮对应的字）
+      const mark = (name, abbr, v) => {
+        const lv = v.toLowerCase(); let i = name.toLowerCase().indexOf(lv), n = v.length;
+        if (i < 0 && abbr && /^[a-z0-9]+$/i.test(v) && abbr.length === name.length) { i = abbr.indexOf(lv); }
+        if (i < 0) return T.esc(name);
+        return T.esc(name.slice(0, i)) + "<u>" + T.esc(name.slice(i, i + n)) + "</u>" + T.esc(name.slice(i + n));
+      };
       q.oninput = () => {
-        clearTimeout(timer); picked = null; ok.disabled = true; pv.innerHTML = "";
+        clearTimeout(timer); picked = null; ok.disabled = true; pv.innerHTML = ""; active = -1;
         const v = q.value.trim(); if (!v) { sug.classList.add("hide"); return; }
+        const my = ++seq;
         timer = setTimeout(async () => {
           try {
             const r = await T.api("/api/search?q=" + encodeURIComponent(v));
-            sug.innerHTML = r.results.map(x => `<div data-s="${x.symbol}" data-n="${T.esc(x.name)}" data-in="${x.in_watchlist ? 1 : 0}"><span><b>${T.esc(x.name)}</b> <span class="mute small">${x.symbol}</span></span>${x.in_watchlist ? '<span class="small mute">已在自选</span>' : ""}</div>`).join("") || `<div class="mute">没有找到</div>`;
+            if (my !== seq) return;                       // 只显示最后一次输入的结果
+            sug.innerHTML = r.results.map(x => `<div data-s="${x.symbol}" data-n="${T.esc(x.name)}" data-in="${x.in_watchlist ? 1 : 0}">
+                <span><b>${mark(x.name, x.abbr, v)}</b> <span class="mute small">${x.code || x.symbol}${x.kind === "etf" ? " · ETF" : ""}</span></span>
+                ${x.in_watchlist ? '<span class="small mute">已在自选</span>' : ""}</div>`).join("")
+              || `<div class="mute">${r.loading ? "股票列表正在下载（首次约半分钟），稍后再输入；也可以直接输入 6 位代码" : "没有找到"}</div>`;
             sug.classList.remove("hide");
-            sug.querySelectorAll("[data-s]").forEach(el => el.onclick = () => pick(el.dataset.s, el.dataset.n, el.dataset.in === "1"));
-          } catch (e) { sug.innerHTML = `<div class="mute">${T.esc(e.message)}</div>`; sug.classList.remove("hide"); }
-        }, 250);
+            items().forEach((el, k) => { el.onclick = () => pick(el.dataset.s, el.dataset.n, el.dataset.in === "1"); el.onmouseenter = () => setActive(k); });
+            if (items().length) setActive(0);
+          } catch (e) { if (my === seq) { sug.innerHTML = `<div class="mute">${T.esc(e.message)}</div>`; sug.classList.remove("hide"); } }
+        }, 120);
+      };
+      q.onkeydown = e => {
+        if (sug.classList.contains("hide")) { if (e.key === "Enter" && picked) ok.click(); return; }
+        if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
+        else if (e.key === "Enter") { e.preventDefault(); const el = items()[active]; if (el) el.click(); }
       };
       async function pick(sym, name, inList) {
         sug.classList.add("hide"); q.value = `${name} ${sym}`;

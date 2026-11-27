@@ -1,4 +1,4 @@
-"""行情来源。线上用 TSP 开放接口（只读 read:market），开发和测试用本地 parquet。"""
+"""行情来源。线上默认用腾讯行情（免 Key）；也可切到 TSP 开放接口；开发和测试用本地 parquet。"""
 import datetime as dt
 import functools
 
@@ -59,6 +59,69 @@ class TSPSource:
                 for r in js.get("results", [])]
 
 
+class TencentSource:
+    """腾讯行情（web.ifzq.gtimg.cn）前复权日K，免 Key。交易时段最后一根是当天实时蜡烛。
+
+    单次最多返回区间内最近 640 根，更早的往前翻页。没有成交额字段，用 成交量×均价 近似
+    （指标里成交额只用于 60 日内的相对比较，近似足够）。
+    """
+    URL = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
+    PAGE = 640
+
+    def __init__(self, timeout=20):
+        self.http = httpx.Client(timeout=timeout, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+
+    @staticmethod
+    def _key(symbol):
+        code, ex = symbol.split(".")
+        return ex.lower() + code
+
+    def _page(self, key, start, end):
+        try:
+            r = self.http.get(self.URL, params={"param": f"{key},day,{start},{end or ''},{self.PAGE},qfq"})
+            r.raise_for_status()
+            js = r.json()
+        except (httpx.HTTPError, ValueError) as e:
+            raise SourceError(f"腾讯行情连接失败：{type(e).__name__}") from None
+        d = ((js or {}).get("data") or {}).get(key)
+        if not isinstance(d, dict):
+            raise SourceError(f"腾讯行情没有 {key} 的数据")
+        rows = d.get("qfqday") or d.get("day") or []
+        qt = (d.get("qt") or {}).get(key) or []
+        return rows, (qt[1] if len(qt) > 1 else "")
+
+    def daily(self, symbol, start, end=None):
+        key, start = self._key(symbol), str(start)
+        rows, name = self._page(key, start, end)
+        allrows = list(rows)
+        for _ in range(20):                      # 往前翻页直到覆盖 start
+            if len(rows) < self.PAGE or not rows or rows[0][0] <= start:
+                break
+            prev_end = str(dt.date.fromisoformat(rows[0][0]) - dt.timedelta(days=1))
+            rows, _n = self._page(key, start, prev_end)
+            allrows = list(rows) + allrows
+        recs = []
+        for x in allrows:
+            try:
+                o, c, h, l, vol = (float(x[i]) for i in range(1, 6))
+            except (TypeError, ValueError, IndexError):
+                continue
+            recs.append({"date": str(x[0])[:10], "open": o, "high": h, "low": l, "close": c,
+                         "amount": vol * 100 * (o + h + l + c) / 4})
+        df = pd.DataFrame(recs, columns=COLS)
+        df = df[df.date >= start].sort_values("date").drop_duplicates("date", keep="last").reset_index(drop=True)
+        now = market.now()
+        live = (len(df) > 0 and df["date"].iloc[-1] == str(now.date()) and now.time() < dt.time(15, 0))
+        df["is_live"] = False
+        if live:
+            df.loc[df.index[-1], "is_live"] = True
+        return df, {"name": name, "list_date": None}
+
+    def search(self, q, limit=20):
+        from . import instruments
+        return instruments.search(q, limit)
+
+
 class ParquetSource:
     """研究面板（astock-data 前复权价）。只在开发 / 测试 / 历史重放时使用，没有实时行情。"""
 
@@ -101,7 +164,12 @@ def get():
     global _SRC
     if _SRC is None:
         S = config.S
-        _SRC = ParquetSource(S.parquet_path) if S.data_source == "parquet" else TSPSource(S.tsp_base_url, S.tsp_token)
+        if S.data_source == "parquet":
+            _SRC = ParquetSource(S.parquet_path)
+        elif S.data_source == "tsp":
+            _SRC = TSPSource(S.tsp_base_url, S.tsp_token)
+        else:
+            _SRC = TencentSource()
     return _SRC
 
 

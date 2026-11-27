@@ -32,6 +32,15 @@ CREATE TABLE IF NOT EXISTS login_failures (
   username TEXT NOT NULL,
   ts TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+CREATE TABLE IF NOT EXISTS instrument (       -- 证券列表（联想搜索用）
+  symbol TEXT PRIMARY KEY,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  abbr TEXT NOT NULL DEFAULT '',              -- 拼音首字母
+  kind TEXT NOT NULL DEFAULT 'stock',         -- stock | etf
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_instrument_code ON instrument(code);
 CREATE TABLE IF NOT EXISTS stocks (
   symbol TEXT PRIMARY KEY,                    -- 600519.SH
   name TEXT NOT NULL DEFAULT '',

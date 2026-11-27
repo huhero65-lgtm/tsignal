@@ -13,7 +13,7 @@ def _env(key, default=""):
 @dataclass(frozen=True)
 class Settings:
     db_path: str
-    data_source: str          # tsp | parquet（开发 / 测试用）
+    data_source: str          # tencent（默认） | tsp | parquet（开发 / 测试用）
     tsp_base_url: str
     tsp_token: str
     parquet_path: str
@@ -35,7 +35,7 @@ class Settings:
 def load():
     return Settings(
         db_path=_env("TSIGNAL_DB", str(ROOT / "data" / "tsignal.db")),
-        data_source=_env("TSIGNAL_SOURCE", "tsp"),
+        data_source=_env("TSIGNAL_SOURCE", "tencent"),
         tsp_base_url=_env("TSP_BASE_URL", "http://127.0.0.1:3018").rstrip("/"),
         tsp_token=_env("TSP_TOKEN"),
         parquet_path=_env("TSIGNAL_PARQUET", "/home/claude/swing/panel.parquet"),

@@ -30,6 +30,8 @@ def to_symbol(code):
     if m:
         return f"{m.group(2)}.{m.group(1)}"
     if re.fullmatch(r"\d{6}", s):
+        if s.startswith("92"):
+            return s + ".BJ"
         if s[0] in "69" or s.startswith("5"):
             return s + ".SH"
         if s[0] in "03" or s.startswith("1"):

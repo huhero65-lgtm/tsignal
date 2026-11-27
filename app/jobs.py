@@ -8,7 +8,7 @@ from pathlib import Path
 
 import indicators as ind
 
-from . import board, config, datasource, db, engine, evaluate, market, params, push, store
+from . import board, config, datasource, db, engine, evaluate, instruments, market, params, push, store
 
 log = logging.getLogger("tsignal.jobs")
 
@@ -134,6 +134,13 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.exception("排行榜")
             R.step("排行榜", "warn", type(e).__name__)
+        # 证券列表（超过 7 天才刷新；失败不影响信号）
+        try:
+            if config.S.data_source != "parquet" and instruments.is_stale():
+                R.step("证券列表", "ok", f"{instruments.refresh()} 条")
+        except Exception as e:
+            log.warning("证券列表刷新失败：%s", e)
+            R.step("证券列表", "warn", type(e).__name__)
         R.finish("ok" if not failed else "warn")
     except Exception as e:
         log.exception("收盘任务失败")
