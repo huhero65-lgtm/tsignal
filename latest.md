@@ -1,6 +1,6 @@
-# 部署 ccfeb2e2 · 2026-11-27 10:29:01 · cancelled
+# 部署 0493b0cc · 2026-11-27 10:32:17 · success
 
-提交：部署：校验 SSH 私钥格式，区分登录失败和缺少 sudo 权限
+提交：部署：TSP 镜像改为后台下载，网站部署不再等待 ghcr.io
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -14,86 +14,58 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-16 passed, 1 warning in 16.62s
+16 passed, 1 warning in 17.11s
 == 软件包（已安装的不动）
 == 用户与目录
 == TSP（官方镜像，固定版本，只监听本机 3018）
-v0.4.1: Pulling from shy3130/tick-stock-panel
-44136fa355b3: Download complete
-37fb86c2a767: Pulling fs layer
-28fe030e0d13: Pulling fs layer
-7efbce397249: Pulling fs layer
-53daecf7856e: Pulling fs layer
-bbe7053e6def: Pulling fs layer
-67aaccb2b562: Pulling fs layer
-4814d61cd296: Pulling fs layer
-a9dd173d9634: Pulling fs layer
-2734043ea9fa: Pulling fs layer
-416dc2301a40: Pulling fs layer
-7d54834b71b8: Pulling fs layer
-d97bfe7ba17a: Pulling fs layer
-13d3bbd1ffac: Pulling fs layer
-75c4bdc24cb4: Pulling fs layer
-19fd75a34ec9: Pulling fs layer
-72ba74a3f9f5: Pulling fs layer
-830807da8a86: Pulling fs layer
-03b98d8c166f: Pulling fs layer
-757086092164: Pulling fs layer
-3d56357824b2: Pulling fs layer
-06d9cc555f42: Pulling fs layer
-579695999be1: Pulling fs layer
-3b2a687cca58: Pulling fs layer
-3b57c0b291d2: Pulling fs layer
-bbe7053e6def: Download complete
-4814d61cd296: Download complete
-28fe030e0d13: Download complete
-3d56357824b2: Download complete
-06d9cc555f42: Download complete
-757086092164: Download complete
-6ec7d523dfbc: Download complete
-03b98d8c166f: Download complete
-830807da8a86: Download complete
-72ba74a3f9f5: Download complete
-416dc2301a40: Download complete
-7d54834b71b8: Download complete
-d97bfe7ba17a: Download complete
-13d3bbd1ffac: Download complete
-2734043ea9fa: Download complete
-3b2a687cca58: Download complete
-579695999be1: Download complete
-19fd75a34ec9: Download complete
-53daecf7856e: Download complete
-a9dd173d9634: Download complete
-7efbce397249: Download complete
-37fb86c2a767: Download complete
-37fb86c2a767: Pull complete
-53daecf7856e: Pull complete
-bbe7053e6def: Pull complete
-28fe030e0d13: Pull complete
-7efbce397249: Pull complete
+Running as unit: tsignal-tsp-pull.service; invocation ID: 66e2c7f8ea474d81b3dde3d0ac0df0c0
+TSP 镜像在后台下载，完成后自动启动。首次使用需要在 TSP 里创建开放接口 Token，见 deploy/README.md
+== 证书（自签；本系统走单独端口）
+== Nginx（只新增一个 8444 端口的站点，不改其他站点）
+Rule added
+Rule added (v6)
+== systemd 服务与定时器
+✓ 服务器初始化完成
+== 依赖
+== 自检（新版本目录里跑测试，用临时库，不碰正式数据）
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+16 passed, 1 warning in 28.65s
+== 密钥（来自 GitHub Secrets，合并进 secrets.env）
+已更新：WECOM_WEBHOOK 
+== 管理员（只在没有任何用户时创建）
+已创建管理员 admin
+== 等收盘任务跑完再切换（最多等 60 分钟）
+== 切换版本
+Created symlink /etc/systemd/system/timers.target.wants/tsignal-intraday.timer → /etc/systemd/system/tsignal-intraday.timer.
+Created symlink /etc/systemd/system/timers.target.wants/tsignal-close.timer → /etc/systemd/system/tsignal-close.timer.
+Created symlink /etc/systemd/system/timers.target.wants/tsignal-backup.timer → /etc/systemd/system/tsignal-backup.timer.
+✓ 已启用版本 0493b0ccab208fcb22b3ad1bb02a671ffa248624
 ```
 
 ## 服务器状态
 
 ```
-版本：无
-tsignal-web              inactive
-tsignal-intraday.timer   inactive
-tsignal-close.timer      inactive
-tsignal-backup.timer     inactive
+版本：0493b0ccab208fcb22b3ad1bb02a671ffa248624
+tsignal-web              active
+tsignal-intraday.timer   active
+tsignal-close.timer      active
+tsignal-backup.timer     active
 TSP 容器               
-网站健康检查       000
+网站健康检查       200
 TSP Token                未配置
-企业微信 Webhook     未配置
+企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT LEFT LAST PASSED UNIT ACTIVATES
+NEXT                            LEFT LAST PASSED UNIT                   ACTIVATES
+Fri 2026-11-27 14:30:00 CST 3h 57min -         - tsignal-intraday.timer tsignal-intraday.service
+Fri 2026-11-27 15:30:00 CST 4h 57min -         - tsignal-close.timer    tsignal-close.service
+Fri 2026-11-27 20:30:00 CST       9h -         - tsignal-backup.timer   tsignal-backup.service
 
-0 timers listed.
-Pass --all to see loaded but inactive timers, too.
+3 timers listed.
 
 最近任务日志：
 
-/dev/vda2        40G   36G  2.6G  94% /
-Mem:            3723        1325        1230           3        1428        2397
+/dev/vda2        40G   36G  1.9G  96% /
+Mem:            3723        1678         164           3        2162        2045
 ```
