@@ -486,6 +486,23 @@ def rescore(u=Depends(admin_user)):
     return {"run_id": rid, "run": db.q1("SELECT * FROM run WHERE id=?", (rid,))}
 
 
+@r.post("/admin/recompute")
+def recompute(u=Depends(admin_user)):
+    """按当前规则和参数重算全部股票的分数、信号和做T状态，不推送（改规则或参数后立即刷新页面数据用）。"""
+    ok, failed = [], []
+    for s in store.universe():
+        try:
+            store.refresh(s)
+            ok.append(s)
+        except Exception as e:      # 单只失败不影响其他
+            failed.append({"symbol": s, "error": f"{type(e).__name__}: {e}"[:120]})
+    try:
+        board.refresh_cache()
+    except Exception:
+        pass
+    return {"ok": len(ok), "failed": failed}
+
+
 @r.get("/logs")
 def logs(u=Depends(admin_user)):
     f = Path(config.S.log_dir) / "tsignal.log"

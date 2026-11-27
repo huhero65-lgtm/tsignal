@@ -15,7 +15,7 @@
       <div class="grid">
         <section class="card" aria-labelledby="h-run">
           <div class="card-h"><h2 id="h-run">今日任务 <span class="small mute" id="run-date"></span></h2>
-            <div class="row admin-only hide"><button class="btn sm" id="rescore">立即重新算分</button><button class="btn sm" id="logs">查看日志</button></div></div>
+            <div class="row admin-only hide"><button class="btn sm" id="recompute" title="改了规则或参数后，按新规则重算所有股票的历史信号和回测，不推送">重算信号（不推送）</button><button class="btn sm" id="rescore">立即重新算分</button><button class="btn sm" id="logs">查看日志</button></div></div>
           <div class="pad" id="runs">加载中…</div>
         </section>
         <section class="card" aria-labelledby="h-par">
@@ -110,6 +110,12 @@ document.getElementById("save-push").onclick = async () => {
 };
 document.getElementById("test").onclick = async () => {
   try { await T.api("/api/push/test", { method: "POST" }); T.toast("测试消息已发送"); } catch (e) { T.toast(e.message, true); }
+};
+document.getElementById("recompute").onclick = async e => {
+  e.target.disabled = true; T.toast("正在重算全部股票，约需一两分钟…");
+  try { const r = await T.api("/api/admin/recompute", { method: "POST" }); T.toast(`已重算 ${r.ok} 只` + (r.failed.length ? `，失败 ${r.failed.length} 只` : ""), !!r.failed.length); }
+  catch (x) { T.toast(x.message, true); }
+  e.target.disabled = false;
 };
 document.getElementById("rescore").onclick = async e => {
   if (!confirm("立即重新算分？只重跑收盘算分，已发过的推送不重复；信号有变化时发一条“更正”。")) return;

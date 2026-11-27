@@ -213,3 +213,13 @@ def test_only_main_indicator_is_pushed_others_shown(app_env, monkeypatch):
     assert a.put("/api/settings", json={"modes": {"composite": "on"}}).status_code == 200
     assert params.push_indicators() == ["chan", "composite"]
     assert a.put("/api/settings", json={"modes": {"composite": "bogus"}}).json()["modes"]["composite"] == "on"
+
+
+def test_admin_recompute_without_push(app_env):
+    a = client(app_env, "admin", "Admin1234")
+    b = client(app_env, "lisi", "Lisi12345")
+    a.post("/api/watchlist", json={"code": "600519"})
+    n = len(app_env["sent"])
+    assert b.post("/api/admin/recompute").status_code == 403
+    r = a.post("/api/admin/recompute").json()
+    assert r["ok"] >= 1 and not r["failed"] and len(app_env["sent"]) == n     # 不推送
