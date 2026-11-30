@@ -185,3 +185,64 @@ def run_pairs_x(o, c, atr, score, can_sell, can_buy, stamp, sell_th, bot_th, tp,
             kinds[k] = 1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
             state = 0
     return kinds[:k], opens[:k], closes[:k], rets[:k], reasons[:k]
+
+
+@njit(cache=True)
+def run_pairs_exit(o, c, atr, score, can_sell, can_buy, stamp, sell_th, bot_th, tp, sl, max_bars, st, en,
+                   exit_short, exit_long, use_score_exit):
+    """run_pairs 加额外平仓条件（研究用）：exit_short[i] 为真时平正T（买回），exit_long[i] 为真时平反T（卖出），
+    在收盘判断、次日开盘成交。use_score_exit=False 时不再用“分数到另一端”平仓。原因码 5 = 结构平仓。"""
+    n = len(c)
+    kinds = np.zeros(n, np.int64); opens = np.zeros(n, np.int64); closes = np.zeros(n, np.int64)
+    rets = np.zeros(n); reasons = np.zeros(n, np.int64)
+    k = 0; state = 0; pending = 0
+    entry_px = 0.0; base = 0.0; entry_i = 0; sig_i = 0; base_atr = 0.0; reason = 0
+    for i in range(st, en):
+        if pending != 0:
+            if pending == -1 and can_sell[i]:
+                entry_px = o[i] * (1 - SLIP); base = o[i]; entry_i = i; state = -1; pending = 0
+            elif pending == 1 and can_buy[i]:
+                entry_px = o[i] * (1 + SLIP); base = o[i]; entry_i = i; state = 1; pending = 0
+            elif pending == -2 and can_buy[i]:
+                px = o[i] * (1 + SLIP)
+                rets[k] = (entry_px * (1 - COMM - stamp[entry_i]) - px * (1 + COMM)) / entry_px
+                kinds[k] = -1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
+                state = 0; pending = 0
+            elif pending == 2 and can_sell[i]:
+                px = o[i] * (1 - SLIP)
+                rets[k] = (px * (1 - COMM - stamp[i]) - entry_px * (1 + COMM)) / entry_px
+                kinds[k] = 1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
+                state = 0; pending = 0
+        if pending != 0 or i == en - 1:
+            continue
+        s = score[i]
+        if state == 0:
+            if s >= sell_th and atr[i] > 0:
+                pending = -1; base_atr = atr[i]; sig_i = i
+            elif s <= bot_th and atr[i] > 0:
+                pending = 1; base_atr = atr[i]; sig_i = i
+        elif state == -1:
+            held = i - sig_i
+            if use_score_exit and s <= bot_th:
+                reason = 1; pending = -2
+            elif exit_short[i] and i > sig_i + 1:
+                reason = 5; pending = -2
+            elif c[i] <= base - tp * base_atr:
+                reason = 2; pending = -2
+            elif c[i] >= base + sl * base_atr:
+                reason = 3; pending = -2
+            elif held >= max_bars:
+                reason = 4; pending = -2
+        elif state == 1:
+            held = i - sig_i
+            if use_score_exit and s >= sell_th:
+                reason = 1; pending = 2
+            elif exit_long[i] and i > sig_i + 1:
+                reason = 5; pending = 2
+            elif c[i] >= base + tp * base_atr:
+                reason = 2; pending = 2
+            elif c[i] <= base - sl * base_atr:
+                reason = 3; pending = 2
+            elif held >= max_bars:
+                reason = 4; pending = 2
+    return kinds[:k], opens[:k], closes[:k], rets[:k], reasons[:k]
