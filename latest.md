@@ -1,13 +1,48 @@
-# 部署 46cb7f15 · 2026-11-30 13:49:58 · success
+# 部署 e83cef85 · 2026-11-30 14:26:51 · failure
 
-提交：缠论分 v2 上线（指标包 1.3.0）：分型 × 60 日区间位置 + 二/三类买卖点加 30 分；阈值 40 / −40
+提交：新增“缠论×筹码”指标（只显示、上排行榜）与个股筹码分布卡片；流通股本存库并估算换手率
 
-线上分数与 research/exp_chanscore2.py 基准逐日一致；依据 docs/strategy.md 4.6、4.7。
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-............................                                             [100%]
+.F..........................                                             [100%]
+=================================== FAILURES ===================================
+___________________ test_multi_user_watchlists_and_isolation ___________________
+
+app_env = {'src': <conftest.FakeSource object at 0x7ff06b125cd0>, 'sent': [], 'today': '2022-12-30', 'app': <fastapi.applications.FastAPI object at 0x7ff06b126090>}
+
+    def test_multi_user_watchlists_and_isolation(app_env):
+        a = client(app_env, "admin", "Admin1234")
+        b = client(app_env, "lisi", "Lisi12345")
+        r = a.post("/api/watchlist", json={"code": "600519", "group": "白酒"})
+        assert r.status_code == 200, r.text
+        assert a.post("/api/watchlist", json={"code": "600519"}).status_code == 409
+        assert b.post("/api/watchlist", json={"code": "000001"}).status_code == 200
+        assert b.post("/api/watchlist", json={"code": "abc"}).status_code == 400
+        wa = a.get("/api/watchlist").json()["rows"]
+        wb = b.get("/api/watchlist").json()["rows"]
+        assert [x["symbol"] for x in wa] == ["600519.SH"] and [x["symbol"] for x in wb] == ["000001.SZ"]
+        assert wa[0]["group"] == "白酒" and wa[0]["scores"]["composite"]["score"] is not None
+        # 普通用户看不到别人的股票详情，管理员可以
+        assert b.get("/api/stocks/600519.SH").status_code == 404
+        d = a.get("/api/stocks/000001.SZ").json()
+        import indicators
+        assert d["bars"] and set(d["tracks"]) == set(indicators.INDICATORS)
+        # 同一只股票被两人关注：信号只有一份
+        assert b.post("/api/watchlist", json={"code": "600519.SH"}).status_code == 200
+        from app import db, store
+        assert sorted(store.universe()) == ["000001.SZ", "600519.SH"]
+        n1 = db.q1("SELECT COUNT(*) n FROM signal WHERE symbol='600519.SH'")["n"]
+        assert n1 > 0
+        p = b.get("/api/pairs").json()["rows"]
+        assert all(x["symbol"] in ("000001.SZ", "600519.SH") for x in p)
+>       assert all(x["short"] in ("量价", "回归", "缠论", "形态", "背驰") for x in p)
+E       assert False
+E        +  where False = all(<generator object test_multi_user_watchlists_and_isolation.<locals>.<genexpr> at 0x7ff063a7a810>)
+
+tests/test_app.py:65: AssertionError
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -34,65 +69,9 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-28 passed, 25 warnings in 19.50s
-== 软件包（已安装的不动）
-== 用户与目录
-== 证书（自签；本系统走单独端口）
-== Nginx（只新增一个 8444 端口的站点，不改其他站点）
-== systemd 服务与定时器
-✓ 服务器初始化完成
-== 依赖
-== 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-28 passed, 25 warnings in 33.39s
-== 密钥（来自 GitHub Secrets，合并进 secrets.env）
-已更新：TSP_TOKEN WECOM_WEBHOOK 
-== 管理员（只在没有任何用户时创建）
-管理员 admin 已存在，跳过
-== 等收盘任务跑完再切换（最多等 60 分钟）
-== 切换版本
-✓ 已启用版本 46cb7f150d53b93b5306eb37eab8bf98708df12c
+=========================== short test summary info ============================
+FAILED tests/test_app.py::test_multi_user_watchlists_and_isolation - assert False
+ +  where False = all(<generator object test_multi_user_watchlists_and_isolation.<locals>.<genexpr> at 0x7ff063a7a810>)
+1 failed, 27 passed, 25 warnings in 43.56s
 ```
-
-## 服务器状态
-
-```
-版本：46cb7f150d53b93b5306eb37eab8bf98708df12c
-tsignal-web              active
-tsignal-intraday.timer   active
-tsignal-close.timer      active
-tsignal-backup.timer     active
-TSP 容器               
-网站健康检查       200
-TSP Token                已配置
-企业微信 Webhook     已配置
-
-下次定时任务：
-NEXT                            LEFT LAST                            PASSED UNIT                   ACTIVATES
-Mon 2026-11-30 14:30:00 CST    39min Fri 2026-11-27 14:30:01 CST 2 days ago tsignal-intraday.timer tsignal-intraday.service
-Mon 2026-11-30 15:30:00 CST 1h 39min Fri 2026-11-27 15:30:01 CST 2 days ago tsignal-close.timer    tsignal-close.service
-Mon 2026-11-30 20:30:00 CST       6h Sun 2026-11-29 20:30:01 CST    17h ago tsignal-backup.timer   tsignal-backup.service
-
-3 timers listed.
-
-最近任务日志：
-[intraday] 取实时行情 ok 10/10
-[intraday] 估算分 ok 0 条预警
-[intraday] 推送 skipped 没有预警
-ok 
-[close] 交易日检查 ok 
-[close] 等待数据 running 0/10
-[close] 等待数据 running 10/10 已有当天日K
-[close] 等待数据 ok 10/10
-[close] 算分与信号 ok 10 只
-[close] 推送 skipped 今日无信号
-[close] 排行榜 ok 
-ok 
-/srv/tsignal/backup/tsignal-20261127.db
-/srv/tsignal/backup/tsignal-20261128.db
-/srv/tsignal/backup/tsignal-20261129.db
-
-/dev/vda2        40G   38G  124M 100% /
-Mem:            3723        1570        1152           3        1280        2153
-```
+（取不到服务器状态）
