@@ -101,3 +101,87 @@ def random_scores(n, p_hi, p_lo, rng):
     s[u < p_hi] = 999.0
     s[(u >= p_hi) & (u < p_hi + p_lo)] = -999.0
     return s
+
+
+@njit(cache=True)
+def run_pairs_x(o, c, atr, score, can_sell, can_buy, stamp, sell_th, bot_th, tp, sl, max_bars,
+                allow_short, allow_long, st, en, fill_close):
+    """run_pairs 的扩展版（研究用）：
+    - allow_short / allow_long 为逐根数组：这根 K 线收盘时能否开正T / 反T（趋势过滤用）；
+    - fill_close=True：信号当根收盘价成交（近似 14:30 估算后尾盘集合竞价执行），否则下一根开盘成交。
+    fill_close=False 且 allow 全为 True 时与 run_pairs 完全一致。"""
+    n = len(c)
+    kinds = np.zeros(n, np.int64); opens = np.zeros(n, np.int64); closes = np.zeros(n, np.int64)
+    rets = np.zeros(n); reasons = np.zeros(n, np.int64)
+    k = 0
+    state = 0
+    pending = 0
+    entry_px = 0.0; base = 0.0; entry_i = 0; sig_i = 0; base_atr = 0.0; reason = 0
+    for i in range(st, en):
+        if pending != 0 and not fill_close:
+            if pending == -1 and can_sell[i]:
+                entry_px = o[i] * (1 - SLIP); base = o[i]; entry_i = i; state = -1; pending = 0
+            elif pending == 1 and can_buy[i]:
+                entry_px = o[i] * (1 + SLIP); base = o[i]; entry_i = i; state = 1; pending = 0
+            elif pending == -2 and can_buy[i]:
+                px = o[i] * (1 + SLIP)
+                rets[k] = (entry_px * (1 - COMM - stamp[entry_i]) - px * (1 + COMM)) / entry_px
+                kinds[k] = -1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
+                state = 0; pending = 0
+            elif pending == 2 and can_sell[i]:
+                px = o[i] * (1 - SLIP)
+                rets[k] = (px * (1 - COMM - stamp[i]) - entry_px * (1 + COMM)) / entry_px
+                kinds[k] = 1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
+                state = 0; pending = 0
+        if pending != 0 or i == en - 1:
+            continue
+        s = score[i]
+        act = 0
+        if state == 0:
+            if allow_short[i] and s >= sell_th and atr[i] > 0:
+                act = -1; base_atr = atr[i]; sig_i = i
+            elif allow_long[i] and s <= bot_th and atr[i] > 0:
+                act = 1; base_atr = atr[i]; sig_i = i
+        elif state == -1 and (fill_close or True):
+            if not (fill_close and i == entry_i):
+                held = i - sig_i
+                if s <= bot_th:
+                    reason = 1; act = -2
+                elif c[i] <= base - tp * base_atr:
+                    reason = 2; act = -2
+                elif c[i] >= base + sl * base_atr:
+                    reason = 3; act = -2
+                elif held >= max_bars:
+                    reason = 4; act = -2
+        elif state == 1:
+            if not (fill_close and i == entry_i):
+                held = i - sig_i
+                if s >= sell_th:
+                    reason = 1; act = 2
+                elif c[i] >= base + tp * base_atr:
+                    reason = 2; act = 2
+                elif c[i] <= base - sl * base_atr:
+                    reason = 3; act = 2
+                elif held >= max_bars:
+                    reason = 4; act = 2
+        if act == 0:
+            continue
+        if not fill_close:
+            pending = act
+            continue
+        # 当根收盘成交
+        if act == -1:
+            entry_px = c[i] * (1 - SLIP); base = c[i]; entry_i = i; state = -1
+        elif act == 1:
+            entry_px = c[i] * (1 + SLIP); base = c[i]; entry_i = i; state = 1
+        elif act == -2:
+            px = c[i] * (1 + SLIP)
+            rets[k] = (entry_px * (1 - COMM - stamp[entry_i]) - px * (1 + COMM)) / entry_px
+            kinds[k] = -1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
+            state = 0
+        elif act == 2:
+            px = c[i] * (1 - SLIP)
+            rets[k] = (px * (1 - COMM - stamp[i]) - entry_px * (1 + COMM)) / entry_px
+            kinds[k] = 1; opens[k] = entry_i; closes[k] = i; reasons[k] = reason; k += 1
+            state = 0
+    return kinds[:k], opens[:k], closes[:k], rets[:k], reasons[:k]
