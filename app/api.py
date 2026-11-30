@@ -547,6 +547,15 @@ def recompute(u=Depends(admin_user)):
     return {"ok": len(ok), "failed": failed}
 
 
+@r.post("/admin/save-minutes")
+def save_minutes(u=Depends(admin_user)):
+    """立即保存全部股票的 1 / 5 分钟线（收盘任务每天也会自动存）。"""
+    from . import minutes
+    syms = store.universe()
+    ok, n = minutes.save(syms)
+    return {"ok": ok, "total": len(syms), "rows": n}
+
+
 @r.get("/logs")
 def logs(u=Depends(admin_user)):
     f = Path(config.S.log_dir) / "tsignal.log"

@@ -63,6 +63,11 @@ CREATE TABLE IF NOT EXISTS bars (
   open REAL, high REAL, low REAL, close REAL, amount REAL,
   PRIMARY KEY (symbol, date)
 );
+CREATE TABLE IF NOT EXISTS minute_bar (        -- 分钟线留存（不复权，成交量单位：股），供研究分时买卖点
+  symbol TEXT NOT NULL, freq TEXT NOT NULL, dt TEXT NOT NULL,
+  open REAL, high REAL, low REAL, close REAL, vol REAL,
+  PRIMARY KEY (symbol, freq, dt)
+);
 CREATE TABLE IF NOT EXISTS score (
   symbol TEXT NOT NULL, date TEXT NOT NULL, indicator TEXT NOT NULL, basis TEXT NOT NULL,  -- close | est
   score REAL, label TEXT, triggers TEXT, version TEXT,

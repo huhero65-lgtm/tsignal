@@ -162,3 +162,13 @@ def test_quotes_parse_and_api(env, monkeypatch):
     import datetime as dt
     assert quotes.session_open(dt.datetime(2026, 11, 27, 13, 30)) and not quotes.session_open(dt.datetime(2026, 11, 27, 12, 0))
     assert not quotes.session_open(dt.datetime(2026, 11, 28, 10, 0))          # 周六
+
+
+def test_minute_parse_units():
+    from app import minutes
+    js = {"data": {"sh603613": {"m1": [["202611301500", "16.34", "16.35", "16.36", "16.33", "534.00", {}, "0.74"]]}},
+          }
+    r = minutes.parse("603613.SH", "m1", js)
+    assert r == [("603613.SH", "m1", "2026-11-30 15:00", 16.34, 16.36, 16.33, 16.35, 53400.0)]
+    js2 = {"data": {"sh688228": {"m5": [["202611301500", "79.0", "79.1", "79.2", "78.9", "1000", {}, "1"]]}}}
+    assert minutes.parse("688228.SH", "m5", js2)[0][-1] == 1000.0     # 科创板单位已是股
