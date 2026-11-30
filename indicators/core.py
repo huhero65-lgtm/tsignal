@@ -223,6 +223,8 @@ def base_features(df):
     _, _, kt, kb = chan2_events(h.to_numpy(np.float64), l.to_numpy(np.float64), c.to_numpy(np.float64))
     S["T_chan_div"] = kt == 1
     S["B_chan_div"] = kb == 1
+    S["T_chan_k23"] = (kt == 2) | (kt == 3)      # 缠论二 / 三类卖点（笔终点）
+    S["B_chan_k23"] = (kb == 2) | (kb == 3)      # 缠论二 / 三类买点
     for k, s in S.items():
         g[k] = pd.Series(s).fillna(False).astype(bool).to_numpy()
     g["ret5"] = ((c / c.shift(5) - 1) / (atr / c)).clip(-6, 6)
@@ -258,12 +260,17 @@ def score_meanrev(g):
 
 # ---------- 指标3：缠论分 ----------
 def score_chan(g):
-    """包含处理后的分型 × 位置强度；分型出现后 3 天内衰减。"""
-    hi = ((g.pos60 - 0.5) * 2).clip(0, 1) * 0.5 + (g.dev20 / 3).clip(0, 1) * 0.5
-    lo = ((0.5 - g.pos60) * 2).clip(0, 1) * 0.5 + (-g.dev20 / 3).clip(0, 1) * 0.5
+    """缠论分 v2（2026-11-30，docs/strategy.md 4.6 / 4.7）：
+    包含处理后的分型 × 60 日区间位置（高位的顶分型、低位的底分型分数高）；
+    分型同时是笔终点的二类 / 三类买卖点时再加 30 分；分型出现后 3 天内衰减（100% / 60% / 30%）。
+    v1 还用了“偏离 20 日线”，回测表明去掉更好。"""
+    hi = ((g.pos60 - 0.5) * 2).clip(0, 1)
+    lo = ((0.5 - g.pos60) * 2).clip(0, 1)
     top = g.T_chan.astype(float); bot = g.B_chan.astype(float)
     decay = lambda s: np.maximum.reduce([s, 0.6 * s.shift(1).fillna(0), 0.3 * s.shift(2).fillna(0)])
-    return (100 * (decay(top) * hi - decay(bot) * lo)).clip(-100, 100).to_numpy()
+    t = decay(top) * hi + decay(top * 0.3 * g.T_chan_k23.astype(float))
+    b = decay(bot) * lo + decay(bot * 0.3 * g.B_chan_k23.astype(float))
+    return (100 * (t - b)).fillna(0).clip(-100, 100).to_numpy()
 
 
 # ---------- 指标5：缠论背驰分（缠论 v2）----------
@@ -310,8 +317,8 @@ INDICATORS = {
 }
 
 # 每个指标的操作阈值（由回测确定，见 backtest_all.py）
-# 缠论 33 / −21：阈值全组合回测里三组数据都稳定的区间（看顶严、看底松），docs/strategy.md 4.3；2026-11-27 起为主指标
-THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (33, -21), "pattern": (45, -20), "chan2": (50, -50)}
+# 缠论 40 / −40：缠论分 v2 阈值全组合里最稳的区域中心（docs/strategy.md 4.6）；2026-11-27 起为主指标
+THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (40, -40), "pattern": (45, -20), "chan2": (50, -50)}
 
 # 信号显示用的简称：信号名 = 简称 + 卖出 / 买入，如"量价卖出""缠论买入"
 SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态", "chan2": "背驰"}
@@ -327,6 +334,7 @@ SIGNAL_NAMES = {
     "B_volrise": "放量大阳线", "B_volrise_q": "地量后放量阳线", "B_engulf": "看涨吞没", "B_voldiv": "新低缩量",
     "B_rsi": "RSI超卖", "B_macddiv": "MACD底背离", "B_minvol": "地量", "B_limitdown_rev": "上升趋势跌停反包",
     "B_limitup_pullback": "涨停后缩量回踩", "T_chan_div": "缠论顶背驰", "B_chan_div": "缠论底背驰",
+    "T_chan_k23": "缠论二/三类卖点", "B_chan_k23": "缠论二/三类买点",
 }
 
 
