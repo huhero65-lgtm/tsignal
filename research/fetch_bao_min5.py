@@ -4,13 +4,18 @@
 输出列：code, date, time(HHMM，该 5 分钟结束时刻), open, high, low, close, volume, amount
 """
 import sys
+import time
 
 import baostock as bs
 import pandas as pd
 
 
 def main(pool, out, start="2019-01-01"):
-    lg = bs.login(); print("登录", lg.error_code, lg.error_msg, flush=True)
+    for i in range(8):                      # baostock 偶尔登录失败（网络接收错误），重试
+        lg = bs.login(); print("登录", lg.error_code, lg.error_msg, flush=True)
+        if lg.error_code == "0":
+            break
+        time.sleep(15)
     rows = []
     for code in pd.read_csv(pool).code:
         c, ex = code.split(".")
