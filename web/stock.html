@@ -38,7 +38,7 @@ tr.hl td{background:#FFF8E1}
         </div>
         <div class="chart" id="kc"><div id="tip" class="hide"></div></div>
         <div class="chart-score" id="sc"></div>
-        <div class="pad small mute" id="legend">▼ 卖出（K线上方）　▲ 买入（K线下方）；正T 先卖后买、反T 先买后卖，同一对用虚线相连　橙虚线 止盈（回补）价 / 灰虚线 止损价（进行中）　下方为该指标分数，虚线为卖出 / 底部阈值</div>
+        <div class="pad small mute" id="legend">绿色 ▼ 卖出（K线上方）　红色 ▲ 买入（K线下方）；正T 先卖后买、反T 先买后卖，同一对用虚线相连　橙虚线 止盈（回补）价 / 灰虚线 止损价（进行中）　下方为该指标分数，虚线为卖出 / 底部阈值</div>
       </section>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
         <section class="card" aria-labelledby="h-sch">
@@ -102,8 +102,8 @@ function drawCharts() {
   // 标注：卖出在 K 线上方、买入在下方；开仓写方向（正T/反T），平仓写原因
   const tag = s => s.role === "close" ? s.reason_name : `${s.direction_name}开 ${T.sc(s.score)}`;
   cs.setMarkers(sig.map(s => s.side === "sell"
-    ? { time: s.date, position: "aboveBar", color: "#C2410C", shape: "arrowDown", text: `${sh}卖 · ${tag(s)}` }
-    : { time: s.date, position: "belowBar", color: "#1D4ED8", shape: "arrowUp", text: `${sh}买 · ${tag(s)}` }));
+    ? { time: s.date, position: "aboveBar", color: "#15803D", shape: "arrowDown", text: `${sh}卖 · ${tag(s)}` }
+    : { time: s.date, position: "belowBar", color: "#DC2626", shape: "arrowUp", text: `${sh}买 · ${tag(s)}` }));
   // 同一对用虚线连起来
   for (const p of pairsOf(IND)) {
     if (!p.sell || !p.buy || p.open.date < first || !byDate[p.sell.date] || !byDate[p.buy.date]) continue;
@@ -117,7 +117,7 @@ function drawCharts() {
     const from = bars.find(b => b.date > t.open_date);
     if (from) {
       const last = bars[bars.length - 1].date;
-      for (const [v, c, name] of [[t.tp_price, "#C2410C", t.state === "short" ? "回补价" : "止盈价"], [t.sl_price, "#5F6368", "止损价"]]) {
+      for (const [v, c, name] of [[t.tp_price, "#D97706", t.state === "short" ? "回补价" : "止盈价"], [t.sl_price, "#5F6368", "止损价"]]) {
         const ls = kchart.addLineSeries({ color: c, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: true, title: name, crosshairMarkerVisible: false });
         ls.setData(from.date === last ? [{ time: last, value: v }] : [{ time: from.date, value: v }, { time: last, value: v }]);
       }
@@ -129,8 +129,8 @@ function drawCharts() {
   const scores = (D.scores[IND] || []).filter(x => x[0] >= first && x[1] !== null);
   ss.setData(scores.map(([d, v]) => ({ time: d, value: v })));
   const [sTh, bTh] = D.thresholds[IND];
-  ss.createPriceLine({ price: sTh, color: "#C2410C", lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "卖出" });
-  ss.createPriceLine({ price: bTh, color: "#1D4ED8", lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "底部" });
+  ss.createPriceLine({ price: sTh, color: "#15803D", lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "卖出" });
+  ss.createPriceLine({ price: bTh, color: "#DC2626", lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "底部" });
   schart.priceScale("right").applyOptions({ autoScale: false, scaleMargins: { top: 0.05, bottom: 0.05 } });
   ss.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: -100, maxValue: 100 } }) });
   let syncing = false;
@@ -214,7 +214,7 @@ function renderChip() {
   const pmin = d[0][0], pmax = d[d.length - 1][0], vmax = Math.max(...d.map(x => x[1]));
   const y = p => H - 12 - (Math.log(p) - Math.log(pmin)) / (Math.log(pmax) - Math.log(pmin) || 1) * (H - 24);
   const bh = Math.max(1.5, (H - 24) / d.length - 0.5);
-  let s = d.map(([p, v]) => `<rect x="${pad}" y="${(y(p) - bh / 2).toFixed(1)}" width="${(v / vmax * (W - pad - 8)).toFixed(1)}" height="${bh.toFixed(1)}" fill="${p <= C.close ? "var(--sell)" : "#9aa3ad"}" opacity="0.8"/>`).join("");
+  let s = d.map(([p, v]) => `<rect x="${pad}" y="${(y(p) - bh / 2).toFixed(1)}" width="${(v / vmax * (W - pad - 8)).toFixed(1)}" height="${bh.toFixed(1)}" fill="${p <= C.close ? "#D93025" : "#9aa3ad"}" opacity="0.8"/>`).join("");
   const line = (p, col, lab) => `<line x1="${pad}" x2="${W - 4}" y1="${y(p)}" y2="${y(p)}" stroke="${col}" stroke-dasharray="4 3"/><text x="${pad - 4}" y="${y(p) + 4}" text-anchor="end" font-size="11" fill="${col}">${lab}</text>`;
   s += line(C.avg_cost, "#d4a017", T.px(C.avg_cost)) + line(C.close, "var(--text, #333)", T.px(C.close));
   s += `<text x="${pad - 4}" y="12" text-anchor="end" font-size="10" fill="#999">${T.px(pmax)}</text><text x="${pad - 4}" y="${H - 2}" text-anchor="end" font-size="10" fill="#999">${T.px(pmin)}</text>`;

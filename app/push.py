@@ -91,7 +91,7 @@ def _signal_lines(sig_by_symbol, symbols):
     rows.sort(key=lambda s: (s["side"] != "sell", order.get(s["indicator"], 99), s["symbol"]))
     for s in rows:
         name = store.name_of(s["symbol"])
-        color = "warning" if s["side"] == "sell" else "info"
+        color = "info" if s["side"] == "sell" else "warning"   # 企业微信：info 绿 = 卖出，warning 橙红 = 买入
         title = params.signal_name(s["indicator"], s["side"])
         dname = DIRECTION_NAMES.get(s.get("direction") or "short", "")
         role = "开仓" if (s.get("role") or "open") == "open" else "平仓"
