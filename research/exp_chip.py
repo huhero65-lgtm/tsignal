@@ -102,18 +102,27 @@ VARIANTS = {"缠论 v2（线上，对照）": v_chan_v2, "缠论分型 × 获利
 
 
 def watch_data():
-    daily = W.prep_daily(pd.read_parquet("/home/claude/w9/daily.parquet"))
-    prev = {c: dict(zip(g.date, g.rclose.shift(1))) for c, g in daily.groupby("code")}
+    """自选 10 只：baostock 前复权日K + 真实换手率。开盘涨跌停按前复权价相对前收的涨跌幅判断（除权日会有小偏差）。"""
+    d = pd.read_parquet("/home/claude/w10/bao_daily.parquet")
+    d = d[(d.tradestatus == "1") & (d.volume > 0) & (d.date < "2026-11-27")].sort_values(["code", "date"])
     first5 = set(pd.read_csv(ROOT / "research/data/watch5.csv").code)
     out = {}
-    for code, g in daily.groupby("code"):
+    for code, g in d.groupby("code"):
         g = g.reset_index(drop=True)
-        A = W.arrays(g, prev[code])
-        turn = (g.vol * 100 / FLOAT[code]).to_numpy(float)
+        bars = g[["date", "open", "high", "low", "close", "amount"]].copy()
+        avgp = (g.amount / g.volume).to_numpy(float)
+        # 前复权均价：成交额/成交量是不复权均价，按当天 前复权收盘 / 不复权收盘 ≈ 1 处理会有偏差，改用 (o+h+l+c)/4
         avgp = ((g.open + g.high + g.low + g.close) / 4).to_numpy(float)
-        A["F"] = feats(g[["date", "open", "high", "low", "close", "amount"]], turn, avgp)
-        A["composite"] = A["scores"]["composite"]
-        A["group"] = "first5" if code in first5 else "new4"
+        F = feats(bars, (g.turn / 100).to_numpy(float), avgp)
+        day = g.date.to_numpy()
+        pc = g.close.shift(1).to_numpy()
+        pct = 0.2 if code[:3] in ("688", "300", "301") else 0.1
+        ro = g.open.to_numpy() / pc - 1
+        A = {"o": g.open.to_numpy(float), "c": g.close.to_numpy(float), "atr": F["atr"],
+             "can_sell": ~(ro <= -pct + 0.003), "can_buy": ~(ro >= pct - 0.003),
+             "stamp": np.where(day < "2023-08-28", 0.001, 0.0005), "day": day, "first_ok": day[min(60, len(day) - 1)], "F": F,
+             "composite": pd.Series(C.score_composite(F["g"])).fillna(0).to_numpy(),
+             "group": "first5" if code in first5 else "new5"}
         out[code] = A
     return out
 
@@ -144,6 +153,24 @@ def market_data(n=300, seed=4):
     return out
 
 
+def evaluate_rand(stocks, a, b, sc, th, rng, reps=5):
+    from engine2 import random_scores
+    tot, yrs = 0.0, 0.0
+    for code, A in stocks.items():
+        ii = np.flatnonzero((A["day"] >= max(a, A["first_ok"])) & (A["day"] <= b))
+        if len(ii) < 40:
+            continue
+        st, en = int(ii[0]), int(ii[-1]) + 1
+        s = sc[code]
+        ph, pl = float((s >= th[0]).mean()), float((s <= th[1]).mean())
+        for _ in range(reps):
+            _, _, _, r, _ = run_pairs(A["o"], A["c"], A["atr"], random_scores(len(s), ph, pl, rng), A["can_sell"], A["can_buy"],
+                                      A["stamp"], th[0], th[1], 2.0, 1.5, 15, True, True, st, en)
+            tot += r.sum() / reps
+        yrs += (en - st) / 242
+    return 0.25 * tot / yrs * 100 if yrs else np.nan
+
+
 def evaluate(stocks, a, b, sc, th):
     tot, yrs, n = 0.0, 0.0, 0
     for code, A in stocks.items():
@@ -168,7 +195,7 @@ def main():
     mk = market_data()
     print("数据就绪", len(watch), {k: len(v) for k, v in mk.items()}, flush=True)
     f5 = {c: A for c, A in watch.items() if A["group"] == "first5"}
-    n4 = {c: A for c, A in watch.items() if A["group"] == "new4"}
+    n4 = {c: A for c, A in watch.items() if A["group"] == "new5"}
     rows = []
     for name, fn in VARIANTS.items():
         get = (lambda A: A["composite"]) if fn is None else (lambda A, fn=fn: fn(A["F"]))
@@ -177,16 +204,21 @@ def main():
         for qt, qb in FREQS:
             th = thq(sw, f5, "2020-07-01", "2023-12-31", qt, qb)
             row = {"算法": name, "频率": f"{int(qt * 100)}%/{int(qb * 100)}%"}
-            row["选参"], _ = evaluate(f5, "2020-07-01", "2023-12-31", sw, th)
-            row["验证A"], row["对数"] = evaluate(f5, "2024-01-02", "2026-11-26", sw, th)
-            row["验证B"], _ = evaluate(n4, "2000-01-01", "2026-11-26", sw, th)
+            rng = np.random.default_rng(8)
+            for col, stocks, a, b in (("选参", f5, "2020-07-01", "2023-12-31"), ("验证A", f5, "2024-01-02", "2026-11-26"),
+                                      ("验证B", n4, "2000-01-01", "2026-11-26")):
+                row[col], nn = evaluate(stocks, a, b, sw, th)
+                row[col + "比随机"] = row[col] - evaluate_rand(stocks, a, b, sw, th, rng)
+                if col == "验证A":
+                    row["对数"] = nn
             for k, stocks in mk.items():
                 thm = thq(sm[k], stocks, "2019-01-01", "2020-12-31", qt, qb)      # 各自用 2019-20 定同频率阈值
-                row[f"{k}19-20"], _ = evaluate(stocks, "2019-01-01", "2020-12-31", sm[k], thm)
-                row[f"{k}21-23"], _ = evaluate(stocks, "2021-01-01", "2023-12-29", sm[k], thm)
+                for per, a, b in (("19-20", "2019-01-01", "2020-12-31"), ("21-23", "2021-01-01", "2023-12-29")):
+                    row[f"{k}{per}"], _ = evaluate(stocks, a, b, sm[k], thm)
+                    row[f"{k}{per}比随机"] = row[f"{k}{per}"] - evaluate_rand(stocks, a, b, sm[k], thm, rng, reps=2)
             rows.append({k: (round(v, 2) if isinstance(v, float) else v) for k, v in row.items()})
             print(rows[-1], flush=True)
-    pd.DataFrame(rows).to_csv("/home/claude/w9/chip_results.csv", index=False)
+    pd.DataFrame(rows).to_csv("/home/claude/w10/chip_results.csv", index=False)
 
 
 if __name__ == "__main__":
