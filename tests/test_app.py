@@ -62,7 +62,7 @@ def test_multi_user_watchlists_and_isolation(app_env):
     assert n1 > 0
     p = b.get("/api/pairs").json()["rows"]
     assert all(x["symbol"] in ("000001.SZ", "600519.SH") for x in p)
-    assert all(x["short"] in ("量价", "回归", "缠论", "形态", "背驰") for x in p)
+    assert all(x["short"] in ("量价", "回归", "缠论", "形态", "背驰", "筹码") for x in p)
 
 
 def test_admin_rules(app_env):
