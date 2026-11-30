@@ -177,7 +177,8 @@ def _sig_out(s):
 def overview(u=Depends(current_user)):
     syms = _my_symbols(u)
     date = str(store.expected_date())
-    ks = params.enabled_indicators()
+    # 顶部统计只算会推送的指标（主指标），日期为最近一个有收盘数据的交易日（收盘前是上一交易日）
+    ks = params.push_indicators() or [params.main_indicator()]
     cnt = {"sell": 0, "buy": 0, "tracking": 0}
     if syms and ks:
         ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
@@ -192,7 +193,7 @@ def overview(u=Depends(current_user)):
     return {"date": date, "today": str(market.today()), "trading_day": market.is_trading_day(market.today()),
             "counts": cnt, "close_run": run, "intraday_run": est, "pushed": bool(pushed),
             "params_differ": params.differs_from_backtest(), "main": params.main_indicator(),
-            "enabled": ks, "short": {k: params.short(k) for k in INDICATORS}}
+            "enabled": params.enabled_indicators(), "counted": ks, "short": {k: params.short(k) for k in INDICATORS}}
 
 
 @r.get("/watchlist")

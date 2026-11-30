@@ -21,9 +21,9 @@
     </div>
     <div id="banners"></div>
     <div class="cards4">
-      <a class="stat" href="signals.html#sell"><div class="k">今日卖出信号（各指标）</div><div class="v num" id="c-sell" style="color:var(--sell)">—</div></a>
-      <a class="stat" href="signals.html#buy"><div class="k">今日买入信号（各指标）</div><div class="v num" id="c-buy" style="color:var(--buy)">—</div></a>
-      <a class="stat" href="signals.html#track"><div class="k">做T进行中（正T + 反T）</div><div class="v num" id="c-track">—</div></a>
+      <a class="stat" href="signals.html#sell"><div class="k" id="k-sell">卖出信号</div><div class="v num" id="c-sell" style="color:var(--sell)">—</div></a>
+      <a class="stat" href="signals.html#buy"><div class="k" id="k-buy">买入信号</div><div class="v num" id="c-buy" style="color:var(--buy)">—</div></a>
+      <a class="stat" href="signals.html#track"><div class="k" id="k-track">做T进行中</div><div class="v num" id="c-track">—</div></a>
       <div class="stat" style="cursor:default"><div class="k">今日状态</div><div style="font-size:13px;margin-top:6px" id="c-run">—</div></div>
     </div>
     <section class="card" aria-labelledby="h-list">
@@ -134,6 +134,11 @@ function render() {
 async function load() {
   [OV, DATA] = await Promise.all([T.api("/api/overview"), T.api("/api/watchlist")]);
   document.getElementById("crumb").textContent = `数据日期 ${OV.date}${OV.trading_day ? "" : " · 今天非交易日"}`;
+  const cn = OV.counted.map(k => OV.short[k]).join("、");
+  const dl = OV.date === OV.today ? "今日" : OV.date.slice(5);
+  document.getElementById("k-sell").textContent = `${dl}卖出信号（${cn}）`;
+  document.getElementById("k-buy").textContent = `${dl}买入信号（${cn}）`;
+  document.getElementById("k-track").textContent = `做T进行中（${cn}，正T + 反T）`;
   document.getElementById("c-sell").textContent = OV.counts.sell;
   document.getElementById("c-buy").textContent = OV.counts.buy;
   document.getElementById("c-track").textContent = OV.counts.tracking;
