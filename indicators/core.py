@@ -260,10 +260,25 @@ def score_composite(g):
 
 # ---------- 指标2：均值回归分（规则透明）----------
 def score_meanrev(g):
-    a = (g.dev20 / 3).clip(-1, 1)
-    b = ((g.rsi - 50) / 30).clip(-1, 1)
-    c = ((g.pos60 - 0.5) * 2).clip(-1, 1)
-    return (100 * (0.5 * a + 0.3 * b + 0.2 * c)).to_numpy()
+    """均值回归 v2（2026-11-30，docs/strategy.md 4.12）：布林带（20 日，2 倍标准差）。
+    前一天收盘在上轨之外、今天回到带内记 +100（看顶），下轨镜像记 −100；之后两天按 60% / 30% 衰减。
+    均值回归派"等极端后拐头再动手"的做法；v1（乖离 + RSI + 区间位置加权）回测基本无效。"""
+    c = g.close.astype(float)
+    ma = c.rolling(20).mean(); sd = c.rolling(20).std()
+    pb = ((c - (ma - 2 * sd)) / (4 * sd)).to_numpy()          # %B：0 = 下轨，1 = 上轨
+    pb1 = np.r_[np.nan, pb[:-1]]
+    with np.errstate(invalid="ignore"):
+        t = ((pb1 > 1) & (pb <= 1)).astype(float)
+        b = ((pb1 < 0) & (pb >= 0)).astype(float)
+
+    def decay(x):
+        y = x.copy()
+        y[1:] = np.maximum(y[1:], 0.6 * x[:-1])
+        y[2:] = np.maximum(y[2:], 0.3 * x[:-2])
+        return y
+    out = 100 * (decay(t) - decay(b))
+    out[np.isnan(pb)] = np.nan
+    return out
 
 
 # ---------- 指标3：缠论分 ----------
@@ -283,13 +298,14 @@ def score_chan(g):
 
 # ---------- 指标6：缠论 × 筹码（观察用）----------
 def score_chanchip(g):
-    """缠论分 v2 的位置强度换成“一半 60 日区间位置 + 一半获利盘位置”（获利盘越高越偏顶）；二三类买卖点 +30；3 天衰减。
-    没有换手率（算不出筹码）时为 0。docs/strategy.md 4.9。"""
-    if g["chip_win"].isna().all():
+    """缠论分 v2 的位置强度换成“一半 60 日区间位置 + 一半偏离平均成本”（收盘高出筹码平均成本 3 倍 ATR 记满分）；
+    二三类买卖点 +30；3 天衰减。没有换手率（算不出筹码）时为 0。
+    v1 用获利盘比例代替偏离成本，回测稍差（docs/strategy.md 4.9、4.12）。"""
+    if g["chip_cost_dev"].isna().all():
         return np.zeros(len(g))
-    w = g.chip_win.fillna(0.5)
-    hi = 0.5 * ((g.pos60 - 0.5) * 2).clip(0, 1) + 0.5 * ((w - 0.5) * 2).clip(0, 1)
-    lo = 0.5 * ((0.5 - g.pos60) * 2).clip(0, 1) + 0.5 * ((0.5 - w) * 2).clip(0, 1)
+    d = g.chip_cost_dev.fillna(0)
+    hi = 0.5 * ((g.pos60 - 0.5) * 2).clip(0, 1) + 0.5 * (d / 3).clip(0, 1)
+    lo = 0.5 * ((0.5 - g.pos60) * 2).clip(0, 1) + 0.5 * (-d / 3).clip(0, 1)
     top = g.T_chan.astype(float); bot = g.B_chan.astype(float)
     decay = lambda s: np.maximum.reduce([s, 0.6 * s.shift(1).fillna(0), 0.3 * s.shift(2).fillna(0)])
     t = decay(top) * hi + decay(top * 0.3 * g.T_chan_k23.astype(float))
@@ -343,8 +359,9 @@ INDICATORS = {
 
 # 每个指标的操作阈值（由回测确定，见 backtest_all.py）
 # 缠论 40 / −40：缠论分 v2 阈值全组合里最稳的区域中心（docs/strategy.md 4.6）；2026-11-27 起为主指标
-THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (40, -40), "pattern": (45, -20), "chan2": (50, -50),
-              "chanchip": (45, -30)}      # 缠论×筹码：阈值全组合最稳区域（docs/strategy.md 4.9）
+# 回归 100 / −100：布林带事件当天出信号（选参组 3×3 组合里最好）；缠论×筹码 45 / −55：阈值全组合最稳区域中心（4.12）
+THRESHOLDS = {"composite": (90, -60), "meanrev": (100, -100), "chan": (40, -40), "pattern": (45, -20), "chan2": (50, -50),
+              "chanchip": (45, -55)}
 
 # 信号显示用的简称：信号名 = 简称 + 卖出 / 买入，如"量价卖出""缠论买入"
 SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态", "chan2": "背驰", "chanchip": "筹码"}

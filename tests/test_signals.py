@@ -76,7 +76,7 @@ def test_params_effective_date_does_not_rewrite_history():
     start = int(np.argmax(np.nan_to_num(atr) > 0))
     base, _ = replay(dates, o, c, atr, sc, "meanrev", lambda d: P, start)
     cut = dates[len(dates) // 2]
-    strict = {**P, "thresholds": {**P["thresholds"], "meanrev": [99, -40]}}
+    strict = {**P, "thresholds": {**P["thresholds"], "meanrev": [101, -100]}}
     ev, _ = replay(dates, o, c, atr, sc, "meanrev", lambda d: P if d < cut else strict, start)
     before = [(e.date, e.side) for e in base if e.date < cut]
     assert [(e.date, e.side) for e in ev if e.date < cut] == before
