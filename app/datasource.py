@@ -100,6 +100,8 @@ class TencentSource:
             prev_end = str(dt.date.fromisoformat(rows[0][0]) - dt.timedelta(days=1))
             rows, _n = self._page(key, start, prev_end)
             allrows = list(rows) + allrows
+        # 腾讯日K成交量：沪深主板 / 创业板单位是“手”（100 股），科创板（688/689）是“股”
+        lot = 1 if symbol[:3] in ("688", "689") else 100
         recs = []
         for x in allrows:
             try:
@@ -107,7 +109,7 @@ class TencentSource:
             except (TypeError, ValueError, IndexError):
                 continue
             recs.append({"date": str(x[0])[:10], "open": o, "high": h, "low": l, "close": c,
-                         "amount": vol * 100 * (o + h + l + c) / 4})
+                         "amount": vol * lot * (o + h + l + c) / 4})
         df = pd.DataFrame(recs, columns=COLS)
         df = df[df.date >= start].sort_values("date").drop_duplicates("date", keep="last").reset_index(drop=True)
         now = market.now()
