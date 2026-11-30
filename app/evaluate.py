@@ -28,7 +28,8 @@ def evaluate(symbol, years=4):
     if len(bars) < 200:
         _save(symbol, None, bars)
         return None
-    g = ind.compute_all(bars)
+    from . import store
+    g = ind.compute_all(store.with_turnover(symbol, bars, refresh=False))
     o, c = g["open"].to_numpy(float), g["close"].to_numpy(float)
     atr = g["atr"].fillna(0).to_numpy(float)
     pc = np.r_[np.nan, c[:-1]]

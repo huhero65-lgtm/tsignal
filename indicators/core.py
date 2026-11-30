@@ -227,6 +227,14 @@ def base_features(df):
     S["B_chan_k23"] = (kb == 2) | (kb == 3)      # 缠论二 / 三类买点
     for k, s in S.items():
         g[k] = pd.Series(s).fillna(False).astype(bool).to_numpy()
+    # 筹码分布（有换手率时才算；换手率 = 成交量 / 流通股本，小数）
+    g["chip_win"] = np.nan; g["chip_cost_dev"] = np.nan; g["chip_conc"] = np.nan; g["chip_above"] = np.nan; g["chip_below"] = np.nan
+    if "turnover" in g.columns and g["turnover"].notna().any():
+        from .chip import chip_features
+        avgp = ((o + h + l + c) / 4).to_numpy(np.float64)
+        w, cd, kc, ab, be = chip_features(h.to_numpy(np.float64), l.to_numpy(np.float64), c.to_numpy(np.float64), avgp,
+                                          g["turnover"].fillna(0).to_numpy(np.float64), atr.fillna(0).to_numpy(np.float64))
+        g["chip_win"], g["chip_cost_dev"], g["chip_conc"], g["chip_above"], g["chip_below"] = w, cd, kc, ab, be
     g["ret5"] = ((c / c.shift(5) - 1) / (atr / c)).clip(-6, 6)
     g["volr"] = np.log((v / v20).clip(0.1, 10))
     return g
@@ -266,6 +274,22 @@ def score_chan(g):
     v1 还用了“偏离 20 日线”，回测表明去掉更好。"""
     hi = ((g.pos60 - 0.5) * 2).clip(0, 1)
     lo = ((0.5 - g.pos60) * 2).clip(0, 1)
+    top = g.T_chan.astype(float); bot = g.B_chan.astype(float)
+    decay = lambda s: np.maximum.reduce([s, 0.6 * s.shift(1).fillna(0), 0.3 * s.shift(2).fillna(0)])
+    t = decay(top) * hi + decay(top * 0.3 * g.T_chan_k23.astype(float))
+    b = decay(bot) * lo + decay(bot * 0.3 * g.B_chan_k23.astype(float))
+    return (100 * (t - b)).fillna(0).clip(-100, 100).to_numpy()
+
+
+# ---------- 指标6：缠论 × 筹码（观察用）----------
+def score_chanchip(g):
+    """缠论分 v2 的位置强度换成“一半 60 日区间位置 + 一半获利盘位置”（获利盘越高越偏顶）；二三类买卖点 +30；3 天衰减。
+    没有换手率（算不出筹码）时为 0。docs/strategy.md 4.9。"""
+    if g["chip_win"].isna().all():
+        return np.zeros(len(g))
+    w = g.chip_win.fillna(0.5)
+    hi = 0.5 * ((g.pos60 - 0.5) * 2).clip(0, 1) + 0.5 * ((w - 0.5) * 2).clip(0, 1)
+    lo = 0.5 * ((0.5 - g.pos60) * 2).clip(0, 1) + 0.5 * ((0.5 - w) * 2).clip(0, 1)
     top = g.T_chan.astype(float); bot = g.B_chan.astype(float)
     decay = lambda s: np.maximum.reduce([s, 0.6 * s.shift(1).fillna(0), 0.3 * s.shift(2).fillna(0)])
     t = decay(top) * hi + decay(top * 0.3 * g.T_chan_k23.astype(float))
@@ -314,14 +338,16 @@ INDICATORS = {
     "chan": ("缠论", score_chan),
     "pattern": ("K线形态", score_pattern),
     "chan2": ("缠论背驰", score_chan2),
+    "chanchip": ("缠论×筹码", score_chanchip),
 }
 
 # 每个指标的操作阈值（由回测确定，见 backtest_all.py）
 # 缠论 40 / −40：缠论分 v2 阈值全组合里最稳的区域中心（docs/strategy.md 4.6）；2026-11-27 起为主指标
-THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (40, -40), "pattern": (45, -20), "chan2": (50, -50)}
+THRESHOLDS = {"composite": (90, -60), "meanrev": (70, -40), "chan": (40, -40), "pattern": (45, -20), "chan2": (50, -50),
+              "chanchip": (45, -30)}      # 缠论×筹码：阈值全组合最稳区域（docs/strategy.md 4.9）
 
 # 信号显示用的简称：信号名 = 简称 + 卖出 / 买入，如"量价卖出""缠论买入"
-SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态", "chan2": "背驰"}
+SHORT_NAMES = {"composite": "量价", "meanrev": "回归", "chan": "缠论", "pattern": "形态", "chan2": "背驰", "chanchip": "筹码"}
 
 # 回补（买入）规则参数，与回测口径一致：止盈 / 止损 = 基准价 ∓ 2 ATR，最长 40 个交易日
 TRACK_PARAMS = {"tp_atr": 2.0, "sl_atr": 1.5, "max_days": 15}   # 止盈 2×ATR、止损 1.5×ATR（全组合回测）；一轮最长 15 个交易日（用户要求）

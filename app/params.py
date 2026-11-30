@@ -15,7 +15,7 @@ DEFAULT_PUSH = {"intraday": True, "close": True, "failure": True, "empty": False
 # 默认只推送主指标（量价）；其他指标在页面显示、不推送（2026-11-27 真样本外检验后的决定，见 docs/strategy.md 4.1）
 # 2026-11-27 改为：主指标缠论（推送），其他指标页面显示、不推送（docs/strategy.md 4.2）
 DEFAULT_MAIN = "chan"
-DEFAULT_MODES = {"composite": "show", "meanrev": "show", "chan": "on", "pattern": "show", "chan2": "show"}
+DEFAULT_MODES = {"composite": "show", "meanrev": "show", "chan": "on", "pattern": "show", "chan2": "show", "chanchip": "show"}
 MODE_NAMES = {"on": "推送 + 页面显示", "show": "页面显示，不推送", "board": "只上排行榜"}
 
 

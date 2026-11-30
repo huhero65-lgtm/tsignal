@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS stocks (
   anchor_date TEXT,                           -- 信号回放起点（首次进入系统时往前 250 个交易日，之后固定）
   list_date TEXT,
   first_bar TEXT,
+  float_shares REAL,                          -- 流通股本（股，腾讯行情当前值；算换手率 / 筹码用）
   updated_at TEXT
 );
 CREATE TABLE IF NOT EXISTS watchlist (
@@ -133,7 +134,7 @@ def _connect(path):
 
 
 MIGRATIONS = [("signal", "direction", "TEXT NOT NULL DEFAULT 'short'"), ("signal", "role", "TEXT NOT NULL DEFAULT 'open'"),
-              ("track", "direction", "TEXT")]
+              ("track", "direction", "TEXT"), ("stocks", "float_shares", "REAL")]
 
 
 def _migrate(c):

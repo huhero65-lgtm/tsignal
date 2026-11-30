@@ -27,7 +27,8 @@ def compute(bars, anchor_date, params_at=None):
       states  {k: State}
     """
     params_at = params_at or params.at
-    df = bars[["date", "open", "high", "low", "close", "amount"]].copy()
+    cols = ["date", "open", "high", "low", "close", "amount"] + (["turnover"] if "turnover" in bars.columns else [])
+    df = bars[cols].copy()
     df["date"] = df["date"].astype(str)
     g = ind.compute_all(df)
     dates = g["date"].astype(str).tolist()

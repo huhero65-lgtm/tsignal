@@ -199,7 +199,7 @@ def run_intraday():
             if live is None or str(live["date"]) != date:
                 nolive.append(s)
                 continue
-            b = engine.with_estimated_today(bars, live, frac)
+            b = store.with_turnover(s, engine.with_estimated_today(bars, live, frac), refresh=False)
             g = ind.compute_all(b)
             i = len(g) - 1
             atr = float(g["atr"].iat[i]) if g["atr"].iat[i] == g["atr"].iat[i] else None

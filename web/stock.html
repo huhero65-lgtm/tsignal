@@ -51,6 +51,14 @@ tr.hl td{background:#FFF8E1}
           <div class="pad small mute" id="bt-note"></div>
         </section>
       </div>
+      <section class="card" aria-labelledby="h-chip">
+        <h2 id="h-chip">筹码分布 <span class="small mute" id="chip-date"></span></h2>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+          <div class="pad" id="chip-kv"></div>
+          <div class="pad"><svg id="chip-svg" width="100%" height="260" role="img" aria-label="当前筹码分布图"></svg></div>
+        </div>
+        <div class="pad small mute">换手率按“成交额 ÷ 均价 ÷ 当前流通股本”估算，解禁、增发前后的历史换手会有偏差，筹码分布仅作参考。红色 = 获利盘（成本低于现价），灰色 = 套牢盘（成本高于现价），黄线 = 平均成本。</div>
+      </section>
       <section class="card" aria-labelledby="h-rec">
         <h2 id="h-rec">信号记录 <span class="small mute" id="rec-ind"></span></h2>
         <div class="scroll"><table>
@@ -189,6 +197,30 @@ function renderTables() {
   }).join("") || `<tr><td colspan="8" class="empty">回放区间内还没有信号</td></tr>`;
 }
 
+function renderChip() {
+  const C = D.chip, kv = document.getElementById("chip-kv"), svg = document.getElementById("chip-svg");
+  if (!C) { kv.innerHTML = '<span class="mute">暂无筹码数据（缺流通股本或历史太短）</span>'; svg.innerHTML = ""; return; }
+  document.getElementById("chip-date").textContent = `· ${C.date} 收盘`;
+  const pc = x => x == null ? "—" : (x * 100).toFixed(1) + "%";
+  const dev = C.cost_dev == null ? "—" : `${C.cost_dev > 0 ? "+" : ""}${C.cost_dev.toFixed(2)} 倍 ATR`;
+  const winTip = C.winner >= 0.85 ? "获利盘很多，抛压大，偏向高位" : C.winner <= 0.15 ? "大部分被套，偏向低位" : "中性";
+  const concTip = C.conc <= 0.1 ? "高度集中" : C.conc <= 0.2 ? "较集中" : "分散";
+  const row = (k, v, t) => `<tr><td class="mute">${k}</td><td class="r num"><b>${v}</b></td><td class="small mute">${t || ""}</td></tr>`;
+  kv.innerHTML = `<table>${row("获利盘比例", pc(C.winner), winTip)}${row("平均成本", T.px(C.avg_cost), `现价 ${T.px(C.close)}`)}
+    ${row("偏离平均成本", dev, `ATR ${T.px(C.atr)}`)}${row("筹码集中度", pc(C.conc), concTip + "（90% 筹码的价格宽度，越小越集中）")}
+    ${row("上方 2ATR 套牢盘", pc(C.above), "越大上涨阻力越大")}${row("下方 2ATR 支撑", pc(C.below), "越大回落承接越强")}
+    ${row("今日换手（估）", pc(C.turnover), `流通股本 ${(C.float_shares / 1e8).toFixed(2)} 亿股`)}</table>`;
+  const W = svg.clientWidth || 360, H = 260, pad = 46, d = C.dist;
+  const pmin = d[0][0], pmax = d[d.length - 1][0], vmax = Math.max(...d.map(x => x[1]));
+  const y = p => H - 12 - (Math.log(p) - Math.log(pmin)) / (Math.log(pmax) - Math.log(pmin) || 1) * (H - 24);
+  const bh = Math.max(1.5, (H - 24) / d.length - 0.5);
+  let s = d.map(([p, v]) => `<rect x="${pad}" y="${(y(p) - bh / 2).toFixed(1)}" width="${(v / vmax * (W - pad - 8)).toFixed(1)}" height="${bh.toFixed(1)}" fill="${p <= C.close ? "var(--sell)" : "#9aa3ad"}" opacity="0.8"/>`).join("");
+  const line = (p, col, lab) => `<line x1="${pad}" x2="${W - 4}" y1="${y(p)}" y2="${y(p)}" stroke="${col}" stroke-dasharray="4 3"/><text x="${pad - 4}" y="${y(p) + 4}" text-anchor="end" font-size="11" fill="${col}">${lab}</text>`;
+  s += line(C.avg_cost, "#d4a017", T.px(C.avg_cost)) + line(C.close, "var(--text, #333)", T.px(C.close));
+  s += `<text x="${pad - 4}" y="12" text-anchor="end" font-size="10" fill="#999">${T.px(pmax)}</text><text x="${pad - 4}" y="${H - 2}" text-anchor="end" font-size="10" fill="#999">${T.px(pmin)}</text>`;
+  svg.innerHTML = s;
+}
+
 async function load() {
   D = await T.api(`/api/stocks/${encodeURIComponent(SYM)}?days=600`);
   document.title = `${D.name} · 做T信号`;
@@ -205,7 +237,7 @@ async function load() {
   const sel = document.getElementById("ind");
   if (!IND) IND = D.main;
   sel.innerHTML = Object.keys(D.names).map(k => `<option value="${k}" ${k === IND ? "selected" : ""}>${D.names[k].short}的信号</option>`).join("");
-  drawCharts(); renderTables(); quoteTick();
+  drawCharts(); renderTables(); renderChip(); quoteTick();
 }
 const quoteTick = T.liveQuotes(() => SYM ? [SYM] : [], (q, live) => {
   const x = q[SYM]; if (!x || !document.getElementById("h-px")) return;

@@ -432,7 +432,50 @@ def stock_detail(symbol: str, days: int = 250, u=Depends(current_user)):
             "consensus": {"top": [params.short(k) for k in votes], "bottom": [params.short(k) for k in low],
                           "total": len(latest)},
             "names": {k: {"short": params.short(k), "full": params.full_name(k)} for k in INDICATORS},
-            "main": params.main_indicator(), "enabled": params.enabled_indicators()}
+            "main": params.main_indicator(), "enabled": params.enabled_indicators(), "chip": _safe_chip(symbol)}
+
+
+def _safe_chip(symbol):
+    try:
+        return _chip(symbol)
+    except Exception:
+        return None
+
+
+def _chip(symbol):
+    """当前筹码分布及特征。用全部历史日K，换手率 = 成交额 / 均价 / 当前流通股本（估算）。"""
+    import numpy as np
+    import pandas as pd
+    from indicators.chip import chip_dist
+    fs = store.float_shares(symbol, refresh=False)
+    if not fs:
+        return None
+    b = pd.DataFrame(db.q("SELECT date,open,high,low,close,amount FROM bars WHERE symbol=? ORDER BY date", (symbol,)))
+    if len(b) < 60:
+        return None
+    o, h, l, c = (b[k].to_numpy(np.float64) for k in ("open", "high", "low", "close"))
+    avgp = (o + h + l + c) / 4
+    turn = np.clip(b["amount"].to_numpy(np.float64) / avgp / fs, 0, 0.9)
+    pc = np.r_[c[0], c[:-1]]
+    tr = np.maximum(h - l, np.maximum(abs(h - pc), abs(l - pc)))
+    atr = pd.Series(tr).ewm(alpha=1 / 14, adjust=False).mean().to_numpy()
+    w, dev, conc, ab, be, grid, chips = chip_dist(h, l, c, avgp, turn, atr)
+    s = chips.sum()
+    if s <= 0:
+        return None
+    p = chips / s
+    avg = float((grid * p).sum())
+    # 只返回有筹码的价格区间，合并成 ≤ 80 格
+    nz = np.nonzero(p > p.max() * 0.002)[0]
+    i0, i1 = int(nz[0]), int(nz[-1]) + 1
+    step = max(1, (i1 - i0 + 79) // 80)
+    dist = [[round(float(grid[j:min(j + step, i1)].mean()), 3), round(float(p[j:min(j + step, i1)].sum()), 5)]
+            for j in range(i0, i1, step)]
+    f = lambda a: None if not np.isfinite(a[-1]) else round(float(a[-1]), 4)
+    return {"date": b["date"].iloc[-1], "close": float(c[-1]), "avg_cost": round(avg, 3),
+            "winner": f(w), "cost_dev": f(dev), "conc": f(conc), "above": f(ab), "below": f(be),
+            "atr": round(float(atr[-1]), 3), "turnover": round(float(turn[-1]), 4),
+            "float_shares": fs, "dist": dist}
 
 
 @r.post("/stocks/{symbol}/evaluate")

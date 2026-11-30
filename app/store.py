@@ -32,6 +32,34 @@ def load_bars(symbol, start=None):
     return pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "amount"])
 
 
+def float_shares(symbol, refresh=True):
+    """流通股本（股）。refresh 时从实时行情更新；取不到就用库里上次的值。"""
+    if refresh:
+        try:
+            from . import quotes
+            q = quotes.get([symbol]).get(symbol) or {}
+            fs = q.get("float_shares")
+            if fs and fs > 0:
+                db.ex("UPDATE stocks SET float_shares=? WHERE symbol=?", (float(fs), symbol))
+                return float(fs)
+        except Exception:
+            pass
+    r = db.q1("SELECT float_shares FROM stocks WHERE symbol=?", (symbol,))
+    return r["float_shares"] if r and r["float_shares"] else None
+
+
+def with_turnover(symbol, bars, refresh=True):
+    """加换手率列（小数）= 成交量 / 流通股本。成交量由成交额 / 均价还原（成交额本身按 成交量×均价 估算）。
+    流通股本只有当前值，历史换手率在解禁前后会偏低；取不到股本时不加，筹码相关分数为 0。"""
+    fs = float_shares(symbol, refresh) if symbol else None
+    if not fs or bars is None or len(bars) == 0:
+        return bars
+    b = bars.copy()
+    avgp = (b["open"] + b["high"] + b["low"] + b["close"]) / 4
+    b["turnover"] = (b["amount"] / avgp / fs).clip(0, 0.9)
+    return b
+
+
 def save_bars(symbol, bars):
     """前复权价会因除权整体变化，所以每次用最新取到的整段覆盖。"""
     if bars.empty:
@@ -113,7 +141,7 @@ def refresh(symbol, include_live=False):
         return None
     save_bars(symbol, bars)
     st = db.q1("SELECT anchor_date FROM stocks WHERE symbol=?", (symbol,))
-    res = engine.compute(bars, st["anchor_date"])
+    res = engine.compute(with_turnover(symbol, bars), st["anchor_date"])
     persist(symbol, bars, res)
     return str(bars["date"].iloc[-1])
 

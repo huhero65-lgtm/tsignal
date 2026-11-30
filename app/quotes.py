@@ -49,10 +49,12 @@ def parse(text):
         t = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]} {ts[8:10]}:{ts[10:12]}:{ts[12:14]}" if len(ts) >= 14 else ""
         sym = f"{key[2:]}.{key[:2].upper()}"
         if price <= 0:                          # 停牌或集合竞价前没有成交价：用昨收，涨跌记空
-            out[sym] = {"price": prev or None, "prev_close": prev or None, "chg": None, "time": t, "halted": True}
+            out[sym] = {"price": prev or None, "prev_close": prev or None, "chg": None, "time": t, "halted": True,
+                        "float_shares": _f(f[72]) if len(f) > 72 else None}
             continue
         out[sym] = {"price": price, "prev_close": prev, "chg": (price / prev - 1) if prev else None,
-                    "high": _f(f[33]), "low": _f(f[34]), "time": t, "halted": False}
+                    "high": _f(f[33]), "low": _f(f[34]), "time": t, "halted": False,
+                    "float_shares": _f(f[72]) if len(f) > 72 else None}
     return out
 
 
