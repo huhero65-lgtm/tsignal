@@ -38,7 +38,7 @@ tr.hl td{background:#FFF8E1}
         </div>
         <div class="chart" id="kc"><div id="tip" class="hide"></div></div>
         <div class="chart-score" id="sc"></div>
-        <div class="pad small mute" id="legend">绿色 ▼ 卖出（K线上方）　红色 ▲ 买入（K线下方）；正T 先卖后买、反T 先买后卖，同一对用实线相连（蓝 = 这一轮赚、灰 = 亏，虚线 = 进行中）　橙虚线 止盈（回补）价 / 灰虚线 止损价（进行中）　下方为该指标分数，虚线为卖出 / 底部阈值</div>
+        <div class="pad small mute" id="legend">绿色 ▼ 卖出（K线上方）　红色 ▲ 买入（K线下方）；正T 先卖后买、反T 先买后卖，同一对用带箭头的实线从开仓连到平仓（蓝 = 这一轮赚、灰 = 亏，虚线 = 进行中）　橙虚线 止盈（回补）价 / 灰虚线 止损价（进行中）　下方为该指标分数，虚线为卖出 / 底部阈值</div>
       </section>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
         <section class="card" aria-labelledby="h-sch">
@@ -104,25 +104,49 @@ function drawCharts() {
   cs.setMarkers(sig.map(s => s.side === "sell"
     ? { time: s.date, position: "aboveBar", color: "#15803D", shape: "arrowDown", text: `${sh}卖 · ${tag(s)}` }
     : { time: s.date, position: "belowBar", color: "#DC2626", shape: "arrowUp", text: `${sh}买 · ${tag(s)}` }));
-  // 同一对用实线连起来：这一轮价差为正（赚）蓝色，为负（亏）灰色；进行中的一对从开仓连到最新K线，用虚线
+  // 同一对用带箭头的实线从开仓连到平仓（蓝 = 这一轮赚、灰 = 亏）；进行中的一对用虚线连到最新K线。
+  // 图表库的线不支持箭头，所以在图上叠一层 SVG，随缩放 / 拖动重画。
   const lastBar = bars[bars.length - 1];
+  const segs = [];
+  const at = (sg, d) => sg.side === "sell" ? byDate[d].high : byDate[d].low;
   for (const p of pairsOf(IND)) {
     if (!p.open || p.open.date < first || !byDate[p.open.date]) continue;
-    const lo = { color: "#2563EB", lineWidth: 2, lineStyle: 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
     if (!p.close) {
-      if (lastBar.date <= p.open.date) continue;
-      const ls = kchart.addLineSeries({ ...lo, color: "#6B7280", lineStyle: 2 });
-      const v0 = p.open.side === "sell" ? byDate[p.open.date].high : byDate[p.open.date].low;
-      ls.setData([{ time: p.open.date, value: v0 }, { time: lastBar.date, value: lastBar.close }]);
+      if (lastBar && lastBar.date > p.open.date)
+        segs.push({ t0: p.open.date, v0: at(p.open, p.open.date), t1: lastBar.date, v1: lastBar.close, color: "#6B7280", dash: true });
       continue;
     }
-    if (!p.sell || !p.buy || !byDate[p.sell.date] || !byDate[p.buy.date]) continue;
+    if (!byDate[p.close.date] || !p.sell || !p.buy) continue;
     const short = p.open.direction !== "long";
     const spread = p.sell.next_open && p.buy.next_open ? (p.sell.next_open - p.buy.next_open) / (short ? p.sell.next_open : p.buy.next_open) : null;
-    const ls = kchart.addLineSeries({ ...lo, color: spread !== null && spread < 0 ? "#9AA0A6" : "#2563EB" });
-    ls.setData([{ time: p.sell.date, value: byDate[p.sell.date].high }, { time: p.buy.date, value: byDate[p.buy.date].low }]
-      .sort((x, y) => (x.time < y.time ? -1 : 1)));            // 反T 是先买后卖，按时间排序
+    segs.push({ t0: p.open.date, v0: at(p.open, p.open.date), t1: p.close.date, v1: at(p.close, p.close.date),
+                color: spread !== null && spread < 0 ? "#9AA0A6" : "#2563EB", dash: false });
   }
+  let svg = el.querySelector("svg.pairs");
+  if (!svg) {
+    svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "pairs");
+    svg.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3";
+    el.appendChild(svg);
+  }
+  const drawSegs = () => {
+    const ts = kchart.timeScale();
+    let h = '<defs>' + ["#2563EB", "#9AA0A6", "#6B7280"].map((c, i) =>
+      `<marker id="ah${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("") + '</defs>';
+    const W = el.clientWidth - 72;       // 不画到右侧价格轴上
+    for (const g of segs) {
+      const x0 = ts.timeToCoordinate(g.t0), x1 = ts.timeToCoordinate(g.t1);
+      const y0 = cs.priceToCoordinate(g.v0), y1 = cs.priceToCoordinate(g.v1);
+      if ([x0, x1, y0, y1].some(v => v === null || v === undefined) || (x0 > W && x1 > W)) continue;
+      const mi = ["#2563EB", "#9AA0A6", "#6B7280"].indexOf(g.color);
+      h += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${g.color}" stroke-width="2"${g.dash ? ' stroke-dasharray="5 4"' : ""} marker-end="url(#ah${mi})"/>`;
+    }
+    svg.innerHTML = h;
+  };
+  kchart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(drawSegs));
+  kchart.subscribeCrosshairMove(() => requestAnimationFrame(drawSegs));   // 拖动价格轴时也跟着重画
+  requestAnimationFrame(drawSegs);
+  window._drawSegs = drawSegs;
   // 跟踪中：回补价、止损价虚线到今天
   const t = D.tracks[IND];
   if (t && (t.state === "short" || t.state === "long") && t.tp_price && bars.length) {
@@ -267,7 +291,7 @@ document.getElementById("reeval").onclick = async e => {
   try { await T.api(`/api/stocks/${SYM}/evaluate`, { method: "POST" }); await load(); T.toast("已更新"); } catch (x) { T.toast(x.message, true); }
   e.target.disabled = false;
 };
-window.addEventListener("resize", () => { if (kchart) { kchart.applyOptions({ width: document.getElementById("kc").clientWidth }); schart.applyOptions({ width: document.getElementById("sc").clientWidth }); } });
+window.addEventListener("resize", () => { if (kchart) { kchart.applyOptions({ width: document.getElementById("kc").clientWidth }); schart.applyOptions({ width: document.getElementById("sc").clientWidth }); if (window._drawSegs) requestAnimationFrame(window._drawSegs); } });
 
 /* ---------- 切换股票：上一只 / 下一只 / 搜索 ---------- */
 async function ensureNav() {
