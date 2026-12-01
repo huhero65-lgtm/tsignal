@@ -21,8 +21,8 @@
     </div>
     <div id="banners"></div>
     <div class="cards4">
-      <a class="stat" href="signals.html#sell"><div class="k" id="k-sell">卖出信号</div><div class="v num" id="c-sell" style="color:var(--sell)">—</div></a>
-      <a class="stat" href="signals.html#buy"><div class="k" id="k-buy">买入信号</div><div class="v num" id="c-buy" style="color:var(--buy)">—</div></a>
+      <a class="stat" href="signals.html#sell"><div class="k" id="k-sell">卖出信号</div><div class="v num" id="c-sell" style="color:var(--sell)">—</div><div class="small mute" id="s-sell"></div></a>
+      <a class="stat" href="signals.html#buy"><div class="k" id="k-buy">买入信号</div><div class="v num" id="c-buy" style="color:var(--buy)">—</div><div class="small mute" id="s-buy"></div></a>
       <a class="stat" href="signals.html#track"><div class="k" id="k-track">做T进行中</div><div class="v num" id="c-track">—</div></a>
       <div class="stat" style="cursor:default"><div class="k">今日状态</div><div style="font-size:13px;margin-top:6px" id="c-run">—</div></div>
     </div>
@@ -136,11 +136,22 @@ async function load() {
   document.getElementById("crumb").textContent = `数据日期 ${OV.date}${OV.trading_day ? "" : " · 今天非交易日"}`;
   const cn = OV.counted.map(k => OV.short[k]).join("、");
   const dl = OV.date === OV.today ? "今日" : OV.date.slice(5);
-  document.getElementById("k-sell").textContent = `${dl}卖出信号（${cn}）`;
-  document.getElementById("k-buy").textContent = `${dl}买入信号（${cn}）`;
+  const E = OV.est;      // 14:30 之后、收盘确认之前：顶部看“按 14:30 价格收盘会出的信号”
+  if (E) {
+    document.getElementById("k-sell").textContent = `今日 ${E.time} 估算卖出（${cn}）`;
+    document.getElementById("k-buy").textContent = `今日 ${E.time} 估算买入（${cn}）`;
+    document.getElementById("c-sell").textContent = E.counts.sell;
+    document.getElementById("c-buy").textContent = E.counts.buy;
+    document.getElementById("s-sell").textContent = `收盘确认以 15:30 为准 · ${OV.date.slice(5)} 收盘 ${OV.counts.sell}`;
+    document.getElementById("s-buy").textContent = `收盘确认以 15:30 为准 · ${OV.date.slice(5)} 收盘 ${OV.counts.buy}`;
+  } else {
+    document.getElementById("k-sell").textContent = `${dl}卖出信号（${cn}）`;
+    document.getElementById("k-buy").textContent = `${dl}买入信号（${cn}）`;
+    document.getElementById("c-sell").textContent = OV.counts.sell;
+    document.getElementById("c-buy").textContent = OV.counts.buy;
+    document.getElementById("s-sell").textContent = ""; document.getElementById("s-buy").textContent = "";
+  }
   document.getElementById("k-track").textContent = `做T进行中（${cn}，正T + 反T）`;
-  document.getElementById("c-sell").textContent = OV.counts.sell;
-  document.getElementById("c-buy").textContent = OV.counts.buy;
   document.getElementById("c-track").textContent = OV.counts.tracking;
   let runTxt = T.runText(OV.close_run);
   if (OV.close_run && OV.close_run.date !== OV.today) runTxt = `上次 ${OV.close_run.date} ${runTxt}`;
@@ -149,6 +160,10 @@ async function load() {
   const bn = [];
   if (OV.params_differ) bn.push(`<div class="banner warn">信号参数与回测口径不同，信号表现可能和回测不一致。${runLink("查看设置")}</div>`);
   if (OV.close_run && OV.close_run.status === "failed") bn.push(`<div class="banner bad">最近一次收盘算分失败：${T.esc(OV.close_run.note)} ${runLink("查看运行状态")}${T.me.role === "admin" ? "" : "（已通知管理员）"}</div>`);
+  if (E && E.items.length) {
+    const it = E.items.map(x => `<a href="stock.html?s=${x.symbol}"><b>${T.esc(x.name)}</b></a> ${T.sigPill(x.short + (x.side === "sell" ? "卖出" : "买入"), x.side)} ${x.direction_name}${x.role === "open" ? "开仓" : "平仓"}${x.reason_name ? "（" + x.reason_name + "）" : ""} <span class="small">估 ${T.sc(x.score)} · ${E.time} 价 ${T.px(x.price)}</span>`).join("　");
+    bn.unshift(`<div class="banner info"><b>今日 ${E.time} 估算：按这个价格收盘会出 ${E.items.length} 个信号</b>${it}<span class="small">以 15:30 收盘确认为准，尾盘价格变动可能让信号消失或新出现。</span></div>`);
+  }
   document.getElementById("banners").innerHTML = bn.join("");
   const hasEst = DATA.rows.some(r => Object.keys(r.est).length);
   document.getElementById("b-est").disabled = !hasEst;
@@ -250,6 +265,8 @@ function applyQuotes(q, live) {
     document.querySelectorAll(`[data-chg="${r.symbol}"]`).forEach(el => el.innerHTML = T.pctc(chg(r), 2));
   }
 }
+// 14:30 估算和 15:30 收盘确认出来后自动刷新顶部（页面一直开着也能看到）
+setInterval(() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); if (m >= 14 * 60 + 30 && m <= 16 * 60 + 30 && !document.hidden) load().catch(() => { }); }, 3 * 60 * 1000);
 const quoteTick = T.liveQuotes(() => DATA ? DATA.rows.map(r => r.symbol) : [], applyQuotes);
 T.shell("index.html").then(me => me && load().then(quoteTick).catch(e => T.toast(e.message, true)));
 </script>

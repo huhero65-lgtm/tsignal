@@ -204,7 +204,7 @@ def run_intraday():
         frac = market.elapsed_trading_fraction()
         P = params.current()
         ks = params.enabled_indicators()
-        est, nolive, rows = {}, [], []
+        est, nolive, rows, est_sig = {}, [], [], []
         for s in syms:
             try:
                 bars, meta, live = store.fetch(s, include_live=False)
@@ -215,7 +215,18 @@ def run_intraday():
                 nolive.append(s)
                 continue
             b = store.with_turnover(s, engine.with_estimated_today(bars, live, frac), refresh=False)
-            g = ind.compute_all(b)
+            st_row = db.q1("SELECT anchor_date FROM stocks WHERE symbol=?", (s,))
+            try:        # 用和收盘一样的回放规则，看“按现在的价格收盘”会不会出信号
+                res = engine.compute(b, st_row["anchor_date"] if st_row else None)
+                g = res["g"]
+                for k in ks:
+                    for e in res["events"][k]:
+                        if e.date == date:
+                            est_sig.append((date, s, k, e.side, e.direction, e.role, e.reason or "",
+                                            None if e.score is None else round(float(e.score), 2), round(float(e.close), 3)))
+            except Exception:          # noqa: BLE001
+                log.exception("14:30 回放失败 %s", s)
+                g = ind.compute_all(b)
             i = len(g) - 1
             atr = float(g["atr"].iat[i]) if g["atr"].iat[i] == g["atr"].iat[i] else None
             close = float(g["close"].iat[i])
@@ -263,6 +274,9 @@ def run_intraday():
             with db.tx() as c:
                 c.execute("DELETE FROM score WHERE date=? AND basis='est'", (date,))
                 c.executemany("INSERT OR REPLACE INTO score VALUES(?,?,?,?,?,?,?,?)", rows)
+                c.execute("DELETE FROM est_signal WHERE date=?", (date,))
+                c.executemany("INSERT OR REPLACE INTO est_signal(date,symbol,indicator,side,direction,role,reason,score,price,created_at) "
+                              "VALUES(?,?,?,?,?,?,?,?,?,datetime('now','localtime'))", est_sig)
         if len(nolive) == len(syms) and syms:
             R.step("取实时行情", "failed", "没有拿到实时行情")
             R.finish("failed", "无实时行情")
@@ -270,7 +284,7 @@ def run_intraday():
             return R.id
         R.step("取实时行情", "ok" if not nolive else "warn",
                f"{len(syms) - len(nolive)}/{len(syms)}" + (f"，缺 {len(nolive)} 只" if nolive else ""))
-        R.step("估算分", "ok", f"{sum(len(v) for v in est.values())} 条预警")
+        R.step("估算分", "ok", f"{sum(len(v) for v in est.values())} 条预警，按现价收盘会出 {len(est_sig)} 个信号")
         if not params.push_switches().get("intraday"):
             R.step("推送", "skipped", "推送开关已关")
         elif push.already_sent(date, "intraday"):

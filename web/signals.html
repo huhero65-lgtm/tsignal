@@ -14,6 +14,7 @@
       <div><div class="crumb"><a href="index.html">我的自选</a> / 信号中心</div><h1>信号中心</h1></div>
       <div class="row"><select class="input" id="q" aria-label="筛选股票" style="min-width:220px;max-width:280px"><option value="">全部股票</option></select><span class="small mute">建议次日 9:15–9:25 集合竞价执行，是否操作由你决定</span></div>
     </div>
+    <div id="est-banner"></div>
     <div class="grid">
       <section class="card" id="sell" aria-labelledby="h-today">
         <div class="card-h">
@@ -183,6 +184,13 @@ document.addEventListener("keydown", e => { if ((e.key === "/" || e.code === "Sl
 T.shell("signals.html").then(async me => {
   if (!me) return;
   OV = await T.api("/api/overview");
+  const E = OV.est;
+  if (E && E.items.length) {
+    const it = E.items.map(x => `<a href="stock.html?s=${x.symbol}"><b>${T.esc(x.name)}</b></a> ${T.sigPill(x.short + (x.side === "sell" ? "卖出" : "买入"), x.side)} ${x.direction_name}${x.role === "open" ? "开仓" : "平仓"}${x.reason_name ? "（" + x.reason_name + "）" : ""} <span class="small">估 ${T.sc(x.score)} · ${E.time} 价 ${T.px(x.price)}</span>`).join("　");
+    document.getElementById("est-banner").innerHTML = `<div class="banner info"><b>今日 ${E.time} 估算：按这个价格收盘会出 ${E.items.length} 个信号</b>${it}<span class="small">以 15:30 收盘确认为准；下面“今日信号”是上一个收盘日（${OV.date}）的。</span></div>`;
+  } else if (E) {
+    document.getElementById("est-banner").innerHTML = `<div class="banner info">今日 ${E.time} 估算：按这个价格收盘不会出${OV.counted.map(k => OV.short[k]).join("、")}信号（以 15:30 收盘确认为准）。</div>`;
+  }
   const opts = Object.entries(OV.short).map(([k, v]) => `<option value="${k}">${v}${OV.enabled.includes(k) ? "" : "（只上排行榜）"}</option>`).join("");
   document.getElementById("f-ind").innerHTML += opts;
   document.getElementById("h-ind").innerHTML += opts;

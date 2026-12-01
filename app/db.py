@@ -77,6 +77,11 @@ CREATE TABLE IF NOT EXISTS score (
   score REAL, label TEXT, triggers TEXT, version TEXT,
   PRIMARY KEY (symbol, date, indicator, basis)
 );
+CREATE TABLE IF NOT EXISTS est_signal (        -- 14:30 估算：按当时价格收盘会出的信号（同一套回放规则），15:30 收盘确认为准
+  date TEXT NOT NULL, symbol TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,
+  direction TEXT, role TEXT, reason TEXT, score REAL, price REAL, created_at TEXT,
+  PRIMARY KEY (date, symbol, indicator, side)
+);
 CREATE TABLE IF NOT EXISTS signal (
   symbol TEXT NOT NULL, date TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,   -- sell | buy
   pair_no INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', score REAL, close REAL,

@@ -190,7 +190,21 @@ def overview(u=Depends(current_user)):
     run = db.q1("SELECT * FROM run WHERE task IN ('close','rescore') ORDER BY id DESC LIMIT 1")
     est = db.q1("SELECT * FROM run WHERE task='intraday' AND date=? ORDER BY id DESC LIMIT 1", (str(market.today()),))
     pushed = push.already_sent(date, "close")
-    return {"date": date, "today": str(market.today()), "trading_day": market.is_trading_day(market.today()),
+    # 14:30 估算：今天盘中预警跑过、今天的收盘算分还没完成时，顶部改看“按 14:30 价格收盘会出的信号”
+    today = str(market.today())
+    est_view = None
+    close_done = db.q1("SELECT 1 x FROM run WHERE task IN ('close','rescore') AND date=? AND status='ok' LIMIT 1", (today,))
+    if est and not close_done and syms and ks:
+        rows = db.q(f"SELECT * FROM est_signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk}) ORDER BY side DESC, symbol",
+                    (today, *syms, *ks))
+        est_view = {"date": today, "time": (est["started"] or "")[11:16],
+                    "counts": {"sell": sum(1 for x in rows if x["side"] == "sell"), "buy": sum(1 for x in rows if x["side"] == "buy")},
+                    "items": [{"symbol": x["symbol"], "name": store.name_of(x["symbol"]), "indicator": x["indicator"],
+                               "short": params.short(x["indicator"]), "side": x["side"], "role": x["role"],
+                               "direction_name": DIRECTION_NAMES.get(x["direction"], ""),
+                               "reason_name": REASON_NAMES.get(x["reason"], "") if x["reason"] else "",
+                               "score": x["score"], "price": x["price"]} for x in rows]}
+    return {"est": est_view, "date": date, "today": str(market.today()), "trading_day": market.is_trading_day(market.today()),
             "counts": cnt, "close_run": run, "intraday_run": est, "pushed": bool(pushed),
             "params_differ": params.differs_from_backtest(), "main": params.main_indicator(),
             "enabled": params.enabled_indicators(), "counted": ks, "short": {k: params.short(k) for k in INDICATORS}}

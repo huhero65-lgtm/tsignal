@@ -169,6 +169,21 @@ def test_intraday_estimate(app_env, monkeypatch):
     assert len(est) == len(indicators.INDICATORS)
     # 估算不改变信号状态
     assert not db.q("SELECT * FROM signal WHERE date=?", (nxt,))
+    # 14:30 估算信号：和“把估算K线接到历史后面、用同一套回放规则”得到的当天事件一致
+    from app import engine, store
+    bars, _, live = store.fetch("600519.SH", include_live=False)
+    b = store.with_turnover("600519.SH", engine.with_estimated_today(bars, live, market.elapsed_trading_fraction()), refresh=False)
+    anchor = db.q1("SELECT anchor_date FROM stocks WHERE symbol=?", ("600519.SH",))["anchor_date"]
+    res = engine.compute(b, anchor)
+    want = sorted((k, e.side) for k in res["events"] for e in res["events"][k] if e.date == nxt)
+    got = sorted((x["indicator"], x["side"]) for x in db.q("SELECT * FROM est_signal WHERE date=?", (nxt,)))
+    assert got == want, (got, want)
+    ov = a.get("/api/overview").json()                  # 收盘确认之前，顶部看 14:30 估算
+    assert ov["est"] and ov["est"]["date"] == nxt and ov["est"]["time"]
+    n_main = sum(1 for k, _ in want if k == "chan")
+    assert ov["est"]["counts"]["sell"] + ov["est"]["counts"]["buy"] == n_main == len(ov["est"]["items"])
+    db.ex("INSERT INTO run(date, task, status, started) VALUES(?, 'close', 'ok', datetime('now'))", (nxt,))
+    assert a.get("/api/overview").json()["est"] is None    # 收盘算分完成后回到收盘确认
 
 
 def test_backup(app_env):
