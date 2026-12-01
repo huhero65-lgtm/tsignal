@@ -1,19 +1,19 @@
-# 部署 63246c95 · 2026-12-01 15:55:15 · success
+# 部署 0c57d0fa · 2026-12-01 16:15:07 · success
 
-提交：14:30 估算信号进首页顶部和信号中心；研究“偏离5日线卖出、回落5/10日线买回”
+提交：推送按人分开：配企业微信自建应用后每人单独收到自己的；群机器人只发管理员
 
-- 14:30 盘中预警用和收盘一样的回放规则，算“按当时价格收盘会出的信号”，存 est_signal 表
+- push：新增应用消息（gettoken + message/send，凭证缓存，过期自动换），手机号用 user/getuserid 换成员账号并记住
 
 ## 部署输出
 
 ```
-...............................                                          [100%]
+................................                                         [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
-tests/test_app.py: 13 warnings
+tests/test_app.py: 14 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -23,7 +23,7 @@ tests/test_sources.py: 1 warning
           
     @app.on_event("startup")
 
-tests/test_app.py: 13 warnings
+tests/test_app.py: 14 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-31 passed, 29 warnings in 53.65s
+32 passed, 31 warnings in 63.08s (0:01:03)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-31 passed, 29 warnings in 62.51s (0:01:02)
+32 passed, 31 warnings in 64.24s (0:01:04)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 63246c95de8c09b5253fd5089229d79ab8741935
+✓ 已启用版本 0c57d0faf3d04d984d2cf1894d412744de5bd175
 ```
 
 ## 服务器状态
 
 ```
-版本：63246c95de8c09b5253fd5089229d79ab8741935
+版本：0c57d0faf3d04d984d2cf1894d412744de5bd175
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,9 +70,9 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                   ACTIVATES
-Tue 2026-12-01 20:30:00 CST 4h 34min Mon 2026-11-30 20:30:01 CST      19h ago tsignal-backup.timer   tsignal-backup.service
-Wed 2026-12-02 14:30:00 CST      22h Tue 2026-12-01 14:30:00 CST 1h 25min ago tsignal-intraday.timer tsignal-intraday.service
-Wed 2026-12-02 15:30:00 CST      23h Tue 2026-12-01 15:30:01 CST    25min ago tsignal-close.timer    tsignal-close.service
+Tue 2026-12-01 20:30:00 CST 4h 14min Mon 2026-11-30 20:30:01 CST      19h ago tsignal-backup.timer   tsignal-backup.service
+Wed 2026-12-02 14:30:00 CST      22h Tue 2026-12-01 14:30:00 CST 1h 45min ago tsignal-intraday.timer tsignal-intraday.service
+Wed 2026-12-02 15:30:00 CST      23h Tue 2026-12-01 15:30:01 CST    45min ago tsignal-close.timer    tsignal-close.service
 
 3 timers listed.
 
@@ -93,6 +93,6 @@ ok
 [close] 分钟线 ok 17/17 只，10880 行
 ok 
 
-/dev/vda2        40G   38G  139M 100% /
-Mem:            3723        1382        1000           3        1616        2340
+/dev/vda2        40G   38G  135M 100% /
+Mem:            3723        1395         983           3        1620        2327
 ```
