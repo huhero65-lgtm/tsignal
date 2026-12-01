@@ -22,7 +22,7 @@ from . import db, engine, params, store
 from .signals import DIRECTION_NAMES, REASON_NAMES
 
 log = logging.getLogger("tsignal.report")
-VERSION = "1"
+VERSION = "2"
 
 
 def _r(x, n=2):
@@ -113,12 +113,13 @@ def scenarios(bars, anchor, k_main, state_before):
     A = float(g0["atr"].iat[-1]) or float(last.close) * 0.03
     H, L, C = float(last.high), float(last.low), float(last.close)
     nxt = _next_day(str(last.date))
-    S = {
-        "冲高回落": (C, H - 0.05 * A, L - 0.1 * A, C - 0.2 * A),
-        "继续下跌": (C - 0.2 * A, min(C, H - 0.05 * A), C - 1.6 * A, C - 1.3 * A),
-        "窄幅震荡": (C, min(H, C + 0.3 * A), max(L, C - 0.3 * A), C),
-        "放量上涨": (C + 0.1 * A, max(H, C) + 1.0 * A, C - 0.1 * A, max(H, C) + 0.8 * A),
-        "止跌回升": (C, H + 0.1 * A, L + 0.05 * A, C + 0.6 * A),
+    o1 = min(C, H - 0.25 * A)
+    S = {   # 名称: (开, 高, 低, 收)
+        "冲不过今日高点、回落跌破今日低点": (o1, H - 0.05 * A, L - 0.1 * A, max(L - 0.1 * A, o1 - 0.3 * A)),
+        "低开继续下跌（跌约 1.3 倍 ATR）": (C - 0.2 * A, min(C, H - 0.05 * A), C - 1.6 * A, C - 1.3 * A),
+        "在今日高低点之内窄幅震荡": (C, min(H, C + 0.3 * A), max(L, C - 0.3 * A), C),
+        "放量上涨、突破今日高点": (C + 0.1 * A, max(H, C) + 1.0 * A, C - 0.1 * A, max(H, C) + 0.8 * A),
+        "不破今日低点、收涨": (C, H + 0.1 * A, L + 0.05 * A, C + 0.6 * A),
     }
     out = []
     amt = float(bars.amount.tail(5).mean())
