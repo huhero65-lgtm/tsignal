@@ -1,6 +1,6 @@
-# 部署 0c6efd48 · 2026-12-01 14:16:32 · success
+# 部署 22d2978c · 2026-12-01 14:30:04 · success
 
-提交：日报：情景推演改为“冲不过今日高点、跌破今日低点”等明确走法（今日收在最高价时也能测到）
+提交：日报：点击股票弹窗查看（可上一只 / 下一只、← → 键切换、Esc 关闭），不再把卡片排在页面底部
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-30 passed, 27 warnings in 36.81s
+30 passed, 27 warnings in 39.85s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-30 passed, 27 warnings in 63.06s (0:01:03)
+30 passed, 27 warnings in 60.15s (0:01:00)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 0c6efd4866b3ae85e1729d69c629a75efbd838ce
+✓ 已启用版本 22d2978c7eaf7bc8a532589c23adbc0b39b89503
 ```
 
 ## 服务器状态
 
 ```
-版本：0c6efd4866b3ae85e1729d69c629a75efbd838ce
+版本：22d2978c7eaf7bc8a532589c23adbc0b39b89503
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,18 +70,13 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                   ACTIVATES
-Tue 2026-12-01 14:30:00 CST    13min Mon 2026-11-30 14:30:01 CST 23h ago tsignal-intraday.timer tsignal-intraday.service
-Tue 2026-12-01 15:30:00 CST 1h 13min Mon 2026-11-30 15:30:01 CST 22h ago tsignal-close.timer    tsignal-close.service
-Tue 2026-12-01 20:30:00 CST       6h Mon 2026-11-30 20:30:01 CST 17h ago tsignal-backup.timer   tsignal-backup.service
+Tue 2026-12-01 15:30:00 CST    59min Mon 2026-11-30 15:30:01 CST 23h ago tsignal-close.timer    tsignal-close.service
+Tue 2026-12-01 20:30:00 CST 5h 59min Mon 2026-11-30 20:30:01 CST 18h ago tsignal-backup.timer   tsignal-backup.service
+Wed 2026-12-02 14:30:00 CST      23h Tue 2026-12-01 14:30:00 CST  8s ago tsignal-intraday.timer tsignal-intraday.service
 
 3 timers listed.
 
 最近任务日志：
-/srv/tsignal/backup/tsignal-20261129.db
-[intraday] 交易日检查 ok 
-[intraday] 取实时行情 ok 11/11
-[intraday] 估算分 ok 15 条预警
-[intraday] 推送 ok 2 条
 ok 
 [close] 交易日检查 ok 
 [close] 等待数据 running 0/11
@@ -92,7 +87,12 @@ ok
 [close] 排行榜 ok 
 ok 
 /srv/tsignal/backup/tsignal-20261130.db
+[intraday] 交易日检查 ok 
+[intraday] 取实时行情 ok 14/14
+[intraday] 估算分 ok 10 条预警
+[intraday] 推送 ok 2 条
+ok 
 
-/dev/vda2        40G   38G  155M 100% /
-Mem:            3723        1479         945           3        1573        2243
+/dev/vda2        40G   38G  162M 100% /
+Mem:            3723        1630         780           3        1588        2092
 ```
