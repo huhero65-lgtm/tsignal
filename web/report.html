@@ -18,7 +18,13 @@
   .rp-lv div b{font-variant-numeric:tabular-nums}
   .rp-card h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
   .rp-sum td{white-space:nowrap}
-  .rp-sum tr{cursor:pointer}
+  .rp-sum tbody tr{cursor:pointer}
+  .rp-sum tbody tr:hover{background:#FAFAF8}
+  .rp-name{color:var(--link);font-weight:600}
+  .dlg.rp-dlg{width:min(1180px,96vw);padding:0;gap:0}
+  .rp-dlg .rp-bar{position:sticky;top:0;background:#FFF;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line2)}
+  .rp-dlg .rp-bar .sp{flex:1}
+  .rp-dlg .rp-card{box-shadow:none;border:0;margin:0}
 </style>
 </head>
 <body>
@@ -40,7 +46,7 @@
         <tbody id="sum"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
       </table></div>
     </section>
-    <div id="cards"></div>
+    <p class="small mute" style="margin-top:8px">点击股票查看该股的日报（K线图、关键位、筹码、情景推演等）。</p>
     <p class="small mute">日报每个交易日收盘任务后自动生成，只用当天收盘日K。"情景推演"是按今天的高低点和波动幅度假设明天的几种走法，看系统会不会出信号，不是预测；
       "历史同类情形"是这只票过去处在相似位置、相同 20 日涨跌方向时之后的平均表现，样本有限，仅供参考。筹码分布按"成交额 ÷ 均价 ÷ 当前流通股本"估算换手率。以上不构成投资建议。</p>
   </main>
@@ -53,13 +59,13 @@ let R = null;
 const charts = [];
 const pctv = (x, d = 1) => x === null || x === undefined ? "—" : `<span class="${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "+" : ""}${Number(x).toFixed(d)}%</span>`;
 
-function sumRow(d) {
+function sumRow(d, i) {
   const main = d.scores.find(s => s.main) || {};
   const tr = d.track ? `${d.track.direction} ${d.track.days_used}/${d.track.max_days} 天` : `<span class="mute">空闲</span>`;
   const sig = (d.today_signals || []).map(s => T.sigPill(`${s.direction === "short" ? "正T" : "反T"}${s.role === "open" ? "开" : "平"} ${s.side === "sell" ? "卖" : "买"}`, s.side)).join(" ") || `<span class="mute">—</span>`;
   const v = d.volume, p = d.position;
-  return `<tr onclick="document.getElementById('c-${d.symbol}').scrollIntoView({behavior:'smooth'})">
-    <td><b>${T.esc(d.name)}</b> <span class="small mute">${d.symbol.slice(0, 6)}</span></td>
+  return `<tr onclick="openReport(${i})" title="点击查看 ${T.esc(d.name)} 的日报">
+    <td><span class="rp-name">${T.esc(d.name)}</span> <span class="small mute">${d.symbol.slice(0, 6)}</span></td>
     <td class="r num">${T.px(d.close)}</td><td class="r num">${pctv(d.chg, 2)}</td>
     <td>${d.trend.align}</td><td class="r num">${p.pos60 === null ? "—" : p.pos60 + "%"}</td>
     <td class="r num">${v.ratio5 === null ? "—" : v.ratio5.toFixed(1) + " 倍"}${v.hot_days >= 2 ? ` <span class="small mute">放量${v.hot_days}天</span>` : ""}</td>
@@ -67,7 +73,7 @@ function sumRow(d) {
     <td>${T.scoreBar(main.score)}</td><td>${tr}</td><td>${sig}</td></tr>`;
 }
 
-function card(d, i) {
+function card(d, key) {
   const v = d.volume, p = d.position, ch = d.chip, t = d.trend, ev = d.evaluation, h = d.history;
   const zones = v.zones.length ? v.zones.map(z => `${z.start.slice(5)}~${z.end.slice(5)}：${z.days} 天共 ${z.amount_yi} 亿，成交均价 <b>${z.vwap}</b>（主要在 ${z.low}~${z.high}），现价${d.close > z.high ? "在其上方" : d.close < z.low ? "在其下方" : "在区间内"}`).join("<br>") : `<span class="mute">近 120 天没有明显放量</span>`;
   const lv = (xs) => xs.length ? xs.map(x => `<div><b>${x.price}</b> <span class="small mute">${pctv(x.dist)} · ${T.esc(x.name)}</span></div>`).join("") : `<div class="mute">—</div>`;
@@ -83,7 +89,7 @@ function card(d, i) {
       <span class="num">${T.px(d.close)}</span> ${pctv(d.chg, 2)} <span class="small mute">5 日 ${pctv(d.ret5)} · 20 日 ${pctv(d.ret20)}</span>
       <a class="small" href="stock.html?s=${d.symbol}">个股详情 ›</a></h2>
     <div class="pad rp-grid">
-      <div><div class="rp-chart" id="k-${i}"></div>
+      <div><div class="rp-chart" id="k-${key}"></div>
         <div class="rp-sec" style="margin-top:12px"><h3>关键位</h3><div class="rp-lv"><div><div class="small mute">上方压力</div>${lv(d.levels.resist)}</div><div><div class="small mute">下方支撑</div>${lv(d.levels.support)}</div></div></div>
         <div class="rp-sec"><h3>指标</h3>${scs}<div class="small" style="margin-top:6px">${trk}</div></div>
       </div>
@@ -100,8 +106,8 @@ function card(d, i) {
     </div></section>`;
 }
 
-function drawChart(d, i) {
-  const el = document.getElementById(`k-${i}`);
+function drawChart(d, key) {
+  const el = document.getElementById(`k-${key}`);
   if (!el || !window.LightweightCharts) return;
   const ch = LightweightCharts.createChart(el, { height: 300, layout: { background: { color: "transparent" }, textColor: "#5F6368", fontSize: 11 },
     grid: { vertLines: { visible: false }, horzLines: { color: "#F1F3F4" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false } });
@@ -130,11 +136,43 @@ async function load(date) {
   document.getElementById("sub").textContent = R.date ? `· ${R.date} 收盘` : "";
   document.getElementById("banners").innerHTML = !R.date ? `<div class="banner info">还没有日报，收盘任务（15:30）跑完后自动生成。</div>`
     : R.missing.length ? `<div class="banner info">这些自选股当天还没有日报：${R.missing.map(x => T.esc(x.name)).join("、")}（新加的股票下一个交易日收盘后才有）。</div>` : "";
-  document.getElementById("sum").innerHTML = R.items.map(sumRow).join("") || `<tr><td colspan="10" class="empty">暂无</td></tr>`;
-  charts.forEach(([c]) => c.remove()); charts.length = 0;
-  document.getElementById("cards").innerHTML = R.items.map(card).join("");
-  R.items.forEach(drawChart);
+  document.getElementById("sum").innerHTML = R.items.map((d, i) => sumRow(d, i)).join("") || `<tr><td colspan="10" class="empty">暂无</td></tr>`;
+  const want = T.qs("s");
+  if (want) { const i = R.items.findIndex(x => x.symbol === want); if (i >= 0) openReport(i); }
 }
+
+// 点击股票：弹窗显示日报，可上一只 / 下一只切换（← → 键），Esc 关闭
+let dlgClose = null, dlgIdx = 0;
+function renderDlg(box) {
+  const d = R.items[dlgIdx];
+  charts.forEach(([c]) => c.remove()); charts.length = 0;
+  box.innerHTML = `<div class="rp-bar"><button class="btn" id="rp-prev" ${dlgIdx === 0 ? "disabled" : ""}>‹ 上一只</button>
+      <span class="small mute">${dlgIdx + 1} / ${R.items.length}</span>
+      <button class="btn" id="rp-next" ${dlgIdx === R.items.length - 1 ? "disabled" : ""}>下一只 ›</button>
+      <span class="sp"></span><span class="small mute">${R.date} 收盘</span><button class="btn" id="rp-x" aria-label="关闭">关闭</button></div>` + card(d, "m");
+  box.querySelector("#rp-prev").onclick = () => { if (dlgIdx > 0) { dlgIdx--; renderDlg(box); } };
+  box.querySelector("#rp-next").onclick = () => { if (dlgIdx < R.items.length - 1) { dlgIdx++; renderDlg(box); } };
+  box.querySelector("#rp-x").onclick = () => dlgClose && dlgClose();
+  box.scrollTop = 0;
+  drawChart(d, "m");
+  history.replaceState(null, "", `report.html?s=${d.symbol}${R.date ? "&date=" + R.date : ""}`);
+}
+function openReport(i) {
+  dlgIdx = i;
+  if (dlgClose) dlgClose();
+  dlgClose = T.dialog("", (box, close) => {
+    box.classList.add("rp-dlg");
+    dlgClose = () => { close(); dlgClose = null; charts.forEach(([c]) => c.remove()); charts.length = 0; history.replaceState(null, "", "report.html" + (R.date ? "?date=" + R.date : "")); };
+    box.parentElement.addEventListener("click", e => { if (e.target === box.parentElement) dlgClose && dlgClose(); });
+    renderDlg(box);
+  });
+}
+document.addEventListener("keydown", e => {
+  if (!dlgClose) return;
+  if (e.key === "ArrowLeft") document.getElementById("rp-prev")?.click();
+  if (e.key === "ArrowRight") document.getElementById("rp-next")?.click();
+  if (e.key === "Escape") dlgClose && dlgClose();
+});
 window.addEventListener("resize", () => charts.forEach(([c, el]) => c.applyOptions({ width: el.clientWidth })));
 document.getElementById("date").onchange = e => load(e.target.value).catch(x => T.toast(x.message, true));
 document.getElementById("regen").onclick = async () => {
@@ -142,7 +180,7 @@ document.getElementById("regen").onclick = async () => {
   try { const r = await T.api("/api/admin/report", { method: "POST" }); T.toast(`已生成 ${r.ok} 只`); await load(); }
   catch (e) { T.toast(e.message, true); } finally { b.disabled = false; b.textContent = "立即生成"; }
 };
-T.shell("report.html").then(me => { if (!me) return; if (me.role === "admin") document.getElementById("regen").hidden = false; load().catch(e => T.toast(e.message, true)); });
+T.shell("report.html").then(me => { if (!me) return; if (me.role === "admin") document.getElementById("regen").hidden = false; load(T.qs("date")).catch(e => T.toast(e.message, true)); });
 </script>
 </body>
 </html>
