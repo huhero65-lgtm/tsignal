@@ -68,7 +68,12 @@ sudo systemctl start tsignal-close                    # 手动跑一次收盘任
 ## 密钥
 
 - 密钥只放在两处：服务器 `/srv/tsignal/secrets.env`（root，权限 600）和 GitHub Secrets。
-  - 服务器文件里有：`WECOM_WEBHOOK`、`CRM_URL`、`CRM_TOKEN`（早期版本还有已不用的 `TSP_*`）。
+  - 服务器文件里有：`WECOM_WEBHOOK`、`WECOM_CORP_ID`、`WECOM_AGENT_ID`、`WECOM_APP_SECRET`、`CRM_URL`、`CRM_TOKEN`（早期版本还有已不用的 `TSP_*`）。
+- 企业微信推送分两条路：
+  - 自建应用（`WECOM_CORP_ID` / `WECOM_AGENT_ID` / `WECOM_APP_SECRET`）：按成员账号单独发，每人只收到自己自选的信号。
+    在企业微信管理后台“应用管理 → 自建”创建应用，可见范围选要接收推送的成员，并在应用的“企业可信 IP”里加上服务器公网 IP。
+    用户在“我的账号”里填成员账号（UserID）；填手机号也行，系统会用应用接口换成成员账号。
+  - 群机器人（`WECOM_WEBHOOK`）：只发管理员自己的信号和任务失败提醒，普通用户的自选不进群。
 - 部署时 GitHub Secrets 里非空的值会合并进 `secrets.env`。空的不会覆盖服务器上已有的值。
 - 代码、日志、推送消息、网页都不会出现这些值。网页只显示“已配置 / 未配置”。
 

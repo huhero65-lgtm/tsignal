@@ -629,7 +629,8 @@ def get_settings(u=Depends(admin_user)):
     P = params.current()
     return {"params": P, "backtest": params.BASE, "differs": params.differs_from_backtest(),
             "main": params.main_indicator(), "modes": params.modes(), "push": params.push_switches(),
-            "webhook_configured": bool(config.S.wecom_webhook), "public_url": config.S.public_url,
+            "webhook_configured": bool(config.S.wecom_webhook), "app_configured": config.S.app_configured,
+            "public_url": config.S.public_url,
             "names": {k: {"short": params.short(k), "full": params.full_name(k)} for k in INDICATORS},
             "history": params.history(), "can_edit": u["role"] == "admin"}
 
@@ -696,20 +697,25 @@ def put_settings(body: SettingsIn, u=Depends(admin_user)):
 
 @r.post("/push/test")
 def push_test(u=Depends(admin_user)):
+    """给自己发一条测试消息，走自己的推送渠道（配了应用就单独发，否则进群）。"""
+    rt = push.route(u)
+    if rt is None:
+        raise HTTPException(400, "没有可用的推送渠道：请配置企业微信应用并在“我的账号”填写成员账号，或配置群机器人")
     try:
-        push.send([{"msgtype": "markdown", "markdown": {"content":
-                    f"**做T信号 · 测试消息**\n> 发送人：{u['display_name']}\n> 时间：{market.now():%Y-%m-%d %H:%M:%S}"}}],
+        push.send([{"msgtype": "markdown", "_to": [rt[1]] if rt[0] == "app" else "group", "markdown": {"content":
+                    f"**做T信号 · 测试消息**\n> 发送人：{u['display_name']}\n> 渠道：{push.channel_of(u)}\n> 时间：{market.now():%Y-%m-%d %H:%M:%S}"}}],
                   retries=0)
     except push.PushError as e:
         raise HTTPException(502, str(e))
-    return {"ok": True}
+    return {"ok": True, "channel": push.channel_of(u)}
 
 
 # ---------------- 用户管理 ----------------
 @r.get("/admin/users")
 def list_users(u=Depends(admin_user)):
     rows = db.q("SELECT u.*, (SELECT COUNT(*) FROM watchlist w WHERE w.user_id=u.id) n FROM users u ORDER BY u.id")
-    return {"rows": [{**auth.public(x), "watch_count": x["n"], "abbr": instruments.text_abbr(x["display_name"])} for x in rows],
+    return {"rows": [{**auth.public(x), "watch_count": x["n"], "abbr": instruments.text_abbr(x["display_name"]),
+                      "channel": push.channel_of(x, resolve=False)} for x in rows],
             "universe": len(store.universe())}
 
 

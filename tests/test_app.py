@@ -120,8 +120,8 @@ def test_close_job_pushes_per_user_with_mentions(app_env, monkeypatch):
     sigs = db.q("SELECT * FROM signal WHERE date=?", (day,))
     from app import params
     has_lisi = any(s["symbol"] == "600036.SH" and s["indicator"] in params.push_indicators() for s in sigs)
-    if has_lisi:
-        assert any(p["msgtype"] == "text" and "13900000000" in p["text"]["mentioned_mobile_list"] for p in sent)
+    if has_lisi:          # 普通用户的自选不进群（群机器人只发管理员；单独推送要配企业微信应用）
+        assert "李四 的自选" not in text and not any(p["msgtype"] == "text" for p in sent)
     # 再跑一次：清单没变就不重复推送
     n = len(sent)
     rid2 = jobs.run_close(wait=False)
@@ -309,3 +309,39 @@ def test_market_review(app_env):
     r = b.get("/assets/app.js")                                        # 静态文件每次确认，新版菜单立即生效
     assert r.status_code == 200 and r.headers["cache-control"] == "no-cache" and "每日大盘复盘" in r.text
     assert b.get("/assets/app.js", headers={"if-none-match": r.headers["etag"]}).status_code == 304
+
+
+def test_push_routes_each_user_separately(app_env, monkeypatch):
+    """群机器人只发管理员；配了企业微信应用后每人单独收到自己的（普通用户的自选不再进群）。"""
+    from app import config, db, push
+    admin = db.q1("SELECT * FROM users WHERE username='admin'")
+    lisi = db.q1("SELECT * FROM users WHERE username='lisi'")
+    per = [(admin, ["> 张三的信号"]), (lisi, ["> 李四的信号"])]
+    # 1) 没配应用：只有管理员进群，李四只看网页
+    pl, mob = push._assemble(per, "**头**\n", ["脚"], False)
+    assert pl and all(p["_to"] == "group" for p in pl)
+    txt = "\n".join(p["markdown"]["content"] for p in pl)
+    assert "张三的信号" in txt and "<@ZhangSan>" in txt and "李四" not in txt and not mob
+    assert push.channel_of(lisi) == "不推送（只看网页）" and push.channel_of(admin) == "群机器人"
+    # 2) 配了应用：各发各的，手机号换成员账号（结果缓存），群里不再有信号
+    for k, v in (("WECOM_CORP_ID", "ww1"), ("WECOM_AGENT_ID", "1000002"), ("WECOM_APP_SECRET", "s")):
+        monkeypatch.setenv(k, v)
+    config.reload()
+    calls = []
+    monkeypatch.setattr(push, "_app_call", lambda path, body: calls.append(path) or {"errcode": 0, "userid": "lisi_uid"})
+    pl, mob = push._assemble(per, "**头**\n", ["脚"], False)
+    by = {tuple(p["_to"]): p["markdown"]["content"] for p in pl}
+    assert set(by) == {("ZhangSan",), ("lisi_uid",)} and not mob
+    assert "张三的信号" in by[("ZhangSan",)] and "李四" not in by[("ZhangSan",)]
+    assert "李四的信号" in by[("lisi_uid",)] and "张三" not in by[("lisi_uid",)]
+    push._assemble(per, "**头**\n", ["脚"], False)
+    assert calls.count("user/getuserid") == 1                         # 换过一次就记住
+    sent_app = []
+    monkeypatch.setattr(push, "_post_app", lambda to, body: sent_app.append((to, body)))
+    push.send(pl, retries=0)
+    assert len(sent_app) == 2 and all("_to" not in b for _, b in sent_app)
+    # 更正也只发给相关的人；任务失败只发管理员
+    cor = push.correction("2024-01-02", ["admin|> 旧"], ["admin|> 旧", "lisi|> 新"])
+    assert [p["_to"] for p in cor] == [["lisi_uid"]] and "新" in cor[0]["markdown"]["content"]
+    fa = push.failure_alert("测试", "原因")
+    assert [p["_to"] for p in fa] == [["ZhangSan"]]

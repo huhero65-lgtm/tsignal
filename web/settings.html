@@ -40,9 +40,11 @@
       </div>
       <div class="grid">
         <section class="card" aria-labelledby="h-push">
-          <div class="card-h"><h2 id="h-push">推送（企业微信群机器人） <span class="tag">仅管理员可改</span></h2></div>
+          <div class="card-h"><h2 id="h-push">推送（企业微信） <span class="tag">仅管理员可改</span></h2></div>
           <div class="pad" style="display:flex;flex-direction:column;gap:6px">
-            <div class="small">Webhook：<b id="wh">—</b> <span class="mute">（在服务器上配置，网页不可查看和修改）</span></div>
+            <div class="small">单独推送（企业微信自建应用）：<b id="app">—</b> <span class="mute">每人只收到自己自选的信号；用户在“我的账号”填企业微信成员账号</span></div>
+            <div class="small">群机器人：<b id="wh">—</b> <span class="mute">只发管理员自己的信号和任务失败提醒</span></div>
+            <div class="small mute">两者都在服务器密钥里配置，网页不可查看和修改。普通用户没有可用的单独推送时，只在网页上看信号。</div>
             <div id="sw"></div>
             <div class="row admin-only hide"><button class="btn" id="test">发送测试消息</button><span class="spacer"></span><button class="btn primary" id="save-push">保存</button></div>
           </div>
@@ -82,6 +84,7 @@ function fillParams() {
   document.getElementById("hist").innerHTML = S.history.slice().reverse().map(h => `<div>${h.from === "1900-01-01" ? "初始（回测口径）" : h.from + " 起"}：` +
     Object.entries(h.thresholds || {}).map(([k, v]) => `${S.names[k].short} ${v[0]}/${v[1]}`).join("，") + `；ATR ${h.tp_atr}/${h.sl_atr}，${h.max_days} 天</div>`).join("");
   document.getElementById("wh").textContent = S.webhook_configured ? "已配置" : "未配置";
+  document.getElementById("app").textContent = S.app_configured ? "已配置" : "未配置";
   const lab = { intraday: "14:30 盘中预警", close: "15:30 收盘确认", failure: "任务失败告警（@ 管理员）", empty: "无信号也推送“今日无信号”" };
   document.getElementById("sw").innerHTML = Object.entries(lab).map(([k, v]) => `<label class="row" style="justify-content:space-between;min-height:36px;font-size:13px">${v}<input type="checkbox" data-sw="${k}" ${S.push[k] ? "checked" : ""} ${ed ? "" : "disabled"} style="width:20px;height:20px"></label>`).join("");
 }
@@ -109,7 +112,7 @@ document.getElementById("save-push").onclick = async () => {
   try { S = await T.api("/api/settings", { method: "PUT", body: { push } }); T.toast("已保存"); } catch (e) { T.toast(e.message, true); }
 };
 document.getElementById("test").onclick = async () => {
-  try { await T.api("/api/push/test", { method: "POST" }); T.toast("测试消息已发送"); } catch (e) { T.toast(e.message, true); }
+  try { const r = await T.api("/api/push/test", { method: "POST" }); T.toast(`测试消息已发送（${r.channel}）`); } catch (e) { T.toast(e.message, true); }
 };
 document.getElementById("recompute").onclick = async e => {
   e.target.disabled = true; T.toast("正在重算全部股票，约需一两分钟…");

@@ -18,6 +18,9 @@ class Settings:
     tsp_token: str
     parquet_path: str
     wecom_webhook: str
+    wecom_corp_id: str        # 企业微信自建应用：按成员单独推送（2026-12-01 起）
+    wecom_agent_id: str
+    wecom_app_secret: str
     public_url: str
     crm_url: str
     crm_token: str
@@ -27,6 +30,10 @@ class Settings:
     today_override: str       # 测试用：固定“今天”，格式 YYYY-MM-DD
     log_dir: str
     review_dir: str           # 每日大盘复盘文章（reviews/YYYY-MM-DD.md）
+
+    @property
+    def app_configured(self):
+        return bool(self.wecom_corp_id and self.wecom_agent_id and self.wecom_app_secret)
 
     @property
     def cookie_secure(self):
@@ -41,6 +48,9 @@ def load():
         tsp_token=_env("TSP_TOKEN"),
         parquet_path=_env("TSIGNAL_PARQUET", "/home/claude/swing/panel.parquet"),
         wecom_webhook=_env("WECOM_WEBHOOK"),
+        wecom_corp_id=_env("WECOM_CORP_ID"),
+        wecom_agent_id=_env("WECOM_AGENT_ID"),
+        wecom_app_secret=_env("WECOM_APP_SECRET"),
         public_url=_env("PUBLIC_URL", "").rstrip("/"),
         crm_url=_env("CRM_URL"),
         crm_token=_env("CRM_TOKEN"),

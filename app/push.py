@@ -1,4 +1,11 @@
-"""企业微信群机器人推送。所有用户共用一个群，消息按用户分段并 @ 对应成员。"""
+"""企业微信推送。
+
+两条路（2026-12-01 起）：
+- 自建应用（配置了 WECOM_CORP_ID / WECOM_AGENT_ID / WECOM_APP_SECRET）：按成员账号单独发，每人只收到自己自选的信号。
+  用户在“企业微信 @”里填成员账号（UserID）；填手机号时用应用接口换成成员账号（需要应用对该成员可见）。
+- 群机器人（WECOM_WEBHOOK）：只发管理员自己的信号和任务失败提醒。普通用户不再进群，避免互相看到自选。
+  普通用户没配好单独推送时，只在网页上看信号。
+"""
 import hashlib
 import json
 import logging
@@ -10,8 +17,11 @@ from . import config, db, market, params, store
 from .signals import DIRECTION_NAMES, REASON_NAMES
 
 log = logging.getLogger("tsignal.push")
-MAX_BYTES = 3800          # 企业微信 markdown 上限 4096 字节，留余量
+MAX_BYTES = 3800          # 群机器人 markdown 上限 4096 字节，留余量
+APP_MAX_BYTES = 1900      # 应用消息 markdown 上限 2048 字节
 RETRY_WAIT = 60
+QYAPI = "https://qyapi.weixin.qq.com/cgi-bin"
+_TOKEN = {"v": None, "exp": 0.0}
 
 
 class PushError(Exception):
@@ -35,14 +45,105 @@ def _post(payload):
         raise PushError(f"企业微信返回错误 {js.get('errcode')}：{js.get('errmsg', '')[:60]}")
 
 
+def _app_token(force=False):
+    if not force and _TOKEN["v"] and time.time() < _TOKEN["exp"]:
+        return _TOKEN["v"]
+    S = config.S
+    try:
+        js = httpx.get(f"{QYAPI}/gettoken", params={"corpid": S.wecom_corp_id, "corpsecret": S.wecom_app_secret}, timeout=15).json()
+    except Exception as e:
+        raise PushError(f"取企业微信应用凭证失败：{type(e).__name__}") from None
+    if js.get("errcode") != 0:
+        raise PushError(f"企业微信应用凭证错误 {js.get('errcode')}：{str(js.get('errmsg', ''))[:60]}")
+    _TOKEN.update(v=js["access_token"], exp=time.time() + int(js.get("expires_in", 7200)) - 300)
+    return _TOKEN["v"]
+
+
+def _app_call(path, body):
+    """调企业微信应用接口；凭证过期自动换一次。异常信息里不带凭证。"""
+    js = {}
+    for attempt in (0, 1):
+        tok = _app_token(force=attempt == 1)
+        try:
+            js = httpx.post(f"{QYAPI}/{path}", params={"access_token": tok}, json=body, timeout=15).json()
+        except Exception as e:
+            raise PushError(f"发送失败：{type(e).__name__}") from None
+        if js.get("errcode") in (40014, 41001, 42001) and attempt == 0:
+            continue
+        break
+    return js
+
+
+def _post_app(userids, payload):
+    if not config.S.app_configured:
+        raise NotConfigured("企业微信应用未配置")
+    js = _app_call("message/send", {"touser": "|".join(userids), "agentid": int(config.S.wecom_agent_id), **payload})
+    if js.get("errcode") != 0:
+        hint = "（服务器 IP 不在应用的“企业可信 IP”里）" if js.get("errcode") == 60020 else ""
+        raise PushError(f"企业微信应用返回错误 {js.get('errcode')}{hint}：{str(js.get('errmsg', ''))[:60]}")
+    if js.get("invaliduser"):
+        log.warning("应用消息里有 %d 个成员账号无效", len(str(js["invaliduser"]).split("|")))
+
+
+def app_userid(user):
+    """这个用户在企业微信里的成员账号；没配应用或换不到时返回 None。"""
+    at = (user.get("wecom_at") or "").strip()
+    if not at or not config.S.app_configured:
+        return None
+    if not (at.isdigit() and len(at) == 11):
+        return at
+    key = f"wecom_uid:{user['id']}:{hashlib.sha256(at.encode()).hexdigest()[:12]}"
+    v = db.get_setting(key)
+    if v:
+        return v
+    try:
+        js = _app_call("user/getuserid", {"mobile": at})
+    except PushError:
+        return None
+    if js.get("errcode") == 0 and js.get("userid"):
+        db.put_setting(key, js["userid"])
+        return js["userid"]
+    log.warning("手机号换企业微信成员账号失败（用户 %s）：%s", user.get("display_name"), js.get("errcode"))
+    return None
+
+
+def route(user):
+    """推送走哪条路：("app", 成员账号) 单独发；("group", None) 进群（只有管理员）；None 不推送（只看网页）。"""
+    uid = app_userid(user)
+    if uid:
+        return ("app", uid)
+    if user.get("role") == "admin" and config.S.wecom_webhook:
+        return ("group", None)
+    return None
+
+
+def channel_of(user, resolve=True):
+    """页面显示用的推送方式。resolve=False 时不调企业微信接口（列表页用）。"""
+    if not resolve:
+        if config.S.app_configured and (user.get("wecom_at") or "").strip():
+            return "单独推送"
+        return "群机器人" if user.get("role") == "admin" and config.S.wecom_webhook else "不推送（只看网页）"
+    r = route(user)
+    return "单独推送" if r and r[0] == "app" else "群机器人" if r else "不推送（只看网页）"
+
+
+def _deliver(p):
+    to = p.get("_to", "group")
+    body = {k: v for k, v in p.items() if k != "_to"}
+    if to == "group":
+        _post(body)
+    else:
+        _post_app(to, body)
+
+
 def send(payloads, retries=3, wait=None):
-    """依次发送，失败间隔 wait 秒重试；返回重试次数。"""
+    """依次发送（payload 里的 _to：group = 群机器人，成员账号列表 = 应用单独发），失败间隔 wait 秒重试；返回重试次数。"""
     wait = RETRY_WAIT if wait is None else wait
     used = 0
     for p in payloads:
         for attempt in range(retries + 1):
             try:
-                _post(p)
+                _deliver(p)
                 break
             except NotConfigured:
                 raise
@@ -71,11 +172,11 @@ def _user_symbols(uid):
     return [r["symbol"] for r in db.q("SELECT symbol FROM watchlist WHERE user_id=?", (uid,))]
 
 
-def chunk(sections, header, footer):
-    """按用户分段切成多条，每条不超过 MAX_BYTES。"""
+def chunk(sections, header, footer, limit=MAX_BYTES):
+    """按段切成多条，每条不超过 limit 字节。"""
     out, cur = [], header
     for s in sections:
-        if len((cur + s + footer).encode()) > MAX_BYTES and cur != header:
+        if len((cur + s + footer).encode()) > limit and cur != header:
             out.append(cur + footer)
             cur = header + "（续）\n"
         cur += s
@@ -134,63 +235,79 @@ def today_signals(date):
     return by
 
 
-def build_close(date, failed_symbols=()):
-    """15:30 收盘确认消息。返回 (payloads, mobiles, summary_lines)。"""
-    sig = today_signals(date)
-    sections, mobiles, summary, quiet = [], [], [], []
-    for u in _users():
-        lines = _signal_lines(sig, _user_symbols(u["id"]))
+def _md(content, to):
+    return {"msgtype": "markdown", "markdown": {"content": content}, "_to": to}
+
+
+def _assemble(per_user, header, foot, empty_ok):
+    """per_user: [(user, 行列表)]。管理员进群（带 @），配了应用的人单独发。返回 (payloads, mobiles)。"""
+    group, mobiles, quiet, payloads = [], [], [], []
+    for u, lines in per_user:
+        rt = route(u)
+        if rt is None:
+            continue
+        if rt[0] == "app":
+            if lines or empty_ok:
+                secs = ["\n" + ("\n".join(lines) if lines else "今日无信号") + "\n"]
+                footer = ("\n<font color=\"comment\">" + " · ".join(foot) + "</font>") if foot else ""
+                payloads += [_md(m, [rt[1]]) for m in chunk(secs, header, footer, APP_MAX_BYTES)]
+            continue
         if not lines:
             quiet.append(u["display_name"])
             continue
         tag, mobile = _mention(u)
         if mobile:
             mobiles.append(mobile)
-        sections.append(f"\n**{u['display_name']} 的自选** {tag}\n" + "\n".join(lines) + "\n")
+        group.append(f"\n**{u['display_name']} 的自选** {tag}\n" + "\n".join(lines) + "\n")
+    if group or (empty_ok and quiet):
+        gfoot = ([f"{'、'.join(quiet)} 今日无信号"] if quiet and group else []) + foot
+        footer = ("\n<font color=\"comment\">" + " · ".join(gfoot) + "</font>") if gfoot else ""
+        payloads = [_md(m, "group") for m in chunk(group or ["\n今日无信号\n"], header, footer)] + payloads
+    return payloads, mobiles
+
+
+def build_close(date, failed_symbols=()):
+    """15:30 收盘确认消息。返回 (payloads, mobiles, summary_lines)。summary 记全部用户的信号（用来判断重算后是否要更正）。"""
+    sig = today_signals(date)
+    per_user, summary = [], []
+    for u in _users():
+        lines = _signal_lines(sig, _user_symbols(u["id"]))
+        per_user.append((u, lines))
         summary += [f"{u['username']}|{x}" for x in lines]
-    if not sections and not params.push_switches().get("empty"):
+    empty_ok = bool(params.push_switches().get("empty"))
+    if not summary and not empty_ok:
         return [], [], []
     header = f"**做T信号 · {date} 收盘确认**\n<font color=\"comment\">建议次日 9:15–9:25 集合竞价执行，是否操作由你决定</font>\n"
-    if not sections:
-        sections = ["\n今日无信号\n"]
     foot = []
-    if quiet:
-        foot.append(f"{'、'.join(quiet)} 今日无信号")
     if failed_symbols:
-        foot.append(f"未算分 {len(failed_symbols)} 只：{'、'.join(store.name_of(s) for s in list(failed_symbols)[:5])}")
+        foot.append(f"未算分 {len(failed_symbols)} 只")
     import indicators
     foot.append(f"数据 {market.now():%H:%M} · 指标包 v{indicators.__version__}")
     if config.S.public_url:
         foot.append(f"[打开信号中心]({config.S.public_url}/signals.html) · [自选日报]({config.S.public_url}/report.html)")
-    footer = "\n<font color=\"comment\">" + " · ".join(foot) + "</font>"
-    msgs = chunk(sections, header, footer)
-    return [{"msgtype": "markdown", "markdown": {"content": m}} for m in msgs], mobiles, summary
+    payloads, mobiles = _assemble(per_user, header, foot, empty_ok)
+    return payloads, mobiles, summary
 
 
 def build_intraday(date, est):
     """14:30 预警。est: {symbol: [{indicator, kind('sell'|'buy'|'near_buy'), score, text}]}"""
-    sections, mobiles = [], []
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
+    pk = set(params.push_indicators())
+    per_user = []
     for u in _users():
-        pk = set(params.push_indicators())
         rows = [(sym, e) for sym in _user_symbols(u["id"]) for e in est.get(sym, []) if e["indicator"] in pk]
-        if not rows:
-            continue
         rows.sort(key=lambda x: (x[1]["kind"] != "sell", order.get(x[1]["indicator"], 99)))
-        tag, mobile = _mention(u)
-        if mobile:
-            mobiles.append(mobile)
-        lines = [f"> {store.name_of(sym)}　{e['text']}" for sym, e in rows]
-        sections.append(f"\n**{u['display_name']} 的自选** {tag}\n" + "\n".join(lines) + "\n")
-    if not sections:
+        if rows:
+            per_user.append((u, [f"> {store.name_of(sym)}　{e['text']}" for sym, e in rows]))
+    if not per_user:
         return [], []
     header = f"**做T信号 · {date} 14:30 盘中预警**\n"
-    footer = "\n<font color=\"comment\">以 15:30 收盘确认为准；回测显示当天操作平均不如次日开盘</font>"
-    return [{"msgtype": "markdown", "markdown": {"content": m}} for m in chunk(sections, header, footer)], mobiles
+    foot = ["以 15:30 收盘确认为准；回测显示当天操作平均不如次日开盘"]
+    return _assemble(per_user, header, foot, False)
 
 
 def mobile_mention(mobiles, text="请查看上面的信号"):
-    return {"msgtype": "text", "text": {"content": text, "mentioned_mobile_list": sorted(set(mobiles))}}
+    return {"msgtype": "text", "text": {"content": text, "mentioned_mobile_list": sorted(set(mobiles))}, "_to": "group"}
 
 
 def admin_mentions():
@@ -219,26 +336,48 @@ def digest_of(lines):
 
 
 def correction(date, old_lines, new_lines):
-    """重算后清单有变化：只列出变化的部分。"""
+    """重算后清单有变化：每个人只收到自己那部分的变化（走各自的推送渠道）。返回 payload 列表。"""
     old, new = set(old_lines), set(new_lines)
-    added = [x.split("|", 1)[1] for x in new_lines if x not in old]
-    removed = [x.split("|", 1)[1] for x in old_lines if x not in new]
-    parts = [f"**做T信号 · {date} 更正**（重新算分后清单有变化）"]
-    if added:
-        parts.append("新增：\n" + "\n".join(added))
-    if removed:
-        parts.append("撤回（重算后不再成立）：\n" + "\n".join(removed))
-    return {"msgtype": "markdown", "markdown": {"content": "\n".join(parts)[:MAX_BYTES]}}
+    out = []
+    for u in _users():
+        pre = u["username"] + "|"
+        added = [x[len(pre):] for x in new_lines if x.startswith(pre) and x not in old]
+        removed = [x[len(pre):] for x in old_lines if x.startswith(pre) and x not in new]
+        rt = route(u)
+        if not (added or removed) or rt is None:
+            continue
+        parts = [f"**做T信号 · {date} 更正**（重新算分后清单有变化）"]
+        if added:
+            parts.append("新增：\n" + "\n".join(added))
+        if removed:
+            parts.append("撤回（重算后不再成立）：\n" + "\n".join(removed))
+        lim = APP_MAX_BYTES if rt[0] == "app" else MAX_BYTES
+        txt = "\n".join(parts).encode()[:lim].decode("utf-8", "ignore")
+        out.append(_md(txt, [rt[1]] if rt[0] == "app" else "group"))
+    return out
 
 
 def failure_alert(step, reason, affected=()):
-    tags, mobiles = admin_mentions()
-    txt = f"**做T信号 · 任务失败** {tags}\n> 步骤：{step}\n> 原因：{reason}"
+    """任务失败提醒：只发给管理员（配了应用的单独发，否则进群并 @）。"""
+    body = f"> 步骤：{step}\n> 原因：{reason}"
     if affected:
-        txt += f"\n> 影响：{'、'.join(store.name_of(s) for s in list(affected)[:8])}" + (" 等" if len(affected) > 8 else "")
+        body += f"\n> 影响：{'、'.join(store.name_of(s) for s in list(affected)[:8])}" + (" 等" if len(affected) > 8 else "")
     if config.S.public_url:
-        txt += f"\n[查看运行状态]({config.S.public_url}/settings.html)"
-    p = [{"msgtype": "markdown", "markdown": {"content": txt}}]
-    if mobiles:
-        p.append(mobile_mention(mobiles, "任务失败，请查看"))
+        body += f"\n[查看运行状态]({config.S.public_url}/settings.html)"
+    p, tags, mobiles, app_ids = [], [], [], []
+    for u in db.q("SELECT * FROM users WHERE enabled=1 AND role='admin'"):
+        rt = route(u)
+        if rt and rt[0] == "app":
+            app_ids.append(rt[1])
+        else:
+            t, m = _mention({**u, "mention_on": 1})
+            tags += [t] if t else []
+            mobiles += [m] if m else []
+    if app_ids:
+        p.append(_md(f"**做T信号 · 任务失败**\n{body}", sorted(set(app_ids))))
+    if not app_ids or tags or mobiles:
+        if config.S.wecom_webhook:
+            p.append(_md(f"**做T信号 · 任务失败** {' '.join(tags)}\n{body}", "group"))
+            if mobiles:
+                p.append(mobile_mention(mobiles, "任务失败，请查看"))
     return p

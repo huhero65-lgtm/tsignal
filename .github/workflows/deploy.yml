@@ -5,7 +5,8 @@
 #   SERVER_SSH_KEY  SSH 私钥（与 quant-system 相同的那把即可）
 #   ADMIN_PASSWORD  网站管理员 admin 的初始密码（只在还没有任何用户时使用；至少 8 位，含字母和数字）
 #   TSP_TOKEN       （已不用，可删）
-#   WECOM_WEBHOOK   企业微信群机器人 Webhook 地址
+#   WECOM_WEBHOOK   企业微信群机器人 Webhook 地址（只推管理员自己的信号和任务失败提醒）
+#   WECOM_CORP_ID / WECOM_AGENT_ID / WECOM_APP_SECRET   企业微信自建应用：按成员单独推送（每人只收到自己的）
 #   CRM_URL / CRM_TOKEN  CRM 持仓接口（可选，接入时再配）
 name: 部署到服务器
 on:
@@ -28,6 +29,9 @@ jobs:
       ADMIN_PW: ${{ secrets.ADMIN_PASSWORD }}
       TSP_TOKEN: ${{ secrets.TSP_TOKEN }}
       WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+      WECOM_CORP_ID: ${{ secrets.WECOM_CORP_ID }}
+      WECOM_AGENT_ID: ${{ secrets.WECOM_AGENT_ID }}
+      WECOM_APP_SECRET: ${{ secrets.WECOM_APP_SECRET }}
       CRM_URL: ${{ secrets.CRM_URL }}
       CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
       SHA: ${{ github.sha }}
@@ -79,6 +83,9 @@ jobs:
           {
             [ -n "$TSP_TOKEN" ] && printf 'TSP_TOKEN=%s\n' "$TSP_TOKEN"
             [ -n "$WECOM_WEBHOOK" ] && printf 'WECOM_WEBHOOK=%s\n' "$WECOM_WEBHOOK"
+            [ -n "$WECOM_CORP_ID" ] && printf 'WECOM_CORP_ID=%s\n' "$WECOM_CORP_ID"
+            [ -n "$WECOM_AGENT_ID" ] && printf 'WECOM_AGENT_ID=%s\n' "$WECOM_AGENT_ID"
+            [ -n "$WECOM_APP_SECRET" ] && printf 'WECOM_APP_SECRET=%s\n' "$WECOM_APP_SECRET"
             [ -n "$CRM_URL" ] && printf 'CRM_URL=%s\n' "$CRM_URL"
             [ -n "$CRM_TOKEN" ] && printf 'CRM_TOKEN=%s\n' "$CRM_TOKEN"
             true

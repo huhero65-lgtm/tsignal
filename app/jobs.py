@@ -176,7 +176,7 @@ def _push_close(R, date, failed, manual):
         if push.digest_of(lines) == prev["digest"]:
             R.step("推送", "skipped", "今天已推送，清单没有变化")
             return
-        payloads = [push.correction(date, old, lines)]
+        payloads = push.correction(date, old, lines)
     if not payloads:
         R.step("推送", "skipped", "今日无信号")
         return
