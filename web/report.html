@@ -25,7 +25,7 @@
   .rp-sum tbody tr{cursor:pointer}
   .rp-sum tbody tr:hover{background:#FAFAF8}
   .rp-name{color:var(--link);font-weight:600}
-  .dlg.rp-dlg{width:min(1180px,96vw);padding:0;gap:0}
+  .dlg.rp-dlg{width:min(1180px,96vw);padding:0;gap:0;display:block;max-height:92vh;overflow-y:auto}   /* 不用 flex：否则卡片被压缩、超出部分被裁掉，弹窗滚不动 */
   .rp-dlg .rp-bar{position:sticky;top:0;background:#FFF;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line2)}
   .rp-dlg .rp-bar .sp{flex:1}
   .rp-dlg .rp-card{box-shadow:none;border:0;margin:0}
@@ -34,6 +34,8 @@
   .rp-brief .h{font-size:15px;line-height:1.6} .rp-brief .h b{margin-right:6px}
   .rp-brief ul{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.75;color:#333}
   .rp-head{font-weight:600;white-space:nowrap} .rp-head.up{color:var(--up)} .rp-head.down{color:var(--down)} .rp-head.sig{color:var(--link)}
+  .rp-line{font-size:13px;line-height:1.75;color:#333}
+  .rp-ul{margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#333}
   .rp-more{margin:0 16px 14px;border-top:1px solid var(--line2)}
   .rp-more>summary{cursor:pointer;padding:10px 0;font-size:13px;color:var(--link);list-style:none}
   .rp-more>summary::-webkit-details-marker{display:none}
@@ -93,6 +95,7 @@ function brief(d) {
     ${b.lines.length ? `<ul>${b.lines.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 function card(d, key) {
+  const A = d.analysis;
   const v = d.volume, p = d.position, ch = d.chip, t = d.trend, ev = d.evaluation, h = d.history;
   const zones = v.zones.length ? v.zones.map(z => `${z.start.slice(5)}~${z.end.slice(5)}：${z.days} 天共 ${z.amount_yi} 亿，成交均价 <b>${z.vwap}</b>（主要在 ${z.low}~${z.high}），现价${d.close > z.high ? "在其上方" : d.close < z.low ? "在其下方" : "在区间内"}`).join("<br>") : `<span class="mute">近 120 天没有明显放量</span>`;
   const lv = (xs) => xs.length ? xs.map(x => `<div><b>${x.price}</b> <span class="small mute">${pctv(x.dist)} · ${T.esc(x.name)}</span></div>`).join("") : `<div class="mute">—</div>`;
@@ -109,27 +112,20 @@ function card(d, key) {
       <a class="small" href="stock.html?s=${d.symbol}">个股详情 ›</a></h2>
     ${brief(d)}
     <div class="pad rp-grid">
-      <div><div class="rp-chart" id="k-${key}"></div></div>
-      <div>
-        <div class="rp-sec"><h3>关键位</h3><div class="rp-lv"><div><div class="small mute">上方压力</div>${lv(d.levels.resist)}</div><div><div class="small mute">下方支撑</div>${lv(d.levels.support)}</div></div></div>
+      <div><div class="rp-chart" id="k-${key}"></div>
+        <div class="rp-sec" style="margin-top:12px"><h3>关键位</h3><div class="rp-lv"><div><div class="small mute">上方压力</div>${lv(d.levels.resist)}</div><div><div class="small mute">下方支撑</div>${lv(d.levels.support)}</div></div></div>
         <div class="rp-sec"><h3>指标</h3>${scs}<div class="small" style="margin-top:6px">${trk}</div></div>
       </div>
-    </div>
-    <details class="rp-more"><summary>更多数据：明日情景推演、趋势与位置、量能、筹码、历史表现</summary>
-      <div class="rp-grid">
-        <div>
-          <div class="rp-sec"><h3>明日情景推演（${d.main_name}）</h3><div class="rp-scroll"><table class="rp-tbl"><thead><tr><th>假设走法</th><th>开 / 高 / 低 / 收</th><th class="r">涨跌</th><th class="r">分数</th><th>系统动作</th></tr></thead><tbody>${scen}</tbody></table></div></div>
-          <div class="rp-sec"><h3>历史同类情形</h3><div class="small">${hist}</div></div>
-          <div class="rp-sec"><h3>指标在这只票上的表现</h3><div class="small">${evs}</div></div>
-        </div>
-        <div>
-          <div class="rp-sec"><h3>趋势与位置</h3><div class="small">${t.align}；MA5 ${T.px(t.ma["5"])} / MA10 ${T.px(t.ma["10"])} / MA20 ${T.px(t.ma["20"])} / MA60 ${T.px(t.ma["60"])}，收盘${t.above_ma60 ? "在" : "低于"} 60 日线。<br>
-          近 60 日区间 ${T.px(p.low60)}~${T.px(p.high60)}，现价在 <b>${p.pos60 ?? "—"}%</b> 位置（距高点 ${pctv(p.to_high)}，距低点 ${pctv(p.to_low)}）。</div></div>
-          <div class="rp-sec"><h3>量能</h3><div class="small">成交 ${v.amount_yi} 亿${v.turnover !== null ? `，换手约 ${v.turnover}%` : ""}，是 5 日均量的 ${v.ratio5 ?? "—"} 倍、20 日均量的 ${v.ratio20 ?? "—"} 倍${v.hot_days >= 2 ? `，已连续 ${v.hot_days} 天放量` : ""}。<br>${zones}</div></div>
-          <div class="rp-sec"><h3>筹码（估算）</h3><div class="small">${ch ? `获利盘 <b>${ch.winner}%</b>，平均成本 <b>${ch.avg_cost}</b>（现价高出 ${ch.cost_dev_atr} 倍 ATR），90% 筹码集中在 ${ch.conc}% 的价格宽度内；现价上方 10% 内有 ${ch.above10}% 的筹码，下方 10% 内有 ${ch.below10}%。` : "暂无（缺流通股本）"}</div></div>
-        </div>
+      <div>${A ? `
+        ${A.kline ? `<div class="rp-sec"><h3>K线走势</h3><div class="rp-line">${T.esc(A.kline)}</div></div>` : ""}
+        <div class="rp-sec"><h3>位置与均线</h3><div class="rp-line">${T.esc(A.position)}</div></div>
+        <div class="rp-sec"><h3>量能</h3><div class="rp-line">${T.esc(A.volume)}</div></div>
+        ${A.chip ? `<div class="rp-sec"><h3>筹码（估算）</h3><div class="rp-line">${T.esc(A.chip)}</div></div>` : ""}
+        ${A.scenario ? `<div class="rp-sec"><h3>明日推演（${d.main_name}）</h3><ul class="rp-ul">${A.scenario.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul></div>` : ""}
+        ${A.history && A.history.length ? `<div class="rp-sec"><h3>历史参考</h3><ul class="rp-ul">${A.history.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul></div>` : ""}
+      ` : `<div class="rp-sec"><h3>明日情景推演（${d.main_name}）</h3><div class="rp-scroll"><table class="rp-tbl"><tbody>${scen}</tbody></table></div></div>`}
       </div>
-    </details>
+    </div>
   </section>`;
 }
 

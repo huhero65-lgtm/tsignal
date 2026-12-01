@@ -242,13 +242,7 @@ def brief(d):
     else:
         act = "没有信号，不动"
 
-    lines = []
-    lv = d.get("levels") or {}
-    r0, s0 = (lv.get("resist") or [None])[0], (lv.get("support") or [None])[0]
-    if r0 or s0:
-        lines.append("　".join(x for x in [
-            f"压力 {r0['price']}（{r0['name']}）" if r0 else "上方无明显压力",
-            f"支撑 {s0['price']}（{s0['name']}）" if s0 else "下方无明显支撑"] if x))
+    lines = []                 # 关键位在卡片里单独列出，这里不重复
     def short_act(a):           # “反T平仓：卖出（止盈）”→“止盈卖出”，“正T开仓：卖出”→“正T开仓卖出”
         m = re.match(r"^(正T|反T)?平仓：(卖出|买入)（(.+)）$", a)
         return f"{m.group(3)}{m.group(2)}" if m else a.replace("：", "")
@@ -272,6 +266,128 @@ def brief(d):
     if risk:
         lines.append("；".join(risk[:2]))
     return {"head": head, "tone": tone, "act": act, "lines": lines[:3]}
+
+
+def _limit_pct(symbol, name=""):
+    if "ST" in (name or "").upper():
+        return 0.05
+    return 0.20 if symbol[:3] in ("300", "301", "688", "689") else (0.30 if symbol.endswith(".BJ") else 0.10)
+
+
+def analysis(d):
+    """各部分的一句话分析（2026-12-01 起，日报卡片右侧显示）：K线走势、位置与均线、量能、筹码、明日推演、历史参考。
+    框架和原来一样，只是每部分压成一两句、带判断。只用日报里已有的数据（bars 是近 120 天日K），旧日报读取时也能现算。"""
+    bars = d.get("bars") or []
+    out = {}
+    if len(bars) >= 25:
+        o, h, l, c, a = (np.array([b[i] for b in bars], float) for i in (1, 2, 3, 4, 5))
+        pc = c[-2]
+        chg = c[-1] / pc - 1
+        lim = _limit_pct(d["symbol"], d.get("name"))
+        body, rng = abs(c[-1] - o[-1]), max(h[-1] - l[-1], 1e-9)
+        up_sh, dn_sh = h[-1] - max(c[-1], o[-1]), min(c[-1], o[-1]) - l[-1]
+        vr = a[-1] / a[-6:-1].mean() if a[-6:-1].mean() > 0 else 1
+        vol = "放量" if vr >= 1.5 else "缩量" if vr <= 0.7 else ""
+        if chg >= lim - 0.003:
+            k = "涨停" + ("（一字）" if h[-1] == l[-1] else "")
+        elif chg <= -lim + 0.003:
+            k = "跌停" + ("（一字）" if h[-1] == l[-1] else "")
+        elif body <= 0.1 * rng:
+            k = "十字星"
+        elif up_sh >= 2 * body and up_sh >= 0.4 * rng:
+            k = "长上影线（冲高回落）"
+        elif dn_sh >= 2 * body and dn_sh >= 0.4 * rng:
+            k = "长下影线（探底回升）"
+        else:
+            size = "大" if abs(chg) >= 0.05 else "中" if abs(chg) >= 0.02 else "小"
+            k = f"{size}{'阳' if c[-1] >= o[-1] else '阴'}线"
+        parts = [f"今天{vol}{k}（{chg * 100:+.1f}%）"]
+        if o[-1] > h[-2]:
+            parts.append("跳空高开" + ("未回补" if l[-1] > h[-2] else "后回补"))
+        elif o[-1] < l[-2]:
+            parts.append("跳空低开" + ("未回补" if h[-1] < l[-2] else "后回补"))
+        ma = {n: np.convolve(c, np.ones(n) / n, "valid") for n in (5, 10, 20, 60) if len(c) >= n + 1}
+        cross_dn = [n for n, m in ma.items() if c[-2] >= m[-2] and c[-1] < m[-1]]
+        cross_up = [n for n, m in ma.items() if c[-2] < m[-2] and c[-1] >= m[-1]]
+        if cross_dn:
+            parts.append("跌破" + "、".join(f"{n} 日线" for n in cross_dn))
+        elif cross_up:
+            parts.append("站上" + "、".join(f"{n} 日线" for n in cross_up))
+        # 今天之前的连涨 / 连跌
+        streak, i = 0, len(c) - 2
+        sgn = np.sign(c[i] - c[i - 1])
+        while i >= 1 and sgn != 0 and np.sign(c[i] - c[i - 1]) == sgn:
+            streak += 1; i -= 1
+        if streak >= 3:
+            parts.append(f"此前连{'涨' if sgn > 0 else '跌'} {streak} 天")
+        hh60, ll60 = h[-60:].max(), l[-60:].min()
+        if h[-1] >= hh60:
+            parts.append("创 60 日新高")
+        elif l[-1] <= ll60:
+            parts.append("创 60 日新低")
+        else:
+            i20 = int(np.argmax(h[-20:])); hi20 = h[-20:][i20]
+            parts.append(f"距 20 日高点 {hi20:.2f}（{bars[-20 + i20][0][5:]}）{(c[-1] / hi20 - 1) * 100:+.1f}%")
+        out["kline"] = "，".join(parts) + "。"
+
+    t, p = d["trend"], d["position"]
+    m = t["ma"]
+    ma_txt = " / ".join(f"{n}日 {m[str(n)]}" for n in (5, 10, 20, 60) if m.get(str(n)))
+    pos = p.get("pos60")
+    where = "高位" if pos is not None and pos >= 80 else "低位" if pos is not None and pos <= 20 else "中部"
+    out["position"] = (f"{t['align']}，{'站在' if t.get('above_ma60') else '低于'} 60 日线；均线 {ma_txt}。"
+                       f"60 日区间 {p['low60']}~{p['high60']}，现价在 {f'{pos:.0f}' if pos is not None else '—'}%（{where}），"
+                       f"距高点 {p['to_high']:+.1f}%、距低点 {p['to_low']:+.1f}%。")
+
+    v = d["volume"]
+    vt = f"成交 {v['amount_yi']} 亿" + (f"、换手 {v['turnover']}%" if v.get("turnover") is not None else "")
+    r5 = v.get("ratio5")
+    vj = ("明显放量" if r5 >= 1.5 else "温和放量" if r5 >= 1.15 else "明显缩量" if r5 <= 0.7 else "量能平稳") if r5 is not None else ""
+    vt += f"，是 5 日均量的 {r5} 倍（{vj}）" if r5 is not None else ""
+    if v.get("hot_days", 0) >= 2:
+        vt += f"，已连续 {v['hot_days']} 天放量"
+    z = (v.get("zones") or [None])[0]
+    if z:
+        px = d["close"]
+        rel = "上方，是支撑" if px > z["high"] else "下方，是压力" if px < z["low"] else "里面，容易反复"
+        vt += f"。近期放量区 {z['start'][5:]}~{z['end'][5:]}（均价 {z['vwap']}），现价在其{rel}"
+    out["volume"] = vt + "。"
+
+    ch = d.get("chip")
+    if ch:
+        w, ab, be = ch["winner"], ch["above10"], ch["below10"]
+        j = []
+        if w >= 85:
+            j.append("获利盘重，冲高易遇抛压")
+        elif w <= 15:
+            j.append("套牢盘重，反弹有解套压力")
+        if ab < be / 2:
+            j.append("上方筹码少，上涨阻力小")
+        elif ab > be * 1.5:
+            j.append("上方筹码堆积，上涨阻力大")
+        out["chip"] = (f"获利盘 {w}%，平均成本 {ch['avg_cost']}（现价高出 {ch['cost_dev_atr']} 倍 ATR）；"
+                       f"现价上方 10% 内有 {ab}% 筹码、下方 10% 内有 {be}%" + (f"：{'；'.join(j)}" if j else "") + "。")
+
+    sc = d.get("scenarios") or []
+    if sc:
+        act = [f"{SCEN_SHORT.get(x['name'], x['name'])}（收 {x['bar'][3]}，{x['chg']:+.1f}%）→ {x['action'].replace('：', '')}"
+               for x in sc if x.get("action") and x["action"] != "无信号"]
+        quiet = [SCEN_SHORT.get(x["name"], x["name"]) for x in sc if x.get("action") == "无信号"]
+        out["scenario"] = act + ([f"{'、'.join(quiet)}：不出信号"] if quiet else [])
+
+    hs, ev = d.get("history"), d.get("evaluation")
+    lines = []
+    if hs and hs.get("n", 0) >= 20 and hs.get("ret10") is not None:
+        diff = hs["ret10"] - hs["all_ret10"]
+        jj = "好于平常" if diff >= 1.5 else "差于平常" if diff <= -1.5 else "和平常差不多"
+        lines.append(f"相似情形 {hs['n']} 次，之后 10 天平均 {hs['ret10']:+.1f}%（上涨 {hs['up10']:.0f}%），平常 {hs['all_ret10']:+.1f}%：{jj}")
+    elif hs:
+        lines.append(f"相似情形只有 {hs.get('n', 0)} 次，样本不足")
+    if ev and ev.get("ann_excess") is not None:
+        lines.append(f"{d.get('main_name', '主指标')}在这只票上回测 {float(ev['years']):.1f} 年，每年多降成本 {ev['ann_excess'] * 100:+.1f}%"
+                     f"（约 {float(ev['rounds_py']):.0f} 对/年" + (f"，有利 {ev['winrate'] * 100:.0f}%" if ev.get("winrate") is not None else "") + "）")
+    out["history"] = lines
+    return out
 
 
 def build(symbol):
@@ -371,6 +487,7 @@ def load(date, symbols):
     for d in out:
         try:
             d["brief"] = brief(d)
+            d["analysis"] = analysis(d)
         except Exception:          # noqa: BLE001
             log.exception("日报结论失败 %s", d.get("symbol"))
     order = {s: i for i, s in enumerate(symbols)}

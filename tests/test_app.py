@@ -258,6 +258,9 @@ def test_daily_report(app_env):
     assert d["view"] and len(d["bars"]) == 120
     b = d["brief"]                                                    # 顶部一句话结论：短、最多 3 条要点
     assert b["head"] and b["act"] and b["tone"] in ("up", "down", "flat", "sig") and 1 <= len(b["lines"]) <= 3
+    A = d["analysis"]                                                 # 各部分一两句话的分析（含K线走势）
+    assert A["kline"].startswith("今天") and "60 日区间" in A["position"] and "成交" in A["volume"] and A["scenario"]
+    assert all(len(x) <= 160 for x in [A["kline"], A["position"], A["volume"]] + A["scenario"] + A["history"]), A
     assert len(b["head"]) <= 4 and all(len(x) <= 60 for x in b["lines"]), b
     assert a.get("/report.html").status_code == 200
 
