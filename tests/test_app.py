@@ -241,6 +241,9 @@ def test_daily_report(app_env):
         assert k in d, k
     assert len(d["scenarios"]) == 5 and all("action" in s for s in d["scenarios"])
     assert d["view"] and len(d["bars"]) == 120
+    b = d["brief"]                                                    # 顶部一句话结论：短、最多 3 条要点
+    assert b["head"] and b["act"] and b["tone"] in ("up", "down", "flat", "sig") and 1 <= len(b["lines"]) <= 3
+    assert len(b["head"]) <= 4 and all(len(x) <= 60 for x in b["lines"]), b
     assert a.get("/report.html").status_code == 200
 
 

@@ -205,6 +205,71 @@ def view(d):
     return lines
 
 
+SCEN_SHORT = {"冲不过今日高点、回落跌破今日低点": "冲高回落、破今日低点", "低开继续下跌（跌约 1.3 倍 ATR）": "继续大跌",
+              "在今日高低点之内窄幅震荡": "窄幅震荡", "放量上涨、突破今日高点": "放量突破今日高点", "不破今日低点、收涨": "小幅收涨"}
+
+
+def brief(d):
+    """个股一句话结论 + 最多 3 条要点（2026-12-01 起，日报卡片顶部显示）。
+    只说有判断价值的：现在处在什么状态、该怎么做、明天什么走法会出信号、最值得注意的一个风险。
+    只用日报里已有的数据，旧日期的日报读取时也能现算。"""
+    t, p, v = d["trend"], d["position"], d["volume"]
+    ch = d.get("chip") or {}
+    pos, w, chg = p.get("pos60"), ch.get("winner"), d.get("chg") or 0
+    up = t["align"] == "多头排列" and t.get("above_ma60")
+    dn = t["align"] == "空头排列" and not t.get("above_ma60")
+    hi, lo = pos is not None and pos >= 80, pos is not None and pos <= 20
+    head = ("高位强势" if hi else "上升趋势") if up else ("低位弱势" if lo else "下降趋势") if dn else \
+        ("区间高位" if hi else "区间低位" if lo else "区间震荡")
+    tone = "up" if up else "down" if dn else "flat"
+
+    name = d.get("main_name", "主指标")
+    sig, tr = d.get("today_signals") or [], d.get("track")
+    if sig:
+        x = sig[-1]
+        act = (f"今日{name}信号：{DIRECTION_NAMES.get(x['direction'], '')}{'开仓' if x['role'] == 'open' else '平仓'}"
+               f"{'卖出' if x['side'] == 'sell' else '买入'}，明天开盘执行")
+        tone = "sig"
+    elif tr:
+        n = f"第 {tr['days_used']}/{tr['max_days']} 天"
+        act = (f"反T持有中（{n}）：涨到 {tr['tp']} 止盈卖出，跌破 {tr['sl']} 止损" if tr["state"] == "long" else
+               f"正T待买回（{n}）：回落到 {tr['tp']} 买回，涨破 {tr['sl']} 止损买回")
+    elif hi:
+        act = "不追高；冲高乏力时可做正T" if (w or 0) >= 85 else "不追高；等顶部信号做正T"
+    elif lo:
+        act = "不抄底；等止跌信号再做反T" if w is not None and w <= 20 else "等底部信号做反T"
+    else:
+        act = "没有信号，不动"
+
+    lines = []
+    lv = d.get("levels") or {}
+    r0, s0 = (lv.get("resist") or [None])[0], (lv.get("support") or [None])[0]
+    if r0 or s0:
+        lines.append("　".join(x for x in [
+            f"压力 {r0['price']}（{r0['name']}）" if r0 else "上方无明显压力",
+            f"支撑 {s0['price']}（{s0['name']}）" if s0 else "下方无明显支撑"] if x))
+    trig = [f"{SCEN_SHORT.get(x['name'], x['name'])} → {x['action'].replace('：', '')}"
+            for x in d.get("scenarios") or [] if x.get("action") and x["action"] != "无信号"]
+    if d.get("scenarios"):
+        lines.append("明天：" + ("；".join(trig[:2]) if trig else f"常见走法都不会出{name}信号"))
+    risk = []
+    if chg >= 7:
+        risk.append(f"今天大涨 {chg:.1f}%" + (f"、放量 {v['ratio5']} 倍" if (v.get("ratio5") or 0) >= 1.5 else "") + "，次日分歧大")
+    elif chg <= -7:
+        risk.append(f"今天大跌 {abs(chg):.1f}%")
+    if w is not None and w >= 90:
+        risk.append(f"获利盘 {w}%，获利了结压力大")
+    elif w is not None and w <= 10:
+        risk.append(f"获利盘仅 {w}%，上方套牢盘重")
+    if not risk and v.get("hot_days", 0) >= 3:
+        risk.append(f"已连续 {v['hot_days']} 天放量")
+    if not risk and v.get("ratio5") is not None and v["ratio5"] <= 0.6:
+        risk.append(f"明显缩量（5 日均量的 {v['ratio5']} 倍）")
+    if risk:
+        lines.append("；".join(risk[:2]))
+    return {"head": head, "tone": tone, "act": act, "lines": lines[:3]}
+
+
 def build(symbol):
     bars = store.load_bars(symbol)
     if len(bars) < 80:
@@ -299,6 +364,11 @@ def load(date, symbols):
     qs = ",".join("?" * len(symbols))
     rows = db.q(f"SELECT data FROM report WHERE date=? AND symbol IN ({qs})", (date, *symbols))
     out = [json.loads(r["data"]) for r in rows]
+    for d in out:
+        try:
+            d["brief"] = brief(d)
+        except Exception:          # noqa: BLE001
+            log.exception("日报结论失败 %s", d.get("symbol"))
     order = {s: i for i, s in enumerate(symbols)}
     out.sort(key=lambda d: order.get(d["symbol"], 0))
     return out
