@@ -1,8 +1,8 @@
-# 部署 e416d9de · 2026-12-01 14:50:51 · success
+# 部署 50a0c43d · 2026-12-01 14:59:17 · success
 
-提交：新增“每日大盘复盘”菜单：盘后复盘定时任务的文章经 reviews 分支同步到服务器后在系统里查看
+提交：信号中心的股票筛选改成下拉列表；静态文件改为每次向服务器确认
 
-- app/reviews.py：读 /srv/tsignal/reviews/YYYY-MM-DD.md，取标题，把约定排版（▍小标题、【】重点句、· 清单、数据说明小字）转成 HTML，外部文本一律转义
+- 下拉分组：今日有信号（带条数）在前，其他自选股，历史配对里出现过的其他股票；选择在本标签页内记住，Esc 清空
 
 ## 部署输出
 
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-31 passed, 29 warnings in 48.00s
+31 passed, 29 warnings in 39.09s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-31 passed, 29 warnings in 62.59s (0:01:02)
+31 passed, 29 warnings in 62.11s (0:01:02)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 e416d9dee2b786c703932ab9bb1c83470826fb16
+✓ 已启用版本 50a0c43d5fee3005a0df434a6016b69a67205d7c
 ```
 
 ## 服务器状态
 
 ```
-版本：e416d9dee2b786c703932ab9bb1c83470826fb16
+版本：50a0c43d5fee3005a0df434a6016b69a67205d7c
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,9 +70,9 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                           PASSED UNIT                   ACTIVATES
-Tue 2026-12-01 15:30:00 CST    39min Mon 2026-11-30 15:30:01 CST   23h ago tsignal-close.timer    tsignal-close.service
-Tue 2026-12-01 20:30:00 CST 5h 39min Mon 2026-11-30 20:30:01 CST   18h ago tsignal-backup.timer   tsignal-backup.service
-Wed 2026-12-02 14:30:00 CST      23h Tue 2026-12-01 14:30:00 CST 20min ago tsignal-intraday.timer tsignal-intraday.service
+Tue 2026-12-01 15:30:00 CST    30min Mon 2026-11-30 15:30:01 CST   23h ago tsignal-close.timer    tsignal-close.service
+Tue 2026-12-01 20:30:00 CST 5h 30min Mon 2026-11-30 20:30:01 CST   18h ago tsignal-backup.timer   tsignal-backup.service
+Wed 2026-12-02 14:30:00 CST      23h Tue 2026-12-01 14:30:00 CST 29min ago tsignal-intraday.timer tsignal-intraday.service
 
 3 timers listed.
 
@@ -93,6 +93,6 @@ ok
 [intraday] 推送 ok 2 条
 ok 
 
-/dev/vda2        40G   38G  155M 100% /
-Mem:            3723        1374        1026           3        1597        2348
+/dev/vda2        40G   38G  152M 100% /
+Mem:            3723        1390        1008           3        1600        2332
 ```
