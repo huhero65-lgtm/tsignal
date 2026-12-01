@@ -172,7 +172,8 @@ def history_like(g, exclude=20):
         return {"n": int(len(sel))}
     f5 = c[sel + 5] / c[sel] - 1; f10 = c[sel + 10] / c[sel] - 1
     a5 = c[idx + 5] / c[idx] - 1; a10 = c[idx + 10] / c[idx] - 1
-    return {"n": int(len(sel)), "ret5": _r(f5.mean() * 100), "up5": _r((f5 > 0).mean() * 100, 0),
+    episodes = int(1 + (np.diff(sel) > 5).sum())       # 相邻日子大多是同一段行情，按间隔 > 5 天分段数一下
+    return {"n": int(len(sel)), "episodes": episodes, "ret5": _r(f5.mean() * 100), "up5": _r((f5 > 0).mean() * 100, 0),
             "ret10": _r(f10.mean() * 100), "up10": _r((f10 > 0).mean() * 100, 0),
             "all_ret5": _r(a5.mean() * 100), "all_up5": _r((a5 > 0).mean() * 100, 0),
             "all_ret10": _r(a10.mean() * 100), "all_up10": _r((a10 > 0).mean() * 100, 0)}
@@ -385,7 +386,10 @@ def analysis(d):
     if hs and hs.get("n", 0) >= 20 and hs.get("ret10") is not None:
         diff = hs["ret10"] - hs["all_ret10"]
         jj = "好于平常" if diff >= 1.5 else "差于平常" if diff <= -1.5 else "和平常差不多"
-        lines.append(f"相似情形 {hs['n']} 次，之后 10 天平均 {hs['ret10']:+.1f}%（上涨 {hs['up10']:.0f}%），平常 {hs['all_ret10']:+.1f}%：{jj}")
+        ep = f"（分属约 {hs['episodes']} 段行情）" if hs.get("episodes") else ""
+        few = "，段数少，参考价值有限" if hs.get("episodes") and hs["episodes"] < 5 else ""
+        lines.append(f"过去相似位置的日子 {hs['n']} 天{ep}：10 天后收盘更高的占 {hs['up10']:.0f}%，平均 {hs['ret10']:+.1f}%；"
+                     f"这只票平常 10 天平均 {hs['all_ret10']:+.1f}%（更高的占 {hs['all_up10']:.0f}%）：{jj}{few}")
     elif hs:
         lines.append(f"相似情形只有 {hs.get('n', 0)} 次，样本不足")
     if ev and ev.get("ann_excess") is not None:
