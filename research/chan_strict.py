@@ -250,8 +250,14 @@ def area(hist, i0, i1, d):
     return float(x[x > 0].sum()) if d == 1 else float(-x[x < 0].sum())
 
 
+def peak(hist, i0, i1, d):
+    a, b = (i0, i1) if i0 <= i1 else (i1, i0)
+    x = hist[a:b + 1]
+    return float(x.max()) if d == 1 and len(x) else (float(-x.min()) if len(x) else 0.0)
+
+
 # ---------------------------------------------------------------- 买卖点（只看最后一个端点）
-def bsp_last(units, H, hist, dif, last_k, prev_b1, prev_s1):
+def bsp_last(units, H, hist, dif, last_k, prev_b1, prev_s1, pts=None, level="bi"):
     """返回最后一个端点（pts 序号 last_k）构成的买卖点列表 [(代码, 止损价, 说明)]。
     代码：+1 一买 +4 类一买（盘整背驰） +2 二买 +3 三买；负数为对应卖点。prev_b1/prev_s1：最近的一买/一卖端点 (k, 价格)。"""
     out = []
@@ -291,17 +297,38 @@ def bsp_last(units, H, hist, dif, last_k, prev_b1, prev_s1):
                         A_ = h; break
                 trend = A_ is not None and ((B["gg"] < A_["dd"]) if d == -1 else (B["dd"] > A_["gg"]))
                 macd_ok = (dif[c1] < 0) if d == -1 else (dif[c1] > 0)
+                # 原著背驰辅助条件：B 中枢期间 MACD 黄白线回拉 0 轴附近；c 段红绿柱最高（低）点低于比较段（次级别背驰）；
+                # 线段级别再看 c 段内部最后一笔是否比前一同向笔弱（次级别笔背驰）
+                zb0, zb1 = units[B["k0"]]["i0"], units[B["k1"]]["i1"]
+
+                def _flags(cmp0, cmp1):
+                    seg = dif[min(cmp0, c1):c1 + 1]
+                    rng_ = float(np.max(np.abs(seg))) if len(seg) else 0.0
+                    zz = dif[zb0:zb1 + 1]
+                    zero_pull = bool(len(zz) and ((zz.min() < 0 < zz.max()) or (rng_ > 0 and np.min(np.abs(zz)) <= 0.15 * rng_)))
+                    pk_c = peak(hist, c0, c1, d); pk_cmp = peak(hist, cmp0, cmp1, d)
+                    sub = None
+                    if level == "seg" and pts is not None:
+                        ke = u["k1"]; ks = units[B["k1"] + 1]["k0"]
+                        if ke - 3 >= ks:
+                            a_last = area(hist, pts[ke - 1][2], pts[ke][2], d); a_prev = area(hist, pts[ke - 3][2], pts[ke - 2][2], d)
+                            beyond = (pts[ke][1] < pts[ke - 2][1]) if d == -1 else (pts[ke][1] > pts[ke - 2][1])
+                            sub = bool(beyond and a_last < a_prev)
+                        else:
+                            sub = False
+                    return {"below0": bool(macd_ok), "zero_pull": zero_pull, "bar_peak": bool(pk_c < pk_cmp), "sub_div": sub,
+                            "c0": int(c0), "c1": int(c1)}
                 if trend:
                     b0 = units[A_["k1"] + 1]["i0"]; b1 = units[B["k0"]]["i0"]
                     ab = area(hist, b0, b1, d)
                     if ab > 0 and ac < ab:
-                        out.append((-d, ext, "一买" if d == -1 else "一卖", macd_ok))
+                        out.append((-d, ext, "一买" if d == -1 else "一卖", _flags(b0, b1)))
                 else:
                     a0 = units[B["enter"]]["i0"] if B["enter"] >= 0 else units[B["k0"]]["i0"]
                     a1 = units[B["k0"]]["i0"]
                     aa = area(hist, a0, a1, d)
                     if aa > 0 and ac < aa:
-                        out.append((-4 * d, ext, "类一买" if d == -1 else "类一卖", macd_ok))
+                        out.append((-4 * d, ext, "类一买" if d == -1 else "类一卖", _flags(a0, a1)))
     # 二类：一类（类一）端点之后：次级别上涨（下跌）结束、再次下跌（上涨）的那个单元的结束点，且不破一类端点
     def _unit_ending_at(k):
         for x in range(n - 1, -1, -1):
@@ -316,7 +343,7 @@ def bsp_last(units, H, hist, dif, last_k, prev_b1, prev_s1):
         x = _unit_ending_at(prev_s1[0])
         if x is not None and x + 2 == n - 1 and u["p1"] < prev_s1[1]:
             out.append((-2, prev_s1[1], "二卖"))
-    return [x if len(x) == 4 else (*x, True) for x in out]
+    return [x if len(x) == 4 else (*x, {}) for x in out]
 
 
 def macd(c):
@@ -327,7 +354,7 @@ def macd(c):
 
 
 def replay(h, l, c, level="bi", window=400, gap=4):
-    """逐根回放。返回事件列表 [(K线序号, 代码, 止损价, 说明, MACD条件, 端点K线序号)]。level: "bi" 笔级别 / "seg" 线段级别。"""
+    """逐根回放。返回事件列表 [(K线序号, 代码, 止损价, 说明, 背驰辅助条件 dict, 端点K线序号)]。level: "bi" 笔级别 / "seg" 线段级别。"""
     S = Strokes(gap)
     dif, hist = macd(c)
     events = []
@@ -349,12 +376,12 @@ def replay(h, l, c, level="bi", window=400, gap=4):
         lk = len(pts) - 1
         pb = (last_b1[0] - base, last_b1[1]) if last_b1 and last_b1[0] >= base else None
         ps = (last_s1[0] - base, last_s1[1]) if last_s1 and last_s1[0] >= base else None
-        for code, stop, name, mok in bsp_last(units, H, hist, dif, lk, pb, ps):
+        for code, stop, name, flags in bsp_last(units, H, hist, dif, lk, pb, ps, pts, level):
             key = (base + lk, code, round(pts[lk][1], 6))
             if key in seen:
                 continue
             seen.add(key)
-            events.append((i, code, stop, name, bool(mok), pts[lk][2]))
+            events.append((i, code, stop, name, flags, pts[lk][2]))
             if code in (1, 4):
                 last_b1 = (base + lk, pts[lk][1])
             if code in (-1, -4):
