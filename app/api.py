@@ -547,6 +547,26 @@ def recompute(u=Depends(admin_user)):
     return {"ok": len(ok), "failed": failed}
 
 
+@r.get("/report")
+def get_report(date: str = "", u=Depends(current_user)):
+    """自选日报：当前用户自选股在某天（默认最新一天）的日报。"""
+    from . import report
+    ds = report.dates()
+    d = date if date in ds else (ds[0] if ds else None)
+    items = report.load(d, _my_symbols(u)) if d else []
+    have = {x["symbol"] for x in items}
+    missing = [{"symbol": s, "name": store.name_of(s)} for s in _my_symbols(u) if s not in have]
+    return {"dates": ds, "date": d, "items": items, "missing": missing}
+
+
+@r.post("/admin/report")
+def make_report(u=Depends(admin_user)):
+    """立即生成全部自选股的日报（收盘任务每天也会自动生成）。"""
+    from . import report
+    ok, ds = report.generate()
+    return {"ok": ok, "dates": sorted(ds)}
+
+
 @r.post("/admin/save-minutes")
 def save_minutes(u=Depends(admin_user)):
     """立即保存全部股票的 1 / 5 分钟线（收盘任务每天也会自动存）。"""

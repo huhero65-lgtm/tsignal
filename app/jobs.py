@@ -8,7 +8,7 @@ from pathlib import Path
 
 import indicators as ind
 
-from . import board, config, datasource, db, engine, evaluate, instruments, market, minutes, params, push, store
+from . import board, config, datasource, db, engine, evaluate, instruments, market, minutes, params, push, report, store
 
 log = logging.getLogger("tsignal.jobs")
 
@@ -134,6 +134,13 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.exception("排行榜")
             R.step("排行榜", "warn", type(e).__name__)
+        # 自选日报（失败不影响信号）
+        try:
+            ok_n, ds = report.generate(syms)
+            R.step("日报", "ok" if ok_n == len(syms) else "warn", f"{ok_n}/{len(syms)} 只")
+        except Exception as e:
+            log.exception("日报")
+            R.step("日报", "warn", type(e).__name__)
         # 分钟线留存（腾讯只给最近 320 根，必须每天存；失败不影响信号）
         try:
             if config.S.data_source != "parquet" and syms:

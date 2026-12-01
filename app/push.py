@@ -161,7 +161,7 @@ def build_close(date, failed_symbols=()):
     import indicators
     foot.append(f"数据 {market.now():%H:%M} · 指标包 v{indicators.__version__}")
     if config.S.public_url:
-        foot.append(f"[打开信号中心]({config.S.public_url}/signals.html)")
+        foot.append(f"[打开信号中心]({config.S.public_url}/signals.html) · [自选日报]({config.S.public_url}/report.html)")
     footer = "\n<font color=\"comment\">" + " · ".join(foot) + "</font>"
     msgs = chunk(sections, header, footer)
     return [{"msgtype": "markdown", "markdown": {"content": m}} for m in msgs], mobiles, summary

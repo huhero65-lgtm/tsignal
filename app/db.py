@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS bars (
   open REAL, high REAL, low REAL, close REAL, amount REAL,
   PRIMARY KEY (symbol, date)
 );
+CREATE TABLE IF NOT EXISTS report (            -- 自选日报（app/report.py），每只股票每天一份 JSON
+  date TEXT NOT NULL, symbol TEXT NOT NULL, data TEXT NOT NULL, version TEXT, created_at TEXT,
+  PRIMARY KEY (date, symbol)
+);
 CREATE TABLE IF NOT EXISTS minute_bar (        -- 分钟线留存（不复权，成交量单位：股），供研究分时买卖点
   symbol TEXT NOT NULL, freq TEXT NOT NULL, dt TEXT NOT NULL,
   open REAL, high REAL, low REAL, close REAL, vol REAL,

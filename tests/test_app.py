@@ -223,3 +223,22 @@ def test_admin_recompute_without_push(app_env):
     assert b.post("/api/admin/recompute").status_code == 403
     r = a.post("/api/admin/recompute").json()
     assert r["ok"] >= 1 and not r["failed"] and len(app_env["sent"]) == n     # 不推送
+
+
+def test_daily_report(app_env):
+    a = client(app_env, "admin", "Admin1234")
+    b = client(app_env, "lisi", "Lisi12345")
+    assert a.post("/api/watchlist", json={"code": "600519"}).status_code == 200
+    assert b.post("/api/watchlist", json={"code": "000001"}).status_code == 200
+    assert b.get("/api/report").json()["date"] is None            # 还没生成
+    assert b.post("/api/admin/report").status_code == 403         # 普通用户不能触发生成
+    r = a.post("/api/admin/report").json()
+    assert r["ok"] == 2
+    ra, rb = a.get("/api/report").json(), b.get("/api/report").json()
+    assert [x["symbol"] for x in ra["items"]] == ["600519.SH"] and [x["symbol"] for x in rb["items"]] == ["000001.SZ"]
+    d = ra["items"][0]
+    for k in ("trend", "position", "volume", "levels", "scores", "scenarios", "view", "bars"):
+        assert k in d, k
+    assert len(d["scenarios"]) == 5 and all("action" in s for s in d["scenarios"])
+    assert d["view"] and len(d["bars"]) == 120
+    assert a.get("/report.html").status_code == 200
