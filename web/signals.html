@@ -100,7 +100,8 @@ function renderToday() {
   document.getElementById("t-date").textContent = `${TODAY.date} · ${all.length === tot ? tot : all.length + " / " + tot} 条`;
   document.getElementById("today").innerHTML = all.map(s => {
     const { note, why } = todayRow(s);
-    return `<tr><td>${T.sigPill(s.title, s.side)} <span class="small mute">${s.direction_name}${s.role_name}</span></td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
+    const quiet = OV && !OV.counted.includes(s.indicator) ? ` <span class="tag" title="这个指标只在页面展示，不推送，也不计入首页统计">不推送</span>` : "";
+    return `<tr><td>${T.sigPill(s.title, s.side)} <span class="small mute">${s.direction_name}${s.role_name}</span>${quiet}</td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
       <td class="r num">${T.px(s.close)}</td><td class="r num">${T.sc(s.score)}</td><td>${T.esc(why)}</td><td class="small mute">${T.esc(note)}</td></tr>`;
   }).join("") || empty(6, "今日无信号");
   document.getElementById("m-today").innerHTML = all.map(s => {

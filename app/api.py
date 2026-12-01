@@ -179,12 +179,17 @@ def overview(u=Depends(current_user)):
     date = str(store.expected_date())
     # 顶部统计只算会推送的指标（主指标），日期为最近一个有收盘数据的交易日（收盘前是上一交易日）
     ks = params.push_indicators() or [params.main_indicator()]
-    cnt = {"sell": 0, "buy": 0, "tracking": 0}
+    cnt = {"sell": 0, "buy": 0, "tracking": 0, "other": 0}
     if syms and ks:
         ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
         for x in db.q(f"SELECT side, COUNT(*) n FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk}) "
                       "GROUP BY side", (date, *syms, *ks)):
             cnt[x["side"]] = x["n"]
+        others = [k for k in params.enabled_indicators() if k not in ks]      # 只展示、不推送的指标，另计
+        if others:
+            po = ",".join("?" * len(others))
+            cnt["other"] = db.q1(f"SELECT COUNT(*) n FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({po})",
+                                 (date, *syms, *others))["n"]
         cnt["tracking"] = db.q1(f"SELECT COUNT(DISTINCT symbol) n FROM track WHERE state IN ('short','long') AND symbol IN ({ph}) "
                                 f"AND indicator IN ({pk})", (*syms, *ks))["n"]
     run = db.q1("SELECT * FROM run WHERE task IN ('close','rescore') ORDER BY id DESC LIMIT 1")

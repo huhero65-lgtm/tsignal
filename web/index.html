@@ -149,7 +149,8 @@ async function load() {
     document.getElementById("k-buy").textContent = `${dl}买入信号（${cn}）`;
     document.getElementById("c-sell").textContent = OV.counts.sell;
     document.getElementById("c-buy").textContent = OV.counts.buy;
-    document.getElementById("s-sell").textContent = ""; document.getElementById("s-buy").textContent = "";
+    const oth = OV.counts.other ? `其他指标另有 ${OV.counts.other} 条（只展示，不推送）` : "";
+    document.getElementById("s-sell").textContent = oth; document.getElementById("s-buy").textContent = oth;
   }
   document.getElementById("k-track").textContent = `做T进行中（${cn}，正T + 反T）`;
   document.getElementById("c-track").textContent = OV.counts.tracking;
