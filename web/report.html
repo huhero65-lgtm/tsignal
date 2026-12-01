@@ -13,7 +13,11 @@
   .rp-sec h3{font-size:13px;margin:0 0 6px;color:var(--mute);font-weight:600}
   .rp-view{background:var(--line2);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7}
   .rp-view li{margin-left:16px}
-  .rp-tbl td,.rp-tbl th{padding:5px 8px;font-size:12.5px}
+  .rp-tbl{width:100%}
+  .rp-tbl td,.rp-tbl th{padding:5px 6px;font-size:12.5px}
+  .rp-tbl td:first-child{white-space:normal;min-width:96px;max-width:150px}
+  .rp-tbl td:nth-child(2){white-space:normal}
+  .rp-scroll{overflow-x:auto}
   .rp-lv{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
   .rp-lv div b{font-variant-numeric:tabular-nums}
   .rp-card h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -99,7 +103,7 @@ function card(d, key) {
           近 60 日区间 ${T.px(p.low60)}~${T.px(p.high60)}，现价在 <b>${p.pos60 ?? "—"}%</b> 位置（距高点 ${pctv(p.to_high)}，距低点 ${pctv(p.to_low)}）。</div></div>
         <div class="rp-sec"><h3>量能</h3><div class="small">成交 ${v.amount_yi} 亿${v.turnover !== null ? `，换手约 ${v.turnover}%` : ""}，是 5 日均量的 ${v.ratio5 ?? "—"} 倍、20 日均量的 ${v.ratio20 ?? "—"} 倍${v.hot_days >= 2 ? `，已连续 ${v.hot_days} 天放量` : ""}。<br>${zones}</div></div>
         <div class="rp-sec"><h3>筹码（估算）</h3><div class="small">${ch ? `获利盘 <b>${ch.winner}%</b>，平均成本 <b>${ch.avg_cost}</b>（现价高出 ${ch.cost_dev_atr} 倍 ATR），90% 筹码集中在 ${ch.conc}% 的价格宽度内；现价上方 10% 内有 ${ch.above10}% 的筹码，下方 10% 内有 ${ch.below10}%。` : "暂无（缺流通股本）"}</div></div>
-        <div class="rp-sec"><h3>明日情景推演（${d.main_name}）</h3><table class="rp-tbl"><thead><tr><th>假设走法</th><th>开 / 高 / 低 / 收</th><th class="r">涨跌</th><th class="r">分数</th><th>系统动作</th></tr></thead><tbody>${scen}</tbody></table></div>
+        <div class="rp-sec"><h3>明日情景推演（${d.main_name}）</h3><div class="rp-scroll"><table class="rp-tbl"><thead><tr><th>假设走法</th><th>开 / 高 / 低 / 收</th><th class="r">涨跌</th><th class="r">分数</th><th>系统动作</th></tr></thead><tbody>${scen}</tbody></table></div></div>
         <div class="rp-sec"><h3>历史同类情形</h3><div class="small">${hist}</div></div>
         <div class="rp-sec"><h3>指标在这只票上的表现</h3><div class="small">${evs}</div></div>
       </div>
