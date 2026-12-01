@@ -5,6 +5,12 @@
 <title>信号中心 · 做T信号</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="assets/app.css?v=20261201">
+<style>
+  .sig-grp td{background:#FAFAF8;padding:8px 16px;border-left:4px solid transparent}
+  .sig-grp.sell td{border-left-color:var(--sell)} .sig-grp.buy td{border-left-color:var(--buy)}
+  .sig-grp.sell b{color:var(--sell)} .sig-grp.buy b{color:var(--buy)}
+  .sig-grp-m{padding:8px 12px 4px} .sig-grp-m.sell b{color:var(--sell)} .sig-grp-m.buy b{color:var(--buy)}
+</style>
 </head>
 <body>
 <div class="layout">
@@ -97,20 +103,27 @@ async function loadToday() {
 }
 function renderToday() {
   const tot = TODAY.sell.length + TODAY.buy.length;
-  const all = [...TODAY.sell, ...TODAY.buy].filter(s => T.match(s, Q()));
-  document.getElementById("t-date").textContent = `${TODAY.date} · ${all.length === tot ? tot : all.length + " / " + tot} 条`;
-  document.getElementById("today").innerHTML = all.map(s => {
+  const sells = TODAY.sell.filter(s => T.match(s, Q())), buys = TODAY.buy.filter(s => T.match(s, Q()));
+  const n = sells.length + buys.length;
+  document.getElementById("t-date").textContent = `${TODAY.date} · ${n === tot ? tot : n + " / " + tot} 条`;
+  const row = s => {
     const { note, why } = todayRow(s);
     const quiet = (OV && !OV.counted.includes(s.indicator) ? ` <span class="tag" title="这个指标只在页面展示，不推送，也不计入首页统计">不推送</span>` : "") +
       (s.opposite && s.opposite.length ? ` <span class="pill warn" title="同一天${T.esc(s.opposite.join("、"))}给出了相反方向的信号">方向冲突</span>` : "");
     return `<tr><td>${T.sigPill(s.title, s.side)} <span class="small mute">${s.direction_name}${s.role_name}</span>${quiet}</td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
       <td class="r num">${T.px(s.close)}</td><td class="r num">${T.sc(s.score)}</td><td>${T.esc(why)}</td><td class="small mute">${T.esc(note)}</td></tr>`;
-  }).join("") || empty(6, "今日无信号");
-  document.getElementById("m-today").innerHTML = all.map(s => {
+  };
+  const head = (side, xs) => `<tr class="sig-grp ${side}"><td colspan="6"><b>${side === "sell" ? "卖出" : "买入"}</b> <span class="small mute">${xs.length} 条 · ${side === "sell" ? "正T开仓（先卖后买）或反T平仓" : "反T开仓（先买后卖）或正T平仓"}</span></td></tr>`;
+  document.getElementById("today").innerHTML = n ? head("sell", sells) + (sells.map(row).join("") || `<tr><td colspan="6" class="small mute" style="padding:10px 16px">无</td></tr>`) +
+    head("buy", buys) + (buys.map(row).join("") || `<tr><td colspan="6" class="small mute" style="padding:10px 16px">无</td></tr>`) : empty(6, "今日无信号");
+  const card = s => {
     const { note, why } = todayRow(s);
     return `<a class="mcard" href="stock.html?s=${s.symbol}" style="color:inherit;text-decoration:none"><div class="row">${T.sigPill(s.title, s.side)}<b>${T.esc(s.name)}</b><span class="small mute">${s.symbol.slice(0, 6)}</span><span class="spacer"></span><span class="num">${T.px(s.close)}</span></div>
       <div class="small">${T.esc(why)}　<span class="mute">${T.esc(note)}</span></div></a>`;
-  }).join("") || `<div class="empty">${Q() ? "没有符合筛选的股票" : "今日无信号"}</div>`;
+  };
+  const mhead = (side, xs) => `<div class="sig-grp-m ${side}"><b>${side === "sell" ? "卖出" : "买入"}</b> <span class="small mute">${xs.length} 条</span></div>`;
+  document.getElementById("m-today").innerHTML = n ? (sells.length ? mhead("sell", sells) + sells.map(card).join("") : "") + (buys.length ? mhead("buy", buys) + buys.map(card).join("") : "")
+    : `<div class="empty">${Q() ? "没有符合筛选的股票" : "今日无信号"}</div>`;
 }
 async function loadTracks() { TR = (await T.api("/api/tracks")).rows; renderTracks(); }
 function renderTracks() {
