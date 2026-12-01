@@ -365,12 +365,17 @@ def analysis(d):
             j.append("上方筹码少，上涨阻力小")
         elif ab > be * 1.5:
             j.append("上方筹码堆积，上涨阻力大")
-        out["chip"] = (f"获利盘 {w}%，平均成本 {ch['avg_cost']}（现价高出 {ch['cost_dev_atr']} 倍 ATR）；"
+        dv = ch.get("cost_dev_atr") or 0
+        rel = f"现价高出 {dv} 倍 ATR" if dv >= 0 else f"现价低于成本 {abs(dv)} 倍 ATR"
+        out["chip"] = (f"获利盘 {w}%，平均成本 {ch['avg_cost']}（{rel}）；"
                        f"现价上方 10% 内有 {ab}% 筹码、下方 10% 内有 {be}%" + (f"：{'；'.join(j)}" if j else "") + "。")
 
     sc = d.get("scenarios") or []
     if sc:
-        act = [f"{SCEN_SHORT.get(x['name'], x['name'])}（收 {x['bar'][3]}，{x['chg']:+.1f}%）→ {x['action'].replace('：', '')}"
+        def sa(a):
+            mm = re.match(r"^(正T|反T)?平仓：(卖出|买入)（(.+)）$", a)
+            return f"{mm.group(3)}{mm.group(2)}（{mm.group(1) or ''}平仓）" if mm else a.replace("：", "")
+        act = [f"{SCEN_SHORT.get(x['name'], x['name'])}（收 {x['bar'][3]}，{x['chg']:+.1f}%）→ {sa(x['action'])}"
                for x in sc if x.get("action") and x["action"] != "无信号"]
         quiet = [SCEN_SHORT.get(x["name"], x["name"]) for x in sc if x.get("action") == "无信号"]
         out["scenario"] = act + ([f"{'、'.join(quiet)}：不出信号"] if quiet else [])
