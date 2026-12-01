@@ -10,6 +10,7 @@
 import datetime as dt
 import json
 import logging
+import re
 
 import numpy as np
 import pandas as pd
@@ -231,9 +232,9 @@ def brief(d):
                f"{'卖出' if x['side'] == 'sell' else '买入'}，明天开盘执行")
         tone = "sig"
     elif tr:
-        n = f"第 {tr['days_used']}/{tr['max_days']} 天"
-        act = (f"反T持有中（{n}）：涨到 {tr['tp']} 止盈卖出，跌破 {tr['sl']} 止损" if tr["state"] == "long" else
-               f"正T待买回（{n}）：回落到 {tr['tp']} 买回，涨破 {tr['sl']} 止损买回")
+        n = f"{tr['days_used']}/{tr['max_days']} 天"
+        act = (f"反T持有中（{n}）：止盈 {tr['tp']} / 止损 {tr['sl']}" if tr["state"] == "long" else
+               f"正T待买回（{n}）：止盈 {tr['tp']} / 止损 {tr['sl']}")
     elif hi:
         act = "不追高；冲高乏力时可做正T" if (w or 0) >= 85 else "不追高；等顶部信号做正T"
     elif lo:
@@ -248,10 +249,13 @@ def brief(d):
         lines.append("　".join(x for x in [
             f"压力 {r0['price']}（{r0['name']}）" if r0 else "上方无明显压力",
             f"支撑 {s0['price']}（{s0['name']}）" if s0 else "下方无明显支撑"] if x))
-    trig = [f"{SCEN_SHORT.get(x['name'], x['name'])} → {x['action'].replace('：', '')}"
+    def short_act(a):           # “反T平仓：卖出（止盈）”→“止盈卖出”，“正T开仓：卖出”→“正T开仓卖出”
+        m = re.match(r"^(正T|反T)?平仓：(卖出|买入)（(.+)）$", a)
+        return f"{m.group(3)}{m.group(2)}" if m else a.replace("：", "")
+    trig = [f"{SCEN_SHORT.get(x['name'], x['name'])} → {short_act(x['action'])}"
             for x in d.get("scenarios") or [] if x.get("action") and x["action"] != "无信号"]
     if d.get("scenarios"):
-        lines.append("明天：" + ("；".join(trig[:2]) if trig else f"常见走法都不会出{name}信号"))
+        lines.append("明天：" + ("；".join(trig[:2]) if trig else "各种走法都不出信号"))
     risk = []
     if chg >= 7:
         risk.append(f"今天大涨 {chg:.1f}%" + (f"、放量 {v['ratio5']} 倍" if (v.get("ratio5") or 0) >= 1.5 else "") + "，次日分歧大")
