@@ -11,6 +11,7 @@
   python research/scan_box.py scan  m15.parquet quotes.parquet     全市场扫描，输出候选
   python research/scan_box.py replay m15.parquet 002413.SZ          逐根回放某只股票，看哪天触发
   python research/scan_box.py bt15                                  自选 10 只 15 分钟线历史检验（2020 起）
+  python research/scan_box.py btmonth [strict]                       按月线位置（3 年区间）分组检验，全市场日K 2015-2023
   python research/scan_box.py btday                                 全市场日K历史检验（2019-2023，随机 800 只）
 """
 import sys
@@ -204,6 +205,71 @@ def btday(n=800, seed=7):
     R.to_csv("/home/claude/w10/box_btday.csv")
 
 
+def _bt_month_one(args):
+    code, g, P, strict = args
+    global STRICT
+    STRICT = strict
+    g = g.sort_values("date")
+    if len(g) < 600:
+        return [], []
+    af = g.adj_factor.to_numpy(float)
+    o, h, l, c = (g[x].to_numpy(float) * af for x in ("open", "high", "low", "close"))
+    v = (g.amount / g.vwap.replace(0, np.nan)).fillna(0).to_numpy(float)
+    st = g.is_st.to_numpy()
+    hh = pd.Series(h).rolling(750, min_periods=500).max().to_numpy()
+    ll = pd.Series(l).rolling(750, min_periods=500).min().to_numpy()
+    pos = (c - ll) / np.where(hh - ll > 0, hh - ll, np.nan)
+    hs = {"5天": 5, "10天": 10, "20天": 20}
+    ev, base, last = [], [], -10 ** 9
+    for i in range(60, len(c) - 1):
+        if not np.isfinite(pos[i]) or st[i]:
+            continue
+        f = forward(o, h, c, i, hs)
+        if f is None or i + 20 >= len(c):
+            continue
+        if i % 5 == 0:
+            base.append({**f, "pos": pos[i]})
+        if i - last < 10:
+            continue
+        r = best(o, h, l, c, v, i, P)
+        if r:
+            ev.append({**f, "pos": pos[i], "score": r["score"]}); last = i
+    return ev, base
+
+
+def btmonth(n=6000, seed=11):
+    """箱体形态按"月线位置"（现价在过去 3 年最高 / 最低之间的位置）分组，和同组随便哪天买入比。全市场日K 2015-07~2023-12。"""
+    from multiprocessing import Pool
+    d = pd.concat([pd.read_parquet(f"/home/claude/data/daily_{y}.parquet",
+                                   columns=["date", "code", "open", "high", "low", "close", "amount", "vwap", "adj_factor", "is_st"])
+                   for y in range(2015, 2024)])
+    codes = d.code.unique()
+    rng = np.random.default_rng(seed); pick = set(rng.choice(codes, min(n, len(codes)), replace=False))
+    groups = [(c, g, PDAY, STRICT) for c, g in d[d.code.isin(pick)].groupby("code")]
+    EV, BS = [], []
+    with Pool(2) as pool:
+        for ev, base in pool.imap_unordered(_bt_month_one, groups, chunksize=20):
+            EV += ev; BS += base
+    E, Bs = pd.DataFrame(EV), pd.DataFrame(BS)
+    bins = [0, 0.2, 0.5, 0.8, 1.0001]; labels = ["低位 <20%", "偏低 20~50%", "偏高 50~80%", "高位 ≥80%"]
+    E["月线位置"] = pd.cut(E.pos, bins, labels=labels, right=False); Bs["月线位置"] = pd.cut(Bs.pos, bins, labels=labels, right=False)
+    rows = []
+    for lab in labels:
+        e, b = E[E["月线位置"] == lab], Bs[Bs["月线位置"] == lab]
+        row = {"月线位置": lab, "触发次数": len(e)}
+        for x in ("5天", "10天", "20天"):
+            row[f"形态{x}%"] = round(e[x].mean() * 100, 2); row[f"同组任意日{x}%"] = round(b[x].mean() * 100, 2)
+        row["形态20天上涨比例%"] = round((e["20天"] > 0).mean() * 100, 1); row["同组20天上涨比例%"] = round((b["20天"] > 0).mean() * 100, 1)
+        row["形态20天涨超10%比例"] = round((e["20天"] > 0.10).mean() * 100, 1); row["同组涨超10%比例"] = round((b["20天"] > 0.10).mean() * 100, 1)
+        rows.append(row)
+    R = pd.DataFrame(rows)
+    pd.set_option("display.width", 250)
+    print(f"随机 {len(pick)} 只，{'严格' if STRICT else '宽松'}版，触发 {len(E)} 次，对照 {len(Bs)} 个时点")
+    print(R.to_string(index=False))
+    R.to_csv(f"/home/claude/w10/box_btmonth_{'strict' if STRICT else 'loose'}.csv", index=False)
+    E.to_parquet(f"/home/claude/w10/box_btmonth_events_{'strict' if STRICT else 'loose'}.parquet")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if "strict" in sys.argv:
@@ -218,3 +284,5 @@ if __name__ == "__main__":
         bt15()
     elif cmd == "btday":
         btday()
+    elif cmd == "btmonth":
+        btmonth()
