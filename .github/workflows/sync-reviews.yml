@@ -1,0 +1,62 @@
+# 同步大盘复盘：盘后复盘定时任务把文章提交到 reviews 分支（reviews/YYYY-MM-DD.md）后，
+# 把文章拷到服务器 /srv/tsignal/reviews/，“每日大盘复盘”页面直接读这个目录。
+# 这个文件在 main 和 reviews 两个分支各放一份、内容相同：推送 reviews 分支时用的是 reviews 分支里的这份；
+# 在 main 上手动运行（workflow_dispatch）可以把 reviews 分支全部重新同步一遍。
+# 只拷文件名为日期的 .md，不删服务器上已有的文章，不碰代码和其他目录。
+name: 同步大盘复盘
+on:
+  push:
+    branches: [reviews]
+    paths: ["reviews/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tsignal-reviews
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HOST: ${{ secrets.SERVER_HOST }}
+      SSH_USER: ${{ secrets.SERVER_USER }}
+      SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: reviews
+
+      - name: 检查文章
+        run: |
+          shopt -s nullglob
+          n=0
+          for f in reviews/*.md; do
+            b=$(basename "$f")
+            if [[ ! "$b" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$ ]]; then echo "跳过（文件名不是日期）：$b"; continue; fi
+            if [ "$(stat -c %s "$f")" -gt 200000 ]; then echo "✗ 文章太大：$b"; exit 1; fi
+            n=$((n+1))
+          done
+          echo "共 $n 篇；最近：$(ls reviews 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$' | sort | tail -3 | tr '\n' ' ')"
+
+      - name: 准备 SSH
+        run: |
+          test -n "$HOST" || { echo "缺少 SERVER_HOST"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 20 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host srv\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  ServerAliveInterval 30\n  ConnectTimeout 20\n' \
+            "$HOST" "${SSH_USER:-ubuntu}" > ~/.ssh/config
+          ssh srv true || { echo "✗ SSH 登录失败"; exit 1; }
+
+      - name: 拷到服务器
+        run: |
+          ok=0
+          for try in 1 2 3; do
+            timeout 300 rsync -rt --chmod=D755,F644 \
+              --include='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md' --exclude='*' \
+              --rsync-path="sudo rsync" reviews/ srv:/srv/tsignal/reviews/ && { ok=1; break; }
+            echo "失败，第 $try 次重试"; sleep 5
+          done
+          test $ok = 1
+          ssh srv 'sudo chown -R tsignal:tsignal /srv/tsignal/reviews && echo "服务器上共 $(ls /srv/tsignal/reviews | grep -c "\.md$") 篇，最新：$(ls /srv/tsignal/reviews | sort | tail -1)"'

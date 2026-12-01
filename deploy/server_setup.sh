@@ -25,8 +25,8 @@ if ((${#need[@]})); then apt-get update -q && apt-get install -y -q "${need[@]}"
 
 echo "== 用户与目录"
 id tsignal >/dev/null 2>&1 || useradd --system --home-dir $D --shell /usr/sbin/nologin tsignal
-mkdir -p $D/{db,logs,backup,releases,incoming,tls}
-chown -R tsignal:tsignal $D/{db,logs,backup}
+mkdir -p $D/{db,logs,backup,releases,incoming,tls,reviews}
+chown -R tsignal:tsignal $D/{db,logs,backup,reviews}
 chmod 700 $D/incoming
 if [[ ! -f $D/secrets.env ]]; then
   ( umask 077
@@ -39,6 +39,7 @@ cat > $D/tsignal.env <<C
 TSIGNAL_DB=$D/db/tsignal.db
 TSIGNAL_LOG_DIR=$D/logs
 TSIGNAL_BACKUP_DIR=$D/backup
+TSIGNAL_REVIEW_DIR=$D/reviews
 TSIGNAL_HOST=127.0.0.1
 TSIGNAL_PORT=$APP_PORT
 TSIGNAL_SOURCE=tencent
@@ -120,7 +121,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=$D/db $D/logs $D/backup
+ReadWritePaths=$D/db $D/logs $D/backup $D/reviews
 C
 }
 cat > /etc/systemd/system/tsignal-web.service <<C
@@ -140,7 +141,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=$D/db $D/logs $D/backup
+ReadWritePaths=$D/db $D/logs $D/backup $D/reviews
 [Install]
 WantedBy=multi-user.target
 C

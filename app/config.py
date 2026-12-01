@@ -26,6 +26,7 @@ class Settings:
     backup_dir: str
     today_override: str       # 测试用：固定“今天”，格式 YYYY-MM-DD
     log_dir: str
+    review_dir: str           # 每日大盘复盘文章（reviews/YYYY-MM-DD.md）
 
     @property
     def cookie_secure(self):
@@ -48,6 +49,7 @@ def load():
         backup_dir=_env("TSIGNAL_BACKUP_DIR", str(ROOT / "data" / "backup")),
         today_override=_env("TSIGNAL_TODAY"),
         log_dir=_env("TSIGNAL_LOG_DIR", str(ROOT / "data" / "logs")),
+        review_dir=_env("TSIGNAL_REVIEW_DIR", str(ROOT / "data" / "reviews")),
     )
 
 

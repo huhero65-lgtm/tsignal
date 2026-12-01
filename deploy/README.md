@@ -48,6 +48,11 @@
 | 工作日 15:30 | `tsignal-close` | 每 15 分钟检查一次当天日 K 是否到位，最晚等到 19:00；然后算分、判定信号、推送、刷新排行榜 |
 | 每天 20:30 | `tsignal-backup` | 备份数据库到 `/srv/tsignal/backup`，保留 30 天 |
 
+另有“每日大盘复盘”（不在服务器上跑）：Claude 的定时任务“A股每日盘后复盘（邮件）”工作日 18:30 写好文章、发到邮箱后，
+把全文提交到代码库的 `reviews` 分支（`reviews/YYYY-MM-DD.md`）；推送会触发工作流“同步大盘复盘”（`.github/workflows/sync-reviews.yml`），
+用部署用的 SSH 密钥把文章拷到 `/srv/tsignal/reviews/`，页面 `review.html` 直接读这个目录。
+漏同步时可在 GitHub 的 Actions 里手动运行该工作流（全部重拷一遍），或由管理员调用 `POST /api/admin/review` 补发一篇。
+
 非交易日任务会自动跳过，交易日历用 `chinese_calendar`。每年 12 月国务院公布次年放假安排后，升级这个依赖的版本并重新部署：改 `requirements.txt` 里的最低版本即可，部署时会自动重装依赖。
 
 ## 常用运维命令（服务器上）

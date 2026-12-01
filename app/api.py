@@ -567,6 +567,32 @@ def make_report(u=Depends(admin_user)):
     return {"ok": ok, "dates": sorted(ds)}
 
 
+@r.get("/reviews")
+def get_reviews(date: str = "", u=Depends(current_user)):
+    """每日大盘复盘：日期列表（带标题）+ 某天（默认最新一天）的文章。"""
+    from . import reviews
+    ds = reviews.dates()
+    d = date if date in ds else (ds[0] if ds else None)
+    return {"dates": [{"date": x, "title": reviews.title_of(x)} for x in ds],
+            "date": d, "review": reviews.load(d) if d else None}
+
+
+class ReviewIn(BaseModel):
+    date: str
+    content: str
+
+
+@r.post("/admin/review")
+def put_review(body: ReviewIn, u=Depends(admin_user)):
+    """上传或覆盖某天的大盘复盘（平时由定时任务经 GitHub 同步，这里是手动补发用）。"""
+    from . import reviews
+    try:
+        reviews.save(body.date.strip(), body.content)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "date": body.date.strip()}
+
+
 @r.post("/admin/save-minutes")
 def save_minutes(u=Depends(admin_user)):
     """立即保存全部股票的 1 / 5 分钟线（收盘任务每天也会自动存）。"""

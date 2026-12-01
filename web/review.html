@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>每日大盘复盘 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .rv-grid{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;align-items:start}
+  .rv-list{position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column}
+  .rv-list .items{overflow-y:auto}
+  .rv-list a{display:block;padding:9px 14px;border-bottom:1px solid var(--line2);color:var(--ink);text-decoration:none}
+  .rv-list a:hover{background:#FAFAF8}
+  .rv-list a.on{background:var(--link-bg)}
+  .rv-list a .d{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+  .rv-list a.on .d{color:#1E3A8A;font-weight:600}
+  .rv-list a .t{font-size:13px;line-height:1.45;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .rv-art{padding:30px 36px 26px}
+  .rv-body{max-width:720px;margin:0 auto;font-size:16px;line-height:1.9;color:#222}
+  .rv-body h1{font-size:23px;line-height:1.45;margin:0 0 8px}
+  .rv-meta{font-size:13px;color:var(--mute);margin-bottom:22px}
+  .rv-body h3{font-size:17px;margin:30px 0 10px;padding-left:10px;border-left:4px solid var(--link);line-height:1.5}
+  .rv-body p{margin:0 0 14px}
+  .rv-body p.key{background:var(--warn-bg);border-left:3px solid var(--warn);border-radius:6px;padding:10px 14px;font-weight:600}
+  .rv-body b.hl{font-weight:700}
+  .rv-body ul{margin:0 0 14px;padding-left:1.3em}
+  .rv-body li{margin:2px 0}
+  .rv-body .fine{font-size:13px;line-height:1.75;color:var(--mute)}
+  .rv-body h3.fine{border-left-color:var(--line);color:var(--mute);font-size:14px}
+  .rv-body p.note{font-size:12.5px;color:var(--mute);text-align:center;margin-top:22px}
+  .rv-nav{display:flex;justify-content:space-between;gap:8px;max-width:720px;margin:26px auto 0;padding-top:16px;border-top:1px solid var(--line2)}
+  .rv-mob{display:none}
+  @media (max-width:900px){
+    .rv-grid{grid-template-columns:1fr}
+    .rv-list{display:none}
+    .rv-mob{display:flex}
+    .rv-art{padding:20px 16px}
+    .rv-body{font-size:15.5px}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / 每日大盘复盘</div><h1>每日大盘复盘</h1></div>
+      <div class="row rv-mob">
+        <select class="input" id="date" aria-label="日期"></select>
+      </div>
+    </div>
+    <div class="rv-grid">
+      <section class="card rv-list" aria-label="复盘日期">
+        <h2>历史复盘 <span class="small mute" id="cnt"></span></h2>
+        <div class="items" id="list"><div class="empty">加载中…</div></div>
+      </section>
+      <section class="card rv-art"><div id="art"><div class="empty">加载中…</div></div></section>
+    </div>
+    <p class="small mute" style="margin-top:10px">每个交易日约 18:30，盘后复盘定时任务查完公开数据、写好文章并发到邮箱后，会把同一篇自动同步到这里（通常几分钟内可见）。
+      复盘用来判断大盘所处的状态，不预测涨跌，不构成投资建议。</p>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js"></script>
+<script>
+let R = null;
+const WD = "日一二三四五六";
+const wd = d => "周" + WD[new Date(d + "T00:00:00").getDay()];
+
+function idx() { return R ? R.dates.findIndex(x => x.date === R.date) : -1; }
+
+function render() {
+  const ds = R.dates, i = idx();
+  document.getElementById("cnt").textContent = ds.length ? `共 ${ds.length} 篇` : "";
+  document.getElementById("date").innerHTML = ds.length
+    ? ds.map(x => `<option value="${x.date}" ${x.date === R.date ? "selected" : ""}>${x.date} ${wd(x.date)}</option>`).join("")
+    : `<option>暂无</option>`;
+  document.getElementById("list").innerHTML = ds.length
+    ? ds.map(x => `<a href="review.html?date=${x.date}" data-d="${x.date}" class="${x.date === R.date ? "on" : ""}">
+        <div class="d">${x.date} ${wd(x.date)}</div><div class="t">${T.esc(x.title || "（无标题）")}</div></a>`).join("")
+    : `<div class="empty small">暂无</div>`;
+  document.querySelectorAll("#list a").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.d); });
+  const art = document.getElementById("art");
+  const rv = R.review;
+  if (!rv) {
+    art.innerHTML = `<div class="empty">还没有复盘。<br><span class="small">每个交易日约 18:30 盘后复盘写好后会自动同步到这里。</span></div>`;
+    return;
+  }
+  const older = ds[i + 1], newer = ds[i - 1];
+  art.innerHTML = `<article class="rv-body">
+      <h1>${T.esc(rv.title || "每日大盘复盘")}</h1>
+      <div class="rv-meta">A股盘后复盘 · ${rv.date} ${wd(rv.date)} · 约 ${rv.chars} 字，阅读约 ${Math.max(1, Math.round(rv.chars / 450))} 分钟</div>
+      ${rv.html}
+    </article>
+    <div class="rv-nav">
+      <button class="btn" id="older" ${older ? "" : "disabled"}>‹ 前一天${older ? " " + older.date.slice(5) : ""}</button>
+      <button class="btn" id="newer" ${newer ? "" : "disabled"}>后一天${newer ? " " + newer.date.slice(5) : ""} ›</button>
+    </div>`;
+  if (older) document.getElementById("older").onclick = () => go(older.date);
+  if (newer) document.getElementById("newer").onclick = () => go(newer.date);
+  history.replaceState(null, "", "review.html?date=" + rv.date);
+}
+
+async function load(date) {
+  R = await T.api("/api/reviews" + (date ? "?date=" + encodeURIComponent(date) : ""));
+  render();
+}
+async function go(date) {
+  try { await load(date); window.scrollTo(0, 0); } catch (e) { T.toast(e.message, true); }
+}
+document.getElementById("date").onchange = e => go(e.target.value);
+document.addEventListener("keydown", e => {
+  if (!R || e.target.closest("input,select,textarea")) return;
+  if (e.key === "ArrowLeft") document.getElementById("older")?.click();
+  if (e.key === "ArrowRight") document.getElementById("newer")?.click();
+});
+T.shell("review.html").then(me => { if (me) load(T.qs("date")).catch(e => T.toast(e.message, true)); });
+</script>
+</body>
+</html>

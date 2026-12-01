@@ -242,3 +242,49 @@ def test_daily_report(app_env):
     assert len(d["scenarios"]) == 5 and all("action" in s for s in d["scenarios"])
     assert d["view"] and len(d["bars"]) == 120
     assert a.get("/report.html").status_code == 200
+
+
+SAMPLE_REVIEW = """【A股复盘 2026-12-01】缩量震荡，权重护盘下的个股普跌
+
+今天沪指小幅收涨，但上涨家数不到一半。<script>alert(1)</script>
+
+【今天是权重护盘、个股普跌的失真行情】
+
+▍今日盘面：指数红、个股绿
+· 上证指数 +0.21%
+· 中证2000 -1.05%
+指数涨而涨跌幅中位数为负，**指数失真**，其中【银行】领涨。
+
+▍数据说明
+· 融资余额为T-1数据
+本文为个人复盘记录，不构成投资建议。
+"""
+
+
+def test_market_review(app_env):
+    from app import reviews
+    a = client(app_env, "admin", "Admin1234")
+    b = client(app_env, "lisi", "Lisi12345")
+    assert b.get("/api/reviews").json() == {"dates": [], "date": None, "review": None}
+    assert b.post("/api/admin/review", json={"date": "2026-12-01", "content": SAMPLE_REVIEW}).status_code == 403
+    assert a.post("/api/admin/review", json={"date": "2026/12/01", "content": SAMPLE_REVIEW}).status_code == 400
+    assert a.post("/api/admin/review", json={"date": "../../x", "content": SAMPLE_REVIEW}).status_code == 400
+    assert a.post("/api/admin/review", json={"date": "2026-12-01", "content": "  \n "}).status_code == 400
+    assert a.post("/api/admin/review", json={"date": "2026-12-01", "content": SAMPLE_REVIEW}).status_code == 200
+    # 定时任务经 GitHub 同步过来的文件：标题行不带前缀；目录里的其他文件忽略
+    (reviews.folder() / "2026-11-30.md").write_text("# 放量反弹，小盘领涨\n\n导语。\n", encoding="utf-8")
+    (reviews.folder() / "README.md").write_text("x", encoding="utf-8")
+    r = b.get("/api/reviews").json()
+    assert [x["date"] for x in r["dates"]] == ["2026-12-01", "2026-11-30"]
+    assert r["dates"][0]["title"] == "缩量震荡，权重护盘下的个股普跌" and r["dates"][1]["title"] == "放量反弹，小盘领涨"
+    rv = r["review"]
+    assert r["date"] == "2026-12-01" and rv["title"] == "缩量震荡，权重护盘下的个股普跌"
+    h = rv["html"]
+    assert "<script>" not in h and "&lt;script&gt;" in h               # 外部文本一律转义
+    assert "<p class='key'>" in h and "<h3>今日盘面：指数红、个股绿</h3>" in h
+    assert "<ul><li>上证指数 +0.21%</li><li>中证2000 -1.05%</li></ul>" in h
+    assert "<b>指数失真</b>" in h and "<b class='hl'>【银行】</b>" in h
+    assert "<h3 class='fine'>数据说明</h3>" in h and "<ul class='fine'>" in h and "<p class='note'>" in h
+    assert b.get("/api/reviews?date=2026-11-30").json()["review"]["title"] == "放量反弹，小盘领涨"
+    assert b.get("/api/reviews?date=1999-01-01").json()["date"] == "2026-12-01"   # 没有的日期回到最新一天
+    assert b.get("/review.html").status_code == 200
