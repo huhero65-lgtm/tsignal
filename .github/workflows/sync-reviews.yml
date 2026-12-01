@@ -2,7 +2,9 @@
 # 把文章拷到服务器 /srv/tsignal/reviews/，“每日大盘复盘”页面直接读这个目录。
 # 这个文件在 main 和 reviews 两个分支各放一份、内容相同：推送 reviews 分支时用的是 reviews 分支里的这份；
 # 在 main 上手动运行（workflow_dispatch）可以把 reviews 分支全部重新同步一遍。
-# 只拷文件名为日期的 .md，不删服务器上已有的文章，不碰代码和其他目录。
+# 只拷文件名为日期的 .md（和当天的长图 .jpg），不删服务器上已有的文章，不碰代码和其他目录。
+# 当天的复盘还会用 Chrome 渲染成手机长图，拷到服务器后触发 tsignal-review-push，
+# 由服务器把“标题 + 导语 + 链接”和长图推到企业微信群（同一天只推一次）。
 name: 同步大盘复盘
 on:
   push:
@@ -39,6 +41,26 @@ jobs:
           done
           echo "共 $n 篇；最近：$(ls reviews 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$' | sort | tail -3 | tr '\n' ' ')"
 
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: code
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 渲染当天复盘长图
+        id: img
+        run: |
+          D=$(TZ=Asia/Shanghai date +%F)
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+          if [ ! -f "reviews/$D.md" ]; then echo "今天（$D）没有复盘，不渲染"; exit 0; fi
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null 2>&1 || echo "（中文字体安装失败，长图可能缺字）"
+          pip install -q "playwright>=1.40"
+          mkdir -p img
+          python code/deploy/review_image.py "reviews/$D.md" "img/$D.jpg" && echo "ok=1" >> "$GITHUB_OUTPUT" || echo "长图渲染失败，只推文字"
+
       - name: 准备 SSH
         run: |
           test -n "$HOST" || { echo "缺少 SERVER_HOST"; exit 1; }
@@ -59,4 +81,17 @@ jobs:
             echo "失败，第 $try 次重试"; sleep 5
           done
           test $ok = 1
-          ssh srv 'sudo chown -R tsignal:tsignal /srv/tsignal/reviews && echo "服务器上共 $(ls /srv/tsignal/reviews | grep -c "\.md$") 篇，最新：$(ls /srv/tsignal/reviews | sort | tail -1)"'
+          if [ -n "${{ steps.img.outputs.ok }}" ]; then
+            rsync -t --chmod=F644 --rsync-path="sudo rsync" "img/${{ steps.img.outputs.date }}.jpg" srv:/srv/tsignal/reviews/
+          fi
+          ssh srv 'sudo chown -R tsignal:tsignal /srv/tsignal/reviews && echo "服务器上共 $(ls /srv/tsignal/reviews | grep -c "\.md$") 篇，最新：$(ls /srv/tsignal/reviews | grep "\.md$" | sort | tail -1)"'
+
+      - name: 推送到企业微信群
+        run: |
+          D="${{ steps.img.outputs.date }}"
+          [ -f "reviews/$D.md" ] || { echo "今天没有复盘，不推送"; exit 0; }
+          if ssh srv 'systemctl cat tsignal-review-push >/dev/null 2>&1'; then
+            ssh srv 'sudo systemctl start tsignal-review-push' || echo "推送任务失败，详情见网站“设置与运行状态”"
+          else
+            echo "服务器还没有 tsignal-review-push（下次部署后才有），这次不推送"
+          fi

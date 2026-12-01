@@ -148,6 +148,7 @@ C
 unit tsignal-intraday "做T信号 14:30 盘中预警" intraday
 unit tsignal-close "做T信号 15:30 收盘确认" close
 unit tsignal-backup "做T信号 数据库备份" backup
+unit tsignal-review-push "做T信号 大盘复盘推送（复盘同步后由 GitHub 工作流触发，无定时器）" push-review
 timer() {  # timer <名字> <说明> <OnCalendar>
   cat > /etc/systemd/system/$1.timer <<C
 [Unit]

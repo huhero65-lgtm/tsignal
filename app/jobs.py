@@ -310,6 +310,38 @@ def run_intraday():
     return R.id
 
 
+def run_review_push(date=None):
+    """大盘复盘推送：复盘同步到服务器后由 GitHub 工作流调用。同一天只推一次。"""
+    from . import reviews
+    date = str(date or market.today())
+    R = Run("review_push", date)
+    try:
+        if not reviews._path(date).is_file():
+            R.step("找文章", "skipped", f"没有 {date} 的复盘")
+            R.finish("skipped", "没有文章")
+            return R.id
+        R.step("找文章", "ok", "有长图" if reviews.image_path(date).is_file() else "没有长图，只发文字")
+        if not params.push_switches().get("review"):
+            R.step("推送", "skipped", "推送开关已关"); R.finish("ok"); return R.id
+        if push.already_sent(date, "review"):
+            R.step("推送", "skipped", "今天已推送"); R.finish("ok"); return R.id
+        payloads = push.build_review(date)
+        if not payloads:
+            R.step("推送", "skipped", "群机器人未配置"); R.finish("ok"); return R.id
+        try:
+            n = push.send(payloads, retries=2, wait=10)
+            push.record(date, "review", "ok", n)
+            R.step("推送", "ok", f"{len(payloads)} 条（{'文字 + 长图' if len(payloads) > 1 else '文字'}）")
+        except push.PushError as e:
+            push.record(date, "review", "failed", 2)
+            R.step("推送", "failed", str(e))
+        R.finish("ok")
+    except Exception as e:
+        log.exception("大盘复盘推送失败")
+        R.finish("failed", f"{type(e).__name__}: {e}"[:200])
+    return R.id
+
+
 def add_stock(user_id, symbol, group=""):
     """加自选：补齐日K、回放信号、跑历史评估。已被别人关注的股票直接用现有结果。"""
     st = store.ensure_stock(symbol)

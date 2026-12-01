@@ -119,6 +119,29 @@ def render(body_lines):
     return "\n".join(out)
 
 
+def image_path(date):
+    """复盘长图（GitHub 工作流用 Chrome 渲染后拷到服务器，和文章放在一起）。"""
+    return _path(date).with_suffix(".jpg")
+
+
+def lead_of(body_lines, limit=160):
+    """导语：正文第一段（不是小标题、清单、重点句），推送时放在图片前面。"""
+    para = []
+    for raw in body_lines:
+        s = raw.strip()
+        if not s:
+            if para:
+                break
+            continue
+        if _HEAD.match(s) or _LIST.match(s) or (s.startswith("【") and s.endswith("】")):
+            if para:
+                break
+            continue
+        para.append(s)
+    t = "".join(para)
+    return t if len(t) <= limit else t[:limit - 1] + "…"
+
+
 def title_of(date):
     try:
         with open(_path(date), encoding="utf-8", errors="replace") as fh:

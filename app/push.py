@@ -306,6 +306,26 @@ def build_intraday(date, est):
     return _assemble(per_user, header, foot, False)
 
 
+def build_review(date):
+    """每日大盘复盘：一条文字摘要（标题 + 导语 + 网页链接）+ 一张长图。只发群（管理员），返回 payload 列表。"""
+    from . import reviews
+    p = reviews._path(date)
+    if not p.is_file() or not config.S.wecom_webhook:
+        return []
+    title, body = reviews.parse(p.read_text(encoding="utf-8", errors="replace"))
+    txt = f"**每日大盘复盘 · {date}**\n> {title}\n\n{reviews.lead_of(body)}"
+    if config.S.public_url:
+        txt += f"\n[网页查看全文]({config.S.public_url}/review.html?date={date})"
+    out = [_md(txt[:MAX_BYTES], "group")]
+    img = reviews.image_path(date)
+    if img.is_file() and img.stat().st_size <= 2 * 1024 * 1024:      # 群机器人图片上限 2MB
+        raw = img.read_bytes()
+        import base64
+        out.append({"msgtype": "image", "_to": "group",
+                    "image": {"base64": base64.b64encode(raw).decode(), "md5": hashlib.md5(raw).hexdigest()}})
+    return out
+
+
 def mobile_mention(mobiles, text="请查看上面的信号"):
     return {"msgtype": "text", "text": {"content": text, "mentioned_mobile_list": sorted(set(mobiles))}, "_to": "group"}
 

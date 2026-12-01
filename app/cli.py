@@ -5,6 +5,7 @@
   intraday              14:30 盘中预警
   rescore               手动重算（跳过等待，有变化时发更正）
   backup                备份数据库（保留 30 天）
+  push-review [日期]     推送当天（或指定日期）的大盘复盘到企业微信群（复盘同步后由 GitHub 工作流调用）
   create-admin          创建管理员（读环境变量 ADMIN_USERNAME / ADMIN_PASSWORD，已存在则跳过）
   add USER CODE...      给用户加自选（初始化 / 测试用）
   evaluate CODE         重跑某只股票的历史评估
@@ -32,6 +33,8 @@ def run(argv):
         return _exit(jobs.run_intraday())
     elif cmd == "rescore":
         return _exit(jobs.run_close(manual=True))
+    elif cmd == "push-review":
+        return _exit(jobs.run_review_push(args[0] if args else None))
     elif cmd == "backup":
         print(jobs.backup())
     elif cmd == "create-admin":

@@ -345,3 +345,22 @@ def test_push_routes_each_user_separately(app_env, monkeypatch):
     assert [p["_to"] for p in cor] == [["lisi_uid"]] and "新" in cor[0]["markdown"]["content"]
     fa = push.failure_alert("测试", "原因")
     assert [p["_to"] for p in fa] == [["ZhangSan"]]
+
+
+def test_review_push_text_and_image(app_env, monkeypatch):
+    """大盘复盘推送：文字摘要 + 长图，只发群，同一天只推一次。"""
+    from app import config, db, jobs, market, push, reviews
+    d = str(market.today())
+    reviews.save(d, SAMPLE_REVIEW)
+    reviews.image_path(d).write_bytes(b"\xff\xd8\xff" + b"0" * 1000)
+    sent = app_env["sent"]
+    jobs.run_review_push()
+    assert len(sent) == 2
+    md, img = sent
+    assert md["msgtype"] == "markdown" and "每日大盘复盘" in md["markdown"]["content"]
+    assert "缩量震荡，权重护盘下的个股普跌" in md["markdown"]["content"] and "上涨家数不到一半" in md["markdown"]["content"]
+    assert img["msgtype"] == "image" and len(img["image"]["md5"]) == 32 and "_to" not in md and "_to" not in img
+    jobs.run_review_push()                                          # 同一天不重复推
+    assert len(sent) == 2
+    st = db.q1("SELECT * FROM run_step WHERE run_id=(SELECT MAX(id) FROM run WHERE task='review_push') AND step='推送'")
+    assert st["status"] == "skipped"

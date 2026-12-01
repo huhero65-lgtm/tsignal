@@ -52,6 +52,8 @@
 把全文提交到代码库的 `reviews` 分支（`reviews/YYYY-MM-DD.md`）；推送会触发工作流“同步大盘复盘”（`.github/workflows/sync-reviews.yml`），
 用部署用的 SSH 密钥把文章拷到 `/srv/tsignal/reviews/`，页面 `review.html` 直接读这个目录。
 漏同步时可在 GitHub 的 Actions 里手动运行该工作流（全部重拷一遍），或由管理员调用 `POST /api/admin/review` 补发一篇。
+同步时，工作流还会把当天的复盘用 Chrome 渲染成手机长图（`deploy/review_image.py`），拷到服务器后启动 `tsignal-review-push`（无定时器的一次性任务），
+由服务器把“标题 + 导语 + 网页链接”和长图推到企业微信群；同一天只推一次，可在设置页的推送开关里关掉。
 
 非交易日任务会自动跳过，交易日历用 `chinese_calendar`。每年 12 月国务院公布次年放假安排后，升级这个依赖的版本并重新部署：改 `requirements.txt` 里的最低版本即可，部署时会自动重装依赖。
 
