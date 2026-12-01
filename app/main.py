@@ -52,6 +52,9 @@ def create_app():
         resp = await call_next(request)
         if p.endswith(".html") or p == "/":
             resp.headers["Cache-Control"] = "no-store"
+        elif p.startswith("/assets/"):
+            # 每次都向服务器确认（文件没变只回 304），发布新版后菜单、样式立刻生效，不会被浏览器旧缓存挡住
+            resp.headers["Cache-Control"] = "no-cache"
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "SAMEORIGIN"
         resp.headers["Referrer-Policy"] = "same-origin"

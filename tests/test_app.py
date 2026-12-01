@@ -288,3 +288,6 @@ def test_market_review(app_env):
     assert b.get("/api/reviews?date=2026-11-30").json()["review"]["title"] == "放量反弹，小盘领涨"
     assert b.get("/api/reviews?date=1999-01-01").json()["date"] == "2026-12-01"   # 没有的日期回到最新一天
     assert b.get("/review.html").status_code == 200
+    r = b.get("/assets/app.js")                                        # 静态文件每次确认，新版菜单立即生效
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache" and "每日大盘复盘" in r.text
+    assert b.get("/assets/app.js", headers={"if-none-match": r.headers["etag"]}).status_code == 304
