@@ -86,6 +86,7 @@ function todayRow(s) {
   if (s.role !== "close") note = (s.same_day && s.same_day.length ? `同日 ${s.same_day.join("、")} 也${s.side === "sell" ? "看顶" : "看底"} · ` : "") +
     `${s.direction_name}开仓，之后等${sh}${s.side === "sell" ? "买回" : "卖出"}（≤15 个交易日）`;
   const why = s.role !== "close" ? (s.triggers.slice(0, 3).join("、") || (s.side === "sell" ? "分数达到卖出阈值" : "分数达到底部阈值")) : s.reason_name;
+  if (s.opposite && s.opposite.length) note = `同日${s.opposite.join("、")}方向相反，以主指标${OV.short[OV.main]}为准 · ` + note;
   return { note, why };
 }
 async function loadToday() {
@@ -100,7 +101,8 @@ function renderToday() {
   document.getElementById("t-date").textContent = `${TODAY.date} · ${all.length === tot ? tot : all.length + " / " + tot} 条`;
   document.getElementById("today").innerHTML = all.map(s => {
     const { note, why } = todayRow(s);
-    const quiet = OV && !OV.counted.includes(s.indicator) ? ` <span class="tag" title="这个指标只在页面展示，不推送，也不计入首页统计">不推送</span>` : "";
+    const quiet = (OV && !OV.counted.includes(s.indicator) ? ` <span class="tag" title="这个指标只在页面展示，不推送，也不计入首页统计">不推送</span>` : "") +
+      (s.opposite && s.opposite.length ? ` <span class="pill warn" title="同一天${T.esc(s.opposite.join("、"))}给出了相反方向的信号">方向冲突</span>` : "");
     return `<tr><td>${T.sigPill(s.title, s.side)} <span class="small mute">${s.direction_name}${s.role_name}</span>${quiet}</td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
       <td class="r num">${T.px(s.close)}</td><td class="r num">${T.sc(s.score)}</td><td>${T.esc(why)}</td><td class="small mute">${T.esc(note)}</td></tr>`;
   }).join("") || empty(6, "今日无信号");

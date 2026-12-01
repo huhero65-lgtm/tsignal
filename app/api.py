@@ -343,8 +343,15 @@ def signals_today(indicator: str = "", date: str = "", u=Depends(current_user)):
     rows = db.q(f"SELECT * FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk})", (date, *syms, *ks))
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
     out = {"sell": [], "buy": []}
+    allk = params.enabled_indicators()
+    every = rows if set(ks) >= set(allk) else db.q(
+        f"SELECT symbol, indicator, side FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({','.join('?' * len(allk))})",
+        (date, *syms, *allk))
     for s in sorted(rows, key=lambda x: (order.get(x["indicator"], 9), x["symbol"])):
         d = _sig_out(s)
+        # 同一只股票同一天，别的指标给出相反方向（一个卖一个买）
+        d["opposite"] = [params.short(x["indicator"]) for x in every
+                         if x["symbol"] == s["symbol"] and x["side"] != s["side"] and x["indicator"] != s["indicator"]]
         if s.get("role") == "close":
             p = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND pair_no=? AND role='open'",
                       (s["symbol"], s["indicator"], s["pair_no"]))
