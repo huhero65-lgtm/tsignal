@@ -111,9 +111,26 @@ function render() {
   });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async e => {
     e.stopPropagation();
-    const it = S.items.find(x => x.code === b.dataset.del);
-    try { await T.api("/api/sectors/" + b.dataset.del, { method: "DELETE" }); T.toast(`已不再跟踪 ${it ? it.name : ""}`); CAT = null; load(); }
-    catch (err) { T.toast(err.message, true); }
+    const code = b.dataset.del, it = S.items.find(x => x.code === code), nm = it ? it.name : code;
+    const go = async () => {
+      try {
+        const r = await T.api("/api/sectors/" + code, { method: "DELETE" });
+        const q = r.quant || [];
+        const sold = q.filter(x => x.status === "sold").length, queued = q.length - sold;
+        T.toast(`已不再跟踪 ${nm}` + (q.length ? `；量化交易：${sold ? `已按实时价卖出 ${sold} 只` : ""}${sold && queued ? "，" : ""}${queued ? `${queued} 只将在下一个交易时段开盘卖出` : ""}` : ""));
+        CAT = null; load();
+      } catch (err) { T.toast(err.message, true); }
+    };
+    // 这个板块也是量化交易的主线：有持仓时先确认（删除后立即卖出）
+    let pos = [];
+    try { pos = (await T.api("/api/quant/impact/" + code)).positions || []; } catch (err) { pos = []; }
+    if (!pos.length) return go();
+    T.dialog(`<h3>删除「${T.esc(nm)}」？</h3>
+      <p>这个板块是量化交易的主线，删除后会<b>立即卖出</b>这条主线的 ${pos.length} 只持仓：</p>
+      <ul>${pos.map(p => `<li>${T.esc(p.name)} <span class="small mute">${p.symbol.slice(0, 6)} · ${p.shares} 股</span></li>`).join("")}</ul>
+      <p class="small mute">盘中按实时价卖出；午休按 13:00 开盘价；收盘后按下一个交易日开盘价。</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="c-no">取消</button><button class="btn primary" id="c-yes">删除并卖出</button></div>`,
+      (d, close) => { d.querySelector("#c-no").onclick = close; d.querySelector("#c-yes").onclick = () => { close(); go(); }; });
   });
 }
 

@@ -159,6 +159,19 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("板块日K更新失败：%s", e)
             R.step("板块", "warn", type(e).__name__)
+        # 量化交易（热点主线做T版）：结算模拟账户、生成明日计划（失败不影响信号）
+        try:
+            if config.S.data_source != "parquet":
+                from . import quant
+                q = quant.settle(date)
+                if q.get("skipped"):
+                    R.step("量化交易", "skipped", q["skipped"])
+                else:
+                    R.step("量化交易", "ok", f"净值 {q['nav'] / 1e4:,.0f} 万，成交 {q['trades']} 笔，明日计划 {q['orders']} 条"
+                           + (f"，新主线 {q['new_lines']} 条" if q.get("new_lines") else ""))
+        except Exception as e:
+            log.exception("量化交易")
+            R.step("量化交易", "warn", f"{type(e).__name__}: {e}"[:120])
         # 证券列表（超过 7 天才刷新；失败不影响信号）
         try:
             if config.S.data_source != "parquet" and instruments.is_stale():

@@ -663,7 +663,56 @@ def set_sector_tier(code: str, body: SectorTierIn, u=Depends(current_user)):
 
 @r.delete("/sectors/{code}")
 def del_sector(code: str, u=Depends(current_user)):
+    """删除板块。管理员的板块同时是量化交易的主线：主线结束，持仓当天立即卖出。"""
+    from . import quant
+    sold = []
+    try:
+        sold = quant.on_sector_deleted(u["id"], code)
+    except Exception as e:      # noqa: BLE001
+        log.exception("删除主线时卖出失败")
+        raise HTTPException(500, f"量化交易卖出失败，板块没有删除：{type(e).__name__}")
     db.ex("DELETE FROM sector_watch WHERE user_id=? AND code=?", (u["id"], code))
+    return {"ok": True, "quant": sold}
+
+
+# ---------------- 量化交易（热点主线做T版，只有管理员） ----------------
+@r.get("/quant")
+def quant_view(u=Depends(admin_user)):
+    from . import quant
+    return quant.view()
+
+
+@r.get("/quant/impact/{code}")
+def quant_impact(code: str, u=Depends(current_user)):
+    """删除这个板块会立即卖出哪些持仓（板块热点页删除前确认用）。"""
+    from . import quant
+    return {"positions": quant.impact(u["id"], code)}
+
+
+@r.post("/quant/lines/{line_id}/restart")
+def quant_restart(line_id: int, u=Depends(admin_user)):
+    from . import quant
+    try:
+        quant.restart_line(line_id)
+    except quant.QuantError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@r.post("/admin/quant/settle")
+def quant_settle(force: bool = False, u=Depends(admin_user)):
+    """手动结算（后台运行，几分钟内完成；结果看 /api/quant）。"""
+    from . import quant
+    import threading
+
+    def go():
+        try:
+            res = quant.settle(force=force)
+            db.put_setting("quant_last_manual", json.dumps({"at": str(market.now())[:19], "result": res}, ensure_ascii=False, default=str))
+        except Exception as e:      # noqa: BLE001
+            log.exception("手动结算失败")
+            db.put_setting("quant_last_manual", json.dumps({"at": str(market.now())[:19], "error": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+    threading.Thread(target=go, daemon=True).start()
     return {"ok": True}
 
 

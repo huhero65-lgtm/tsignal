@@ -79,6 +79,42 @@ CREATE TABLE IF NOT EXISTS sector_watch (      -- 每个用户自己跟踪的热
   tier INTEGER NOT NULL DEFAULT 2,
   PRIMARY KEY (user_id, code)
 );
+CREATE TABLE IF NOT EXISTS q_account (         -- 量化交易（热点主线做T版，app/quant.py）：模拟账户
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, start_date TEXT NOT NULL,
+  init_cash REAL NOT NULL, cash REAL NOT NULL, params TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS q_line (            -- 主线：每次加入板块（或点“重新开始”）一条；cands 是开始那天定下的候选股
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL,
+  tier INTEGER NOT NULL DEFAULT 2, start_date TEXT, end_date TEXT, cands TEXT NOT NULL DEFAULT '[]', info TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS q_pos (             -- 当前持仓（真实股数、含费用的总成本）
+  account_id INTEGER NOT NULL, symbol TEXT NOT NULL, line_id INTEGER, shares INTEGER NOT NULL, cost_total REAL NOT NULL,
+  buy_date TEXT NOT NULL, buy_px REAL NOT NULL, age INTEGER NOT NULL DEFAULT 0, cut INTEGER NOT NULL DEFAULT 0,
+  last_px REAL, last_adj REAL,
+  PRIMARY KEY (account_id, symbol)
+);
+CREATE TABLE IF NOT EXISTS q_order (           -- 计划 / 挂单：收盘后生成，exec_date 执行
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, plan_date TEXT NOT NULL, exec_date TEXT NOT NULL,
+  symbol TEXT NOT NULL, line_id INTEGER, side TEXT NOT NULL, kind TEXT NOT NULL,   -- buy: limit；sell: all | half
+  price_type TEXT NOT NULL, lim_adj REAL, lim_raw REAL, qty INTEGER, budget REAL, reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open', note TEXT NOT NULL DEFAULT '', updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_q_order ON q_order(account_id, exec_date, status);
+CREATE TABLE IF NOT EXISTS q_trade (           -- 成交记录
+  id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL DEFAULT '',
+  symbol TEXT NOT NULL, line_id INTEGER, side TEXT NOT NULL, shares INTEGER NOT NULL, price REAL NOT NULL, amount REAL NOT NULL,
+  fee REAL NOT NULL, pnl REAL NOT NULL DEFAULT 0, reason TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS q_nav (             -- 每日净值
+  account_id INTEGER NOT NULL, date TEXT NOT NULL, nav REAL NOT NULL, cash REAL NOT NULL, mv REAL NOT NULL,
+  n_pos INTEGER NOT NULL, fees REAL NOT NULL DEFAULT 0, hs300 REAL, sh REAL, note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (account_id, date)
+);
+CREATE TABLE IF NOT EXISTS q_bar (             -- 量化交易用日K：不复权价、成交量（股）、成交额，hfq = 后复权收盘
+  symbol TEXT NOT NULL, date TEXT NOT NULL, open REAL, high REAL, low REAL, close REAL, vol REAL, amount REAL, hfq REAL,
+  PRIMARY KEY (symbol, date)
+);
 CREATE TABLE IF NOT EXISTS minute_bar (        -- 分钟线留存（不复权，成交量单位：股），供研究分时买卖点
   symbol TEXT NOT NULL, freq TEXT NOT NULL, dt TEXT NOT NULL,
   open REAL, high REAL, low REAL, close REAL, vol REAL,

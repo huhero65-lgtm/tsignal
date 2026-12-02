@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>量化交易 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css?v=20261202">
+<style>
+  .q-k{font-size:12px;color:var(--mute)} .q-v{font-size:22px;font-weight:700}
+  .tier{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#FFF}
+  .tier.t1{background:#D93025}.tier.t2{background:#E37400}.tier.t3{background:#80868B}
+  .ln{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#FFF}
+  .ln.ended{background:#FAFAF8;color:var(--mute)}
+  .ln-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ln-h .spacer{flex:1}
+  .cand{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:8px;padding:4px 8px;margin:6px 6px 0 0;font-size:12.5px}
+  .rules li{margin-bottom:4px}
+  #navc{height:260px}
+  td.reason{white-space:normal;min-width:240px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / 量化交易</div><h1>量化交易 <span class="small mute">热点主线 · 做T版（模拟账户）</span></h1></div>
+      <div class="row"><span class="small mute" id="asof"></span><button class="btn sm" id="settle" title="收盘任务每天自动结算；这里可以手动补一次">手动结算</button></div>
+    </div>
+    <div id="banners"></div>
+    <div class="cards4" id="kpi"></div>
+    <section class="card"><h2>净值 <span class="small mute">（初始 = 1，对比沪深 300）</span></h2><div id="navc"></div></section>
+    <section class="card"><h2>主线 <span class="small mute">= 板块热点里的板块；加入后 10 个交易日内挂单，删除板块当天立即卖出</span></h2><div id="lines"></div></section>
+    <section class="card"><h2>明日计划 <span class="small mute" id="plan-d"></span></h2><div class="scroll"><table>
+      <thead><tr><th>方向</th><th>股票</th><th>执行日</th><th class="r">股数</th><th class="r">价格</th><th class="r">计划资金</th><th>原因</th><th>状态</th></tr></thead>
+      <tbody id="orders"></tbody></table></div></section>
+    <section class="card"><h2>当前持仓</h2><div class="scroll"><table>
+      <thead><tr><th>股票</th><th>主线</th><th class="r">股数</th><th class="r">成本</th><th class="r">现价</th><th class="r">市值</th><th class="r">盈亏</th><th class="r">持有</th><th class="r">离 10 日线</th><th class="r">离 20 日线</th><th class="r">止损价</th></tr></thead>
+      <tbody id="pos"></tbody></table></div></section>
+    <section class="card"><h2>成交记录</h2><div class="scroll"><table>
+      <thead><tr><th>日期</th><th>方向</th><th>股票</th><th class="r">股数</th><th class="r">价格</th><th class="r">金额</th><th class="r">费用</th><th class="r">盈亏</th><th>原因</th></tr></thead>
+      <tbody id="trades"></tbody></table></div></section>
+    <section class="card"><h2>每日净值</h2><div class="scroll" style="max-height:320px"><table>
+      <thead><tr><th>日期</th><th class="r">净值</th><th class="r">累计</th><th class="r">沪深300</th></tr></thead><tbody id="navt"></tbody></table></div></section>
+    <section class="card"><h2>规则</h2><ul class="rules small" id="rules"></ul></section>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/lightweight-charts.js"></script>
+<script src="assets/app.js?v=20261202"></script>
+<script>
+let D = null, chart = null;
+const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: 1 }) + " 万";
+const money = x => x === null || x === undefined ? "—" : Number(x).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
+const tierPill = t => `<span class="tier t${t}">${["", "一类", "二类", "三类"][t] || t}</span>`;
+
+async function load() {
+  D = await T.api("/api/quant");
+  const a = D.account;
+  const bn = [];
+  if (!a) bn.push(`<div class="banner info">账户还没建立：今天收盘任务（或点"手动结算"）会自动建立，初始资金 ${wan(D.params.init_cash)}，主线从那天开始算。</div>`);
+  if (D.bear && D.bear.bear) bn.push(`<div class="banner warn">上证指数 ${D.bear.close.toFixed(0)} 在年线（${D.bear.ma250.toFixed(0)}）下方：熊市里 ML1 建议只保留一条主线，系统不会自动删除，由你决定。</div>`);
+  if (D.manual) bn.push(`<div class="banner ${D.manual.error ? "bad" : "info"}">最近一次手动结算（${T.esc(D.manual.at)}）：${T.esc(D.manual.error || JSON.stringify(D.manual.result))}</div>`);
+  document.getElementById("banners").innerHTML = bn.join("");
+  if (!a) { ["kpi", "lines", "orders", "pos", "trades", "navt"].forEach(id => document.getElementById(id).innerHTML = ""); renderRules(); return; }
+  document.getElementById("asof").textContent = a.date ? `结算到 ${a.date}` : "";
+  const kp = (k, v, sub) => `<div class="stat" style="cursor:default"><div class="k">${k}</div><div class="v">${v}</div><div class="small mute">${sub || ""}</div></div>`;
+  document.getElementById("kpi").innerHTML =
+    kp("净值", wan(a.nav), `初始 ${wan(a.init_cash)} · ${a.start_date} 起`) +
+    kp("累计收益", T.pctc(a.ret, 2), "") +
+    kp("今日盈亏", `<span class="${a.day_pnl > 0 ? "up" : a.day_pnl < 0 ? "down" : ""}">${a.day_pnl >= 0 ? "+" : ""}${wan(a.day_pnl)}</span>`, "") +
+    kp("仓位", ((a.invested || 0) * 100).toFixed(0) + "%", `持仓 ${a.n_pos || 0} 只 · 现金 ${wan(a.cash)}`);
+  drawNav(); renderLines(); renderOrders(); renderPos(); renderTrades(); renderNavTable(); renderRules();
+}
+
+function drawNav() {
+  const el = document.getElementById("navc");
+  el.innerHTML = "";
+  if (!window.LightweightCharts || !D.nav.length) { el.innerHTML = '<div class="empty">还没有净值记录</div>'; return; }
+  chart = LightweightCharts.createChart(el, { height: 260, layout: { background: { color: "transparent" }, textColor: "#5F6368", fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: "#F1F3F4" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false }, localization: { locale: "zh-CN" } });
+  chart.addLineSeries({ color: "#D93025", lineWidth: 2, title: "账户" }).setData(D.nav.map(x => ({ time: x[0], value: x[1] })));
+  const hs = D.nav.filter(x => x[2] != null);
+  if (hs.length) chart.addLineSeries({ color: "#80868B", lineWidth: 1, lineStyle: 2, title: "沪深300" }).setData(hs.map(x => ({ time: x[0], value: x[2] })));
+  chart.timeScale().fitContent();
+  new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
+}
+
+function renderLines() {
+  const box = document.getElementById("lines");
+  if (!D.lines.length) { box.innerHTML = '<div class="empty">还没有主线：到"板块热点"里添加板块，当晚结算后开始。</div>'; return; }
+  box.innerHTML = D.lines.map(l => {
+    const ended = !!l.end;
+    const st = ended ? `<span class="pill gray">已结束 ${l.end}</span>` : !l.start ? `<span class="pill warn">等今晚结算重新定候选</span>`
+      : l.left > 0 ? `<span class="pill ok">买入窗口还剩 ${l.left} 天</span>` : `<span class="pill gray">窗口已过，只管理持仓</span>`;
+    const bd = l.board ? `板块 ${l.board.close.toFixed(0)}，离 10 日线 ${T.pctc(l.board.dist, 1)}${l.board.dist < 0 && !ended ? ' <span class="pill warn">在 10 日线下方，不挂单</span>' : ""}` : '<span class="mute">板块今天没有数据</span>';
+    const cs = (l.cands || []).map(c => `<span class="cand"><b>${T.esc(c.name)}</b><span class="small mute">${c.symbol.slice(0, 6)}</span>
+      <span class="pill ${c.src === "自选" ? "buy-l" : "gray"}">${c.src}</span><span class="small">20日 ${T.pctc(c.r20, 1)} · 换手 ${c.turn5.toFixed(1)}%</span>
+      ${c.bought ? `<span class="pill ok">${c.bought} 已买</span>` : ""}</span>`).join("");
+    const inf = l.info || {};
+    const rej = (inf.watch_rejected || []).map(r => `${T.esc(r.name)}（${T.esc(r.why)}）`).join("、");
+    return `<div class="ln ${ended ? "ended" : ""}"><div class="ln-h">${tierPill(l.tier)}<b>${T.esc(l.name)}</b><span class="small mute">${l.code} · ${l.start ? l.start + " 开始" : ""}</span>${st}
+        <span class="spacer"></span><span class="small">${bd}</span>
+        ${ended ? "" : `<button class="btn sm" data-restart="${l.id}" title="重新取成分、重新定候选，买入窗口重新算 10 天；已有持仓不动">重新开始</button>`}</div>
+      <div>${cs || `<span class="small mute">${inf.error ? T.esc(inf.error) : "没有符合条件的候选股"}</span>`}</div>
+      <div class="small mute" style="margin-top:6px">${inf.n_members != null ? `成分 ${inf.n_members} 只，符合换手 ≥ 5% 等条件 ${inf.n_pass} 只` : ""}${rej ? `；没选上的自选股：${rej}` : ""}</div></div>`;
+  }).join("");
+  box.querySelectorAll("[data-restart]").forEach(b => b.onclick = async () => {
+    try { await T.api(`/api/quant/lines/${b.dataset.restart}/restart`, { method: "POST" }); T.toast("已标记重新开始，今晚结算时重新定候选"); load(); }
+    catch (e) { T.toast(e.message, true); }
+  });
+}
+
+function renderOrders() {
+  const os = D.orders || [];
+  document.getElementById("plan-d").textContent = os.length ? `（${os[0].plan_date} 收盘后生成）` : "";
+  const kind = o => o.side === "buy" ? "限价买" : o.kind === "half" ? "卖一半" : "清仓";
+  const stat = { open: "待执行", filled: "已成交", expired: "未成交", cancelled: "已撤销", void: "作废" };
+  document.getElementById("orders").innerHTML = os.map(o => `<tr><td><span class="pill ${o.side === "buy" ? "buy" : "sell"}">${kind(o)}</span></td>
+    <td><b>${T.esc(o.name)}</b> <span class="small mute">${o.symbol.slice(0, 6)}</span></td><td class="small">${o.exec_date}</td>
+    <td class="r num">${o.qty ?? "—"}</td><td class="r num">${o.side === "buy" ? T.px(o.lim_raw) : ({ vwap: "成交均价", open: "开盘价", pm_open: "13:00 开盘价" }[o.price_type] || "")}</td>
+    <td class="r num">${o.budget ? wan(o.budget) : "—"}</td><td class="reason">${T.esc(o.reason)}</td>
+    <td class="small">${stat[o.status] || o.status}${o.note ? `<div class="mute">${T.esc(o.note)}</div>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">没有计划</td></tr>`;
+}
+
+function renderPos() {
+  const dist = (p, m) => m ? T.pctc(p / m - 1, 1) : "—";
+  document.getElementById("pos").innerHTML = D.positions.map(p => `<tr><td><a href="stock.html?s=${p.symbol}"><b>${T.esc(p.name)}</b></a> <span class="small mute">${p.symbol.slice(0, 6)}</span>${p.cut ? ' <span class="pill gray">已减半</span>' : ""}</td>
+    <td class="small">${T.esc(p.line)}</td><td class="r num">${p.shares}</td><td class="r num">${T.px(p.cost)}</td><td class="r num">${T.px(p.price)}</td>
+    <td class="r num">${wan(p.mv)}</td><td class="r num">${T.pctc(p.pnl_pct, 1)}<div class="small mute">${money(p.pnl)}</div></td>
+    <td class="r num">${p.age} 天</td><td class="r num">${dist(p.price, p.ma10)}</td><td class="r num">${dist(p.price, p.ma20)}</td><td class="r num">${T.px(p.stop)}</td></tr>`).join("")
+    || `<tr><td colspan="11" class="empty">空仓</td></tr>`;
+}
+
+function renderTrades() {
+  document.getElementById("trades").innerHTML = D.trades.map(t => `<tr><td class="small">${t.date}${t.time ? " " + t.time.slice(0, 5) : ""}</td>
+    <td><span class="pill ${t.side === "buy" ? "buy" : "sell"}">${t.side === "buy" ? "买入" : "卖出"}</span></td>
+    <td><b>${T.esc(t.name)}</b> <span class="small mute">${t.symbol.slice(0, 6)}</span></td><td class="r num">${t.shares}</td><td class="r num">${T.px(t.price)}</td>
+    <td class="r num">${money(t.amount)}</td><td class="r num">${money(t.fee)}</td>
+    <td class="r num">${t.side === "sell" ? `<span class="${t.pnl > 0 ? "up" : t.pnl < 0 ? "down" : ""}">${money(t.pnl)}</span>` : ""}</td><td class="reason">${T.esc(t.reason)}</td></tr>`).join("")
+    || `<tr><td colspan="9" class="empty">还没有成交</td></tr>`;
+}
+
+function renderNavTable() {
+  document.getElementById("navt").innerHTML = D.nav.slice().reverse().map(x => `<tr><td>${x[0]}</td><td class="r num">${x[1].toFixed(4)}</td>
+    <td class="r num">${T.pctc(x[1] - 1, 2)}</td><td class="r num">${x[2] != null ? T.pctc(x[2] - 1, 2) : "—"}</td></tr>`).join("");
+}
+
+function renderRules() {
+  const p = D.params;
+  document.getElementById("rules").innerHTML = [
+    `主线：板块热点里的每个板块是一条主线；加入后当晚结算开始，${p.window} 个交易日内挂单买入；一类优先选股、用资金。删除板块 = 主线结束，当天立即卖出这条主线的持仓（盘中实时价，午休 13:00 开盘价，收盘后下一交易日开盘价）。`,
+    `选股（主线开始那天定下，"重新开始"可刷新）：每条主线 ${p.pick} 只；近 5 日平均换手 ≥ ${p.min_turn}%；自选股优先（按近 20 日涨幅），不够从概念成分补（近 60 日和概念指数相关 ≥ ${p.min_corr}，按近 20 日涨幅）；剔除停牌、ST、上市不满 60 个交易日、北交所、已持有。`,
+    `买：每天收盘后按 10 日线 × ${1 + p.touch} 挂次日限价单，最低价碰到即成交，价格取开盘价和限价中较低的；一字板不算；概念指数收盘在 10 日线下方的那天不挂。`,
+    `卖（收盘判断，次日按成交均价，开盘跌停或停牌顺延）：跌破 10 日线先卖一半（只减一次）；跌破 20 日线、概念指数跌破 10 日线、收盘低于成本 ${-p.stop * 100}%、持有满 ${p.hold} 个交易日，清仓。破线类从买入后第二天开始判断。`,
+    `仓位：每只 = 净值 × ${p.slot * 100}%，且不超过近 20 日日均成交额的 ${p.adv_cap * 100}%；最多 ${p.max_pos} 只；100 股一手。`,
+    `记账：真实价格；佣金万 ${p.commission * 1e4}（最低 ${p.min_commission} 元）、过户费十万分之一、卖出印花税 ${p.stamp * 100}%，按均价 / 实时价卖出另加 ${p.slippage * 100}% 滑点；闲置现金年化 ${p.cash_yield * 100}%；分红送转自动入账。不推送。`,
+    `回测（2015–2026，719 次"板块已涨起来"）：平均每次 −0.2%，判断准确率要高于约 31% 才不亏，随手挑约 12%。这个账户检验的是选热点板块的眼光，规则本身不产生优势（docs/strategy.md 4.22）。`,
+  ].map(x => `<li>${x}</li>`).join("");
+}
+
+document.getElementById("settle").onclick = async e => {
+  e.target.disabled = true;
+  try { await T.api("/api/admin/quant/settle", { method: "POST" }); T.toast("已开始结算，几分钟后刷新查看"); setTimeout(() => load().catch(() => {}), 60000); }
+  catch (x) { T.toast(x.message, true); }
+  e.target.disabled = false;
+};
+T.shell("quant.html").then(me => { if (!me) return; if (me.role !== "admin") { document.querySelector("main").innerHTML = '<div class="card"><div class="empty">只有管理员可以查看</div></div>'; return; } load().catch(e => T.toast(e.message, true)); });
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+"""量化交易（热点主线做T版）：选股、限价买入、破 10 日线减半、破 20 日线清仓、分红、删除主线立即卖出、页面接口。"""
+import datetime as dt
+import json
+
+import numpy as np
+import pandas as pd
+
+from test_app import app_env, client  # noqa: F401
+
+
+def _setup(monkeypatch):
+    from app import db, quant, store
+    days = [d for d in pd.bdate_range("2026-01-05", periods=75)]
+    D = [d.strftime("%Y-%m-%d") for d in days]
+    rng = np.random.default_rng(1)
+    rb = 0.005 + rng.normal(0, 0.003, len(D))
+    board = 1000 * np.cumprod(1 + rb)
+    rows_b = [("BK0001", d, x, x * 1.005, x * 0.995, x, 0, 0) for d, x in zip(D, board)]
+    # A（自选）：稳步上涨，第 61 天回踩 10 日线，之后破 10 日线、破 20 日线
+    a = [10 + 0.15 * i for i in range(61)] + [18.9, 19.2, 19.5, 19.8, 18.5, 18.6, 17.6, 17.5, 17.4, 17.3, 17.2, 17.1, 17.0, 16.9]
+    # B（成分，跟板块同涨）：第 62 天盘中深回踩
+    bpx = 20 * np.cumprod(1 + rb + rng.normal(0, 0.002, len(D)))
+    # C（成分，走势和板块无关）、S3（自选，换手低）
+    cpx = 15 * np.cumprod(1 + rng.normal(0.004, 0.02, len(D)))
+    spx = 12 * np.cumprod(1 + rb)
+    q = []
+    for i, d in enumerate(D):
+        lo_a = 18.4 if i == 61 else a[i] * 0.99
+        q.append(("300001.SZ", d, a[i] * (1.005 if i != 61 else 19.0 / a[i]), a[i] * 1.01, lo_a, a[i], 1e7, 1e7 * a[i], a[i]))
+        lo_b = bpx[i] * (0.96 if i == 62 else 0.995)
+        hf = bpx[i] * (1.05 if i >= 66 else 1.0)            # 第 66 天起后复权因子跳 5%：分红
+        q.append(("600002.SH", d, bpx[i], bpx[i] * 1.01, lo_b, bpx[i], 1e7, 1e7 * bpx[i], hf))
+        q.append(("600003.SH", d, cpx[i], cpx[i] * 1.01, cpx[i] * 0.99, cpx[i], 1e7, 1e7 * cpx[i], cpx[i]))
+        q.append(("000004.SZ", d, spx[i], spx[i] * 1.01, spx[i] * 0.99, spx[i], 1e6, 1e6 * spx[i], spx[i]))
+    with db.tx() as c:
+        c.executemany("INSERT INTO board_bar(code,date,open,high,low,close,vol,amount) VALUES(?,?,?,?,?,?,?,?)", rows_b)
+        c.executemany("INSERT INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", q)
+        c.execute("INSERT INTO board(code,name,kind) VALUES('BK0001','测试概念','concept')")
+        for s, n in (("300001.SZ", "自选甲"), ("600002.SH", "成分乙"), ("600003.SH", "成分丙"), ("000004.SZ", "自选丁")):
+            c.execute("INSERT OR REPLACE INTO stocks(symbol,name) VALUES(?,?)", (s, n))
+        c.execute("INSERT INTO watchlist(user_id,symbol) VALUES(1,'300001.SZ'),(1,'000004.SZ')")
+        c.execute("INSERT INTO sector_watch(user_id,code,tier) VALUES(1,'BK0001',1)")
+
+    def member_data(code, T):
+        out = []
+        for s, n in (("300001.SZ", "自选甲"), ("600002.SH", "成分乙"), ("600003.SH", "成分丙"), ("000004.SZ", "自选丁")):
+            g = quant.bars(s, T)
+            g["vol"] = g.vol / 100
+            out.append((s, n, g[["date", "open", "close", "high", "low", "vol", "amount"]]))
+        return out, {s: 1e8 for s, _, _ in out}
+    monkeypatch.setattr(quant, "_member_data", member_data)
+    state = {"T": D[0]}
+    monkeypatch.setattr(store, "expected_date", lambda: dt.date.fromisoformat(state["T"]))
+    return D, state
+
+
+def _run(quant, D, state, i0, i1):
+    out = []
+    for d in D[i0:i1 + 1]:
+        state["T"] = d
+        out.append(quant.settle(d, fetch=False))
+    return out
+
+
+def test_quant_flow(app_env, monkeypatch):  # noqa: F811
+    from app import db, quant
+    D, state = _setup(monkeypatch)
+    r = _run(quant, D, state, 60, 60)[0]
+    assert r["new_lines"] == 1 and r["nav"] == 20_000_000
+    ln = db.q1("SELECT * FROM q_line")
+    cands = json.loads(ln["cands"])
+    assert [c["symbol"] for c in cands] == ["300001.SZ", "600002.SH"]          # 自选优先，补的是走势跟板块一致的
+    assert cands[0]["src"] == "自选" and cands[1]["src"] == "补充"
+    info = json.loads(ln["info"])
+    assert any(x["symbol"] == "000004.SZ" and "换手" in x["why"] for x in info["watch_rejected"])
+    od = db.q("SELECT * FROM q_order WHERE status='open' AND side='buy'")
+    assert {o["symbol"] for o in od} == {"300001.SZ", "600002.SH"} and all(o["exec_date"] == D[61] for o in od)
+    lim_a = next(o for o in od if o["symbol"] == "300001.SZ")["lim_raw"]
+    assert abs(lim_a - round((sum(10 + 0.15 * i for i in range(51, 61)) / 10) * 1.01, 2)) < 0.011
+
+    _run(quant, D, state, 61, 62)
+    ta = db.q1("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='buy'")
+    assert ta and ta["date"] == D[61] and abs(ta["price"] - lim_a) < 1e-6 and ta["shares"] % 100 == 0
+    assert 2_300_000 < ta["amount"] <= 2_400_000                                 # 净值 12%
+    assert db.q1("SELECT * FROM q_trade WHERE symbol='600002.SH' AND side='buy'")["date"] == D[62]
+
+    _run(quant, D, state, 63, 69)
+    sells = db.q("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='sell' ORDER BY id")
+    assert "10 日线" in sells[0]["reason"] and sells[0]["shares"] == ta["shares"] // 2 // 100 * 100
+    assert "20 日线" in sells[-1]["reason"] or "止损" in sells[-1]["reason"]
+    assert not db.q1("SELECT 1 FROM q_pos WHERE symbol='300001.SZ'")
+    assert any("分红" in (n["note"] or "") for n in db.q("SELECT note FROM q_nav"))
+    # 同一天重复结算不重复记账
+    n_tr = len(db.q("SELECT id FROM q_trade"))
+    assert quant.settle(D[69], fetch=False).get("skipped")
+    assert len(db.q("SELECT id FROM q_trade")) == n_tr
+
+    # 删除主线：盘中按实时价立即卖出
+    pos = db.q("SELECT * FROM q_pos")
+    if pos:
+        from app import quotes
+        monkeypatch.setattr(quotes, "get", lambda syms: {s: {"price": 30.0, "prev_close": 30.5, "halted": False} for s in syms})
+        assert quant.impact(1, "BK0001")
+        now = dt.datetime.fromisoformat(D[70] + " 10:15:00").replace(tzinfo=quant.market.TZ)
+        res = quant.on_sector_deleted(1, "BK0001", now=now)
+        assert res and all(x["status"] == "sold" for x in res)
+        assert not db.q("SELECT * FROM q_pos")
+        assert db.q1("SELECT end_date FROM q_line")["end_date"] == D[70]
+        t = db.q1("SELECT * FROM q_trade WHERE reason LIKE '%删除主线%'")
+        assert t["price"] == 30.0 and t["time"] == "10:15:00"
+    acc = quant.account()
+    nav = db.q1("SELECT * FROM q_nav ORDER BY date DESC LIMIT 1")
+    assert abs(nav["cash"] + nav["mv"] - nav["nav"]) < 1e-6 and acc["cash"] > 0
+
+
+def test_quant_delete_after_close_and_api(app_env, monkeypatch):  # noqa: F811
+    from app import db, quant
+    D, state = _setup(monkeypatch)
+    _run(quant, D, state, 60, 63)
+    assert db.q("SELECT * FROM q_pos")
+    # 收盘后删除：下一交易日开盘价卖出
+    now = dt.datetime.fromisoformat(D[63] + " 18:00:00").replace(tzinfo=quant.market.TZ)
+    res = quant.on_sector_deleted(1, "BK0001", now=now)
+    assert res and all(x["status"] == "queued" and x["exec_date"] == D[64] and x["price_type"] == "open" for x in res)
+    _run(quant, D, state, 64, 64)
+    assert not db.q("SELECT * FROM q_pos")
+    t = db.q("SELECT * FROM q_trade WHERE side='sell'")
+    opens = {r["symbol"]: r["open"] for r in db.q("SELECT symbol, open FROM q_bar WHERE date=?", (D[64],))}
+    assert all(abs(x["price"] - opens[x["symbol"]]) < 1e-3 for x in t)
+    # 页面接口：只有管理员能看
+    a = client(app_env, "admin", "Admin1234")
+    v = a.get("/api/quant").json()
+    assert v["account"]["name"] and v["lines"] and v["nav"] and v["trades"]
+    assert client(app_env, "lisi", "Lisi12345").get("/api/quant").status_code == 403
+    assert a.get("/quant.html").status_code == 200
+    # 重新开始：下一次结算重新定候选
+    db.ex("UPDATE q_line SET end_date=NULL")
+    lid = db.q1("SELECT id FROM q_line")["id"]
+    assert a.post(f"/api/quant/lines/{lid}/restart").status_code == 200
+    assert db.q1("SELECT start_date FROM q_line")["start_date"] is None

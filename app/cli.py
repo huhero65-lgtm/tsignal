@@ -6,6 +6,7 @@
   rescore               手动重算（跳过等待，有变化时发更正）
   backup                备份数据库（保留 30 天）
   push-review [日期]     推送当天（或指定日期）的大盘复盘到企业微信群（复盘同步后由 GitHub 工作流调用）
+  quant-settle [日期] [--force]  量化交易（热点主线做T版）结算，默认最近一个已收盘的交易日
   export-sectors        导出跟踪的板块数据（reviews/sectors/watch.json），供 Claude 写板块点评
   create-admin          创建管理员（读环境变量 ADMIN_USERNAME / ADMIN_PASSWORD，已存在则跳过）
   add USER CODE...      给用户加自选（初始化 / 测试用）
@@ -34,6 +35,11 @@ def run(argv):
         return _exit(jobs.run_intraday())
     elif cmd == "rescore":
         return _exit(jobs.run_close(manual=True))
+    elif cmd == "quant-settle":
+        from . import quant
+        d = next((a for a in args if not a.startswith("--")), None)
+        print(quant.settle(d, force="--force" in args))
+        return 0
     elif cmd == "export-sectors":
         return _exit(jobs.run_sector_export())
     elif cmd == "push-review":
