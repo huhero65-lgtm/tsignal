@@ -58,7 +58,7 @@
 <script>
 let S, ME;
 const STATUS = { ok: "完成", warn: "完成（有提醒）", failed: "失败", running: "运行中", skipped: "跳过" };
-const TASK = { close: "15:30 收盘确认", rescore: "手动重算", intraday: "14:30 盘中预警", review_push: "大盘复盘推送" };
+const TASK = { close: "15:30 收盘确认", rescore: "手动重算", intraday: "14:30 盘中预警", review_push: "大盘复盘推送", sector_export: "板块数据导出" };
 async function loadRuns() {
   const r = await T.api("/api/runs/today");
   document.getElementById("run-date").textContent = `${r.today}${r.trading_day ? "" : " · 非交易日，不运行任务"}`;

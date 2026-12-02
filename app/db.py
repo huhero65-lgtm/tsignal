@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS report (            -- 自选日报（app/report.py�
   date TEXT NOT NULL, symbol TEXT NOT NULL, data TEXT NOT NULL, version TEXT, created_at TEXT,
   PRIMARY KEY (date, symbol)
 );
+CREATE TABLE IF NOT EXISTS board (             -- 东方财富行业 / 概念板块列表（板块热点用）
+  code TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, abbr TEXT, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS board_bar (         -- 板块日K（IDX000300 = 沪深300，做强弱对照）
+  code TEXT NOT NULL, date TEXT NOT NULL, open REAL, high REAL, low REAL, close REAL, vol REAL, amount REAL,
+  PRIMARY KEY (code, date)
+);
+CREATE TABLE IF NOT EXISTS sector_watch (      -- 每个用户自己跟踪的热点板块
+  user_id INTEGER NOT NULL, code TEXT NOT NULL, added_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  PRIMARY KEY (user_id, code)
+);
 CREATE TABLE IF NOT EXISTS minute_bar (        -- 分钟线留存（不复权，成交量单位：股），供研究分时买卖点
   symbol TEXT NOT NULL, freq TEXT NOT NULL, dt TEXT NOT NULL,
   open REAL, high REAL, low REAL, close REAL, vol REAL,

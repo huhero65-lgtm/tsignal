@@ -1,0 +1,49 @@
+# 板块数据导出：每个交易日 17:10（北京时间）从服务器导出用户跟踪的板块数据（走势、热度分类、成交额前列成分股），
+# 放到 reviews 分支的 sectors/watch.json，供 Claude 的“板块热点点评”定时任务读取后写点评。
+# 用 GITHUB_TOKEN 推送，不会触发“同步大盘复盘”工作流。
+name: 板块数据导出
+on:
+  schedule:
+    - cron: "10 9 * * 1-5"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tsignal-reviews
+  cancel-in-progress: false
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HOST: ${{ secrets.SERVER_HOST }}
+      SSH_USER: ${{ secrets.SERVER_USER }}
+      SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: reviews
+
+      - name: 准备 SSH
+        run: |
+          test -n "$HOST" || { echo "缺少 SERVER_HOST"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 20 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host srv\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  ServerAliveInterval 30\n  ConnectTimeout 20\n' \
+            "$HOST" "${SSH_USER:-ubuntu}" > ~/.ssh/config
+          ssh srv true || { echo "✗ SSH 登录失败"; exit 1; }
+
+      - name: 导出并提交
+        run: |
+          ssh srv 'systemctl cat tsignal-sector-export >/dev/null 2>&1' || { echo "服务器还没有 tsignal-sector-export（下次部署后才有）"; exit 0; }
+          ssh srv 'sudo systemctl start tsignal-sector-export'
+          mkdir -p sectors
+          ssh srv 'sudo cat /srv/tsignal/reviews/sectors/watch.json' > sectors/watch.json
+          python3 -c "import json; d=json.load(open('sectors/watch.json')); print(d['date'], len(d['sectors']), '个板块')"
+          git config user.name "tsignal-bot"
+          git config user.email "tsignal-bot@users.noreply.github.com"
+          git add sectors/watch.json
+          git diff --cached --quiet && { echo "没有变化"; exit 0; }
+          git commit -q -m "板块数据 $(TZ=Asia/Shanghai date +%F)"
+          git push -q origin HEAD:reviews

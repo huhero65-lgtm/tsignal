@@ -149,6 +149,16 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("分钟线保存失败：%s", e)
             R.step("分钟线", "warn", type(e).__name__)
+        # 板块热点：把跟踪的板块和沪深300 的日K补到最新（失败不影响信号）
+        try:
+            if config.S.data_source != "parquet":
+                from . import sectors
+                ok_n, tot = sectors.snapshot()
+                if tot:
+                    R.step("板块", "ok" if ok_n == tot else "warn", f"{ok_n}/{tot} 个")
+        except Exception as e:
+            log.warning("板块日K更新失败：%s", e)
+            R.step("板块", "warn", type(e).__name__)
         # 证券列表（超过 7 天才刷新；失败不影响信号）
         try:
             if config.S.data_source != "parquet" and instruments.is_stale():
@@ -306,6 +316,20 @@ def run_intraday():
         R.finish("ok")
     except Exception as e:
         log.exception("盘中预警失败")
+        R.finish("failed", f"{type(e).__name__}: {e}"[:200])
+    return R.id
+
+
+def run_sector_export():
+    """导出跟踪的板块数据给 Claude 写点评（GitHub 工作流取走，放到 reviews 分支 sectors/watch.json）。"""
+    from . import sectors
+    R = Run("sector_export", str(market.today()))
+    try:
+        path, n = sectors.export()
+        R.step("导出", "ok", f"{n} 个板块")
+        R.finish("ok")
+    except Exception as e:
+        log.exception("板块导出失败")
         R.finish("failed", f"{type(e).__name__}: {e}"[:200])
     return R.id
 

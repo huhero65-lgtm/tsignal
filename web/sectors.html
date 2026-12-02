@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>板块热点 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css?v=20261202">
+<style>
+  .sc-add{position:relative}
+  .sc-add input{width:260px}
+  .sc-drop{position:absolute;right:0;top:calc(100% + 4px);width:320px;max-height:380px;overflow-y:auto;background:#FFF;border:1px solid var(--line);
+    border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:30;display:none}
+  .sc-drop.on{display:block}
+  .sc-drop .it{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--line2)}
+  .sc-drop .it:hover,.sc-drop .it.act{background:var(--link-bg)}
+  .sc-drop .it.added{color:var(--mute);cursor:default;background:none}
+  .sc-drop .hd{padding:8px 12px;font-size:12px;color:var(--mute);position:sticky;top:0;background:#FAFAF8;border-bottom:1px solid var(--line2)}
+  .tier-h{display:flex;align-items:center;gap:8px}
+  .tier-b{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#FFF}
+  .t1 .tier-b{background:#D93025} .t2 .tier-b{background:#E37400} .t3 .tier-b{background:#80868B}
+  .heat{display:inline-flex;align-items:center;gap:6px}
+  .heat i{display:inline-block;width:46px;height:6px;border-radius:3px;background:var(--line2);overflow:hidden}
+  .heat i b{display:block;height:100%;background:#D93025}
+  .sc-tbl tbody tr{cursor:pointer}
+  .sc-del{border:0;background:none;color:var(--mute);font-size:16px;cursor:pointer;padding:2px 6px}
+  .sc-del:hover{color:var(--bad)}
+  .note-body{font-size:14px;line-height:1.8;color:#222}
+  .note-body h3{font-size:15px;margin:14px 0 6px;padding-left:8px;border-left:4px solid var(--link)}
+  .note-body p{margin:0 0 8px} .note-body ul{margin:0 0 8px;padding-left:1.2em}
+  .note-body .fine{font-size:12.5px;color:var(--mute)} .note-body p.note{font-size:12px;color:var(--mute)}
+  .note-body p.key{background:var(--warn-bg);border-left:3px solid var(--warn);padding:8px 12px;border-radius:6px;font-weight:600}
+  .note-wrap.fold .note-body{max-height:220px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
+  .dlg.sc-dlg{width:min(1100px,96vw);padding:0;gap:0;display:block;max-height:92vh;overflow-y:auto}
+  .sc-bar{position:sticky;top:0;z-index:5;background:#FFF;display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2)}
+  .sc-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;padding:14px 16px}
+  .sc-sec h3{font-size:13px;color:var(--mute);margin:0 0 6px}
+  .sc-sec{margin-bottom:14px}
+  .sc-line{font-size:13px;line-height:1.75}
+  .mtbl{width:100%;font-size:12.5px;border-collapse:collapse} .mtbl td{padding:4px 6px;border-bottom:1px solid var(--line2)} .mtbl td.r{text-align:right}
+  @media (max-width:900px){ .sc-add input{width:170px} .sc-drop{width:290px} .sc-grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / 板块热点</div><h1>板块热点</h1></div>
+      <div class="row">
+        <div class="sc-add">
+          <input class="input" id="add" placeholder="添加概念板块：点开选择或输入筛选" autocomplete="off" aria-label="添加概念板块">
+          <div class="sc-drop" id="drop" role="listbox"></div>
+        </div>
+      </div>
+    </div>
+    <div id="note"></div>
+    <div id="tiers"><div class="card"><div class="empty">加载中…</div></div></div>
+    <p class="small mute" style="margin-top:10px">
+      热度分 0–100：近 5 日相对沪深300 强弱 30%、今日强弱 15%、近 20 日强弱 15%、成交额放大 20%、上涨家数占比 10%、均线多头 10%。
+      ≥ 65 为一类（最热），45–65 为二类，其余三类。盘中按实时行情计算，收盘后按当天收盘。数据来自东方财富概念板块。
+    </p>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js?v=20261202"></script>
+<script src="assets/lightweight-charts.js"></script>
+<script>
+let S = null, CAT = null, ORDER = [];
+const TIER = { 1: "一类（最热）", 2: "二类", 3: "三类" };
+const pc = (x, d = 1) => x === null || x === undefined ? "—" : `<span style="color:${x > 0 ? "var(--up)" : x < 0 ? "var(--down)" : "inherit"}">${x > 0 ? "+" : ""}${Number(x).toFixed(d)}%</span>`;
+
+function heatBar(h) { return `<span class="heat"><b class="num">${h ?? "—"}</b><i><b style="width:${Math.max(0, Math.min(100, h || 0))}%"></b></i></span>`; }
+
+function render() {
+  const items = S.items;
+  ORDER = items.filter(x => !x.error).map(x => x.code);
+  const box = document.getElementById("tiers");
+  if (!items.length) {
+    box.innerHTML = `<div class="card"><div class="empty">还没有跟踪的板块。<br><span class="small">在右上角的下拉列表里选一个概念板块，比如“半导体概念”。</span></div></div>`;
+    return;
+  }
+  const row = x => x.error ? `<tr><td><b>${T.esc(x.name)}</b></td><td colspan="9" class="small mute">${T.esc(x.error)}</td><td><button class="sc-del" data-del="${x.code}" title="不再跟踪">×</button></td></tr>` :
+    `<tr data-code="${x.code}"><td><b>${T.esc(x.name)}</b> <span class="small mute">${x.code}</span></td><td>${heatBar(x.heat)}</td>
+      <td class="r num">${pc(x.chg, 2)}</td><td class="r num">${pc(x.r5)}</td><td class="r num">${pc(x.r20)}</td><td class="r num">${pc(x.rs5)}</td>
+      <td class="r num">${x.vr20 == null ? "—" : x.vr20.toFixed(2) + " 倍"}</td>
+      <td class="r num small">${x.up == null ? "—" : `<span style="color:var(--up)">${x.up}</span> / <span style="color:var(--down)">${x.down}</span>`}</td>
+      <td>${T.esc(x.stage)}</td><td class="small">${x.lead ? `${T.esc(x.lead.name)} ${pc(x.lead.chg)}` : "—"}</td>
+      <td><button class="sc-del" data-del="${x.code}" title="不再跟踪">×</button></td></tr>`;
+  const card = x => x.error ? "" : `<div class="mcard" data-code="${x.code}"><div class="row"><b>${T.esc(x.name)}</b><span class="spacer"></span>${heatBar(x.heat)}</div>
+      <div class="small">今日 ${pc(x.chg, 2)} · 5日 ${pc(x.r5)} · 20日 ${pc(x.r20)} · ${T.esc(x.stage)}</div>
+      <div class="small mute">${x.up == null ? "" : `涨 ${x.up} / 跌 ${x.down} · `}${x.lead ? `领涨 ${T.esc(x.lead.name)} ${pc(x.lead.chg)}` : ""}</div></div>`;
+  box.innerHTML = [1, 2, 3].map(t => {
+    const xs = items.filter(x => (x.tier || 3) === t);
+    if (!xs.length) return "";
+    return `<section class="card t${t}" style="margin-bottom:14px"><h2 class="tier-h"><span class="tier-b">${TIER[t]}</span><span class="small mute">${xs.length} 个</span></h2>
+      <div class="scroll desk"><table class="sc-tbl"><thead><tr><th>板块</th><th>热度</th><th class="r">今日</th><th class="r">5日</th><th class="r">20日</th>
+      <th class="r" title="近 5 日涨幅减沪深300">5日强弱</th><th class="r" title="今天成交额 / 近 20 日平均">成交放大</th><th class="r">涨/跌家数</th><th>阶段</th><th>领涨</th><th></th></tr></thead>
+      <tbody>${xs.map(row).join("")}</tbody></table></div><div class="mcards pad">${xs.map(card).join("")}</div></section>`;
+  }).join("");
+  box.querySelectorAll("[data-code]").forEach(el => el.onclick = e => { if (!e.target.closest("[data-del]")) openSector(el.dataset.code); });
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const it = S.items.find(x => x.code === b.dataset.del);
+    try { await T.api("/api/sectors/" + b.dataset.del, { method: "DELETE" }); T.toast(`已不再跟踪 ${it ? it.name : ""}`); CAT = null; load(); }
+    catch (err) { T.toast(err.message, true); }
+  });
+}
+
+function renderNote() {
+  const n = S.note, el = document.getElementById("note");
+  if (!n) { el.innerHTML = ""; return; }
+  el.innerHTML = `<section class="card note-wrap fold" style="margin-bottom:14px"><h2>Claude 点评 <span class="small mute">${n.date} 收盘后 · ${T.esc(n.title || "")}</span>
+      <span class="spacer"></span><button class="btn" id="nt">展开全文</button></h2><div class="pad note-body">${n.html}</div></section>`;
+  document.getElementById("nt").onclick = () => {
+    const w = el.querySelector(".note-wrap"); w.classList.toggle("fold");
+    document.getElementById("nt").textContent = w.classList.contains("fold") ? "展开全文" : "收起";
+  };
+}
+
+async function load() {
+  S = await T.api("/api/sectors");
+  render(); renderNote();
+}
+
+/* ---------- 添加：下拉列表（按今日涨幅排序，可输入筛选） ---------- */
+const inp = document.getElementById("add"), drop = document.getElementById("drop");
+let act = -1;
+async function openDrop() {
+  if (!CAT) {
+    drop.innerHTML = `<div class="hd">加载概念板块…</div>`; drop.classList.add("on");
+    try { CAT = (await T.api("/api/sectors/catalog")).items; } catch (e) { drop.innerHTML = `<div class="hd">${T.esc(e.message)}</div>`; return; }
+  }
+  fill();
+}
+function fill() {
+  const q = inp.value.trim().toLowerCase();
+  const xs = CAT.filter(x => !q || x.name.toLowerCase().includes(q) || (x.abbr || "").includes(q) || x.code.toLowerCase().includes(q)).slice(0, 300);
+  act = -1;
+  drop.innerHTML = `<div class="hd">概念板块 ${xs.length}${xs.length === 300 ? "+" : ""} 个 · 按今日涨幅排序</div>` + (xs.map(x =>
+    `<div class="it ${x.added ? "added" : ""}" data-c="${x.code}" role="option"><span>${T.esc(x.name)}${x.added ? " · 已跟踪" : ""}</span>${pc(x.chg, 2)}</div>`).join("") ||
+    `<div class="hd">没有匹配的概念板块</div>`);
+  drop.classList.add("on");
+  drop.querySelectorAll(".it:not(.added)").forEach(el => el.onmousedown = e => { e.preventDefault(); addSector(el.dataset.c); });
+}
+async function addSector(code) {
+  const it = CAT.find(x => x.code === code);
+  drop.classList.remove("on"); inp.value = ""; inp.blur();
+  try { T.toast(`正在添加 ${it ? it.name : code}…`); await T.api("/api/sectors", { method: "POST", body: { code } }); CAT = null; await load(); T.toast(`已添加 ${it ? it.name : code}`); }
+  catch (e) { T.toast(e.message, true); }
+}
+inp.addEventListener("focus", openDrop);
+inp.addEventListener("input", () => CAT && fill());
+inp.addEventListener("blur", () => setTimeout(() => drop.classList.remove("on"), 150));
+inp.addEventListener("keydown", e => {
+  const its = [...drop.querySelectorAll(".it:not(.added)")];
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); act = Math.max(0, Math.min(its.length - 1, act + (e.key === "ArrowDown" ? 1 : -1)));
+    its.forEach((x, i) => x.classList.toggle("act", i === act)); its[act] && its[act].scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter" && its.length) { e.preventDefault(); addSector(its[Math.max(act, 0)].dataset.c); }
+  else if (e.key === "Escape") { drop.classList.remove("on"); inp.blur(); }
+});
+
+/* ---------- 板块详情弹窗 ---------- */
+let chart = null;
+async function openSector(code) {
+  let i = ORDER.indexOf(code);
+  T.dialog(`<div class="sc-bar"><button class="btn" id="sp">‹ 上一个</button><span class="small mute" id="si"></span><button class="btn" id="sn">下一个 ›</button>
+      <span class="spacer"></span><button class="btn" id="sx">关闭</button></div><div id="sb"><div class="empty">加载中…</div></div>`, (dlg, close) => {
+    dlg.classList.add("sc-dlg");
+    document.getElementById("sx").onclick = close;
+    const show = async j => {
+      i = (j + ORDER.length) % ORDER.length;
+      document.getElementById("si").textContent = `${i + 1} / ${ORDER.length}`;
+      const box = document.getElementById("sb");
+      box.innerHTML = `<div class="empty">加载中…</div>`;
+      try { box.innerHTML = detail(await T.api("/api/sectors/" + ORDER[i])); drawChart(box.__d); } catch (e) { box.innerHTML = `<div class="empty">${T.esc(e.message)}</div>`; }
+      dlg.scrollTop = 0;
+    };
+    document.getElementById("sp").onclick = () => show(i - 1);
+    document.getElementById("sn").onclick = () => show(i + 1);
+    const key = e => { if (!document.body.contains(dlg)) return document.removeEventListener("keydown", key);
+      if (e.key === "ArrowLeft") show(i - 1); if (e.key === "ArrowRight") show(i + 1); };
+    document.addEventListener("keydown", key);
+    show(i);
+  });
+}
+function detail(d) {
+  document.getElementById("sb").__d = d;
+  const a = d.analysis;
+  const mt = (xs, amt) => `<table class="mtbl"><tbody>${xs.map(m => `<tr><td>${T.esc(m.name)} <span class="small mute">${m.symbol.slice(0, 6)}</span></td>
+      <td class="r num">${pc(m.chg, 2)}</td><td class="r num small">${m.amount == null ? "—" : (m.amount / 1e8).toFixed(2) + " 亿"}</td></tr>`).join("")}</tbody></table>`;
+  return `<div style="padding:12px 16px 0" class="row"><b style="font-size:18px">${T.esc(a.name)}</b><span class="small mute">${a.code} · ${a.kind}板块</span>
+      <span class="num" style="font-size:18px;margin-left:10px">${a.close ?? "—"}</span>${pc(a.chg, 2)}<span class="spacer"></span>
+      <span class="tier-b" style="background:${a.tier === 1 ? "#D93025" : a.tier === 2 ? "#E37400" : "#80868B"}">${TIER[a.tier] || ""}</span> ${heatBar(a.heat)}</div>
+    <div class="sc-grid">
+      <div><div id="sc-k" style="height:300px"></div>
+        <div class="sc-sec" style="margin-top:12px"><h3>走势分析 · ${T.esc(a.stage)}</h3>${a.lines.map(x => `<div class="sc-line">${T.esc(x)}</div>`).join("")}
+          <div class="sc-line small mute" style="margin-top:4px">热度${a.plus.length ? "强在：" + a.plus.join("、") : ""}${a.minus.length ? "；弱在：" + a.minus.join("、") : ""}</div></div>
+        ${d.note ? `<div class="sc-sec"><h3>Claude 点评 · ${d.note.date}</h3><div class="note-body">${d.note.html}</div></div>` : `<div class="sc-sec"><h3>Claude 点评</h3><div class="sc-line small mute">每个交易日收盘后更新，今天的还没出来。</div></div>`}
+      </div>
+      <div>
+        <div class="sc-sec"><h3>涨幅前 10（成分股 ${d.n_members} 只）</h3>${mt(d.gainers)}</div>
+        <div class="sc-sec"><h3>成交额前 10</h3>${mt(d.active)}</div>
+        <div class="sc-sec"><h3>跌幅前 5</h3>${mt(d.losers)}</div>
+      </div>
+    </div>`;
+}
+function drawChart(d) {
+  const el = document.getElementById("sc-k");
+  if (!el || !window.LightweightCharts || !d) return;
+  const ch = LightweightCharts.createChart(el, { height: 300, layout: { background: { color: "transparent" }, textColor: "#5F6368", fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: "#F1F3F4" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false } });
+  const cs = ch.addCandlestickSeries({ upColor: "#D93025", downColor: "#188038", borderVisible: false, wickUpColor: "#D93025", wickDownColor: "#188038" });
+  cs.setData(d.bars.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
+  const closes = d.bars.map(b => b[4]);
+  for (const [n, col] of [[5, "#F29900"], [10, "#1A73E8"], [20, "#A142F4"], [60, "#E8710A"]]) {
+    const pts = [];
+    for (let j = n - 1; j < closes.length; j++) pts.push({ time: d.bars[j][0], value: closes.slice(j - n + 1, j + 1).reduce((x, y) => x + y, 0) / n });
+    ch.addLineSeries({ color: col, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(pts);
+  }
+  const vs = ch.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "", lastValueVisible: false, priceLineVisible: false });
+  ch.priceScale("").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  vs.setData(d.bars.filter(b => b[5] != null).map(b => ({ time: b[0], value: b[5], color: b[4] >= b[1] ? "rgba(217,48,37,.45)" : "rgba(24,128,56,.45)" })));
+  ch.timeScale().fitContent();
+  new ResizeObserver(() => ch.applyOptions({ width: el.clientWidth })).observe(el);
+}
+
+T.shell("sectors.html").then(me => { if (me) load().catch(e => T.toast(e.message, true)); });
+</script>
+</body>
+</html>

@@ -367,3 +367,68 @@ def test_review_push_text_and_image(app_env, monkeypatch):
     assert len(sent) == 2
     st = db.q1("SELECT * FROM run_step WHERE run_id=(SELECT MAX(id) FROM run WHERE task='review_push') AND step='推送'")
     assert st["status"] == "skipped"
+
+
+def _fake_em(monkeypatch):
+    """东方财富接口的假数据：260 个概念板块、每个 300 天日K、实时行情和成分股。"""
+    import numpy as np
+    import pandas as pd
+    from app import sectors
+    days = pd.bdate_range(end=pd.Timestamp(str(__import__("app").market.today())) - pd.Timedelta(days=1), periods=300)
+
+    def kl(seed, drift):
+        rng = np.random.default_rng(seed)
+        c = 1000 * np.exp(np.cumsum(rng.normal(drift, 0.012, len(days))))
+        return [f"{d:%Y-%m-%d},{x * 0.998:.2f},{x:.2f},{x * 1.01:.2f},{x * 0.99:.2f},{1e6:.0f},{1e9 * (1 + i / 300):.0f}"
+                for i, (d, x) in enumerate(zip(days, c))]
+
+    def get(hosts, path, params):
+        if path.endswith("clist/get") and params["fs"].startswith("m:90"):
+            allb = [{"f12": f"BK{1000 + i}", "f14": ("半导体概念" if i == 7 else f"概念{i}"), "f3": round(5 - i * 0.03, 2)} for i in range(260)]
+            pn, pz = params["pn"], params["pz"]
+            return {"total": 260, "diff": allb[(pn - 1) * pz: pn * pz]}
+        if path.endswith("kline/get"):
+            sid = params["secid"]
+            return {"klines": kl(7 if sid == "90.BK1007" else 1, 0.004 if sid == "90.BK1007" else 0.0)}
+        if path.endswith("ulist.np/get"):
+            return {"diff": [{"f12": s.split(".")[1], "f2": 1500, "f3": 2.5, "f6": 3e9, "f15": 1510, "f16": 1460, "f17": 1465, "f18": 1463,
+                              "f104": 40, "f105": 5, "f128": "龙头股", "f140": "600001", "f136": 10.0, "f62": 2e8} for s in params["secids"].split(",")]}
+        if path.endswith("clist/get") and params["fs"].startswith("b:"):
+            return {"diff": [{"f12": f"60000{i}", "f13": 1, "f14": f"成分{i}", "f2": 10 + i, "f3": 9 - i, "f6": 1e8 * (i + 1)} for i in range(8)]}
+        raise AssertionError(path)
+    monkeypatch.setattr(sectors, "_get", get)
+    sectors._cache.clear()
+    return sectors
+
+
+def test_sector_hot_tracking(app_env, monkeypatch):
+    """板块热点：下拉列表（只要概念板块、按涨幅排序）、添加、三类热度、详情、删除、导出给 Claude。"""
+    sectors = _fake_em(monkeypatch)
+    a = client(app_env, "admin", "Admin1234")
+    cat = a.get("/api/sectors/catalog").json()["items"]
+    assert len(cat) == 260 and cat[0]["chg"] >= cat[-1]["chg"] and any(x["name"] == "半导体概念" for x in cat)
+    assert a.post("/api/sectors", json={"code": "BK9999"}).status_code == 400
+    assert a.post("/api/sectors", json={"code": "BK1007"}).status_code == 200
+    assert a.post("/api/sectors", json={"code": "BK1007"}).status_code == 409
+    assert a.post("/api/sectors", json={"code": "BK1100"}).status_code == 200
+    assert next(x for x in a.get("/api/sectors/catalog").json()["items"] if x["code"] == "BK1007")["added"]
+    r = a.get("/api/sectors").json()
+    assert [x["code"] for x in r["items"]] and all(x["tier"] in (1, 2, 3) and 0 <= x["heat"] <= 100 for x in r["items"])
+    hot = next(x for x in r["items"] if x["code"] == "BK1007")
+    assert hot["name"] == "半导体概念" and hot["stage"] and hot["lines"] and hot["up"] == 40 and hot["lead"]["name"] == "龙头股"
+    d = a.get("/api/sectors/BK1007").json()
+    assert len(d["bars"]) == 120 and d["gainers"][0]["chg"] == 9 and d["active"][0]["amount"] == 8e8 and d["n_members"] == 8
+    # 别的用户看不到我的板块
+    b = client(app_env, "lisi", "Lisi12345")
+    assert b.get("/api/sectors").json()["items"] == []
+    # 导出给 Claude 写点评
+    path, n = sectors.export()
+    import json
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert n == 2 and {x["code"] for x in data["sectors"]} == {"BK1007", "BK1100"} and data["sectors"][0]["top"]
+    # Claude 点评文件同步过来后，页面和详情能看到
+    (sectors.notes_dir() / f"{data['date']}.md").write_text("今日板块点评\n\n▍半导体概念（一类）\n放量突破，龙头领涨。\n\n▍概念100（三类）\n继续走弱。\n", encoding="utf-8")
+    assert "放量突破" in a.get("/api/sectors").json()["note"]["html"]
+    assert "放量突破" in a.get("/api/sectors/BK1007").json()["note"]["html"]
+    assert a.delete("/api/sectors/BK1100").json()["ok"] and len(a.get("/api/sectors").json()["items"]) == 1
+    assert a.get("/sectors.html").status_code == 200

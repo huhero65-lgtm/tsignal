@@ -593,6 +593,86 @@ def make_report(u=Depends(admin_user)):
     return {"ok": ok, "dates": sorted(ds)}
 
 
+# ---------------- 板块热点 ----------------
+class SectorIn(BaseModel):
+    code: str
+
+
+@r.get("/sectors")
+def get_sectors(u=Depends(current_user)):
+    from . import sectors
+    codes = sectors.watched(u["id"])
+    try:
+        items = sectors.overview(codes)
+    except sectors.SectorError as e:
+        raise HTTPException(502, str(e))
+    note = sectors.load_note()
+    return {"items": items, "max": sectors.MAX_WATCH, "tiers": {"1": "一类（最热）", "2": "二类", "3": "三类"},
+            "note": {"date": note["date"], "title": note["title"], "html": note["html"]} if note else None,
+            "now": f"{market.now():%Y-%m-%d %H:%M}"}
+
+
+@r.get("/sectors/catalog")
+def sector_catalog(u=Depends(current_user)):
+    """可添加的概念板块（下拉列表用），按今日涨幅从高到低。"""
+    from . import sectors
+    try:
+        return {"items": sectors.catalog(u["id"])}
+    except sectors.SectorError as e:
+        raise HTTPException(502, str(e))
+
+
+@r.post("/sectors")
+def add_sector(body: SectorIn, u=Depends(current_user)):
+    from . import sectors
+    code = body.code.strip().upper()
+    if not db.q1("SELECT 1 FROM board WHERE code=?", (code,)):
+        try:
+            sectors.catalog()                    # 板块列表还没下载过：先下一次
+        except sectors.SectorError:
+            pass
+        if not db.q1("SELECT 1 FROM board WHERE code=?", (code,)):
+            raise HTTPException(400, "没有这个概念板块，请从下拉列表里选")
+    if db.q1("SELECT 1 FROM sector_watch WHERE user_id=? AND code=?", (u["id"], code)):
+        raise HTTPException(409, "已经在跟踪了")
+    if len(sectors.watched(u["id"])) >= sectors.MAX_WATCH:
+        raise HTTPException(400, f"最多跟踪 {sectors.MAX_WATCH} 个板块")
+    try:
+        sectors.bars(code)
+    except sectors.SectorError as e:
+        raise HTTPException(502, f"取板块日K失败：{e}")
+    db.ex("INSERT INTO sector_watch(user_id, code) VALUES(?,?)", (u["id"], code))
+    return {"ok": True}
+
+
+@r.delete("/sectors/{code}")
+def del_sector(code: str, u=Depends(current_user)):
+    db.ex("DELETE FROM sector_watch WHERE user_id=? AND code=?", (u["id"], code))
+    return {"ok": True}
+
+
+@r.get("/sectors/{code}")
+def sector_detail(code: str, u=Depends(current_user)):
+    """单个板块：近 120 天日K、分析、成分股（涨幅前列、成交额前列）、Claude 点评里这个板块的段落。"""
+    from . import sectors
+    try:
+        q = sectors.quotes([code]).get(code)
+        a = sectors.analyze(code, q, sectors.hs300())
+        g = sectors._with_live(sectors.bars(code), q).tail(120)
+        mem = sectors.members(code)
+    except sectors.SectorError as e:
+        raise HTTPException(502, str(e))
+    note = sectors.load_note()
+    sec = None
+    if note:
+        sec = next((v for k, v in note["sections"].items() if a["name"] in k), None)
+    return {"analysis": a,
+            "bars": [[str(r.date), r.open, r.high, r.low, r.close, None if r.amount != r.amount else round(r.amount / 1e8, 2)] for r in g.itertuples()],
+            "gainers": mem[:10], "losers": sorted([m for m in mem if m["chg"] is not None], key=lambda m: m["chg"])[:5],
+            "active": sorted(mem, key=lambda m: -(m["amount"] or 0))[:10], "n_members": len(mem),
+            "note": {"date": note["date"], "html": sec} if note and sec else None}
+
+
 @r.get("/reviews")
 def get_reviews(date: str = "", u=Depends(current_user)):
     """每日大盘复盘：日期列表（带标题）+ 某天（默认最新一天）的文章。"""

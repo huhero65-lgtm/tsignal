@@ -55,6 +55,11 @@
 同步时，工作流还会把当天的复盘用 Chrome 渲染成手机长图（`deploy/review_image.py`），拷到服务器后启动 `tsignal-review-push`（无定时器的一次性任务），
 由服务器把“标题 + 导语 + 网页链接”和长图推到企业微信群；同一天只推一次，可在设置页的推送开关里关掉。
 
+板块热点（`sectors.html`）：用户从东方财富概念板块里下拉选择要跟踪的板块，系统按热度分成三类。收盘任务会补板块日K（步骤“板块”）。
+工作流“板块数据导出”（`.github/workflows/export-sectors.yml`，交易日 17:10）在服务器上启动 `tsignal-sector-export`，
+把所有人跟踪的板块数据导出到 reviews 分支的 `sectors/watch.json`；Claude 的定时任务“板块热点点评”读它、再查新闻，
+写好 `sectors/YYYY-MM-DD.md` 推到 reviews 分支，由“同步大盘复盘”拷到服务器 `/srv/tsignal/reviews/sectors/`，页面顶部和每个板块的详情里显示。
+
 非交易日任务会自动跳过，交易日历用 `chinese_calendar`。每年 12 月国务院公布次年放假安排后，升级这个依赖的版本并重新部署：改 `requirements.txt` 里的最低版本即可，部署时会自动重装依赖。
 
 ## 常用运维命令（服务器上）
