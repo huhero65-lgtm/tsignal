@@ -62,10 +62,12 @@ def load_panel(local, fetched):
     eps = 0.006
     a["up_open"] = a.open >= a.up_limit - eps
     a["dn_open"] = a.open <= a.down_limit + eps
+    a["up_close"] = a.close >= a.up_limit - eps          # 收盘封涨停
+    a["up_hit"] = a.high >= a.up_limit - eps             # 盘中碰到过涨停
     for k in ("open", "high", "low", "close"):
         a[k] = a[k].astype("float64") * f
     a = a.rename(columns={"code": "symbol", "is_st": "st", "amount": "amt"})[
-        ["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "st"]]
+        ["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "up_close", "up_hit", "st"]]
     fps = sorted(Path(fetched).glob("stocks_2024*.parquet"))
     if not fps:
         print("没有 2024 年以后的个股日K，只用本地数据", flush=True)
@@ -82,11 +84,13 @@ def load_panel(local, fetched):
     lim = np.where(b.symbol.str[:3].isin(["300", "301", "688", "689"]), 0.20, 0.10)
     b["up_open"] = (b.open / pc - 1) >= lim - 0.003
     b["dn_open"] = (b.open / pc - 1) <= -lim + 0.003
+    b["up_close"] = (b.close / pc - 1) >= lim - 0.003
+    b["up_hit"] = (b.high / pc - 1) >= lim - 0.003
     for c in ("open", "high", "low", "close"):
         b[c] = b[c] * b.k
     b["st"] = 0
     b = b.rename(columns={"amount": "amt"})
-    b = b[b.date > "2023-12-29"][["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "st"]]
+    b = b[b.date > "2023-12-29"][["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "up_close", "up_hit", "st"]]
     return _wide(pd.concat([a, b], ignore_index=True))
 
 
@@ -95,7 +99,7 @@ def _wide(d):
     for k in ("open", "high", "low", "close", "amt"):
         W[k] = d.pivot(index="date", columns="symbol", values=k).astype("float64")
     dates, syms = W["close"].index, W["close"].columns
-    for k in ("up_open", "dn_open", "st"):
+    for k in ("up_open", "dn_open", "up_close", "up_hit", "st"):
         W[k] = d.pivot(index="date", columns="symbol", values=k).reindex(index=dates, columns=syms).fillna(0).astype(bool)
     W["tp"] = (W["open"] + W["high"] + W["low"] + W["close"]) / 4
     return W
