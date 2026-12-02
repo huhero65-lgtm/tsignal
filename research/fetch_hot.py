@@ -1,6 +1,6 @@
 """热点打法回测的数据（2026-12-02）：在 GitHub Actions 上跑，东方财富公开接口（不带任何账号凭证）。
 
-  python research/fetch_hot.py 输出目录 [--stocks]
+  python research/fetch_hot.py 输出目录 [all|boards|stocks] [上一次输出目录（boards 只补缺的）]
 
 输出：
 - concepts.parquet：概念板块列表（code, name）
@@ -135,31 +135,86 @@ def pmap(fn, items, workers=6, label=""):
     return out, bad
 
 
-def main(out, with_stocks):
-    out = Path(out); out.mkdir(parents=True, exist_ok=True)
-    cs = clist("m:90+t:3")
-    con = pd.DataFrame([(x["f12"], x["f14"]) for x in cs], columns=["code", "name"]).drop_duplicates("code")
+def sina_symbols():
+    """沪深 A 股列表（新浪，GitHub 机房能访问）。"""
+    url = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData"
+    syms, page = set(), 1
+    while page < 120:
+        js = None
+        for k in range(3):
+            try:
+                js = HTTP.get(url, params={"page": page, "num": 100, "sort": "symbol", "asc": 1, "node": "hs_a"},
+                              headers={"Referer": "https://finance.sina.com.cn/"}).json(); break
+            except Exception:      # noqa: BLE001
+                time.sleep(1 + k)
+        if not js:
+            break
+        for x in js:
+            c = str(x.get("code", ""))
+            if len(c) == 6 and c[0] in "036":
+                syms.add(f"{c}.{'SH' if c[0] == '6' else 'SZ'}")
+        if len(js) < 100:
+            break
+        page += 1
+        time.sleep(0.2)
+    return sorted(syms)
+
+
+def slow(fn, items, label, pause=0.6):
+    """单线程慢速重试（东财限流时用）。"""
+    out, bad = [], []
+    for i, it in enumerate(items):
+        try:
+            out += fn(it)
+        except Exception as e:      # noqa: BLE001
+            bad.append((it, str(e)[:60]))
+            time.sleep(3)
+        time.sleep(pause)
+        if (i + 1) % 50 == 0:
+            print(label, i + 1, "/", len(items), "失败", len(bad), flush=True)
+    print(label, "完成", len(items), "失败", len(bad), flush=True)
+    return out, bad
+
+
+def boards(out, prev=None):
+    """概念列表、板块日K、成分股。prev：上一次的输出目录，只补缺的。"""
+    if prev:
+        con = pd.read_parquet(Path(prev) / "concepts.parquet")
+        bb0 = pd.read_parquet(Path(prev) / "board_bars.parquet")
+        mm0 = pd.read_parquet(Path(prev) / "members.parquet")
+    else:
+        cs = clist("m:90+t:3")
+        con = pd.DataFrame([(x["f12"], x["f14"]) for x in cs], columns=["code", "name"]).drop_duplicates("code")
+        bb0 = pd.DataFrame(columns=["code", "date", "open", "close", "high", "low", "amount"])
+        mm0 = pd.DataFrame(columns=["code", "symbol"])
     con.to_parquet(out / "concepts.parquet")
-    print("概念", len(con), flush=True)
-    try:
-        board_bars(con.code.iat[0])
-        bb, bad1 = pmap(board_bars, con.code.tolist(), 6, "板块日K")
-    except Exception as e:      # noqa: BLE001
-        print("板块日K拿不到，跳过（回测改用成分股等权）：", e, flush=True)
-        bb = []
-    pd.DataFrame(bb, columns=["code", "date", "open", "close", "high", "low", "amount"]).to_parquet(out / "board_bars.parquet")
-    mm, bad2 = pmap(members, con.code.tolist(), 4, "成分股")
-    pd.DataFrame(mm, columns=["code", "symbol"]).to_parquet(out / "members.parquet")
-    if with_stocks:
-        al = clist("m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23")
-        syms = sorted({f"{x['f12']}.{'SH' if int(x.get('f13') or 0) == 1 else 'SZ'}" for x in al
-                       if len(str(x.get('f12', ''))) == 6 and str(x['f12'])[0] in "036"})
-        print("A股", len(syms), flush=True)
-        sb, bad3 = pmap(stock_bars, syms, 8, "个股日K")
-        pd.DataFrame(sb, columns=["symbol", "date", "open", "close", "high", "low", "vol", "amount"]).to_parquet(out / "stocks_2024.parquet")
-        pd.DataFrame(bad3, columns=["symbol", "err"]).to_csv(out / "stocks_failed.csv", index=False)
+    need_b = [c for c in con.code if c not in set(bb0.code)]
+    need_m = [c for c in con.code if c not in set(mm0.code)]
+    print("概念", len(con), "缺日K", len(need_b), "缺成分", len(need_m), flush=True)
+    bb, _ = slow(board_bars, need_b, "板块日K")
+    pd.concat([bb0, pd.DataFrame(bb, columns=bb0.columns)]).to_parquet(out / "board_bars.parquet")
+    mm, bad = slow(members, need_m, "成分股")
+    pd.concat([mm0, pd.DataFrame(mm, columns=mm0.columns)]).to_parquet(out / "members.parquet")
+    pd.DataFrame(bad, columns=["code", "err"]).to_csv(out / "members_failed.csv", index=False)
+
+
+def stocks(out):
+    syms = sina_symbols()
+    print("A股", len(syms), flush=True)
+    sb, bad3 = pmap(stock_bars, syms, 6, "个股日K")
+    pd.DataFrame(sb, columns=["symbol", "date", "open", "close", "high", "low", "vol", "amount"]).to_parquet(out / "stocks_2024.parquet")
+    pd.DataFrame(bad3, columns=["symbol", "err"]).to_csv(out / "stocks_failed.csv", index=False)
+
+
+def main(out, mode, prev=None):
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    if mode in ("boards", "all"):
+        boards(out, prev)
+    if mode in ("stocks", "all"):
+        stocks(out)
     print("请求", STAT, flush=True)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], "--stocks" in sys.argv)
+    a = sys.argv[1:]
+    main(a[0], a[1] if len(a) > 1 else "all", a[2] if len(a) > 2 else None)
