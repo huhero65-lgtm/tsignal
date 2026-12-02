@@ -67,13 +67,13 @@ def scan(df, level="bi", recent=RECENT):
         # 这个三买对应的中枢：ZG ≈ stop
         zg = stop
         broke = (l[endk:] < zg).any() if endk < n else False
-        if n - 1 - i <= recent:
-            out.update(when=str(df.dt.iat[endk]), zg=zg, stop=zg, depth=round((l[endk] / zg - 1) * 100, 1))
         # 前面有没有一买 / 类一买 / 二买（在最近一次一卖、类一卖之后）：区分“反转后的第一个三买”和“中继 / 反弹里的三买”
         before = [e for e in events if e[0] <= i and e is not buys[-1]]
         lb = max([e[0] for e in before if e[1] in (1, 4, 2)], default=-1)
         ls = max([e[0] for e in before if e[1] in (-1, -4)], default=-1)
         out["pre12"] = "有" if lb > ls else "无"
+        if n - 1 - i <= recent:
+            out.update(when=str(df.dt.iat[endk]), zg=zg, stop=zg, depth=round((l[endk] / zg - 1) * 100, 1))
             if broke or last < zg:
                 out["status"] = "三买已失效"
                 out["note"] = "确认后又跌回中枢上沿下方"
