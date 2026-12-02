@@ -211,12 +211,41 @@ def stocks(out, shard=0, nshard=1, listfile=None):
         pd.DataFrame(bad3, columns=["symbol", "err"]).to_csv(out / f"stocks_failed_{shard}.csv", index=False)
 
 
+def stock_concepts(sym):
+    """东财数据中心：一只股票所属的板块（F10 核心题材），用来反推成分（push2 限流时的备用）。"""
+    d = None
+    for k in range(3):
+        try:
+            r = HTTP.get("https://datacenter-web.eastmoney.com/api/data/v1/get",
+                         params={"reportName": "RPT_F10_CORETHEME_BOARDTYPE", "columns": "SECUCODE,BOARD_CODE,BOARD_NAME",
+                                 "filter": f'(SECUCODE="{sym}")', "pageSize": 500})
+            d = r.json(); break
+        except Exception:      # noqa: BLE001
+            time.sleep(1 + k)
+    if d is None:
+        raise RuntimeError("数据中心失败")
+    rows = ((d.get("result") or {}).get("data")) or []
+    STAT["ok"] += 1
+    return [(f"BK{int(x['BOARD_CODE']):04d}", sym, x.get("BOARD_NAME") or "") for x in rows if str(x.get("BOARD_CODE", "")).isdigit()]
+
+
+def dc(out, shard, nshard):
+    syms = sina_symbols()[shard::nshard]
+    print("A股", len(syms), flush=True)
+    rows, bad = pmap(stock_concepts, syms, 6, "所属板块")
+    pd.DataFrame(rows, columns=["code", "symbol", "name"]).to_parquet(out / f"stock_boards_{shard}.parquet")
+    pd.DataFrame(bad, columns=["symbol", "err"]).to_csv(out / f"stock_boards_failed_{shard}.csv", index=False)
+
+
 def main(out, mode, prev=None):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     if mode in ("boards", "all"):
         boards(out, prev)
     if mode in ("stocks", "all"):
         stocks(out)
+    if mode.startswith("dc"):                    # dc0of2
+        i, n = mode[2:].split("of")
+        dc(out, int(i), int(n))
     if mode.startswith("shard"):                 # shard0of4
         i, n = mode[5:].split("of")
         stocks(out, int(i), int(n), prev)        # 第三个参数可以是代码列表文件
