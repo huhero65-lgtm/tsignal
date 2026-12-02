@@ -55,14 +55,14 @@ def _em_kline(secid, fqt, lmt):
     """东方财富日K；东方财富断连时改用腾讯（腾讯没有成交额，用 成交量 × 均价 近似），10 分钟内不再试东方财富。"""
     from .sectors import EMH, SectorError, _get
     if time.time() < _em_down["until"]:
-        return _tx_kline(secid, fqt, lmt)
+        return _fallback_kline(secid, fqt, lmt)
     try:
         d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": fqt, "lmt": lmt, "end": "20500101",
                                                   "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
     except SectorError:
         _em_down["until"] = time.time() + 600
-        log.warning("东方财富日K断连，10 分钟内改用腾讯日K")
-        return _tx_kline(secid, fqt, lmt)
+        log.warning("东方财富日K断连，10 分钟内改用新浪 / 腾讯日K")
+        return _fallback_kline(secid, fqt, lmt)
     out = []
     for k in d.get("klines") or []:
         x = k.split(",")
@@ -71,6 +71,33 @@ def _em_kline(secid, fqt, lmt):
         except (IndexError, ValueError):
             continue
     return out           # (日期, 开, 收, 高, 低, 成交量（手）, 成交额)
+
+
+def _fallback_kline(secid, fqt, lmt):
+    """不复权 / 前复权先用新浪（选股要拉几百只，分散到新浪，免得腾讯限流），失败再用腾讯；后复权只有腾讯。"""
+    if fqt in (0, 1):
+        try:
+            return _sina_kline(secid, lmt)
+        except Exception as e:      # noqa: BLE001
+            log.info("新浪日K失败 %s：%s", secid, e)
+    return _tx_kline(secid, fqt, lmt)
+
+
+def _sina_kline(secid, lmt):
+    """新浪日K（不复权；选股只看近 60 日涨幅和相关性，除权影响小）。成交量换成手，成交额用 成交量 × 均价 近似。"""
+    import httpx
+    m, code = secid.split(".")
+    r = httpx.get("https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData", timeout=15,
+                  params={"symbol": ("sh" if m == "1" else "sz") + code, "scale": 240, "ma": "no", "datalen": lmt},
+                  headers={"User-Agent": "Mozilla/5.0", "Referer": "https://finance.sina.com.cn/"})
+    rows = r.json()
+    if not isinstance(rows, list) or not rows:
+        raise QuantError("新浪日K为空")
+    out = []
+    for x in rows:
+        o, c, h, lo, v = (float(x[k]) for k in ("open", "close", "high", "low", "volume"))
+        out.append((str(x["day"])[:10], o, c, h, lo, v / 100, v * (o + h + lo + c) / 4))
+    return out
 
 
 def _tx_kline(secid, fqt, lmt):
@@ -116,7 +143,11 @@ def fetch_bars(symbols, lmt=90):
             break
         try:
             raw = _em_kline(_secid(s), 0, lmt)
-            hfq = {r[0]: r[2] for r in _em_kline(_secid(s), 2, lmt)}
+            try:
+                hfq = {r[0]: r[2] for r in _em_kline(_secid(s), 2, lmt)}
+            except Exception as e:      # noqa: BLE001
+                log.warning("后复权日K失败 %s：%s（按不复权处理，当天不识别除权）", s, e)
+                hfq = {}
             rows = []
             for d, o, c, h, lo, v, a in raw:
                 if d > exp:
@@ -125,7 +156,9 @@ def fetch_bars(symbols, lmt=90):
                 vw = a / vol if vol > 0 else None
                 if vw and not (lo * 0.9 <= vw <= h * 1.1):        # 个别品种成交量单位是股
                     vol = v
-                rows.append((s, d, o, h, lo, c, vol, a, hfq.get(d)))
+                prev = db.q1("SELECT hfq, close FROM q_bar WHERE symbol=? AND date=?", (s, d)) if d not in hfq else None
+                hf = hfq.get(d) or (prev["hfq"] if prev and prev["hfq"] else c)
+                rows.append((s, d, o, h, lo, c, vol, a, hf))
             with db.tx() as cx:
                 cx.executemany("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", rows)
             ok += 1
