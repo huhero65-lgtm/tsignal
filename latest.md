@@ -1,6 +1,6 @@
-# 部署 16827adc · 2026-12-02 10:09:49 · success
+# 部署 b58a8e93 · 2026-12-02 11:06:44 · success
 
-提交：板块数据：访问东方财富不复用连接（空闲连接被对方关掉会报 RemoteProtocolError），出错时带上接口名
+提交：板块热点：分类改为手动——添加时选择加入一类 / 二类 / 三类，表格里可随时调整；热度分保留作参考
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-34 passed, 35 warnings in 65.31s (0:01:05)
+34 passed, 35 warnings in 42.64s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-34 passed, 35 warnings in 65.35s (0:01:05)
+34 passed, 35 warnings in 66.59s (0:01:06)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 16827adc99a40a0d3efac9a4f1aa27f0e997e009
+✓ 已启用版本 b58a8e93d58bc22dc7f9b8d0c08b552480eb365e
 ```
 
 ## 服务器状态
 
 ```
-版本：16827adc99a40a0d3efac9a4f1aa27f0e997e009
+版本：b58a8e93d58bc22dc7f9b8d0c08b552480eb365e
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,9 +70,9 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                   ACTIVATES
-Wed 2026-12-02 14:30:00 CST 4h 20min Tue 2026-12-01 14:30:00 CST 19h ago tsignal-intraday.timer tsignal-intraday.service
-Wed 2026-12-02 15:30:00 CST 5h 20min Tue 2026-12-01 15:30:01 CST 18h ago tsignal-close.timer    tsignal-close.service
-Wed 2026-12-02 20:30:00 CST      10h Tue 2026-12-01 20:30:01 CST 13h ago tsignal-backup.timer   tsignal-backup.service
+Wed 2026-12-02 14:30:00 CST 3h 23min Tue 2026-12-01 14:30:00 CST 20h ago tsignal-intraday.timer tsignal-intraday.service
+Wed 2026-12-02 15:30:00 CST 4h 23min Tue 2026-12-01 15:30:01 CST 19h ago tsignal-close.timer    tsignal-close.service
+Wed 2026-12-02 20:30:00 CST       9h Tue 2026-12-01 20:30:01 CST 14h ago tsignal-backup.timer   tsignal-backup.service
 
 3 timers listed.
 
@@ -93,6 +93,6 @@ ok
 ok 
 /srv/tsignal/backup/tsignal-20261201.db
 
-/dev/vda2        40G   38G   58M 100% /
-Mem:            3723        1467        1480           3        1050        2255
+/dev/vda2        40G   38G  194M 100% /
+Mem:            3723        1681        1228           3        1088        2042
 ```
