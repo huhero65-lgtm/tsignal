@@ -65,7 +65,11 @@ def load_panel(local, fetched):
         a[k] = a[k].astype("float64") * f
     a = a.rename(columns={"code": "symbol", "is_st": "st", "amount": "amt"})[
         ["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "st"]]
-    b = pd.read_parquet(Path(fetched) / "stocks_2024.parquet")
+    fps = sorted(Path(fetched).glob("stocks_2024*.parquet"))
+    if not fps:
+        print("没有 2024 年以后的个股日K，只用本地数据", flush=True)
+        return _wide(a)
+    b = pd.concat([pd.read_parquet(f) for f in fps], ignore_index=True)
     b = b.drop_duplicates(["symbol", "date"]).sort_values(["symbol", "date"])
     # 腾讯前复权接到本地后复权：用 2023-12-29 的收盘价比例缩放
     last = a[a.date == "2023-12-29"].set_index("symbol").close
@@ -81,7 +85,10 @@ def load_panel(local, fetched):
     b["st"] = 0
     b = b.rename(columns={"amount": "amt"})
     b = b[b.date > "2023-12-29"][["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "st"]]
-    d = pd.concat([a, b], ignore_index=True)
+    return _wide(pd.concat([a, b], ignore_index=True))
+
+
+def _wide(d):
     W = {}
     for k in ("open", "high", "low", "close", "amt"):
         W[k] = d.pivot(index="date", columns="symbol", values=k).astype("float64")
@@ -129,15 +136,16 @@ def load_boards(fetched, W):
 
 
 # ---------------- 事件 ----------------
-def find_events(B, mret, names, members, syms, min_hist=60):
+def find_events(B, mret, names, members, syms, min_hist=60, n=20, thr=0.15):
+    """n、thr：近 n 日相对大盘涨 thr 以上且 n 日涨幅排前 10。默认 20 日 15%（ML1）；"早"用 10 日 8%。"""
     mk = (1 + mret).cumprod()
-    r20 = B / B.shift(20) - 1
-    m20 = mk / mk.shift(20) - 1
+    r20 = B / B.shift(n) - 1
+    m20 = mk / mk.shift(n) - 1
     rs = r20.sub(m20, axis=0)
     hist = B.notna().cumsum()
     ok = (hist >= min_hist) & B.notna()
     rank = r20.where(ok).rank(axis=1, ascending=False)
-    trig = (rs >= 0.15) & (rank <= 10) & ok
+    trig = (rs >= thr) & (rank <= 10) & ok
     fwd = (B.shift(-40) / B - 1).sub(mk.shift(-40) / mk - 1, axis=0)
     out, last = [], {}
     dates = list(B.index)
@@ -344,13 +352,13 @@ def summarize(R, T, out):
     return S
 
 
-def main(local, fetched, out):
+def main(local, fetched, out, early=False):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     W = load_panel(local, fetched)
     mret = market_ew(W)
     names, members, B = load_boards(fetched, W)
     syms = set(W["close"].columns)
-    ev = find_events(B, mret, names, members, syms)
+    ev = find_events(B, mret, names, members, syms, **({"n": 10, "thr": 0.08} if early else {}))
     ev = ev[ev.i <= len(W["close"].index) - 61]            # 最后 60 个交易日的事件还看不到结果，不算
     ev.to_csv(out / "events.csv", index=False, encoding="utf-8-sig")
     print("事件", len(ev), ev.cls.value_counts().to_dict(), flush=True)
@@ -361,4 +369,4 @@ def main(local, fetched, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:4], early="--early" in sys.argv)
