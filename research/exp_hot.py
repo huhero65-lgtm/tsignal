@@ -110,7 +110,7 @@ def market_ew(W):
     return r.mean(axis=1).fillna(0)
 
 
-def load_boards(fetched, W):
+def load_boards(fetched, W, ew_only=False):
     """概念指数用东财的；拿不到的概念用当前成分等权（偏乐观更多，会在结果里注明）。"""
     dates = W["close"].index
     con = pd.read_parquet(Path(fetched) / "concepts.parquet")
@@ -120,7 +120,7 @@ def load_boards(fetched, W):
     members = mem.groupby("code").symbol.apply(list).to_dict()
     p = Path(fetched) / "board_bars.parquet"
     bb = pd.read_parquet(p) if p.exists() else pd.DataFrame(columns=["code", "date", "close"])
-    bb = bb[bb.code.isin(con.code)]
+    bb = bb[bb.code.isin(con.code) & (not ew_only)]
     B = bb.pivot(index="date", columns="code", values="close").reindex(dates) if len(bb) else pd.DataFrame(index=dates)
     miss = [c for c in con.code if c not in B.columns and c in members]
     if miss:
@@ -354,11 +354,11 @@ def summarize(R, T, out):
     return S
 
 
-def main(local, fetched, out, early=False):
+def main(local, fetched, out, early=False, ew_only=False):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     W = load_panel(local, fetched)
     mret = market_ew(W)
-    names, members, B = load_boards(fetched, W)
+    names, members, B = load_boards(fetched, W, ew_only)
     syms = set(W["close"].columns)
     ev = find_events(B, mret, names, members, syms, **({"n": 10, "thr": 0.08} if early else {}))
     ev = ev[ev.i <= len(W["close"].index) - 61]            # 最后 60 个交易日的事件还看不到结果，不算
@@ -371,4 +371,4 @@ def main(local, fetched, out, early=False):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4], early="--early" in sys.argv)
+    main(*sys.argv[1:4], early="--early" in sys.argv, ew_only="--ew" in sys.argv)
