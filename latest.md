@@ -1,6 +1,6 @@
-# 部署 64454cde · 2026-12-02 10:01:36 · success
+# 部署 d1751504 · 2026-12-02 10:05:24 · success
 
-提交：板块日K只存已收盘的日子（东方财富日K含盘中未走完的今天），今天一律用实时行情拼、成交额按时间折算
+提交：板块数据：东方财富断开连接时每个域名重试一次，成分股翻页间隔 0.15 秒、最多 300 只
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-34 passed, 35 warnings in 40.86s
+34 passed, 35 warnings in 48.75s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-34 passed, 35 warnings in 66.42s (0:01:06)
+34 passed, 35 warnings in 65.59s (0:01:05)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 64454cded6edd0fa2486a8b0ee64623d1458ae23
+✓ 已启用版本 d17515045601b01d0900a4f5dae44c7739eb760d
 ```
 
 ## 服务器状态
 
 ```
-版本：64454cded6edd0fa2486a8b0ee64623d1458ae23
+版本：d17515045601b01d0900a4f5dae44c7739eb760d
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,8 +70,8 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                   ACTIVATES
-Wed 2026-12-02 14:30:00 CST 4h 28min Tue 2026-12-01 14:30:00 CST 19h ago tsignal-intraday.timer tsignal-intraday.service
-Wed 2026-12-02 15:30:00 CST 5h 28min Tue 2026-12-01 15:30:01 CST 18h ago tsignal-close.timer    tsignal-close.service
+Wed 2026-12-02 14:30:00 CST 4h 24min Tue 2026-12-01 14:30:00 CST 19h ago tsignal-intraday.timer tsignal-intraday.service
+Wed 2026-12-02 15:30:00 CST 5h 24min Tue 2026-12-01 15:30:01 CST 18h ago tsignal-close.timer    tsignal-close.service
 Wed 2026-12-02 20:30:00 CST      10h Tue 2026-12-01 20:30:01 CST 13h ago tsignal-backup.timer   tsignal-backup.service
 
 3 timers listed.
@@ -93,6 +93,6 @@ ok
 ok 
 /srv/tsignal/backup/tsignal-20261201.db
 
-/dev/vda2        40G   38G   62M 100% /
-Mem:            3723        1554        1400           3        1043        2168
+/dev/vda2        40G   38G   60M 100% /
+Mem:            3723        1547        1404           3        1046        2176
 ```
