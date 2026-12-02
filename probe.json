@@ -1,0 +1,43 @@
+{
+ "his_stock": {
+  "err": "RemoteProtocolError('Server disconnected without sending a response.')"
+ },
+ "his_board": {
+  "err": "RemoteProtocolError('Server disconnected without sending a response.')"
+ },
+ "dc_theme": {
+  "status": 200,
+  "len": 2522,
+  "head": "{\"version\":\"d644271f47fcc9be075dbf0a088f60a8\",\"result\":{\"pages\":1,\"data\":[{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"952\",\"BOARD_NAME\":\"第三代半导体\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"935\",\"BOARD_NAME\":\"中芯概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"917\",\"BOARD_NAME\":\"半导体概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"891\",\"BOARD_NAME\":\"芯片概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"867\",\"BOARD_NAME\":\"富时罗素\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"854\",\"BOARD_NAME\":\"华为概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_"
+ },
+ "dc_theme2": {
+  "status": 200,
+  "len": 2522,
+  "head": "{\"version\":\"d644271f47fcc9be075dbf0a088f60a8\",\"result\":{\"pages\":1,\"data\":[{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"952\",\"BOARD_NAME\":\"第三代半导体\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"935\",\"BOARD_NAME\":\"中芯概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"917\",\"BOARD_NAME\":\"半导体概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"891\",\"BOARD_NAME\":\"芯片概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"867\",\"BOARD_NAME\":\"富时罗素\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_CODE\":\"854\",\"BOARD_NAME\":\"华为概念\",\"BOARD_TYPE\":null},{\"SECUCODE\":\"300666.SZ\",\"BOARD_"
+ },
+ "emweb_core": {
+  "status": 200,
+  "len": 9589,
+  "head": "{\"ssbk\":[{\"SECUCODE\":\"300666.SZ\",\"SECURITY_CODE\":\"300666\",\"SECURITY_NAME_ABBR\":\"江丰电子\",\"BOARD_CODE\":\"1201\",\"BOARD_NAME\":\"电子\",\"IS_PRECISE\":null,\"BOARD_RANK\":1},{\"SECUCODE\":\"300666.SZ\",\"SECURITY_CODE\":\"300666\",\"SECURITY_NAME_ABBR\":\"江丰电子\",\"BOARD_CODE\":\"1036\",\"BOARD_NAME\":\"半导体\",\"IS_PRECISE\":\"0\",\"BOARD_RANK\":2},{\"SECUCODE\":\"300666.SZ\",\"SECURITY_CODE\":\"300666\",\"SECURITY_NAME_ABBR\":\"江丰电子\",\"BOARD_CODE\":\"1325\",\"BOARD_NAME\":\"半导体材料\",\"IS_PRECISE\":null,\"BOARD_RANK\":3},{\"SECUCODE\":\"300666.SZ\",\"SECURITY_CODE\":\"300666\",\"SECURITY_NAME_ABBR\":\"江丰电子\",\"BOARD_CODE\":\"172\",\"BOARD_NAME\":\"浙江板块\",\"IS_PRECISE\":\"0\",\"BOARD_R"
+ },
+ "push2_clist": {
+  "status": 502,
+  "len": 559,
+  "head": "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx/1.26.2</center>\r\n</body>\r\n</html>\r\n<!-- a padding to disable MSIE and Chrome friendly error page -->\r\n<!-- a padding to disable MSIE and Chrome friendly error page -->\r\n<!-- a padding to disable MSIE and Chrome friendly error page -->\r\n<!-- a padding to disable MSIE and Chrome friendly error page -->\r\n<!-- a padding to disable MSIE and Chrome friendly error page -->\r\n<!-- a padding to disable MSIE and Chrome friendly error page -->\r\n"
+ },
+ "push2delay_clist": {
+  "status": 200,
+  "len": 278,
+  "head": "{\"rc\":0,\"rt\":6,\"svr\":177542527,\"lt\":2,\"full\":1,\"dlmkts\":\"8,10,128\",\"dsc\":\"0\",\"data\":{\"total\":562,\"diff\":{\"0\":{\"f12\":\"BK0425\",\"f14\":\"工程建设\"},\"1\":{\"f12\":\"BK0429\",\"f14\":\"交运设备\"},\"2\":{\"f12\":\"BK0447\",\"f14\":\"互联网服务\"},\"3\":{\"f12\":\"BK0470\",\"f14\":\"造纸印刷\"},\"4\":{\"f12\":\"BK0477\",\"f14\":\"酿酒概念\"}}}}"
+ },
+ "tencent_k": {
+  "status": 200,
+  "len": 2236,
+  "head": "{\"code\":0,\"msg\":\"\",\"data\":{\"sz300666\":{\"qfqday\":[[\"2026-11-20\",\"196.220\",\"191.090\",\"205.880\",\"191.000\",\"126635.000\"],[\"2026-11-23\",\"188.020\",\"195.100\",\"199.200\",\"180.880\",\"145368.000\"],[\"2026-11-24\",\"206.000\",\"197.120\",\"208.880\",\"197.000\",\"128955.000\"],[\"2026-11-25\",\"193.800\",\"174.050\",\"193.810\",\"174.000\",\"132075.000\"],[\"2026-11-26\",\"176.010\",\"174.190\",\"179.660\",\"170.180\",\"99787.000\"],[\"2026-11-27\",\"175.840\",\"209.030\",\"209.030\",\"175.660\",\"149606.000\"],[\"2026-11-30\",\"218.310\",\"236.340\",\"236.340\",\"212.020\",\"210993.000\"],[\"2026-12-01\",\"228.040\",\"224.440\",\"232.880\",\"224.160\",\"146797.000\"],[\"2026-1"
+ },
+ "sina_list": {
+  "status": 200,
+  "len": 1858,
+  "head": "[{\"symbol\":\"bj920000\",\"code\":\"920000\",\"name\":\"\\u5b89\\u5fbd\\u51e4\\u51f0\",\"trade\":\"10.100\",\"pricechange\":0.02,\"changepercent\":0.198,\"buy\":\"10.100\",\"sell\":\"10.120\",\"settlement\":\"10.080\",\"open\":\"9.960\",\"high\":\"10.230\",\"low\":\"9.960\",\"volume\":357906,\"amount\":3610611,\"ticktime\":\"13:55:34\",\"per\":14.028,\"pb\":1.338,\"mktcap\":92596.8,\"nmc\":58169.86425,\"turnoverratio\":0.62143},{\"symbol\":\"bj920001\",\"code\":\"920001\",\"name\":\"\\u7eac\\u8fbe\\u5149\\u7535\",\"trade\":\"10.180\",\"pricechange\":0.14,\"changepercent\":1.394,\"buy\":\"10.160\",\"sell\":\"10.180\",\"settlement\":\"10.040\",\"open\":\"10.030\",\"high\":\"10.300\",\"low\":\"9.950\",\"volu"
+ }
+}
