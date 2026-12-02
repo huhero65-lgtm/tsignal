@@ -138,3 +138,20 @@ def test_quant_delete_after_close_and_api(app_env, monkeypatch):  # noqa: F811
     lid = db.q1("SELECT id FROM q_line")["id"]
     assert a.post(f"/api/quant/lines/{lid}/restart").status_code == 200
     assert db.q1("SELECT start_date FROM q_line")["start_date"] is None
+
+
+def test_quant_without_back_adjusted_prices(app_env, monkeypatch):  # noqa: F811
+    """后复权拿不到时：均线按不复权算，挂 limit_raw 单，照样成交，不误判除权。"""
+    from app import db, quant
+    D, state = _setup(monkeypatch)
+    db.ex("UPDATE q_bar SET hfq=NULL WHERE symbol='300001.SZ'")
+    _run(quant, D, state, 60, 62)
+    o = db.q1("SELECT * FROM q_order WHERE symbol='300001.SZ' AND side='buy' ORDER BY id LIMIT 1")
+    assert o["price_type"] == "limit_raw"
+    t = db.q1("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='buy'")
+    assert t and abs(t["price"] - o["lim_raw"]) < 1e-6
+    db.ex("UPDATE q_bar SET hfq=close*1.3 WHERE symbol='300001.SZ'")         # 后来拿到了后复权：只记下系数，不当成送转
+    _run(quant, D, state, 63, 63)
+    assert not any("送转" in (n["note"] or "") for n in db.q("SELECT note FROM q_nav"))
+    p = db.q1("SELECT * FROM q_pos WHERE symbol='300001.SZ'")
+    assert p is None or p["shares"] == t["shares"] or p["shares"] < t["shares"]

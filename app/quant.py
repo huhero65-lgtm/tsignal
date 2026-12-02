@@ -156,8 +156,8 @@ def fetch_bars(symbols, lmt=90):
                 vw = a / vol if vol > 0 else None
                 if vw and not (lo * 0.9 <= vw <= h * 1.1):        # 个别品种成交量单位是股
                     vol = v
-                prev = db.q1("SELECT hfq, close FROM q_bar WHERE symbol=? AND date=?", (s, d)) if d not in hfq else None
-                hf = hfq.get(d) or (prev["hfq"] if prev and prev["hfq"] else c)
+                prev = db.q1("SELECT hfq FROM q_bar WHERE symbol=? AND date=?", (s, d)) if d not in hfq else None
+                hf = hfq.get(d) or (prev["hfq"] if prev else None)          # 拿不到后复权就留空，不拿不复权顶替
                 rows.append((s, d, o, h, lo, c, vol, a, hf))
             with db.tx() as cx:
                 cx.executemany("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", rows)
@@ -621,9 +621,12 @@ def _execute(acc, T):
         # 1) 公司行为：后复权因子跳变
         for p in db.q("SELECT * FROM q_pos WHERE account_id=?", (acc["id"],)):
             b = _bar(p["symbol"], T)
-            if not b or not b["hfq"] or not b["close"] or not p["last_adj"]:
-                continue
+            if not b or not b["hfq"] or not b["close"]:
+                continue                                   # 没有后复权数据：当天不识别除权
             adj = b["hfq"] / b["close"]
+            if not p["last_adj"]:
+                cx.execute("UPDATE q_pos SET last_adj=? WHERE account_id=? AND symbol=?", (adj, acc["id"], p["symbol"]))
+                continue
             k = adj / p["last_adj"]
             if k > 1.002:
                 if k >= 1.2:
@@ -671,10 +674,10 @@ def _execute(acc, T):
         for o in db.q("SELECT * FROM q_order WHERE account_id=? AND exec_date=? AND status='open' AND side='buy' ORDER BY id", (acc["id"], T)):
             b = _bar(o["symbol"], T)
             held = db.q1("SELECT 1 FROM q_pos WHERE account_id=? AND symbol=?", (acc["id"], o["symbol"]))
-            if held or not b or not b["vol"] or not b["hfq"]:
+            if held or not b or not b["vol"]:
                 cx.execute("UPDATE q_order SET status='expired', note=? WHERE id=?", ("已持有" if held else "停牌，未成交", o["id"]))
                 continue
-            lim = round(o["lim_adj"] / (b["hfq"] / b["close"]), 2)
+            lim = round(o["lim_adj"] / (b["hfq"] / b["close"]), 2) if o["price_type"] == "limit" and b["hfq"] else o["lim_raw"]
             if not (b["low"] <= lim and b["high"] > b["low"]):
                 cx.execute("UPDATE q_order SET status='expired', note=? WHERE id=?", (f"最低 {b['low']:.2f} 没碰到限价 {lim:.2f}", o["id"]))
                 continue
@@ -694,7 +697,7 @@ def _execute(acc, T):
             fees_day += fee
             nt += 1
             cx.execute("INSERT INTO q_pos(account_id,symbol,line_id,shares,cost_total,buy_date,buy_px,age,cut,last_px,last_adj) VALUES(?,?,?,?,?,?,?,0,0,?,?)",
-                       (acc["id"], o["symbol"], o["line_id"], sh, amt + fee, T, px, b["close"], b["hfq"] / b["close"]))
+                       (acc["id"], o["symbol"], o["line_id"], sh, amt + fee, T, px, b["close"], b["hfq"] / b["close"] if b["hfq"] else None))
             n_pos += 1
             _trade(cx, acc["id"], T, o["symbol"], o["line_id"], "buy", sh, px, fee, 0.0, o["reason"])
             cx.execute("UPDATE q_order SET status='filled', note=?, updated_at=datetime('now','localtime') WHERE id=?",
@@ -724,6 +727,13 @@ def _execute(acc, T):
     return {"nav": cash + mv, "n_pos": n_pos, "trades": nt, "note": "；".join(notes)}
 
 
+def _basis(g):
+    """算均线用的序列和当天的复权系数：近 25 天后复权都有就用后复权，否则用不复权（当天不识别除权）。"""
+    if not g.empty and g.hfq.tail(25).notna().all():
+        return g.hfq.astype(float), float(g.hfq.iloc[-1]) / float(g.close.iloc[-1])
+    return g.close.astype(float), 1.0
+
+
 def _ma(series, n):
     s = series.dropna()
     return float(s.tail(n).mean()) if len(s) >= n else None
@@ -743,7 +753,8 @@ def _plan(acc, T):
         g = bars(p["symbol"], T)
         if g.empty or g.date.iloc[-1] != T:
             continue                                    # 停牌：当天不判断
-        c, h = float(g.close.iloc[-1]), g.hfq.astype(float)
+        c = float(g.close.iloc[-1])
+        h, _ = _basis(g)
         ma10, ma20 = _ma(h, P["cut_ma"]), _ma(h, P["clear_ma"])
         ln = lines.get(p["line_id"])
         bs = board_state(ln["code"], T) if ln else None
@@ -782,11 +793,13 @@ def _plan(acc, T):
             g = bars(s, T)
             if len(g) < 20 or g.date.iloc[-1] != T or "ST" in _name(s).upper():
                 continue
-            ma = _ma(g.hfq.astype(float), P["ma"])
+            hs, adj = _basis(g)
+            ma = _ma(hs, P["ma"])
             if not ma:
                 continue
             lim_adj = ma * (1 + P["touch"])
-            lim_raw = round(lim_adj / (float(g.hfq.iloc[-1]) / float(g.close.iloc[-1])), 2)
+            lim_raw = round(lim_adj / adj, 2)
+            ptype = "limit" if adj != 1.0 else "limit_raw"           # limit_raw：均线按不复权算的，执行时直接用不复权限价
             adv = float(g.amount.tail(20).mean())
             budget = min(nav * P["slot"], adv * P["adv_cap"])
             qty = int(budget / lim_raw / LOT) * LOT
@@ -794,7 +807,7 @@ def _plan(acc, T):
                 continue
             why = (f"主线「{ln['name']}」{cnd['src']}股：近 20 日涨 {cnd['r20'] * 100:.1f}%、换手 {cnd['turn5']:.1f}%，"
                    f"10 日线限价 {lim_raw:.2f}（窗口还剩 {P['window'] - k} 天）")
-            rows.append((acc["id"], T, N, s, ln["id"], "buy", "limit", "limit", lim_adj, lim_raw, qty, budget, why))
+            rows.append((acc["id"], T, N, s, ln["id"], "buy", "limit", ptype, lim_adj, lim_raw, qty, budget, why))
             held.add(s)
             slots -= 1
     with db.tx() as cx:
@@ -830,8 +843,7 @@ def view():
     pos = []
     for p in db.q("SELECT * FROM q_pos WHERE account_id=? ORDER BY buy_date", (acc["id"],)):
         g = bars(p["symbol"], T)
-        h = g.hfq.astype(float) if not g.empty else pd.Series(dtype=float)
-        adj = float(g.hfq.iloc[-1] / g.close.iloc[-1]) if not g.empty and g.close.iloc[-1] else 1.0
+        h, adj = _basis(g) if not g.empty else (pd.Series(dtype=float), 1.0)
         ma10, ma20 = _ma(h, 10), _ma(h, 20)
         px = p["last_px"] or p["buy_px"]
         ln = next((x for x in lines if x["id"] == p["line_id"]), None)
