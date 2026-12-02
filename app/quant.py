@@ -315,7 +315,9 @@ def _member_data(code, T):
     qs = quotes.get([m["symbol"] for m in mem])          # 腾讯实时行情：当天换手率、流通股本（一次 60 只）
     fs = {s: q["float_shares"] for s, q in qs.items() if q.get("float_shares")}
     # 先去掉当天换手不到 3% 的（近 5 日平均很难到 5%），少拉一些日K，免得请求太密被限流
-    mem = [m for m in mem if (qs.get(m["symbol"]) or {}).get("turnover") is None or qs[m["symbol"]]["turnover"] >= 3.0]
+    keep = _fetch_stat.get("keep") or set()            # 自选股不预筛，没选上要写明原因
+    mem = [m for m in mem if m["symbol"] in keep or (qs.get(m["symbol"]) or {}).get("turnover") is None
+           or qs[m["symbol"]]["turnover"] >= 3.0]
     out, failed, streak = [], 0, 0
     for m in mem:
         try:
@@ -337,13 +339,14 @@ def _member_data(code, T):
 
 def select(code, T, user_id, exclude):
     """主线开始那天定候选股。返回 (候选 list, 说明 dict)。"""
+    watch = {r["symbol"] for r in db.q("SELECT symbol FROM watchlist WHERE user_id=?", (user_id,))}
     _fetch_stat.clear()
+    _fetch_stat["keep"] = watch
     data, fs = _member_data(code, T)
     if _fetch_stat.get("asked") and _fetch_stat["failed"] > 0.2 * _fetch_stat["asked"]:
         raise QuantError(f"成分股日K缺失太多（{_fetch_stat['failed']}/{_fetch_stat['asked']}），下次结算重选")
     b = board_closes(code, T)
     rb = b.pct_change()
-    watch = {r["symbol"] for r in db.q("SELECT symbol FROM watchlist WHERE user_id=?", (user_id,))}
     rows, rejected = [], []
     for s, name, df in data:
         why = None
