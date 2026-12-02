@@ -46,14 +46,17 @@ def _client():
 
 
 def _get(hosts, path, params):
+    """依次试几个域名，每个试两次（东方财富偶尔直接断开连接）。"""
     last = None
     for host in hosts:
-        try:
-            r = _client().get(f"https://{host}{path}", params=params)
-            r.raise_for_status()
-            return (r.json() or {}).get("data") or {}
-        except (httpx.HTTPError, ValueError) as e:
-            last = e
+        for attempt in (0, 1):
+            try:
+                r = _client().get(f"https://{host}{path}", params=params)
+                r.raise_for_status()
+                return (r.json() or {}).get("data") or {}
+            except (httpx.HTTPError, ValueError) as e:
+                last = e
+                time.sleep(0.3)
     raise SectorError(f"东方财富不可用：{type(last).__name__}")
 
 
@@ -218,7 +221,7 @@ def quotes(codes):
     return _cached("q:" + ",".join(sorted(codes)), 20, go)
 
 
-def members(code, limit=500):
+def members(code, limit=300):
     """成分股（按今日涨幅排序）。缓存 60 秒。"""
     def go():
         rows, pn = [], 1
@@ -230,6 +233,7 @@ def members(code, limit=500):
             if not diff or pn * 100 >= min(total, limit):
                 break
             pn += 1
+            time.sleep(0.15)
         out = []
         for x in rows:
             c = str(x.get("f12", ""))
