@@ -408,12 +408,16 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     cat = a.get("/api/sectors/catalog").json()["items"]
     assert len(cat) == 260 and cat[0]["chg"] >= cat[-1]["chg"] and any(x["name"] == "半导体概念" for x in cat)
     assert a.post("/api/sectors", json={"code": "BK9999"}).status_code == 400
-    assert a.post("/api/sectors", json={"code": "BK1007"}).status_code == 200
+    assert a.post("/api/sectors", json={"code": "BK1007", "tier": 4}).status_code == 400
+    assert a.post("/api/sectors", json={"code": "BK1007", "tier": 1}).status_code == 200
     assert a.post("/api/sectors", json={"code": "BK1007"}).status_code == 409
-    assert a.post("/api/sectors", json={"code": "BK1100"}).status_code == 200
+    assert a.post("/api/sectors", json={"code": "BK1100", "tier": 3}).status_code == 200
     assert next(x for x in a.get("/api/sectors/catalog").json()["items"] if x["code"] == "BK1007")["added"]
     r = a.get("/api/sectors").json()
     assert [x["code"] for x in r["items"]] and all(x["tier"] in (1, 2, 3) and 0 <= x["heat"] <= 100 for x in r["items"])
+    assert [(x["code"], x["tier"]) for x in r["items"]] == [("BK1007", 1), ("BK1100", 3)]     # 分类是手动定的
+    assert a.put("/api/sectors/BK1100", json={"tier": 2}).json()["ok"]
+    assert next(x for x in a.get("/api/sectors").json()["items"] if x["code"] == "BK1100")["tier"] == 2
     hot = next(x for x in r["items"] if x["code"] == "BK1007")
     assert hot["name"] == "半导体概念" and hot["stage"] and hot["lines"] and hot["up"] == 40 and hot["lead"]["name"] == "龙头股"
     d = a.get("/api/sectors/BK1007").json()
@@ -425,7 +429,7 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     path, n = sectors.export()
     import json
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert n == 2 and {x["code"] for x in data["sectors"]} == {"BK1007", "BK1100"} and data["sectors"][0]["top"]
+    assert n == 2 and {(x["code"], x["tier"]) for x in data["sectors"]} == {("BK1007", 1), ("BK1100", 2)} and data["sectors"][0]["top"]
     # Claude 点评文件同步过来后，页面和详情能看到
     (sectors.notes_dir() / f"{data['date']}.md").write_text("今日板块点评\n\n▍半导体概念（一类）\n放量突破，龙头领涨。\n\n▍概念100（三类）\n继续走弱。\n", encoding="utf-8")
     assert "放量突破" in a.get("/api/sectors").json()["note"]["html"]

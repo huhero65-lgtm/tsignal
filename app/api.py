@@ -596,6 +596,11 @@ def make_report(u=Depends(admin_user)):
 # ---------------- 板块热点 ----------------
 class SectorIn(BaseModel):
     code: str
+    tier: int = 2
+
+
+class SectorTierIn(BaseModel):
+    tier: int
 
 
 @r.get("/sectors")
@@ -603,7 +608,7 @@ def get_sectors(u=Depends(current_user)):
     from . import sectors
     codes = sectors.watched(u["id"])
     try:
-        items = sectors.overview(codes)
+        items = sectors.overview(codes, sectors.tiers_of(u["id"]))
     except sectors.SectorError as e:
         raise HTTPException(502, str(e))
     note = sectors.load_note()
@@ -641,7 +646,18 @@ def add_sector(body: SectorIn, u=Depends(current_user)):
         sectors.bars(code)
     except sectors.SectorError as e:
         raise HTTPException(502, f"取板块日K失败：{e}")
-    db.ex("INSERT INTO sector_watch(user_id, code) VALUES(?,?)", (u["id"], code))
+    if body.tier not in (1, 2, 3):
+        raise HTTPException(400, "分类只能是一类、二类或三类")
+    db.ex("INSERT INTO sector_watch(user_id, code, tier) VALUES(?,?,?)", (u["id"], code, body.tier))
+    return {"ok": True}
+
+
+@r.put("/sectors/{code}")
+def set_sector_tier(code: str, body: SectorTierIn, u=Depends(current_user)):
+    """手动调整分类（一类最热）。"""
+    if body.tier not in (1, 2, 3):
+        raise HTTPException(400, "分类只能是一类、二类或三类")
+    db.ex("UPDATE sector_watch SET tier=? WHERE user_id=? AND code=?", (body.tier, u["id"], code))
     return {"ok": True}
 
 
@@ -658,6 +674,7 @@ def sector_detail(code: str, u=Depends(current_user)):
     try:
         q = sectors.quotes([code]).get(code)
         a = sectors.analyze(code, q, sectors.hs300())
+        a["tier"] = sectors.tiers_of(u["id"]).get(code)
         g = sectors._with_live(sectors.bars(code), q).tail(120)
         mem = sectors.members(code)
     except sectors.SectorError as e:

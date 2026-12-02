@@ -1,5 +1,5 @@
 """板块热点（2026-12-02 起）：用户手动添加 / 删除要跟踪的板块（东方财富概念板块，下拉列表选择），
-系统跟踪走势、按热度分成三类（一类最热），并给出规则分析；Claude 每天收盘后写的点评另外同步过来。
+添加时由用户手动分成三类（一类最热），系统跟踪走势、算热度分（参考）并给出规则分析；Claude 每天收盘后写的点评另外同步过来。
 
 数据：东方财富
 - 板块列表：push2 clist（概念 m:90+t:3，带今日涨幅，下拉列表按涨幅排序）
@@ -27,7 +27,7 @@ KINDS = {"concept": ("概念", "m:90+t:3")}          # 只用概念板块（用�
 HS300 = "IDX000300"
 MAX_WATCH = 30
 CATALOG_DAYS = 3
-TIERS = ((65, 1), (45, 2), (-1, 3))          # 热度分 ≥ 65 一类（最热），45~65 二类，其余三类
+TIERS = ((65, 1), (45, 2), (-1, 3))          # 系统按热度分给的参考分类（≥65 一类、45~65 二类）；页面分组用用户手动定的分类
 _cache = {}
 _lock = threading.Lock()
 _http = None
@@ -311,7 +311,7 @@ def analyze(code, q=None, hs=None):
              "成交放大": (cl(None if vr20 is None else vr20 - 1, 1.0), 20),
              "上涨家数": (cl(None if breadth is None else breadth - 50, 40), 10), "均线": (1.0 if bull else -1.0 if bear else 0.0, 10)}
     heat = 50 + 50 * sum(x * w for x, w in parts.values()) / sum(w for _, w in parts.values())
-    tier = next(t for th, t in TIERS if heat >= th)
+    heat_tier = next(t for th, t in TIERS if heat >= th)
     plus = [k for k, (x, w) in sorted(parts.items(), key=lambda kv: -kv[1][0] * kv[1][1]) if x * w >= 4][:3]
     minus = [k for k, (x, w) in sorted(parts.items(), key=lambda kv: kv[1][0] * kv[1][1]) if x * w <= -4][:2]
 
@@ -361,7 +361,7 @@ def analyze(code, q=None, hs=None):
             "lead": {"name": q.get("lead_name"), "code": q.get("lead_code"), "chg": q.get("lead_chg")} if q and q.get("lead_name") else None,
             "main_net": _r((q or {}).get("main_net") / 1e8, 2) if q and q.get("main_net") is not None else None,
             "ma": {str(n): _r(ma[n][-1], 2) for n in (5, 10, 20, 60) if np.isfinite(ma[n][-1])},
-            "heat": _r(heat, 0), "tier": tier, "plus": plus, "minus": minus, "stage": stage, "lines": lines}
+            "heat": _r(heat, 0), "heat_tier": heat_tier, "plus": plus, "minus": minus, "stage": stage, "lines": lines}
 
 
 def hs300():
@@ -375,12 +375,19 @@ def watched(user_id):
     return [r["code"] for r in db.q("SELECT code FROM sector_watch WHERE user_id=? ORDER BY added_at", (user_id,))]
 
 
+def tiers_of(user_id=None):
+    """{code: 分类}。不指定用户时取所有人里最热的那个分类（导出给 Claude 用）。"""
+    if user_id is None:
+        return {r["code"]: r["t"] for r in db.q("SELECT code, MIN(tier) t FROM sector_watch GROUP BY code")}
+    return {r["code"]: r["tier"] for r in db.q("SELECT code, tier FROM sector_watch WHERE user_id=?", (user_id,))}
+
+
 def all_watched():
     return [r["code"] for r in db.q("SELECT DISTINCT code FROM sector_watch")]
 
 
-def overview(codes):
-    """多个板块的分析，按热度从高到低。"""
+def overview(codes, tiers=None):
+    """多个板块的分析。tiers：用户手动定的分类；按分类、再按热度从高到低。"""
     q = {}
     try:
         q = quotes(codes)
@@ -394,6 +401,8 @@ def overview(codes):
         except SectorError as e:
             n, k = name_of(code)
             out.append({"code": code, "name": n, "kind": k, "error": str(e)})
+    for x in out:
+        x["tier"] = (tiers or {}).get(x["code"], x.get("heat_tier") or 3)
     out.sort(key=lambda x: (x.get("tier", 9), -(x.get("heat") or 0)))
     return out
 
@@ -451,7 +460,7 @@ def load_note(date=None):
 def export(path=None):
     """导出给 Claude 写点评用的数据（所有人跟踪的板块）：GitHub 工作流取走后放到 reviews 分支 sectors/watch.json。"""
     codes = all_watched()
-    items = overview(codes)
+    items = overview(codes, tiers_of())
     for it in items:
         try:
             it["top"] = [{"name": m["name"], "chg": m["chg"], "amount_yi": _r((m["amount"] or 0) / 1e8, 2)}
