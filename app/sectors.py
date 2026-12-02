@@ -214,13 +214,20 @@ def quotes(codes):
     return _cached("q:" + ",".join(sorted(codes)), 20, go)
 
 
-def members(code, limit=300):
+def members(code, limit=500):
     """成分股（按今日涨幅排序）。缓存 60 秒。"""
     def go():
-        d = _get(EM, "/api/qt/clist/get", {"pn": 1, "pz": limit, "po": 1, "np": 1, "fltt": 2, "invt": 2, "fid": "f3",
-                                            "fs": f"b:{code}", "fields": "f12,f13,f14,f2,f3,f6,f8,f20,f62"})
+        rows, pn = [], 1
+        while True:                                  # 每页最多 100 只
+            d = _get(EM, "/api/qt/clist/get", {"pn": pn, "pz": 100, "po": 1, "np": 1, "fltt": 2, "invt": 2, "fid": "f3",
+                                                "fs": f"b:{code}", "fields": "f12,f13,f14,f2,f3,f6,f8,f20,f62"})
+            diff, total = d.get("diff") or [], d.get("total") or 0
+            rows += diff
+            if not diff or pn * 100 >= min(total, limit):
+                break
+            pn += 1
         out = []
-        for x in d.get("diff") or []:
+        for x in rows:
             c = str(x.get("f12", ""))
             if len(c) != 6:
                 continue
@@ -240,8 +247,10 @@ def _with_live(g, q):
     today = str(market.today())
     if str(g.date.iat[-1]) >= today or not market.is_trading_day(market.today()):
         return g
+    frac = market.elapsed_trading_fraction()        # 盘中成交额按已交易时间折算成全天，量比才可比
+    amt = (q["amount"] / frac) if q.get("amount") and 0 < frac < 1 else (q["amount"] or np.nan)
     row = {"date": today, "open": q["open"] or q["price"], "high": q["high"] or q["price"], "low": q["low"] or q["price"],
-           "close": q["price"], "vol": np.nan, "amount": q["amount"] or np.nan}
+           "close": q["price"], "vol": np.nan, "amount": amt}
     return pd.concat([g, pd.DataFrame([row])], ignore_index=True)
 
 
