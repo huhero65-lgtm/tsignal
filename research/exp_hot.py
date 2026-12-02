@@ -45,6 +45,7 @@ SKIP = ("融资融券", "深股通", "沪股通", "MSCI", "标准普尔", "富�
         "宁组合", "百元股", "微盘股", "ST股", "举牌", "参股", "养老金", "国家安防", "长江三角", "专精特新", "科创板做市", "创业板综",
         "北交所", "注册制", "同花顺", "大盘", "中盘", "小盘", "龙头股", "绩优", "超跌", "高股息", "破发", "IPO")
 COST = 0.003
+END = "2026-12-01"
 WIN, HOLD_CAP, STOP = 10, 40, -0.10
 ENTRIES = ["B", "A10", "A5", "C", "D"]
 EXITS = ["H10", "H20", "S10", "S20", "TR15", "B10", "B20", "BD8", "TP"]
@@ -70,6 +71,7 @@ def load_panel(local, fetched):
         print("没有 2024 年以后的个股日K，只用本地数据", flush=True)
         return _wide(a)
     b = pd.concat([pd.read_parquet(f) for f in fps], ignore_index=True)
+    b = b[b.date <= END]                                   # 拉取当天的盘中K线不算
     b = b.drop_duplicates(["symbol", "date"]).sort_values(["symbol", "date"])
     # 腾讯前复权接到本地后复权：用 2023-12-29 的收盘价比例缩放
     last = a[a.date == "2023-12-29"].set_index("symbol").close
