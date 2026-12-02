@@ -82,8 +82,17 @@ def _tx_kline(secid, fqt, lmt):
         url, param = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get", f"{key},day,,,{lmt},{fq}"
     else:                                               # 不复权要用 kline 接口，fqkline 不带复权类型会返回非 JSON
         url, param = "https://web.ifzq.gtimg.cn/appstock/app/kline/kline", f"{key},day,,,{lmt}"
-    r = httpx.get(url, params={"param": param}, timeout=15, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
-    d = ((r.json().get("data") or {}).get(key)) or {}
+    js = None
+    for k in range(3):                                  # 请求太密时腾讯会返回空内容：等一下再试
+        try:
+            r = httpx.get(url, params={"param": param}, timeout=15, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+            js = r.json()
+            break
+        except ValueError:
+            time.sleep(1.5 * (k + 1))
+    if js is None:
+        raise QuantError("腾讯日K返回空内容")
+    d = ((js.get("data") or {}).get(key)) or {}
     rows = d.get(f"{fq}day") or d.get("day") or []
     lot_fix = 0.01 if code[:3] in ("688", "689") else 1.0       # 腾讯科创板成交量单位是股，换成手和东方财富一致
     out = []
@@ -119,7 +128,7 @@ def fetch_bars(symbols, lmt=90):
             ok += 1
         except Exception as e:      # noqa: BLE001
             log.warning("量化日K失败 %s：%s", s, e)
-        time.sleep(0.05)
+        time.sleep(0.25)
     return ok
 
 
@@ -235,6 +244,9 @@ def _sell(cx, acc, pos, shares, px, date, reason, slip=True, tm=""):
 
 
 # ---------------- 主线和候选股 ----------------
+_fetch_stat = {}
+
+
 def _members(code):
     """概念成分 [{symbol, name, turnover}]：先用 push2 clist（带当天换手率）；push2 断连时用东方财富数据中心按板块代码查。"""
     from . import sectors
@@ -262,29 +274,31 @@ def _member_data(code, T):
     """成分股的数据：[(symbol, name, 前复权日K DataFrame)] 和 {symbol: 流通股本}。测试里会替换。"""
     from . import quotes
     mem = [m for m in _members(code) if m["symbol"][0] in "036" and not m["symbol"].endswith(".BJ")]
-    mem = [m for m in mem if m.get("turnover") is None or m["turnover"] >= 1.0]   # 先去掉当天几乎没成交的，少拉一些日K
-    out = []
+    qs = quotes.get([m["symbol"] for m in mem])          # 腾讯实时行情：当天换手率、流通股本（一次 60 只）
+    fs = {s: q["float_shares"] for s, q in qs.items() if q.get("float_shares")}
+    # 先去掉当天换手不到 1.5% 的（近 5 日平均很难到 5%），少拉一些日K，免得请求太密被限流
+    mem = [m for m in mem if (qs.get(m["symbol"]) or {}).get("turnover") is None or qs[m["symbol"]]["turnover"] >= 1.5]
+    out, failed = [], 0
     for m in mem:
         try:
             k = _em_kline(_secid(m["symbol"]), 1, 70)
         except Exception as e:      # noqa: BLE001
             log.info("成分股日K失败 %s：%s", m["symbol"], e)
+            failed += 1
             continue
         df = pd.DataFrame(k, columns=["date", "open", "close", "high", "low", "vol", "amount"])
         out.append((m["symbol"], m.get("name") or "", df[df.date <= T].reset_index(drop=True)))
-        time.sleep(0.05)
-    fs = {}
-    syms = [s for s, _, _ in out]
-    for i in range(0, len(syms), 60):
-        for s, q in quotes.get(syms[i:i + 60]).items():
-            if q.get("float_shares"):
-                fs[s] = q["float_shares"]
+        time.sleep(0.25)
+    _fetch_stat.update(asked=len(mem), failed=failed)
     return out, fs
 
 
 def select(code, T, user_id, exclude):
     """主线开始那天定候选股。返回 (候选 list, 说明 dict)。"""
+    _fetch_stat.clear()
     data, fs = _member_data(code, T)
+    if _fetch_stat.get("asked") and _fetch_stat["failed"] > 0.2 * _fetch_stat["asked"]:
+        raise QuantError(f"成分股日K缺失太多（{_fetch_stat['failed']}/{_fetch_stat['asked']}），下次结算重选")
     b = board_closes(code, T)
     rb = b.pct_change()
     watch = {r["symbol"] for r in db.q("SELECT symbol FROM watchlist WHERE user_id=?", (user_id,))}
@@ -331,7 +345,8 @@ def select(code, T, user_id, exclude):
             picks.append(dict(r, src="补充"))
     for p in picks:
         p["bought"] = None
-    info = {"n_members": len(data), "n_pass": len(rows), "watch_rejected": rejected, "selected_at": T}
+    info = {"n_members": len(data), "n_pass": len(rows), "watch_rejected": rejected, "selected_at": T,
+            "n_failed": _fetch_stat.get("failed", 0)}
     return picks, info
 
 
@@ -367,7 +382,7 @@ def sync_lines(acc, T, fetch=True):
             cands, info = select(code, T, acc["user_id"], exclude)
         except Exception as e:      # noqa: BLE001
             log.warning("主线选股失败 %s：%s", code, e)
-            cands, info = [], {"error": f"选股失败：{type(e).__name__}"}
+            cands, info = [], {"error": f"选股失败：{e}"[:120]}
         if ln:                                          # 上次选股失败的补选：开始日期不变；“重新开始”的从今天算
             db.ex("UPDATE q_line SET start_date=?, tier=?, cands=?, info=? WHERE id=?",
                   (ln["start_date"] or T, tier, json.dumps(cands, ensure_ascii=False), json.dumps(info, ensure_ascii=False), ln["id"]))
