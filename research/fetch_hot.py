@@ -198,14 +198,14 @@ def boards(out, prev=None):
     pd.DataFrame(bad, columns=["code", "err"]).to_csv(out / "members_failed.csv", index=False)
 
 
-def stocks(out, shard=0, nshard=1):
-    """分片拉取（几个 GitHub 任务并行），每 300 只存一次，超时也能留下已拉到的。"""
-    syms = sina_symbols()
+def stocks(out, shard=0, nshard=1, listfile=None):
+    """分片拉取（几个 GitHub 任务并行），每 300 只存一次，超时也能留下已拉到的。listfile：只拉文件里的代码（补失败的）。"""
+    syms = sorted(set(Path(listfile).read_text().split())) if listfile else sina_symbols()
     syms = syms[shard::nshard]
     print("A股", len(syms), f"分片 {shard}/{nshard}", flush=True)
     sb, bad3 = [], []
     for k in range(0, len(syms), 300):
-        r, b = pmap(stock_bars, syms[k:k + 300], 10, f"个股日K {k}")
+        r, b = pmap(stock_bars, syms[k:k + 300], 4 if listfile else 10, f"个股日K {k}")
         sb += r; bad3 += b
         pd.DataFrame(sb, columns=["symbol", "date", "open", "close", "high", "low", "vol", "amount"]).to_parquet(out / f"stocks_2024_{shard}.parquet")
         pd.DataFrame(bad3, columns=["symbol", "err"]).to_csv(out / f"stocks_failed_{shard}.csv", index=False)
@@ -219,7 +219,7 @@ def main(out, mode, prev=None):
         stocks(out)
     if mode.startswith("shard"):                 # shard0of4
         i, n = mode[5:].split("of")
-        stocks(out, int(i), int(n))
+        stocks(out, int(i), int(n), prev)        # 第三个参数可以是代码列表文件
     print("请求", STAT, flush=True)
 
 
