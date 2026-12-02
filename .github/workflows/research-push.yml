@@ -1,0 +1,31 @@
+# 研究任务（推送触发）：推送 job/* 分支时，运行该分支根目录的 job.sh（输出写到 out/），
+# 结果强制推到 job-out/<同名> 分支。和“研究任务”一样不碰 main、不连服务器。
+name: 研究任务（推送触发）
+on:
+  push:
+    branches: ["job/**"]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q httpx pandas pyarrow numpy matplotlib numba
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null 2>&1 || true
+      - name: 运行
+        run: bash job.sh
+      - name: 推送结果
+        if: always()
+        run: |
+          [ -d out ] || exit 0
+          name="${GITHUB_REF_NAME#job/}"
+          cd out
+          git init -q -b main
+          git config user.name "tsignal-bot"; git config user.email "tsignal-bot@users.noreply.github.com"
+          git add -A && git commit -q -m "结果 $name $(TZ=Asia/Shanghai date '+%F %T')"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" main:"job-out/$name"
