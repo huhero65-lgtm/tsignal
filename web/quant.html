@@ -60,7 +60,10 @@ async function load() {
   const bn = [];
   if (!a) bn.push(`<div class="banner info">账户还没建立：今天收盘任务（或点"手动结算"）会自动建立，初始资金 ${wan(D.params.init_cash)}，主线从那天开始算。</div>`);
   if (D.bear && D.bear.bear) bn.push(`<div class="banner warn">上证指数 ${D.bear.close.toFixed(0)} 在年线（${D.bear.ma250.toFixed(0)}）下方：熊市里 ML1 建议只保留一条主线，系统不会自动删除，由你决定。</div>`);
-  if (D.manual) bn.push(`<div class="banner ${D.manual.error ? "bad" : "info"}">最近一次手动结算（${T.esc(D.manual.at)}）：${T.esc(D.manual.error || JSON.stringify(D.manual.result))}</div>`);
+  const mr = D.manual && D.manual.result;
+  const mtxt = !D.manual ? "" : D.manual.error ? D.manual.error : mr.skipped ? mr.skipped
+    : `结算到 ${mr.date}，成交 ${mr.trades} 笔，明日计划 ${mr.orders} 条${mr.new_lines ? `，新开始主线 ${mr.new_lines} 条` : ""}`;
+  if (D.manual && (!a || D.manual.at.slice(0, 10) >= (a.date || ""))) bn.push(`<div class="banner ${D.manual.error ? "bad" : "info"}">最近一次手动结算（${T.esc(D.manual.at.slice(5, 16))}）：${T.esc(mtxt)}</div>`);
   document.getElementById("banners").innerHTML = bn.join("");
   if (!a) { ["kpi", "lines", "orders", "pos", "trades", "navt"].forEach(id => document.getElementById(id).innerHTML = ""); renderRules(); return; }
   document.getElementById("asof").textContent = a.date ? `结算到 ${a.date}` : "";
