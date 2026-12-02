@@ -1,6 +1,6 @@
-# 部署 017edca9 · 2026-12-02 17:32:53 · success
+# 部署 61e7d44a · 2026-12-02 17:40:44 · success
 
-提交：量化交易：push2 断连时成分股改用东方财富数据中心，日K断连后 10 分钟内直接用腾讯
+提交：量化交易：腾讯不复权日K改用 kline 接口
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-36 passed, 39 warnings in 62.92s (0:01:02)
+36 passed, 39 warnings in 68.56s (0:01:08)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-36 passed, 39 warnings in 68.59s (0:01:08)
+36 passed, 39 warnings in 81.22s (0:01:21)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 017edca94cf7c1a3d889a9466302d45a0191cdb4
+✓ 已启用版本 61e7d44a1682a922005b5e53dbfe585650b41631
 ```
 
 ## 服务器状态
 
 ```
-版本：017edca94cf7c1a3d889a9466302d45a0191cdb4
+版本：61e7d44a1682a922005b5e53dbfe585650b41631
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -71,10 +71,10 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                             PASSED UNIT                   ACTIVATES
-Wed 2026-12-02 20:30:00 CST 2h 57min Tue 2026-12-01 20:30:01 CST     21h ago tsignal-backup.timer   tsignal-backup.service
-Thu 2026-12-03 14:30:00 CST      20h Wed 2026-12-02 14:30:01 CST 3h 2min ago tsignal-intraday.timer tsignal-intraday.service
-Thu 2026-12-03 15:30:00 CST      21h Wed 2026-12-02 15:30:01 CST 2h 2min ago tsignal-close.timer    tsignal-close.service
+NEXT                            LEFT LAST                              PASSED UNIT                   ACTIVATES
+Wed 2026-12-02 20:30:00 CST 2h 49min Tue 2026-12-01 20:30:01 CST      21h ago tsignal-backup.timer   tsignal-backup.service
+Thu 2026-12-03 14:30:00 CST      20h Wed 2026-12-02 14:30:01 CST 3h 10min ago tsignal-intraday.timer tsignal-intraday.service
+Thu 2026-12-03 15:30:00 CST      21h Wed 2026-12-02 15:30:01 CST 2h 10min ago tsignal-close.timer    tsignal-close.service
 
 3 timers listed.
 
@@ -95,6 +95,6 @@ ok
 [close] 板块 ok 2/2 个
 ok 
 
-/dev/vda2        40G   38G  208M 100% /
-Mem:            3723        2633         646           3         717        1089
+/dev/vda2        40G   38G   94M 100% /
+Mem:            3723        3028         342           3         626         694
 ```
