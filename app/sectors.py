@@ -162,8 +162,11 @@ def fetch_bars(code, lmt=320):
     d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": 0, "lmt": lmt, "end": "20500101",
                                               "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
     out = []
+    exp = _expected_date()            # 东方财富的日K含盘中未走完的今天，只存已收盘的日子（今天用实时行情拼）
     for k in d.get("klines") or []:
         x = k.split(",")
+        if x[0] > exp:
+            continue
         out.append((code, x[0], float(x[1]), float(x[3]), float(x[4]), float(x[2]), float(x[5]), float(x[6])))
     if not out:
         raise SectorError(f"{code} 没有日K")
@@ -183,7 +186,8 @@ def bars(code, refresh=True):
             if not last:
                 raise
             log.warning("板块日K更新失败 %s：%s", code, e)
-    rows = db.q("SELECT date, open, high, low, close, vol, amount FROM board_bar WHERE code=? ORDER BY date", (code,))
+    rows = db.q("SELECT date, open, high, low, close, vol, amount FROM board_bar WHERE code=? AND date<=? ORDER BY date",
+                (code, _expected_date()))
     return pd.DataFrame([dict(r) for r in rows])
 
 
