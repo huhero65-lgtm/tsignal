@@ -1,0 +1,56 @@
+{
+ "995": {
+  "status": 200,
+  "pages": 1,
+  "count": 72,
+  "n": 72,
+  "head": [
+   {
+    "SECUCODE": "600570.SH",
+    "SECURITY_NAME_ABBR": "恒生电子",
+    "BOARD_CODE": "995",
+    "BOARD_NAME": "华为昇腾"
+   },
+   {
+    "SECUCODE": "300872.SZ",
+    "SECURITY_NAME_ABBR": "天阳科技",
+    "BOARD_CODE": "995",
+    "BOARD_NAME": "华为昇腾"
+   },
+   {
+    "SECUCODE": "002236.SZ",
+    "SECURITY_NAME_ABBR": "大华股份",
+    "BOARD_CODE": "995",
+    "BOARD_NAME": "华为昇腾"
+   }
+  ],
+  "msg": "ok"
+ },
+ "917": {
+  "status": 200,
+  "pages": 2,
+  "count": 559,
+  "n": 500,
+  "head": [
+   {
+    "SECUCODE": "605090.SH",
+    "SECURITY_NAME_ABBR": "九丰能源",
+    "BOARD_CODE": "917",
+    "BOARD_NAME": "半导体概念"
+   },
+   {
+    "SECUCODE": "300586.SZ",
+    "SECURITY_NAME_ABBR": "美联新材",
+    "BOARD_CODE": "917",
+    "BOARD_NAME": "半导体概念"
+   },
+   {
+    "SECUCODE": "300650.SZ",
+    "SECURITY_NAME_ABBR": "太龙股份",
+    "BOARD_CODE": "917",
+    "BOARD_NAME": "半导体概念"
+   }
+  ],
+  "msg": "ok"
+ }
+}
