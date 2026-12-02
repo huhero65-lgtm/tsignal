@@ -237,12 +237,43 @@ def dc(out, shard, nshard):
     pd.DataFrame(bad, columns=["symbol", "err"]).to_csv(out / f"stock_boards_failed_{shard}.csv", index=False)
 
 
+def floats(out):
+    """腾讯实时行情里的当前流通股本（第 73 个字段），用来估算 2024 年以后的换手率。"""
+    syms = sina_symbols()
+    rows = []
+    for k in range(0, len(syms), 60):
+        part = syms[k:k + 60]
+        q = ",".join(s.split(".")[1].lower() + s.split(".")[0] for s in part)
+        for a in range(3):
+            try:
+                txt = HTTP.get("https://qt.gtimg.cn/q=" + q, headers={"Referer": "https://gu.qq.com/"}).content.decode("gbk", "ignore")
+                break
+            except Exception:      # noqa: BLE001
+                txt = ""; time.sleep(1 + a)
+        for line in txt.split(";"):
+            if "~" not in line:
+                continue
+            f = line.split('"')[1].split("~") if '"' in line else []
+            if len(f) > 72 and f[2]:
+                try:
+                    fs = float(f[72])
+                except ValueError:
+                    continue
+                c = f[2]
+                rows.append((f"{c}.{'SH' if c[0] == '6' else 'SZ'}", fs))
+        time.sleep(0.2)
+    pd.DataFrame(rows, columns=["symbol", "float_shares"]).drop_duplicates("symbol").to_parquet(out / "floats.parquet")
+    print("流通股本", len(rows), flush=True)
+
+
 def main(out, mode, prev=None):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     if mode in ("boards", "all"):
         boards(out, prev)
     if mode in ("stocks", "all"):
         stocks(out)
+    if mode == "float":
+        floats(out)
     if mode.startswith("dc"):                    # dc0of2
         i, n = mode[2:].split("of")
         dc(out, int(i), int(n))
