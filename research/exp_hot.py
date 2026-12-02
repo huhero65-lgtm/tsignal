@@ -54,7 +54,7 @@ EXITS = ["H10", "H20", "S10", "S20", "TR15", "B10", "B20", "BD8", "TP"]
 # ---------------- 数据 ----------------
 def load_panel(local, fetched):
     """返回宽表 dict：o h l c tp（复权价）、up_open dn_open（开盘涨停 / 跌停）、one（一字）、st、amt；以及日期、代码。"""
-    cols = ["date", "code", "open", "high", "low", "close", "amount", "adj_factor", "up_limit", "down_limit", "is_st"]
+    cols = ["date", "code", "open", "high", "low", "close", "amount", "adj_factor", "up_limit", "down_limit", "is_st", "turnover", "vwap"]
     ps = [pd.read_parquet(f, columns=cols) for f in sorted(Path(local).glob("daily_20*.parquet"))]
     a = pd.concat([p for p in ps if len(p)], ignore_index=True)
     a["date"] = pd.to_datetime(a.date).dt.strftime("%Y-%m-%d")
@@ -64,10 +64,13 @@ def load_panel(local, fetched):
     a["dn_open"] = a.open <= a.down_limit + eps
     a["up_close"] = a.close >= a.up_limit - eps          # 收盘封涨停
     a["up_hit"] = a.high >= a.up_limit - eps             # 盘中碰到过涨停
+    # 流通股本 = 成交量 / 换手率（2023 年底的值用来估算 2024 年以后的换手率）
+    a["fs"] = (a.amount.astype("float64") / a.vwap.astype("float64")) / (a.turnover.astype("float64") / 100)
+    fs0 = a[a.date >= "2023-12-20"].groupby("code").fs.median()
     for k in ("open", "high", "low", "close"):
         a[k] = a[k].astype("float64") * f
-    a = a.rename(columns={"code": "symbol", "is_st": "st", "amount": "amt"})[
-        ["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "up_close", "up_hit", "st"]]
+    a = a.rename(columns={"code": "symbol", "is_st": "st", "amount": "amt", "turnover": "to"})[
+        ["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "up_close", "up_hit", "st", "to"]]
     fps = sorted(Path(fetched).glob("stocks_2024*.parquet"))
     if not fps:
         print("没有 2024 年以后的个股日K，只用本地数据", flush=True)
@@ -89,14 +92,22 @@ def load_panel(local, fetched):
     for c in ("open", "high", "low", "close"):
         b[c] = b[c] * b.k
     b["st"] = 0
+    # 换手率（%）：成交量 / 流通股本。流通股本只有 2023 年底（本地数据反推）和今天（腾讯）两个值，中间按时间线性插值
+    fp1 = Path(fetched) / "floats.parquet"
+    fs1 = pd.read_parquet(fp1).set_index("symbol").float_shares if fp1.exists() else pd.Series(dtype=float)
+    f0 = b.symbol.map(fs0).astype("float64")
+    f1 = b.symbol.map(fs1).astype("float64")
+    w = (pd.to_datetime(b.date) - pd.Timestamp("2023-12-29")).dt.days / (pd.Timestamp(END) - pd.Timestamp("2023-12-29")).days
+    fe = np.where(f0.notna() & f1.notna(), f0 + (f1 - f0) * w.clip(0, 1), np.where(f0.notna(), f0, f1))
+    b["to"] = b.vol / fe * 100
     b = b.rename(columns={"amount": "amt"})
-    b = b[b.date > "2023-12-29"][["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "up_close", "up_hit", "st"]]
+    b = b[b.date > "2023-12-29"][["date", "symbol", "open", "high", "low", "close", "amt", "up_open", "dn_open", "up_close", "up_hit", "st", "to"]]
     return _wide(pd.concat([a, b], ignore_index=True))
 
 
 def _wide(d):
     W = {}
-    for k in ("open", "high", "low", "close", "amt"):
+    for k in ("open", "high", "low", "close", "amt", "to"):
         W[k] = d.pivot(index="date", columns="symbol", values=k).astype("float64")
     dates, syms = W["close"].index, W["close"].columns
     for k in ("up_open", "dn_open", "up_close", "up_hit", "st"):
@@ -176,6 +187,7 @@ class Sim:
         self.dates = W["close"].index
         self.col = {s: j for j, s in enumerate(W["close"].columns)}
         self.O, self.H, self.L, self.C, self.TP, self.A = (W[k].to_numpy() for k in ("open", "high", "low", "close", "tp", "amt"))
+        self.TO = W["to"].to_numpy() if "to" in W else None
         self.UO, self.DO, self.ST = (W[k].to_numpy() for k in ("up_open", "dn_open", "st"))
         self.B = B
         self.mk = (1 + mret).cumprod().to_numpy()
@@ -200,6 +212,14 @@ class Sim:
         rs, rb = c[1:] / c[:-1] - 1, b[1:] / b[:-1] - 1
         m = np.isfinite(rs) & np.isfinite(rb)
         return np.corrcoef(rs[m], rb[m])[0, 1] if m.sum() >= 40 else np.nan
+
+    def turn5(self, j, i):
+        """近 5 个交易日平均换手率（%）。"""
+        if self.TO is None:
+            return np.nan
+        x = self.TO[i - 4:i + 1, j]
+        x = x[np.isfinite(x)]
+        return x.mean() if len(x) >= 3 else np.nan
 
     def r20(self, j, i):
         a, b = self.C[i - 20, j], self.C[i, j]

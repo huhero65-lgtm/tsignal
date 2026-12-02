@@ -16,6 +16,8 @@
   UB   用户规则 + 概念指数跌破 10 日线清仓
   TP   方案 A：涨 20% 卖一半，概念指数跌破 10 日线清仓（对照）
 "破线"从买入后第二天开始判断（买入当天本来就是回踩日）。
+选股：自选股优先、不够从概念成分补（剔除和概念相关 < 0.5 的），每条主线 3 只；"换手≥5%" 组只选近 5 日平均换手率 ≥ 5% 的
+（2024 年以后的换手率用 2023 年底和今天的流通股本插值估算），"不限换手" 组作对照。
 """
 import sys
 from pathlib import Path
@@ -112,13 +114,15 @@ def main(local, fetched, out):
     rows = []
     for _, e in ev.iterrows():
         t = int(e.i)
-        cand = [(s, S.col[s]) for s in members.get(e.code, []) if s in S.col and S.eligible(S.col[s], t)]
+        cand0 = [(s, S.col[s]) for s in members.get(e.code, []) if s in S.col and S.eligible(S.col[s], t)]
         key = lambda x: -np.nan_to_num(S.r20(x[1], t), nan=-9)      # noqa: E731
-        strong = sorted(cand, key=key)[:3]
-        fill = sorted([x for x in cand if np.nan_to_num(S.corr(x[1], t, e.code), nan=0) >= 0.5], key=key)
-        watch = sorted([x for x in cand if x[0] in H.WATCH], key=key)[:3]
-        mixed = (watch + [x for x in fill if x not in watch])[:3]
-        for layer, picks in (("自选优先+补齐", mixed), ("最强3只", strong)):
+
+        def picks_of(cand):
+            fill = sorted([x for x in cand if np.nan_to_num(S.corr(x[1], t, e.code), nan=0) >= 0.5], key=key)
+            watch = sorted([x for x in cand if x[0] in H.WATCH], key=key)[:3]
+            return (watch + [x for x in fill if x not in watch])[:3]
+        cand5 = [x for x in cand0 if np.nan_to_num(S.turn5(x[1], t), nan=0) >= 5]
+        for layer, picks in (("换手≥5%", picks_of(cand5)), ("不限换手", picks_of(cand0))):
             for en in ENTRIES:
                 for xt in EXITS:
                     trades = [{**tr, "symbol": s} for s, j in picks for tr in S.trade(en, xt, j, t, e.code)]
@@ -132,7 +136,7 @@ def main(local, fetched, out):
     Sm = H.summarize(R, T, out)
     Sm.to_csv(out / "summary3.csv", index=False, encoding="utf-8-sig")
     pd.set_option("display.width", 260); pd.set_option("display.max_columns", 30)
-    for lay in ("自选优先+补齐", "最强3只"):
+    for lay in ("换手≥5%", "不限换手"):
         x = Sm[Sm.样本 == lay]
         for k in ("事件超额", "盈亏平衡准确率"):
             print(lay, k)
