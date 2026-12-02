@@ -83,7 +83,7 @@ def _tx_kline(secid, fqt, lmt):
     else:                                               # 不复权要用 kline 接口，fqkline 不带复权类型会返回非 JSON
         url, param = "https://web.ifzq.gtimg.cn/appstock/app/kline/kline", f"{key},day,,,{lmt}"
     js = None
-    for k in range(3):                                  # 请求太密时腾讯会返回空内容：等一下再试
+    for k in range(2):                                  # 请求太密时腾讯会返回空内容：等一下再试
         try:
             r = httpx.get(url, params={"param": param}, timeout=15, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
             js = r.json()
@@ -109,8 +109,11 @@ def _tx_kline(secid, fqt, lmt):
 def fetch_bars(symbols, lmt=90):
     """不复权日K + 后复权收盘，存 q_bar（只存已收盘的日子）。返回成功只数。"""
     exp = str(store.expected_date())
-    ok = 0
+    ok, streak = 0, 0
     for s in sorted(set(symbols)):
+        if streak >= 3:
+            log.warning("量化日K连续失败，剩下的跳过")
+            break
         try:
             raw = _em_kline(_secid(s), 0, lmt)
             hfq = {r[0]: r[2] for r in _em_kline(_secid(s), 2, lmt)}
@@ -126,9 +129,11 @@ def fetch_bars(symbols, lmt=90):
             with db.tx() as cx:
                 cx.executemany("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", rows)
             ok += 1
+            streak = 0
         except Exception as e:      # noqa: BLE001
             log.warning("量化日K失败 %s：%s", s, e)
-        time.sleep(0.25)
+            streak += 1
+        time.sleep(0.6)
     return ok
 
 
@@ -276,19 +281,23 @@ def _member_data(code, T):
     mem = [m for m in _members(code) if m["symbol"][0] in "036" and not m["symbol"].endswith(".BJ")]
     qs = quotes.get([m["symbol"] for m in mem])          # 腾讯实时行情：当天换手率、流通股本（一次 60 只）
     fs = {s: q["float_shares"] for s, q in qs.items() if q.get("float_shares")}
-    # 先去掉当天换手不到 1.5% 的（近 5 日平均很难到 5%），少拉一些日K，免得请求太密被限流
-    mem = [m for m in mem if (qs.get(m["symbol"]) or {}).get("turnover") is None or qs[m["symbol"]]["turnover"] >= 1.5]
-    out, failed = [], 0
+    # 先去掉当天换手不到 3% 的（近 5 日平均很难到 5%），少拉一些日K，免得请求太密被限流
+    mem = [m for m in mem if (qs.get(m["symbol"]) or {}).get("turnover") is None or qs[m["symbol"]]["turnover"] >= 3.0]
+    out, failed, streak = [], 0, 0
     for m in mem:
         try:
             k = _em_kline(_secid(m["symbol"]), 1, 70)
+            streak = 0
         except Exception as e:      # noqa: BLE001
             log.info("成分股日K失败 %s：%s", m["symbol"], e)
             failed += 1
+            streak += 1
+            if streak >= 5:                            # 连续失败多半是被限流：停下，免得越拉越久，下次结算重选
+                raise QuantError("行情接口限流（成分股日K连续失败），下次结算重选")
             continue
         df = pd.DataFrame(k, columns=["date", "open", "close", "high", "low", "vol", "amount"])
         out.append((m["symbol"], m.get("name") or "", df[df.date <= T].reset_index(drop=True)))
-        time.sleep(0.25)
+        time.sleep(0.6)
     _fetch_stat.update(asked=len(mem), failed=failed)
     return out, fs
 
