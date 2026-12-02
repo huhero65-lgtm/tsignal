@@ -1,4 +1,4 @@
-# 同步大盘复盘：盘后复盘定时任务把文章提交到 reviews 分支（reviews/YYYY-MM-DD.md）后，
+# 同步大盘复盘：盘后复盘定时任务把文章提交到 reviews 分支（reviews/YYYY-MM-DD.md；板块点评在 sectors/YYYY-MM-DD.md）后，
 # 把文章拷到服务器 /srv/tsignal/reviews/，“每日大盘复盘”页面直接读这个目录。
 # 这个文件在 main 和 reviews 两个分支各放一份、内容相同：推送 reviews 分支时用的是 reviews 分支里的这份；
 # 在 main 上手动运行（workflow_dispatch）可以把 reviews 分支全部重新同步一遍。
@@ -9,7 +9,7 @@ name: 同步大盘复盘
 on:
   push:
     branches: [reviews]
-    paths: ["reviews/**"]
+    paths: ["reviews/**", "sectors/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -81,6 +81,12 @@ jobs:
             echo "失败，第 $try 次重试"; sleep 5
           done
           test $ok = 1
+          # 板块点评（Claude 每天写的 sectors/YYYY-MM-DD.md）
+          if [ -d sectors ]; then
+            rsync -rt --chmod=D755,F644 \
+              --include='[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md' --exclude='*' \
+              --rsync-path="sudo rsync" sectors/ srv:/srv/tsignal/reviews/sectors/ || echo "板块点评同步失败"
+          fi
           if [ -n "${{ steps.img.outputs.ok }}" ]; then
             rsync -t --chmod=F644 --rsync-path="sudo rsync" "img/${{ steps.img.outputs.date }}.jpg" srv:/srv/tsignal/reviews/
           fi
