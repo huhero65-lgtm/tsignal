@@ -1,6 +1,6 @@
-# 部署 c74e5988 · 2026-12-02 17:57:03 · success
+# 部署 b9e9d3db · 2026-12-02 18:03:34 · success
 
-提交：量化交易：行情连续失败就停下（下次结算重选），请求间隔放到 0.6 秒，当天换手 3% 以下的成分不拉日K
+提交：量化交易：东方财富断连时选股日K先用新浪、再用腾讯；后复权拿不到时按不复权处理
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-36 passed, 39 warnings in 43.71s
+36 passed, 39 warnings in 51.92s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-36 passed, 39 warnings in 70.14s (0:01:10)
+36 passed, 39 warnings in 68.94s (0:01:08)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 c74e59885e3866b30b397bdf44581366396e7a8d
+✓ 已启用版本 b9e9d3db46176cfc0437f16196b730467dd70f57
 ```
 
 ## 服务器状态
 
 ```
-版本：c74e59885e3866b30b397bdf44581366396e7a8d
+版本：b9e9d3db46176cfc0437f16196b730467dd70f57
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -72,9 +72,9 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                   ACTIVATES
-Wed 2026-12-02 20:30:00 CST 2h 32min Tue 2026-12-01 20:30:01 CST      21h ago tsignal-backup.timer   tsignal-backup.service
-Thu 2026-12-03 14:30:00 CST      20h Wed 2026-12-02 14:30:01 CST 3h 27min ago tsignal-intraday.timer tsignal-intraday.service
-Thu 2026-12-03 15:30:00 CST      21h Wed 2026-12-02 15:30:01 CST 2h 27min ago tsignal-close.timer    tsignal-close.service
+Wed 2026-12-02 20:30:00 CST 2h 26min Tue 2026-12-01 20:30:01 CST      21h ago tsignal-backup.timer   tsignal-backup.service
+Thu 2026-12-03 14:30:00 CST      20h Wed 2026-12-02 14:30:01 CST 3h 33min ago tsignal-intraday.timer tsignal-intraday.service
+Thu 2026-12-03 15:30:00 CST      21h Wed 2026-12-02 15:30:01 CST 2h 33min ago tsignal-close.timer    tsignal-close.service
 
 3 timers listed.
 
@@ -95,6 +95,6 @@ ok
 [close] 板块 ok 2/2 个
 ok 
 
-/dev/vda2        40G   38G  130M 100% /
-Mem:            3723         987        2201           3         807        2736
+/dev/vda2        40G   38G  128M 100% /
+Mem:            3723         994        2176           3         824        2728
 ```
