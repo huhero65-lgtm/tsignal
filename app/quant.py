@@ -48,13 +48,20 @@ def _secid(symbol):
     return ("1." if ex == "SH" else "0.") + code
 
 
+_em_down = {"until": 0.0}
+
+
 def _em_kline(secid, fqt, lmt):
-    """东方财富日K；东方财富断连时改用腾讯（腾讯没有成交额，用 成交量 × 均价 近似）。"""
+    """东方财富日K；东方财富断连时改用腾讯（腾讯没有成交额，用 成交量 × 均价 近似），10 分钟内不再试东方财富。"""
     from .sectors import EMH, SectorError, _get
+    if time.time() < _em_down["until"]:
+        return _tx_kline(secid, fqt, lmt)
     try:
         d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": fqt, "lmt": lmt, "end": "20500101",
                                                   "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
     except SectorError:
+        _em_down["until"] = time.time() + 600
+        log.warning("东方财富日K断连，10 分钟内改用腾讯日K")
         return _tx_kline(secid, fqt, lmt)
     out = []
     for k in d.get("klines") or []:
@@ -225,11 +232,34 @@ def _sell(cx, acc, pos, shares, px, date, reason, slip=True, tm=""):
 
 
 # ---------------- 主线和候选股 ----------------
+def _members(code):
+    """概念成分 [{symbol, name, turnover}]：先用 push2 clist（带当天换手率）；push2 断连时用东方财富数据中心按板块代码查。"""
+    from . import sectors
+    try:
+        return sectors.members(code, limit=3000)
+    except sectors.SectorError as e:
+        log.warning("成分股 clist 失败，改用数据中心：%s", e)
+    import httpx
+    rows, page = [], 1
+    while page <= 20:
+        r = httpx.get("https://datacenter-web.eastmoney.com/api/data/v1/get", timeout=20, headers={"User-Agent": "Mozilla/5.0"},
+                      params={"reportName": "RPT_F10_CORETHEME_BOARDTYPE", "columns": "SECUCODE,SECURITY_NAME_ABBR,BOARD_CODE",
+                              "filter": f'(BOARD_CODE="{int(code[2:])}")', "pageSize": 500, "pageNumber": page})
+        res = (r.json() or {}).get("result") or {}
+        rows += res.get("data") or []
+        if page >= (res.get("pages") or 1):
+            break
+        page += 1
+    if not rows:
+        raise QuantError("取不到成分股")
+    return [{"symbol": x["SECUCODE"], "name": x.get("SECURITY_NAME_ABBR") or "", "turnover": None} for x in rows]
+
+
 def _member_data(code, T):
     """成分股的数据：[(symbol, name, 前复权日K DataFrame)] 和 {symbol: 流通股本}。测试里会替换。"""
-    from . import quotes, sectors
-    mem = [m for m in sectors.members(code, limit=3000) if m["symbol"][0] in "036" and not m["symbol"].endswith(".BJ")]
-    mem = [m for m in mem if (m.get("turnover") or 0) >= 1.0]          # 先去掉当天几乎没成交的，少拉一些日K
+    from . import quotes
+    mem = [m for m in _members(code) if m["symbol"][0] in "036" and not m["symbol"].endswith(".BJ")]
+    mem = [m for m in mem if m.get("turnover") is None or m["turnover"] >= 1.0]   # 先去掉当天几乎没成交的，少拉一些日K
     out = []
     for m in mem:
         try:
