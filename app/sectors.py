@@ -40,8 +40,10 @@ class SectorError(Exception):
 def _client():
     global _http
     if _http is None:
-        _http = httpx.Client(timeout=12, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
-                                                 "Referer": "https://quote.eastmoney.com/"})
+        # 不复用连接：东方财富会悄悄关掉空闲连接，复用时报 RemoteProtocolError
+        _http = httpx.Client(timeout=12, limits=httpx.Limits(max_keepalive_connections=0),
+                             headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+                                      "Referer": "https://quote.eastmoney.com/", "Connection": "close"})
     return _http
 
 
@@ -57,7 +59,7 @@ def _get(hosts, path, params):
             except (httpx.HTTPError, ValueError) as e:
                 last = e
                 time.sleep(0.3)
-    raise SectorError(f"东方财富不可用：{type(last).__name__}")
+    raise SectorError(f"东方财富不可用（{path.rsplit('/', 2)[-2]}）：{type(last).__name__}")
 
 
 def _cached(key, ttl, fn):
