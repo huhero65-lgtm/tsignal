@@ -78,8 +78,11 @@ def _tx_kline(secid, fqt, lmt):
     m, code = secid.split(".")
     key = ("sh" if m == "1" else "sz") + code
     fq = {0: "", 1: "qfq", 2: "hfq"}[fqt]
-    r = httpx.get("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get", params={"param": f"{key},day,,,{lmt},{fq}"}, timeout=15,
-                  headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+    if fq:
+        url, param = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get", f"{key},day,,,{lmt},{fq}"
+    else:                                               # 不复权要用 kline 接口，fqkline 不带复权类型会返回非 JSON
+        url, param = "https://web.ifzq.gtimg.cn/appstock/app/kline/kline", f"{key},day,,,{lmt}"
+    r = httpx.get(url, params={"param": param}, timeout=15, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
     d = ((r.json().get("data") or {}).get(key)) or {}
     rows = d.get(f"{fq}day") or d.get("day") or []
     lot_fix = 0.01 if code[:3] in ("688", "689") else 1.0       # 腾讯科创板成交量单位是股，换成手和东方财富一致
