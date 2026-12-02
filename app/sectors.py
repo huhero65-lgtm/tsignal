@@ -21,8 +21,8 @@ from . import config, db, instruments, market
 
 log = logging.getLogger("tsignal.sectors")
 
-EM = ["push2.eastmoney.com", "82.push2.eastmoney.com", "17.push2.eastmoney.com"]
-EMH = ["push2his.eastmoney.com", "7.push2his.eastmoney.com", "33.push2his.eastmoney.com"]
+EM = ["push2.eastmoney.com", "82.push2.eastmoney.com", "17.push2.eastmoney.com", "push2delay.eastmoney.com"]   # push2delay：主站断连时的备用
+EMH = ["push2his.eastmoney.com", "7.push2his.eastmoney.com", "33.push2his.eastmoney.com", "push2delay.eastmoney.com"]
 KINDS = {"concept": ("概念", "m:90+t:3")}          # 只用概念板块（用户要求）；行业是 m:90+t:2
 HS300 = "IDX000300"
 MAX_WATCH = 30

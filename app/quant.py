@@ -49,9 +49,13 @@ def _secid(symbol):
 
 
 def _em_kline(secid, fqt, lmt):
-    from .sectors import EMH, _get
-    d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": fqt, "lmt": lmt, "end": "20500101",
-                                              "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
+    """东方财富日K；东方财富断连时改用腾讯（腾讯没有成交额，用 成交量 × 均价 近似）。"""
+    from .sectors import EMH, SectorError, _get
+    try:
+        d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": fqt, "lmt": lmt, "end": "20500101",
+                                                  "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
+    except SectorError:
+        return _tx_kline(secid, fqt, lmt)
     out = []
     for k in d.get("klines") or []:
         x = k.split(",")
@@ -60,6 +64,27 @@ def _em_kline(secid, fqt, lmt):
         except (IndexError, ValueError):
             continue
     return out           # (日期, 开, 收, 高, 低, 成交量（手）, 成交额)
+
+
+def _tx_kline(secid, fqt, lmt):
+    import httpx
+    m, code = secid.split(".")
+    key = ("sh" if m == "1" else "sz") + code
+    fq = {0: "", 1: "qfq", 2: "hfq"}[fqt]
+    r = httpx.get("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get", params={"param": f"{key},day,,,{lmt},{fq}"}, timeout=15,
+                  headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+    d = ((r.json().get("data") or {}).get(key)) or {}
+    rows = d.get(f"{fq}day") or d.get("day") or []
+    lot_fix = 0.01 if code[:3] in ("688", "689") else 1.0       # 腾讯科创板成交量单位是股，换成手和东方财富一致
+    out = []
+    for x in rows:
+        try:
+            o, c, h, lo, v = (float(x[i]) for i in range(1, 6))
+        except (TypeError, ValueError, IndexError):
+            continue
+        v *= lot_fix
+        out.append((str(x[0])[:10], o, c, h, lo, v, v * 100 * (o + h + lo + c) / 4))
+    return out
 
 
 def fetch_bars(symbols, lmt=90):
@@ -293,9 +318,10 @@ def sync_lines(acc, T, fetch=True):
     n = 0
     for code, tier in sorted(watch.items(), key=lambda kv: kv[1]):
         ln = active.get(code)
-        if ln and ln["start_date"]:
-            if ln["tier"] != tier:
-                db.ex("UPDATE q_line SET tier=? WHERE id=?", (tier, ln["id"]))
+        failed = bool(ln and json.loads(ln["info"] or "{}").get("error"))
+        if ln and ln["tier"] != tier:
+            db.ex("UPDATE q_line SET tier=? WHERE id=?", (tier, ln["id"]))
+        if ln and ln["start_date"] and not failed:
             continue
         exclude = _held(acc["id"])
         for o in _active_lines(acc["id"]):
@@ -309,9 +335,9 @@ def sync_lines(acc, T, fetch=True):
         except Exception as e:      # noqa: BLE001
             log.warning("主线选股失败 %s：%s", code, e)
             cands, info = [], {"error": f"选股失败：{type(e).__name__}"}
-        if ln:
+        if ln:                                          # 上次选股失败的补选：开始日期不变；“重新开始”的从今天算
             db.ex("UPDATE q_line SET start_date=?, tier=?, cands=?, info=? WHERE id=?",
-                  (T, tier, json.dumps(cands, ensure_ascii=False), json.dumps(info, ensure_ascii=False), ln["id"]))
+                  (ln["start_date"] or T, tier, json.dumps(cands, ensure_ascii=False), json.dumps(info, ensure_ascii=False), ln["id"]))
         else:
             db.ex("INSERT INTO q_line(account_id,code,name,tier,start_date,cands,info) VALUES(?,?,?,?,?,?,?)",
                   (acc["id"], code, name, tier, T, json.dumps(cands, ensure_ascii=False), json.dumps(info, ensure_ascii=False)))
@@ -496,10 +522,11 @@ def _prev_bar(symbol, T):
 def _execute(acc, T):
     """执行 T 日到期的挂单（先卖后买）、公司行为、持有天数、估值，写当天净值。"""
     nt, fees_day, notes = 0, 0.0, []
+    first = not db.q1("SELECT 1 FROM q_nav WHERE account_id=? AND date=?", (acc["id"], T))     # 强制重算时不重复计息、不重复加天数
     with db.tx() as cx:
         cash = acc["cash"]
         last = db.q1("SELECT date FROM q_nav WHERE account_id=? AND date<? ORDER BY date DESC LIMIT 1", (acc["id"], T))
-        if last:
+        if last and first:
             cash += max(cash, 0) * P["cash_yield"] / 244
         # 1) 公司行为：后复权因子跳变
         for p in db.q("SELECT * FROM q_pos WHERE account_id=?", (acc["id"],)):
@@ -590,7 +617,8 @@ def _execute(acc, T):
                         c["bought"] = T
                 cx.execute("UPDATE q_line SET cands=? WHERE id=?", (json.dumps(cs, ensure_ascii=False), o["line_id"]))
         # 4) 持有天数 + 估值
-        cx.execute("UPDATE q_pos SET age=age+1 WHERE account_id=? AND buy_date<?", (acc["id"], T))
+        if first:
+            cx.execute("UPDATE q_pos SET age=age+1 WHERE account_id=? AND buy_date<?", (acc["id"], T))
         mv = 0.0
         for p in db.q("SELECT * FROM q_pos WHERE account_id=?", (acc["id"],)):
             b = _bar(p["symbol"], T)
