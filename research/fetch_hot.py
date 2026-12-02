@@ -7,7 +7,7 @@
 - board_bars.parquet：概念板块日K（code, date, open, close, high, low, amount），不复权指数
 - members.parquet：概念成分（code, symbol），当前成分（用今天的成分回看过去，结果偏乐观）
 - stocks_2024.parquet：全部沪深 A 股 2023-12-01 起的前复权日K（--stocks 时）
-  列：symbol, date, open, close, high, low, vol, amount, pct（东财涨跌幅，%）
+  列：symbol, date, open, close, high, low, vol（股）, amount（成交量×均价，近似）；来自腾讯
 """
 import sys
 import time
@@ -17,8 +17,9 @@ from pathlib import Path
 import httpx
 import pandas as pd
 
-EM = ["push2.eastmoney.com", "82.push2.eastmoney.com", "17.push2.eastmoney.com", "29.push2.eastmoney.com"]
-EMH = ["push2his.eastmoney.com", "33.push2his.eastmoney.com", "63.push2his.eastmoney.com"]
+EM = ["push2delay.eastmoney.com", "push2.eastmoney.com"]          # GitHub 机房访问 push2 会 502，push2delay 可以
+EMH = ["push2his.eastmoney.com", "push2delay.eastmoney.com", "33.push2his.eastmoney.com"]
+TX = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
 HDR = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
        "Referer": "https://quote.eastmoney.com/", "Connection": "close"}
 HTTP = httpx.Client(timeout=15, headers=HDR, limits=httpx.Limits(max_keepalive_connections=0), follow_redirects=False)
@@ -81,12 +82,40 @@ def members(code):
 
 
 def stock_bars(sym):
+    """腾讯前复权日K（2023-12-01 起），每页最多 640 根，往前翻页。成交量：科创板单位是股，其余是手。"""
     code, ex = sym.split(".")
-    rows = []
-    for k in kline(("1." if ex == "SH" else "0.") + code, 1, "20231201", "f51,f52,f53,f54,f55,f56,f57,f59"):
-        x = k.split(",")
-        rows.append((sym, x[0], float(x[1]), float(x[2]), float(x[3]), float(x[4]), float(x[5]), float(x[6]), float(x[7])))
-    return rows
+    key = ex.lower() + code
+    rows, end = [], ""
+    for _ in range(4):
+        js = None
+        for k in range(3):
+            try:
+                r = HTTP.get(TX, params={"param": f"{key},day,2023-12-01,{end},640,qfq"}, headers={"Referer": "https://gu.qq.com/"})
+                js = r.json(); break
+            except Exception:      # noqa: BLE001
+                time.sleep(0.5 * (k + 1))
+        if js is None:
+            raise RuntimeError("腾讯日K失败")
+        d = ((js.get("data") or {}).get(key)) or {}
+        page = d.get("qfqday") or d.get("day") or []
+        rows = page + rows
+        if len(page) < 640 or not page or page[0][0] <= "2023-12-01":
+            break
+        import datetime as dt
+        end = str(dt.date.fromisoformat(page[0][0]) - dt.timedelta(days=1))
+    lot = 1 if code[:3] in ("688", "689") else 100
+    out, seen = [], set()
+    for x in rows:
+        try:
+            if x[0] in seen:
+                continue
+            seen.add(x[0])
+            o, c, h, l, v = (float(x[i]) for i in range(1, 6))
+        except (TypeError, ValueError, IndexError):
+            continue
+        out.append((sym, x[0], o, c, h, l, v * lot, v * lot * (o + h + l + c) / 4))
+    STAT["ok"] += 1
+    return out
 
 
 def pmap(fn, items, workers=6, label=""):
@@ -112,7 +141,12 @@ def main(out, with_stocks):
     con = pd.DataFrame([(x["f12"], x["f14"]) for x in cs], columns=["code", "name"]).drop_duplicates("code")
     con.to_parquet(out / "concepts.parquet")
     print("概念", len(con), flush=True)
-    bb, bad1 = pmap(board_bars, con.code.tolist(), 6, "板块日K")
+    try:
+        board_bars(con.code.iat[0])
+        bb, bad1 = pmap(board_bars, con.code.tolist(), 6, "板块日K")
+    except Exception as e:      # noqa: BLE001
+        print("板块日K拿不到，跳过（回测改用成分股等权）：", e, flush=True)
+        bb = []
     pd.DataFrame(bb, columns=["code", "date", "open", "close", "high", "low", "amount"]).to_parquet(out / "board_bars.parquet")
     mm, bad2 = pmap(members, con.code.tolist(), 4, "成分股")
     pd.DataFrame(mm, columns=["code", "symbol"]).to_parquet(out / "members.parquet")
@@ -122,7 +156,7 @@ def main(out, with_stocks):
                        if len(str(x.get('f12', ''))) == 6 and str(x['f12'])[0] in "036"})
         print("A股", len(syms), flush=True)
         sb, bad3 = pmap(stock_bars, syms, 8, "个股日K")
-        pd.DataFrame(sb, columns=["symbol", "date", "open", "close", "high", "low", "vol", "amount", "pct"]).to_parquet(out / "stocks_2024.parquet")
+        pd.DataFrame(sb, columns=["symbol", "date", "open", "close", "high", "low", "vol", "amount"]).to_parquet(out / "stocks_2024.parquet")
         pd.DataFrame(bad3, columns=["symbol", "err"]).to_csv(out / "stocks_failed.csv", index=False)
     print("请求", STAT, flush=True)
 
