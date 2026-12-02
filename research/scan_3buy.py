@@ -26,14 +26,24 @@ HTTP = httpx.Client(timeout=15, headers={"User-Agent": "Mozilla/5.0", "Referer":
 RECENT = 32
 
 
-def fetch(sym):
+DAY_URL = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
+
+
+def fetch(sym, tf="m15"):
+    """tf: m15 / m30 / m60（腾讯分钟线 320 根）或 day（前复权日线 320 根）。"""
     code, ex = sym.split(".")
     key = ex.lower() + code
     for _ in range(3):
         try:
-            js = HTTP.get(URL, params={"param": f"{key},m15,,320"}).json()
+            if tf == "day":
+                js = HTTP.get(DAY_URL, params={"param": f"{key},day,,,320,qfq"}).json()
+                d = js["data"][key]
+                rows = [(str(x[0]).replace("-", ""), float(x[1]), float(x[3]), float(x[4]), float(x[2])) for x in (d.get("qfqday") or d.get("day") or [])]
+                q = (d.get("qt") or {}).get(key) or []
+                return pd.DataFrame(rows, columns=["dt", "open", "high", "low", "close"]), (q[1] if len(q) > 1 else sym)
+            js = HTTP.get(URL, params={"param": f"{key},{tf},,320"}).json()
             d = js["data"][key]
-            rows = [(str(x[0]), float(x[1]), float(x[3]), float(x[4]), float(x[2])) for x in d.get("m15") or []]
+            rows = [(str(x[0]), float(x[1]), float(x[3]), float(x[4]), float(x[2])) for x in d.get(tf) or []]
             q = (d.get("qt") or {}).get(key) or []
             name = q[1] if len(q) > 1 else sym
             return pd.DataFrame(rows, columns=["dt", "open", "high", "low", "close"]), name
@@ -42,13 +52,13 @@ def fetch(sym):
     return pd.DataFrame(), sym
 
 
-def scan(df):
+def scan(df, level="bi", recent=RECENT):
     h, l, c = (df[k].to_numpy(float) for k in ("high", "low", "close"))
-    events, S = CS.replay(h, l, c, level="bi", window=400, gap=4)
+    events, S = CS.replay(h, l, c, level=level, window=400, gap=4)
     n = len(c)
     buys = [e for e in events if e[1] == 3]
     pts = S.pts[-400:]
-    units = CS.stroke_units(pts)
+    units = CS.stroke_units(pts) if level == "bi" else CS.segment_units(pts, CS.segments(pts))
     H = CS.hubs(units)
     last = c[-1]
     out = {"bars": n, "close": last, "status": "无", "when": "", "zg": None, "zd": None, "stop": None, "note": ""}
@@ -57,8 +67,13 @@ def scan(df):
         # 这个三买对应的中枢：ZG ≈ stop
         zg = stop
         broke = (l[endk:] < zg).any() if endk < n else False
-        if n - 1 - i <= RECENT:
-            out.update(when=str(df.dt.iat[endk]), zg=zg, stop=zg)
+        if n - 1 - i <= recent:
+            out.update(when=str(df.dt.iat[endk]), zg=zg, stop=zg, depth=round((l[endk] / zg - 1) * 100, 1))
+        # 前面有没有一买 / 类一买 / 二买（在最近一次一卖、类一卖之后）：区分“反转后的第一个三买”和“中继 / 反弹里的三买”
+        before = [e for e in events if e[0] <= i and e is not buys[-1]]
+        lb = max([e[0] for e in before if e[1] in (1, 4, 2)], default=-1)
+        ls = max([e[0] for e in before if e[1] in (-1, -4)], default=-1)
+        out["pre12"] = "有" if lb > ls else "无"
             if broke or last < zg:
                 out["status"] = "三买已失效"
                 out["note"] = "确认后又跌回中枢上沿下方"
@@ -73,9 +88,6 @@ def scan(df):
             if leave["dir"] == 1 and leave["p1"] > hb["zg"] and units[-1]["dir"] == -1 and last > hb["zg"]:
                 out.update(status="突破后回踩中", zg=hb["zg"], zd=hb["zd"],
                            note=f"中枢 {hb['zd']:.2f}~{hb['zg']:.2f}，现价离上沿 {(last / hb['zg'] - 1) * 100:+.1f}%，回踩不破 {hb['zg']:.2f} 再起来才算三买")
-    if H:
-        out["zg"] = out["zg"] or H[-1]["zg"]
-        out["zd"] = out["zd"] or H[-1]["zd"]
     return out, events, S, H, units
 
 
@@ -141,5 +153,31 @@ def main(out, syms):
     pd.DataFrame(rows).to_csv(out / "result.csv", index=False, encoding="utf-8-sig")
 
 
+def matrix(out, syms):
+    """每只股票 × 周期（15/30/60 分钟、日线）× 级别（笔中枢 / 线段中枢）的三买状态。最近 = 最近 2 个交易日内（日线 5 天）。"""
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    per_day = {"m15": 16, "m30": 8, "m60": 4, "day": 1}
+    rows = []
+    for sym in syms:
+        for tf in ("m15", "m30", "m60", "day"):
+            df, name = fetch(sym, tf)
+            if len(df) < 60:
+                rows.append({"symbol": sym, "name": name, "tf": tf, "status": "数据不足"}); continue
+            for level in ("bi", "seg"):
+                rec = per_day[tf] * (5 if tf == "day" else 2)
+                res, events, S, H, units = scan(df, level, rec)
+                n3 = sum(1 for e in events if e[1] == 3)
+                rows.append({"symbol": sym, "name": name, "tf": tf, "level": level, "bars": len(df), "last": df.dt.iat[-1],
+                             "status": res["status"], "when": res.get("when", ""), "zg": res.get("zg"), "depth": res.get("depth"),
+                             "close": df.close.iat[-1], "n3_total": n3, "pre12": res.get("pre12", "")})
+                if res["status"] in ("已出三买", "突破后回踩中") and level == "seg":
+                    plot(df, name, sym, {**res, "status": f"{tf} 线段中枢 {res['status']}"}, S, H, units, out / f"{sym[:6]}_{tf}_seg.png")
+        print(sym, flush=True)
+    pd.DataFrame(rows).to_csv(out / "matrix.csv", index=False, encoding="utf-8-sig")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2:])
+    if sys.argv[1] == "--matrix":
+        matrix(sys.argv[2], sys.argv[3:])
+    else:
+        main(sys.argv[1], sys.argv[2:])
