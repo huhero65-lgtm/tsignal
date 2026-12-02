@@ -1,8 +1,8 @@
-# 部署 6d820fc4 · 2026-12-02 09:52:02 · success
+# 部署 9eb6239a · 2026-12-02 09:56:47 · success
 
-提交：新增“板块热点”菜单：手动添加 / 删除概念板块（下拉列表选择），跟踪走势、按热度分三类，Claude 每天收盘后写点评
+提交：板块热点：盘中成交额按已交易时间折算成全天再算成交放大；成分股翻页取全
 
-- app/sectors.py：东方财富概念板块列表（按今日涨幅排序）、板块日K、实时行情（涨跌家数、领涨股）、成分股；规则分析（阶段、K线、均线、相对沪深300 强弱、成交放大）
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
@@ -34,7 +34,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-34 passed, 35 warnings in 42.03s
+34 passed, 35 warnings in 39.58s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,20 +45,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-34 passed, 35 warnings in 65.14s (0:01:05)
+34 passed, 35 warnings in 66.48s (0:01:06)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 6d820fc473354eca20b7237b67815cbb2ac90cfc
+✓ 已启用版本 9eb6239afd6e1ac79228d97e63f3693ab605a2a8
 ```
 
 ## 服务器状态
 
 ```
-版本：6d820fc473354eca20b7237b67815cbb2ac90cfc
+版本：9eb6239afd6e1ac79228d97e63f3693ab605a2a8
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -70,8 +70,8 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                   ACTIVATES
-Wed 2026-12-02 14:30:00 CST 4h 37min Tue 2026-12-01 14:30:00 CST 19h ago tsignal-intraday.timer tsignal-intraday.service
-Wed 2026-12-02 15:30:00 CST 5h 37min Tue 2026-12-01 15:30:01 CST 18h ago tsignal-close.timer    tsignal-close.service
+Wed 2026-12-02 14:30:00 CST 4h 33min Tue 2026-12-01 14:30:00 CST 19h ago tsignal-intraday.timer tsignal-intraday.service
+Wed 2026-12-02 15:30:00 CST 5h 33min Tue 2026-12-01 15:30:01 CST 18h ago tsignal-close.timer    tsignal-close.service
 Wed 2026-12-02 20:30:00 CST      10h Tue 2026-12-01 20:30:01 CST 13h ago tsignal-backup.timer   tsignal-backup.service
 
 3 timers listed.
@@ -93,6 +93,6 @@ ok
 ok 
 /srv/tsignal/backup/tsignal-20261201.db
 
-/dev/vda2        40G   38G   67M 100% /
-Mem:            3723        1553        1425           3        1018        2169
+/dev/vda2        40G   38G   64M 100% /
+Mem:            3723        1920        1046           3        1031        1802
 ```
