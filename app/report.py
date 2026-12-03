@@ -449,7 +449,7 @@ def _why(d, ctx, bars):
         verdict += "，前一交易日收盘后到今天有公告，可能和公告有关（以公告原文为准）" if anns else "，这段时间没查到公司公告，可能是资金或市场消息推动，需自己核实"
     else:
         verdict = "大盘和板块数据没取到，没法拆分原因"
-    head = f"{'上涨' if chg >= 0 else '下跌'} {chg:+.2f}%：{verdict}。"
+    head = f"{'上涨' if chg >= 0 else '下跌'} {abs(chg):.2f}%：{verdict}。"
     for x in anns[:4]:
         lines.append(f"公告（{x['time'][5:]}）：{x['title']}" + (f"〔{x['type']}〕" if x.get("type") else ""))
     tech = []
@@ -707,6 +707,10 @@ def generate(symbols=None):
     """生成全部股票（默认：所有用户自选并集）的日报，按各自最后一根日K的日期存。返回 (成功数, 日期集合)。"""
     syms = symbols or store.universe()
     ok, dates = 0, set()
+    try:
+        stockctx.prefetch(syms)
+    except Exception:              # noqa: BLE001
+        log.exception("当天背景预取失败")
     for s in syms:
         try:
             d = build(s)

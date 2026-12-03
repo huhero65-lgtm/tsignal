@@ -4,6 +4,7 @@ import datetime as dt
 import logging
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -143,13 +144,14 @@ def _est_concepts(codes):
                 need.append(c)
     if not need:
         return out
-    mem = {}
-    for c in need:
+    def one(c):
         try:
-            mem[c] = [x for x, _ in sectors._dc_members(c)]
+            return c, [x for x, _ in sectors._dc_members(c)]
         except Exception as e:      # noqa: BLE001
             log.info("概念成分没取到 %s：%s", c, e)
-            mem[c] = []
+            return c, []
+    with ThreadPoolExecutor(6) as ex:
+        mem = dict(ex.map(one, need))
     syms = sorted({x for v in mem.values() for x in v})
     qs = tq.get(syms) if syms else {}
     for c in need:
@@ -190,3 +192,16 @@ def announcements(symbol, since, until):
 def prev_trading_close(date, prev_date):
     """公告窗口：上一个交易日 15:00 到当天 15:00（影响当天走势的）。"""
     return f"{prev_date} 15:00", f"{date} 15:00"
+
+
+def prefetch(symbols):
+    """生成日报前一次性预取：各股票的概念、公告（并行），以及所有概念当天的涨跌（东方财富或成分股估算），后面逐只生成时直接用缓存。"""
+    if offline() or not symbols:
+        return
+    from . import market
+    with ThreadPoolExecutor(6) as ex:
+        cps = list(ex.map(concepts_of, symbols))
+        list(ex.map(lambda s: announcements(s, "", "9999"), symbols))
+    codes = sorted({x["code"] for c in cps for x in c if x.get("code")})
+    if codes:
+        concept_changes(str(market.today()), codes)
