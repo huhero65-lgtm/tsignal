@@ -156,27 +156,35 @@ def build(d, why_head=None):
             s += f"，全天都在昨天收盘 {_p(pc)} 上方"
         else:
             s += f"，最高在 {it['t_high']}（{_p(it['high'])}），最低在 {it['t_low']}（{_p(it['low'])}）"
-        if it["last30_rank"] <= 2 and abs(it["last30_chg"]) >= 1:
-            tail = ("直接砸到收盘最低价" if it["close_at_low"] and it["last30_chg"] < 0 else
-                    "直接拉到收盘最高价" if it["close_at_high"] and it["last30_chg"] > 0 else
+        rng = it["high"] - it["low"]
+        near_low = rng > 0 and (it["close"] - it["low"]) / rng <= 0.15
+        near_high = rng > 0 and (it["high"] - it["close"]) / rng <= 0.15
+        if (it["last30_rank"] <= 2 and abs(it["last30_chg"]) >= 1) or abs(it["last30_chg"]) >= 2:
+            tail = ("直接砸到全天最低附近收盘" if near_low and it["last30_chg"] < 0 else
+                    "直接拉到全天最高附近收盘" if near_high and it["last30_chg"] > 0 else
                     f"尾盘{'涨' if it['last30_chg'] > 0 else '跌'}了 {abs(it['last30_chg']):.1f}%")
-            s += f"。最后半小时放出全天第{'一' if it['last30_rank'] == 1 else '二'}大的量，{tail}"
-        elif it["close_at_low"]:
-            s += "，收在全天最低"
-        elif it["close_at_high"]:
-            s += "，收在全天最高"
+            vol_rank = f"放出全天第{'一' if it['last30_rank'] == 1 else '二'}大的量，" if it["last30_rank"] <= 2 else ""
+            s += f"。最后半小时{vol_rank}{'又跌了' if it['last30_chg'] < 0 else '又涨了'} {abs(it['last30_chg']):.1f}%，{tail}" \
+                if not vol_rank else f"。最后半小时{vol_rank}{tail}"
+        elif near_low:
+            s += "，收在全天最低附近"
+        elif near_high:
+            s += "，收在全天最高附近"
         pts.append(s + "。")
     vr = ctx.get("vr")
     kind = ctx.get("kind")
     verdict = None
     high = (pos is not None and pos >= 70) or bool(run_up)
-    at_low = it["close_at_low"] if it else C[t] <= L[t] * 1.005
-    at_high = it["close_at_high"] if it else C[t] >= H[t] * 0.995
-    if chg <= -5 and high and (vr or 0) >= 1.2 and at_low:
-        verdict = "高位放量长阴、收在最低，是典型的资金出货形态。"
+    rg = H[t] - L[t]
+    at_low = rg > 0 and (C[t] - L[t]) / rg <= 0.15
+    at_high = rg > 0 and (H[t] - C[t]) / rg <= 0.15
+    tv_t = turn.get(D[t])
+    heavy = (vr or 0) >= 1.2 or (tv_t is not None and tv_t >= max(10, 1.5 * (tv_med or 0)))      # 放量：比前几天多，或换手本身很高
+    if chg <= -5 and high and heavy and at_low:
+        verdict = "高位放量长阴、收在最低附近，是典型的资金出货形态。"
     elif kind == "冲板回落":
         verdict = f"盘中摸到涨停没封住，收盘回落到 {chg:+.1f}%，上方抛压重；历史上放量冲板失败之后多数偏弱。"
-    elif chg >= 5 and at_high and (vr or 0) >= 1.5 and H[t] >= hh20:
+    elif chg >= 5 and at_high and heavy and H[t] >= hh20:
         verdict = "放量突破、收在全天高位，资金抢筹明显。"
     elif chg >= 5 and not at_high and C[t] <= H[t] * 0.97:
         verdict = f"冲高回落了 {(1 - C[t] / H[t]) * 100:.1f}%，上方有抛压。"
@@ -186,9 +194,9 @@ def build(d, why_head=None):
         if len(flat_days) >= 2 and chg < -2:
             title = f"前{'两' if len(flat_days) == 2 else '三'}天已经出现放量滞涨，今天是兑现"
         elif chg <= -5:
-            title = "今天放量下跌" + ("，收在最低" if at_low else "") if (vr or 0) >= 1.2 else "今天大跌" + ("，收在最低" if at_low else "")
+            title = ("今天放量下跌" if heavy else "今天大跌") + ("，收在最低附近" if at_low else "")
         elif chg >= 5:
-            title = ("今天放量上涨" if (vr or 0) >= 1.2 else "今天大涨") + ("，收在最高" if at_high else "")
+            title = ("今天放量上涨" if heavy else "今天大涨") + ("，收在最高附近" if at_high else "")
         elif len(flat_days) >= 2:
             title = "已经出现放量滞涨"
         else:

@@ -528,6 +528,6 @@ def test_stock_daily_summary():
     assert "前两天已经出现放量滞涨，今天是兑现" in titles, titles
     assert "业绩撑不住这个价格" in titles and "头上还压着潜在的抛压" in titles, titles
     txt = " ".join(p for x in S["sections"] for p in x["points"])
-    assert "2 个20cm 涨停" in txt and "科创50涨了 15.0%" in txt and "全天一次都没回到昨天收盘" in txt and "砸到收盘最低价" in txt
+    assert "2 个20cm 涨停" in txt and "科创50涨了 15.0%" in txt and "全天一次都没回到昨天收盘" in txt and "砸到全天最低附近收盘" in txt
     assert "资金出货形态" in txt and "市盈率（TTM）约 320 倍" in txt and "减持 400 万股" in txt and "审核通过" in txt
     assert any("涨停价" in x for x in S["tech"]) and S["scenarios"] and "不太适合急着抄底" in S["conclusion"]
