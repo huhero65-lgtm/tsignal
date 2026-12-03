@@ -54,6 +54,7 @@ def parse(text):
             continue
         out[sym] = {"price": price, "prev_close": prev, "chg": (price / prev - 1) if prev else None,
                     "high": _f(f[33]), "low": _f(f[34]), "open": _f(f[5]), "time": t, "halted": False,
+                    "amount": (_f(f[37]) or 0) * 1e4 if len(f) > 37 and _f(f[37]) is not None else None,
                     "float_shares": _f(f[72]) if len(f) > 72 else None, "turnover": _f(f[38]) if len(f) > 38 else None}
     return out
 

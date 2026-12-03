@@ -47,8 +47,13 @@ def _client():
     return _http
 
 
+_down = {"until": 0.0}          # push2（实时行情 / 成分）断连后 5 分钟内直接走备用，免得每次请求都卡几秒
+
+
 def _get(hosts, path, params):
-    """依次试几个域名，每个试两次（东方财富偶尔直接断开连接）。"""
+    """依次试几个域名，每个试两次（东方财富偶尔直接断开连接）。push2 整体断连时 5 分钟内直接报错，由调用方走备用。"""
+    if hosts is EM and time.time() < _down["until"]:
+        raise SectorError(f"东方财富不可用（{path.rsplit('/', 2)[-2]}）：最近断连，暂用备用数据")
     last = None
     for host in hosts:
         for attempt in (0, 1):
@@ -59,6 +64,8 @@ def _get(hosts, path, params):
             except (httpx.HTTPError, ValueError) as e:
                 last = e
                 time.sleep(0.3)
+    if hosts is EM:
+        _down["until"] = time.time() + 300
     raise SectorError(f"东方财富不可用（{path.rsplit('/', 2)[-2]}）：{type(last).__name__}")
 
 
@@ -202,11 +209,76 @@ def _expected_date():
 
 
 # ---------------- 实时行情 / 成分股 ----------------
+def _dc_members(code):
+    """东方财富数据中心按板块代码查成分（push2 断连时的备用，GitHub 机房和服务器都能访问）。缓存 1 小时。"""
+    def go():
+        rows, page = [], 1
+        while page <= 20:
+            r = _client().get("https://datacenter-web.eastmoney.com/api/data/v1/get",
+                              params={"reportName": "RPT_F10_CORETHEME_BOARDTYPE", "columns": "SECUCODE,SECURITY_NAME_ABBR,BOARD_CODE",
+                                      "filter": f'(BOARD_CODE="{int(code[2:])}")', "pageSize": 500, "pageNumber": page})
+            res = (r.json() or {}).get("result") or {}
+            rows += res.get("data") or []
+            if page >= (res.get("pages") or 1):
+                break
+            page += 1
+        if not rows:
+            raise SectorError("数据中心也取不到成分")
+        return [(x["SECUCODE"], x.get("SECURITY_NAME_ABBR") or "") for x in rows if str(x.get("SECUCODE", ""))[:1] in "036"]
+    return _cached("dc:" + code, 3600, go)
+
+
+def _members_fallback(code):
+    """成分来自数据中心，行情来自腾讯实时行情（涨跌幅、成交额、换手率）。"""
+    from . import quotes as tq
+    mem = _dc_members(code)
+    qs = tq.get([s for s, _ in mem])
+    out = []
+    for s, n in mem:
+        q = qs.get(s) or {}
+        out.append({"symbol": s, "name": n, "price": q.get("price"), "chg": None if q.get("chg") is None else round(q["chg"] * 100, 2),
+                    "amount": q.get("amount"), "turnover": q.get("turnover"), "mcap": None, "main_net": None})
+    out.sort(key=lambda x: -(x["chg"] if x["chg"] is not None else -999))
+    return out
+
+
+def _quotes_fallback(codes):
+    """板块实时行情的备用：用成分股实时行情等权估算涨跌幅、涨跌家数、领涨股（标 est）。"""
+    out = {}
+    for c in codes:
+        try:
+            mem = members(c)
+        except SectorError:
+            continue
+        live = [m for m in mem if m.get("chg") is not None]
+        if not live:
+            continue
+        chg = float(np.mean([m["chg"] for m in live]))
+        last = db.q1("SELECT close FROM board_bar WHERE code=? AND date<? ORDER BY date DESC LIMIT 1", (c, str(market.today())))
+        prev = last["close"] if last else None
+        price = prev * (1 + chg / 100) if prev else None
+        lead = max(live, key=lambda m: m["chg"])
+        out[c] = {"price": price, "chg": round(chg, 2), "open": price, "high": price, "low": price, "prev_close": prev,
+                  "amount": sum(m.get("amount") or 0 for m in live) or None,
+                  "up": sum(1 for m in live if m["chg"] > 0), "down": sum(1 for m in live if m["chg"] < 0),
+                  "lead_name": lead["name"], "lead_code": lead["symbol"][:6], "lead_chg": lead["chg"], "vol_ratio": None,
+                  "main_net": None, "est": True}
+    return out
+
+
 def quotes(codes):
-    """{code: {...}}，盘中实时，收盘后是当天收盘。缓存 20 秒。"""
+    """{code: {...}}，盘中实时，收盘后是当天收盘。缓存 20 秒。东方财富断连时用成分股估算。"""
     codes = [c for c in codes if c]
     if not codes:
         return {}
+    try:
+        return _quotes_em(codes)
+    except SectorError as e:
+        log.warning("板块行情失败，改用成分股估算：%s", e)
+        return _cached("qf:" + ",".join(sorted(codes)), 60, lambda: _quotes_fallback(codes))
+
+
+def _quotes_em(codes):
 
     def go():
         d = _get(EM, "/api/qt/ulist.np/get", {"fltt": 2, "invt": 2, "secids": ",".join(f"90.{c}" for c in codes),
@@ -224,7 +296,15 @@ def quotes(codes):
 
 
 def members(code, limit=300):
-    """成分股（按今日涨幅排序）。缓存 60 秒。"""
+    """成分股（按今日涨幅排序）。缓存 60 秒。push2 断连时用数据中心成分 + 腾讯实时行情。"""
+    try:
+        return _members_em(code, limit)
+    except SectorError as e:
+        log.warning("成分股失败，改用数据中心：%s", e)
+        return _cached("mf:" + code, 60, lambda: _members_fallback(code))
+
+
+def _members_em(code, limit=300):
     def go():
         rows, pn = [], 1
         while True:                                  # 每页最多 100 只
@@ -361,7 +441,8 @@ def analyze(code, q=None, hs=None):
             "lead": {"name": q.get("lead_name"), "code": q.get("lead_code"), "chg": q.get("lead_chg")} if q and q.get("lead_name") else None,
             "main_net": _r((q or {}).get("main_net") / 1e8, 2) if q and q.get("main_net") is not None else None,
             "ma": {str(n): _r(ma[n][-1], 2) for n in (5, 10, 20, 60) if np.isfinite(ma[n][-1])},
-            "heat": _r(heat, 0), "heat_tier": heat_tier, "plus": plus, "minus": minus, "stage": stage, "lines": lines}
+            "heat": _r(heat, 0), "heat_tier": heat_tier, "plus": plus, "minus": minus, "stage": stage, "lines": lines,
+            "est_quote": bool(q and q.get("est"))}
 
 
 def hs300():

@@ -77,6 +77,10 @@ function render() {
   const items = S.items;
   ORDER = items.filter(x => !x.error).map(x => x.code);
   const box = document.getElementById("tiers");
+  const estq = items.some(x => x.est_quote);
+  let eb = document.getElementById("estq");
+  if (!eb) { eb = document.createElement("div"); eb.id = "estq"; box.parentNode.insertBefore(eb, box); }
+  eb.innerHTML = estq ? `<div class="banner info small">东方财富实时行情暂时连不上：今日涨跌、涨跌家数、领涨股按成分股实时行情等权估算，和东方财富的板块指数会有出入。</div>` : "";
   if (!items.length) {
     box.innerHTML = `<div class="card"><div class="empty">还没有跟踪的板块。<br><span class="small">在右上角的下拉列表里选一个概念板块，比如“半导体概念”。</span></div></div>`;
     return;

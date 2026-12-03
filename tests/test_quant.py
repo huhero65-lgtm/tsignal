@@ -226,3 +226,24 @@ def test_quant_t0_t1(app_env, monkeypatch):  # noqa: F811
     assert res["300001.SZ"]["status"] == "sold"                              # 自选股：T+0，当天卖出
     assert res["600002.SH"]["status"] == "queued" and res["600002.SH"]["exec_date"] == D[62]    # 补充股：T+1
     assert db.q1("SELECT 1 FROM q_pos WHERE symbol='600002.SH'") and not db.q1("SELECT 1 FROM q_pos WHERE symbol='300001.SZ'")
+
+
+def test_sector_fallback_when_push2_down(app_env, monkeypatch):  # noqa: F811
+    """东方财富 push2 断连：成分股改用数据中心 + 腾讯行情，板块行情用成分股等权估算。"""
+    from app import db, quotes, sectors
+    sectors._cache.clear()
+    monkeypatch.setattr(sectors, "_down", {"until": 0.0})
+
+    def boom(hosts, path, params):
+        raise sectors.SectorError("东方财富不可用（clist）：RemoteProtocolError")
+    monkeypatch.setattr(sectors, "_get", boom)
+    monkeypatch.setattr(sectors, "_dc_members", lambda code: [("300001.SZ", "甲"), ("600002.SH", "乙"), ("000003.SZ", "丙")])
+    monkeypatch.setattr(quotes, "get", lambda syms: {
+        "300001.SZ": {"price": 11.0, "chg": 0.10, "amount": 1e8, "turnover": 6.0},
+        "600002.SH": {"price": 9.5, "chg": -0.05, "amount": 2e8, "turnover": 3.0},
+        "000003.SZ": {"price": 20.0, "chg": 0.02, "amount": 5e7, "turnover": 1.0}})
+    db.ex("INSERT INTO board_bar(code,date,open,high,low,close) VALUES('BK0009','2020-01-02',1000,1000,1000,1000)")
+    m = sectors.members("BK0009")
+    assert [x["symbol"] for x in m] == ["300001.SZ", "000003.SZ", "600002.SH"] and m[0]["chg"] == 10.0
+    q = sectors.quotes(["BK0009"])["BK0009"]
+    assert q["est"] and q["up"] == 2 and q["down"] == 1 and q["lead_name"] == "甲" and abs(q["chg"] - (10 - 5 + 2) / 3) < 0.01
