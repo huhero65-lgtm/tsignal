@@ -206,3 +206,23 @@ def test_quant_break_ma5_half(app_env, monkeypatch):  # noqa: F811
     assert s and "5 日线" in s["reason"] and s["shares"] == buy["shares"] // 2 // 100 * 100 and s["date"] == D[66]
     p = db.q1("SELECT * FROM q_pos WHERE symbol='300001.SZ'")
     assert p is None or (p["cut"] == 1 and p["armed"] == 1)
+
+
+def test_quant_t0_t1(app_env, monkeypatch):  # noqa: F811
+    """自选股（有底仓）当天买当天可卖；补进来的非自选股 T+1：当天删除主线，次日开盘才卖。"""
+    from app import db, quant, quotes
+    D, state = _setup(monkeypatch)
+    _run(quant, D, state, 60, 60)
+    od = {o["symbol"]: o for o in db.q("SELECT * FROM q_order WHERE status='open' AND side='buy'")}
+    book = {}
+    for s, o in od.items():
+        pc = db.q1("SELECT close FROM q_bar WHERE symbol=? AND date=?", (s, D[60]))["close"]
+        lim = o["lim_raw"]
+        book[s] = {"price": lim, "prev_close": pc, "open": lim * 1.02, "high": lim * 1.03, "low": lim * 0.99, "halted": False}
+    monkeypatch.setattr(quotes, "get", lambda syms: {s: book[s] for s in syms if s in book})
+    now = dt.datetime.fromisoformat(D[61] + " 10:00:00").replace(tzinfo=quant.market.TZ)
+    assert quant.tick(now)["trades"] == 2
+    res = {r["symbol"]: r for r in quant.on_sector_deleted(1, "BK0001", now=now.replace(hour=14))}
+    assert res["300001.SZ"]["status"] == "sold"                              # 自选股：T+0，当天卖出
+    assert res["600002.SH"]["status"] == "queued" and res["600002.SH"]["exec_date"] == D[62]    # 补充股：T+1
+    assert db.q1("SELECT 1 FROM q_pos WHERE symbol='600002.SH'") and not db.q1("SELECT 1 FROM q_pos WHERE symbol='300001.SZ'")

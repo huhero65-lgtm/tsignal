@@ -9,6 +9,7 @@
   概念指数收盘在 10 日线下方的那天不挂。
 - 卖（收盘判断，次日开盘卖，开盘跌停或停牌顺延）：破 5 日线减半（买入后先收盘站上 5 日线、之后跌破才算，只减一次）；
   破 10 日线、概念指数跌破 10 日线、收盘低于成本 10%、持有满 40 个交易日，离场。破线类规则从买入后第二天开始判断。
+- T+0 / T+1：自选股是用户的持仓股（有底仓），当天买入当天可以卖；从概念里补进来的非自选股按 T+1。
 - 仓位：每只 = 净值 × 12%，且 ≤ 近 20 日日均成交额 × 5%；最多 15 只；100 股一手，现金不够减手数。
 - 记账：不复权真实价格；佣金万 2.5（最低 5 元）、过户费十万分之一、卖出印花税 0.05%，按均价 / 实时价卖出另加 0.08% 滑点；
   闲置现金年化 1.5%；后复权因子跳变 = 分红（入现金）或送转（≥ 1.2 倍，加股数）。
@@ -460,6 +461,13 @@ def _session(now):
     return "pre" if t < dt.time(9, 30) else "closed"
 
 
+def _t1_locked(acc, pos, today):
+    """T+1：今天买入的非自选股今天不能卖。自选股用户有底仓，可以 T+0。"""
+    if pos["buy_date"] != today:
+        return False
+    return not db.q1("SELECT 1 FROM watchlist WHERE user_id=? AND symbol=?", (acc["user_id"], pos["symbol"]))
+
+
 def impact(user_id, code):
     """删除这个板块会卖出哪些持仓（给删除前的确认弹窗）。"""
     acc = account()
@@ -502,6 +510,13 @@ def on_sector_deleted(user_id, code, now=None):
                 q = quotes_.get(p["symbol"]) or {}
                 px = q.get("price")
                 dl = _down_limit(p["symbol"], q["prev_close"], _name(p["symbol"])) if q.get("prev_close") else None
+                if _t1_locked(acc, p, today):
+                    cx.execute("INSERT INTO q_order(account_id,plan_date,exec_date,symbol,line_id,side,kind,price_type,qty,reason,updated_at) "
+                               "VALUES(?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))",
+                               (acc["id"], today, next_trading_day(today), p["symbol"], ln["id"], "sell", "all", "open", p["shares"],
+                                f"{reason}（今天买入的非自选股 T+1，次日开盘卖）"))
+                    out.append({"symbol": p["symbol"], "status": "queued", "exec_date": next_trading_day(today), "price_type": "open", "t1": True})
+                    continue
                 if sess == "open" and px and not q.get("halted") and not (dl and px <= dl + 1e-9):
                     cash += _sell(cx, acc, p, p["shares"], px, today, reason + "（实时价）", True, now.strftime("%H:%M:%S"))
                     out.append({"symbol": p["symbol"], "status": "sold", "price": px})
@@ -556,6 +571,8 @@ def tick(now=None):
                     if not p:
                         cx.execute("UPDATE q_order SET status='void', note='已无持仓' WHERE id=?", (o["id"],))
                         continue
+                    if _t1_locked(acc, p, today):
+                        continue                                # 今天买的非自选股：T+1，明天再卖
                     dl = _down_limit(o["symbol"], q["prev_close"], _name(o["symbol"]))
                     if o["price_type"] == "pm_open":
                         if now.time() < dt.time(13, 0) or q["price"] <= dl + 1e-9:
@@ -749,6 +766,9 @@ def _execute(acc, T):
             p = db.q1("SELECT * FROM q_pos WHERE account_id=? AND symbol=?", (acc["id"], o["symbol"]))
             if not p:
                 cx.execute("UPDATE q_order SET status='void', note='已无持仓' WHERE id=?", (o["id"],))
+                continue
+            if _t1_locked(acc, p, T):
+                cx.execute("UPDATE q_order SET exec_date=?, note=? WHERE id=?", (next_trading_day(T), "今天买入的非自选股 T+1，顺延", o["id"]))
                 continue
             b, pb = _bar(o["symbol"], T), _prev_bar(o["symbol"], T)
             dl = _down_limit(o["symbol"], pb["close"], _name(o["symbol"])) if pb else None
