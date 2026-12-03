@@ -19,7 +19,7 @@ import indicators as ind
 from indicators import INDICATORS
 from indicators.chip import chip_dist
 
-from . import db, engine, moves, params, stockctx, store
+from . import db, engine, moves, params, stockctx, store, summary
 from .signals import DIRECTION_NAMES, REASON_NAMES
 
 log = logging.getLogger("tsignal.report")
@@ -400,6 +400,10 @@ def analysis(d):
         out["why"] = _why(d, ctx, bars)
         out["big"] = _big(d, ctx, bars)
         out["outlook"] = _outlook(d, ctx)
+        try:
+            out["summary"] = summary.build(d, out["why"][0] if out["why"] else None)
+        except Exception:          # noqa: BLE001
+            log.exception("日总结失败 %s", d.get("symbol"))
     return out
 
 
@@ -699,6 +703,23 @@ def context(symbol, name, g, zones, chip):
     anns = stockctx.announcements(symbol, since, until)
     if anns:
         ctx["anns"] = anns
+    if "turnover" in g.columns:
+        ctx["turn"] = {str(dd): _r(float(t) * 100, 1) for dd, t in zip(g.date.tail(25), g["turnover"].tail(25)) if pd.notna(t)}
+    iname, ih = stockctx.index_history(symbol)
+    if ih:
+        ctx["idx_name"], ctx["idx_hist"] = iname, {k: v for k, v in ih.items() if k >= str(g.date.iat[-25])}
+    for k, fn in (("intraday", lambda: stockctx.intraday(symbol, date, float(c[-2]))),
+                  ("fund", lambda: stockctx.fundamentals(symbol)),
+                  ("holders", lambda: stockctx.holder_changes(symbol, (dt.date.fromisoformat(date) - dt.timedelta(days=365)).isoformat())),
+                  ("lifts", lambda: stockctx.lifts(symbol, date)),
+                  ("anns_recent", lambda: stockctx.recent_announcements(symbol, 90, date))):
+        try:
+            v = fn()
+        except Exception as e:      # noqa: BLE001
+            log.info("背景数据 %s 没取到 %s：%s", k, symbol, e)
+            v = None
+        if v:
+            ctx[k] = v
     return ctx
 
 

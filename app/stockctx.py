@@ -170,12 +170,7 @@ def announcements(symbol, since, until):
     if offline():
         return []
 
-    def go():
-        r = _client().get("https://np-anotice-stock.eastmoney.com/api/security/ann",
-                          params={"sr": -1, "page_size": 30, "page_index": 1, "ann_type": "A", "client_source": "web",
-                                  "stock_list": symbol[:6], "f_node": 0, "s_node": 0})
-        return ((r.json() or {}).get("data") or {}).get("list") or []
-    rows = _cached(f"ann:{symbol}", 600, go) or []
+    rows = _cached(f"ann:{symbol}", 600, lambda: _ann_rows(symbol)) or []
     out = []
     for x in rows:
         t = str(x.get("display_time") or x.get("notice_date") or "")[:16]
@@ -205,3 +200,132 @@ def prefetch(symbols):
     codes = sorted({x["code"] for c in cps for x in c if x.get("code")})
     if codes:
         concept_changes(str(market.today()), codes)
+
+
+# ---------------- 基本面、股东增减持、解禁、分时 ----------------
+def _dc(report, flt, sort, n=5, columns="ALL"):
+    r = _client().get("https://datacenter-web.eastmoney.com/api/data/v1/get",
+                      params={"reportName": report, "columns": columns, "filter": flt, "sortColumns": sort, "sortTypes": "-1",
+                              "pageSize": n, "pageNumber": 1})
+    return ((r.json() or {}).get("result") or {}).get("data") or []
+
+
+def fundamentals(symbol):
+    """最近一期业绩（东方财富业绩报表）+ 市盈率 / 总市值（腾讯行情）。缓存 6 小时（行情部分每次现取）。"""
+    if offline():
+        return None
+
+    def go():
+        rows = _dc("RPT_LICO_FN_CPD", f'(SECUCODE="{symbol}")', "REPORTDATE", 1)
+        if not rows:
+            return None
+        x = rows[0]
+        return {"period": str(x.get("DATATYPE") or "").replace(" ", ""), "eps": x.get("BASIC_EPS"), "np": x.get("PARENT_NETPROFIT"),
+                "np_yoy": x.get("SJLTZ"), "rev": x.get("TOTAL_OPERATE_INCOME"), "rev_yoy": x.get("YSTZ"),
+                "roe": x.get("WEIGHTAVG_ROE"), "q": str(x.get("QDATE") or "")}
+    out = dict(_cached(f"fin:{symbol}", 21600, go) or {})
+    try:
+        from . import quotes
+        q = quotes.get([symbol]).get(symbol) or {}
+        out.update({k: q.get(k) for k in ("pe", "mcap", "pb")})
+    except Exception:              # noqa: BLE001
+        pass
+    return out or None
+
+
+def holder_changes(symbol, since):
+    """近一年重要股东二级市场增减持（东方财富），最近的在前，最多 6 条。"""
+    if offline():
+        return []
+
+    def go():
+        rows = _dc("RPT_SHARE_HOLDER_INCREASE", f'(SECURITY_CODE="{symbol[:6]}")', "END_DATE", 20)
+        return [{"date": str(x.get("END_DATE") or "")[:10], "start": str(x.get("START_DATE") or "")[:10], "holder": x.get("HOLDER_NAME") or "",
+                 "dir": x.get("DIRECTION") or "", "num": x.get("CHANGE_NUM"), "price": x.get("TRADE_AVERAGE_PRICE"),
+                 "after_ratio": x.get("HOLD_RATIO"), "free_ratio": x.get("CHANGE_FREE_RATIO")} for x in rows]
+    return [x for x in (_cached(f"hc:{symbol}", 21600, go) or []) if x["date"] >= since][:6]
+
+
+def lifts(symbol, today):
+    """限售股解禁：未来 90 天内的和过去 20 天内的（东方财富）。"""
+    if offline():
+        return []
+
+    def go():
+        rows = _dc("RPT_LIFT_STAGE", f'(SECURITY_CODE="{symbol[:6]}")', "FREE_DATE", 6)
+        return [{"date": str(x.get("FREE_DATE") or "")[:10], "shares": x.get("CURRENT_FREE_SHARES"), "cap": x.get("LIFT_MARKET_CAP"),
+                 "type": x.get("FREE_SHARES_TYPE") or "", "ratio": x.get("TOTAL_RATIO")} for x in rows]
+    d0 = (dt.date.fromisoformat(today) - dt.timedelta(days=20)).isoformat()
+    d1 = (dt.date.fromisoformat(today) + dt.timedelta(days=90)).isoformat()
+    return [x for x in (_cached(f"lf:{symbol}", 21600, go) or []) if d0 <= x["date"] <= d1]
+
+
+def recent_announcements(symbol, days, today):
+    """近 days 天里和股价关系大的公告（减持、解禁、定增、回购、增持、业绩预告、问询、立案等），最近的在前。"""
+    if offline():
+        return []
+    rows = _cached(f"ann:{symbol}", 600, lambda: _ann_rows(symbol)) or []
+    since = (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat()
+    keys = ("减持", "解禁", "向特定对象发行", "非公开发行", "定增", "回购", "增持", "业绩预告", "业绩快报", "问询", "立案", "风险提示",
+            "异常波动", "停牌", "重大资产", "收购", "中标", "合同")
+    out = []
+    for x in rows:
+        t = str(x.get("display_time") or x.get("notice_date") or "")[:10]
+        title = str(x.get("title_ch") or x.get("title") or "")
+        title = title.split(":", 1)[-1].split("：", 1)[-1].strip()
+        if t >= since and any(k in title for k in keys):
+            out.append({"date": t, "title": title})
+    seen, uniq = set(), []
+    for x in out:
+        k = x["title"][:18]
+        if k not in seen:
+            seen.add(k); uniq.append(x)
+    return uniq[:6]
+
+
+def _ann_rows(symbol):
+    r = _client().get("https://np-anotice-stock.eastmoney.com/api/security/ann",
+                      params={"sr": -1, "page_size": 50, "page_index": 1, "ann_type": "A", "client_source": "web",
+                              "stock_list": symbol[:6], "f_node": 0, "s_node": 0})
+    return ((r.json() or {}).get("data") or {}).get("list") or []
+
+
+def intraday(symbol, date, prev_close):
+    """当天分时的几个特征（腾讯 5 分钟线）：开盘、有没有回到过昨收上方、最高 / 最低出现的时间、尾盘半小时的量和走法。"""
+    if offline():
+        return None
+
+    def go():
+        from . import minutes
+        code, ex = symbol.split(".")
+        r = _client().get(minutes.URL, params={"param": f"{ex.lower()}{code},m5,,320"})
+        return [x for x in minutes.parse(symbol, "m5", r.json()) if x[2][:10] == date]
+    rows = _cached(f"m5:{symbol}:{date}", 600, go) or []
+    if len(rows) < 40 or not prev_close:
+        return None
+    o = rows[0][3]
+    hi = max(x[4] for x in rows); lo = min(x[5] for x in rows); c = rows[-1][6]
+    t_hi = next(x[2][11:] for x in rows if x[4] == hi); t_lo = next(x[2][11:] for x in rows if x[5] == lo)
+    vol = [x[7] for x in rows]
+    blocks = [sum(vol[i:i + 6]) for i in range(0, len(vol), 6)]          # 每半小时
+    last = blocks[-1]
+    rank = 1 + sum(1 for b in blocks if b > last)
+    p_1430 = rows[-7][6] if len(rows) >= 7 else o
+    return {"open": o, "high": hi, "low": lo, "close": c, "t_high": t_hi[:5], "t_low": t_lo[:5],
+            "above_prev": bool(hi > prev_close), "below_prev": bool(lo < prev_close),
+            "last30_rank": rank, "last30_share": round(last / max(sum(blocks), 1) * 100, 1), "last30_chg": round((c / p_1430 - 1) * 100, 2),
+            "first30_chg": round((rows[5][6] / prev_close - 1) * 100, 2), "close_at_low": bool(c <= lo * 1.003), "close_at_high": bool(c >= hi * 0.997)}
+
+
+def index_history(symbol, n=40):
+    """所在板块指数（创业板 / 科创板用对应指数，其他用沪深300）近 n 天每天涨跌 {日期: %}，以及指数名。"""
+    if offline():
+        return None, {}
+    code = symbol[:3]
+    sym, name = ("sz399006", "创业板指") if code in ("300", "301") else ("sh000688", "科创50") if code in ("688", "689") else ("sh000300", "沪深300")
+
+    def go():
+        r = _client().get("https://web.ifzq.gtimg.cn/appstock/app/kline/kline", params={"param": f"{sym},day,,,{n}"})
+        rows = ((r.json().get("data") or {}).get(sym) or {}).get("day") or []
+        return {rows[i][0]: round((float(rows[i][2]) / float(rows[i - 1][2]) - 1) * 100, 2) for i in range(1, len(rows))}
+    return name, _cached(f"ih:{sym}", 600, go) or {}

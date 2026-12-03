@@ -39,6 +39,11 @@
   .rp-big.up{background:#FDF2F1;border-color:#F5C9C4} .rp-big.down{background:#EFF7F1;border-color:#C2E0CB}
   .rp-big h3{font-size:14px;margin:0 0 4px;font-weight:700} .rp-big.up h3{color:var(--up)} .rp-big.down h3{color:var(--down)}
   .rp-why-h{font-size:13.5px;line-height:1.7;font-weight:600;margin-bottom:2px}
+  .rp-sum{margin:0 0 16px;padding:12px 14px;border-radius:10px;background:#FAFAF8;border:1px solid var(--line2)}
+  .rp-sum.up{background:#FDF6F5;border-color:#F3D3CF} .rp-sum.down{background:#F3F8F4;border-color:#CFE5D6}
+  .rp-sum h3{font-size:14px;margin:0 0 8px;font-weight:700}
+  .rp-s{margin:0 0 10px} .rp-s-h{font-size:14px;font-weight:700;line-height:1.6;margin-bottom:2px}
+  .rp-concl{font-size:13.5px;line-height:1.7;font-weight:600;margin:8px 0 4px;padding-top:8px;border-top:1px dashed var(--line2)}
   .rp-note{font-size:12px;color:var(--mute);margin-top:2px}
   .rp-ul{margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#333}
   .rp-more{margin:0 16px 14px;border-top:1px solid var(--line2)}
@@ -99,6 +104,16 @@ function brief(d) {
   return `<div class="rp-brief ${b.tone}"><div class="h"><b>${T.esc(b.head)}</b>${T.esc(b.act)}</div>
     ${b.lines.length ? `<ul>${b.lines.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
 }
+function summaryHtml(d, S) {
+  const secs = S.sections.map((x, i) => `<div class="rp-s"><div class="rp-s-h">${i + 1}. ${T.esc(x.title)}</div>
+    <ul class="rp-ul">${x.points.map(p => `<li>${T.esc(p)}</li>`).join("")}</ul></div>`).join("");
+  const tech = (S.tech.length || S.scenarios.length) ? `<div class="rp-s"><div class="rp-s-h">技术上怎么看</div>
+    ${S.tech.map(x => `<div class="rp-line">${T.esc(x)}</div>`).join("")}
+    ${S.scenarios.length ? `<ul class="rp-ul">${S.scenarios.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul>` : ""}</div>` : "";
+  return `<div class="rp-sum ${(d.chg || 0) >= 5 ? "up" : (d.chg || 0) <= -5 ? "down" : ""}"><h3>今日总结</h3>${secs}${tech}
+    ${S.conclusion ? `<div class="rp-concl">${T.esc(S.conclusion)}</div>` : ""}
+    <div class="rp-note">按日K、分时、换手、大盘和概念涨跌（东方财富）、业绩、股东增减持、解禁和公告自动整理；不含新闻，消息以公告原文为准，不构成投资建议。</div></div>`;
+}
 function card(d, key) {
   const A = d.analysis;
   const v = d.volume, p = d.position, ch = d.chip, t = d.trend, ev = d.evaluation, h = d.history;
@@ -122,11 +137,11 @@ function card(d, key) {
         <div class="rp-sec"><h3>指标</h3>${scs}<div class="small" style="margin-top:6px">${trk}</div></div>
       </div>
       <div>${A ? `
+        ${A.summary ? summaryHtml(d, A.summary) : `
         ${A.big ? `<div class="rp-big ${A.big.tone}"><h3>${T.esc(A.big.title)}</h3><ul class="rp-ul">${A.big.lines.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul></div>` : ""}
         ${A.why ? `<div class="rp-sec"><h3>今天为什么${(d.chg || 0) >= 0 ? "涨" : "跌"}</h3><div class="rp-why-h">${T.esc(A.why[0])}</div>
-          ${A.why.length > 1 ? `<ul class="rp-ul">${A.why.slice(1).map(x => `<li>${T.esc(x)}</li>`).join("")}</ul>` : ""}
-          <div class="rp-note">按大盘、所属概念（东方财富）、公司公告和技术位拆分，只说数据看得到的；具体消息以公告原文为准。</div></div>` : ""}
-        ${A.outlook ? `<div class="rp-sec"><h3>后续怎么走（技术面）</h3><ul class="rp-ul">${A.outlook.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul></div>` : ""}
+          ${A.why.length > 1 ? `<ul class="rp-ul">${A.why.slice(1).map(x => `<li>${T.esc(x)}</li>`).join("")}</ul>` : ""}</div>` : ""}
+        ${A.outlook ? `<div class="rp-sec"><h3>后续怎么走（技术面）</h3><ul class="rp-ul">${A.outlook.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul></div>` : ""}`}
         ${A.kline ? `<div class="rp-sec"><h3>K线走势</h3><div class="rp-line">${T.esc(A.kline)}</div></div>` : ""}
         <div class="rp-sec"><h3>位置与均线</h3><div class="rp-line">${T.esc(A.position)}</div></div>
         <div class="rp-sec"><h3>量能</h3><div class="rp-line">${T.esc(A.volume)}</div></div>

@@ -488,3 +488,43 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     assert "放量突破" in a.get("/api/sectors/BK1007").json()["note"]["html"]
     assert a.delete("/api/sectors/BK1100").json()["ok"] and len(a.get("/api/sectors").json()["items"]) == 1
     assert a.get("/sectors.html").status_code == 200
+
+
+def test_stock_daily_summary():
+    """个股日总结：急涨后放量滞涨、高位放量长阴（类似用户给的例子），分条写出原因、业绩、抛压、技术位和结论。"""
+    import numpy as np
+    import pandas as pd
+    from app import summary
+    days = [x.strftime("%Y-%m-%d") for x in pd.bdate_range("2026-06-01", periods=120)]
+    c = [23.0 + 0.05 * np.sin(i) for i in range(109)] + [23.0]
+    amt = [3.0] * 110
+    for k, (g, a) in enumerate([(20, 8), (4, 8), (5, 9), (-2, 7), (3, 8), (1, 7), (20, 10), (5.9, 13.2), (2.1, 13.5), (-7.4, 12.7)]):
+        c.append(round(c[-1] * (1 + g / 100), 2)); amt.append(a)
+    bars = []
+    for i, (dd, x) in enumerate(zip(days, c)):
+        pc = c[i - 1] if i else x
+        o = x if i < 110 else (round(pc * 0.962, 2) if i == 119 else round(pc * 1.01, 2))
+        h = max(o, x) * (1.0 if i in (110, 116) else 1.005 if i != 118 else 1.036)
+        lo = min(o, x) * (0.995 if i != 119 else 0.9915)
+        bars.append([dd, o, round(h, 2), round(lo, 2), x, amt[i]])
+    turn = {dd: (5.0 if i < 110 else 12.0) for i, dd in enumerate(days)}
+    turn[days[117]], turn[days[118]], turn[days[119]] = 20.0, 21.0, 19.0
+    d = {"symbol": "688999.SH", "name": "测试股份", "chg": -7.4, "bars": bars, "chip": {"winner": 91.0, "avg_cost": 26.1},
+         "position": {"pos60": 80}, "levels": {"resist": [{"price": 40.5, "name": "60日最高"}], "support": [{"price": 32.5, "name": "10日线"}]},
+         "context": {"lim": 0.2, "turn": turn, "idx_name": "科创50", "idx_hist": {days[116]: 15.0}, "vr": 1.3, "kind": "大跌",
+                     "intraday": {"open": bars[-1][1], "high": bars[-1][1], "low": bars[-1][3], "close": c[-1], "t_high": "09:30", "t_low": "14:57",
+                                  "above_prev": False, "below_prev": True, "last30_rank": 2, "last30_share": 18.0, "last30_chg": -3.2,
+                                  "first30_chg": -4.0, "close_at_low": True, "close_at_high": False},
+                     "fund": {"period": "2026年三季报", "eps": 0.08, "np": 30813500, "np_yoy": -45.55, "pe": 320, "mcap": 140},
+                     "concepts": [{"code": "BK1", "name": "先进封装", "reason": "公司提供先进封装检测设备", "chg": -3.0, "tracked": False}],
+                     "holders": [{"date": "2026-09-20", "start": "2026-09-10", "holder": "某创投", "dir": "减持", "num": 400, "price": 31.0, "after_ratio": 5.0}],
+                     "lifts": [], "anns_recent": [{"date": "2026-11-10", "title": "关于向特定对象发行股票申请获得上海证券交易所审核通过的公告"}]}}
+    S = summary.build(d)
+    titles = [x["title"] for x in S["sections"]]
+    assert titles[0].startswith("两周涨了") and "获利盘太重" in titles[0], titles
+    assert "前两天已经出现放量滞涨，今天是兑现" in titles, titles
+    assert "业绩撑不住这个价格" in titles and "头上还压着潜在的抛压" in titles, titles
+    txt = " ".join(p for x in S["sections"] for p in x["points"])
+    assert "2 个20cm 涨停" in txt and "科创50涨了 15.0%" in txt and "全天一次都没回到昨天收盘" in txt and "砸到收盘最低价" in txt
+    assert "资金出货形态" in txt and "市盈率（TTM）约 320 倍" in txt and "减持 400 万股" in txt and "审核通过" in txt
+    assert any("涨停价" in x for x in S["tech"]) and S["scenarios"] and "不太适合急着抄底" in S["conclusion"]

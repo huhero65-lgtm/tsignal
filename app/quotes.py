@@ -55,7 +55,9 @@ def parse(text):
         out[sym] = {"price": price, "prev_close": prev, "chg": (price / prev - 1) if prev else None,
                     "high": _f(f[33]), "low": _f(f[34]), "open": _f(f[5]), "time": t, "halted": False,
                     "amount": (_f(f[37]) or 0) * 1e4 if len(f) > 37 and _f(f[37]) is not None else None,
-                    "float_shares": _f(f[72]) if len(f) > 72 else None, "turnover": _f(f[38]) if len(f) > 38 else None}
+                    "float_shares": _f(f[72]) if len(f) > 72 else None, "turnover": _f(f[38]) if len(f) > 38 else None,
+                    "pe": _f(f[39]) if len(f) > 39 else None, "mcap": _f(f[45]) if len(f) > 45 else None,     # 市盈率（TTM）、总市值（亿）
+                    "pb": _f(f[46]) if len(f) > 46 else None}
     return out
 
 
