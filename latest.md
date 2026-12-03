@@ -1,20 +1,20 @@
-# 部署 81295549 · 2026-12-03 13:02:14 · success
+# 部署 8f893e53 · 2026-12-03 13:16:44 · success
 
-提交：板块热点：东方财富 push2 断连时成分股改用数据中心 + 腾讯行情、板块行情按成分股等权估算（页面标注），断连 5 分钟内直接走备用
+提交：板块热点：盘中沪深300 拼实时点位再算今日 / 5 日强弱；估算K线开盘按成分股开盘等权、不编影线；量化主线写清成分预筛口径
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-.........................................                                [100%]
+..........................................                               [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 7 warnings
+tests/test_quant.py: 8 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -25,7 +25,7 @@ tests/test_sources.py: 1 warning
     @app.on_event("startup")
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 7 warnings
+tests/test_quant.py: 8 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-41 passed, 49 warnings in 47.69s
+42 passed, 51 warnings in 49.45s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-41 passed, 49 warnings in 73.45s (0:01:13)
+42 passed, 51 warnings in 74.35s (0:01:14)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 8129554946551426b38f473e12c5d136ee6c0058
+✓ 已启用版本 8f893e537de81a592ecabf92457c8f10197e72b6
 ```
 
 ## 服务器状态
 
 ```
-版本：8129554946551426b38f473e12c5d136ee6c0058
+版本：8f893e537de81a592ecabf92457c8f10197e72b6
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -72,9 +72,9 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 13:03:05 CST      46s Thu 2026-12-03 13:02:05 CST 13s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Thu 2026-12-03 14:30:00 CST 1h 27min Wed 2026-12-02 14:30:01 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
-Thu 2026-12-03 15:30:00 CST 2h 27min Wed 2026-12-02 15:30:01 CST 21h ago tsignal-close.timer      tsignal-close.service
+Thu 2026-12-03 13:17:05 CST      18s Thu 2026-12-03 13:16:05 CST 41s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Thu 2026-12-03 14:30:00 CST 1h 13min Wed 2026-12-02 14:30:01 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
+Thu 2026-12-03 15:30:00 CST 2h 13min Wed 2026-12-02 15:30:01 CST 21h ago tsignal-close.timer      tsignal-close.service
 Thu 2026-12-03 20:30:00 CST       7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal-backup.timer     tsignal-backup.service
 
 
@@ -95,6 +95,6 @@ Thu 2026-12-03 20:30:00 CST       7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal
   evaluate CODE         重跑某只股票的历史评估
 
 
-/dev/vda2        40G   38G   86M 100% /
-Mem:            3723        1712         852           3        1433        2010
+/dev/vda2        40G   38G   82M 100% /
+Mem:            3723        1603         956           3        1437        2119
 ```
