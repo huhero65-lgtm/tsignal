@@ -508,7 +508,7 @@ def test_stock_daily_summary():
         pc = c[i - 1] if i else x
         o = x if i < 110 else (round(pc * 0.962, 2) if i == 119 else round(pc * 1.01, 2))
         h = max(o, x) * (1.0 if i in (110, 116) else 1.005 if i != 118 else 1.036)
-        lo = min(o, x) * (0.995 if i != 119 else 0.9915)
+        lo = min(o, x) * (0.995 if i != 119 else 0.997)
         bars.append([dd, o, round(h, 2), round(lo, 2), x, amt[i]])
     turn = {dd: (5.0 if i < 110 else 12.0) for i, dd in enumerate(days)}
     turn[days[117]], turn[days[118]], turn[days[119]] = 20.0, 21.0, 19.0
