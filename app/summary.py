@@ -179,7 +179,7 @@ def build(d, why_head=None):
     at_low = rg > 0 and (C[t] - L[t]) / rg <= 0.15
     at_high = rg > 0 and (H[t] - C[t]) / rg <= 0.15
     tv_t = turn.get(D[t])
-    heavy = (vr or 0) >= 1.2 or (tv_t is not None and tv_t >= max(10, 1.5 * (tv_med or 0)))      # 放量：比前几天多，或换手本身很高
+    heavy = (vr or 0) >= 1.2 or (tv_t is not None and (tv_t >= 15 or tv_t >= max(10, 1.5 * (tv_med or 0))))   # 放量：比前几天多，或换手本身很高
     if chg <= -5 and high and heavy and at_low:
         verdict = "高位放量长阴、收在最低附近，是典型的资金出货形态。"
     elif kind == "冲板回落":
