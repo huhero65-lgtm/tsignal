@@ -1,6 +1,6 @@
-# 部署 552104f6 · 2026-12-03 17:04:32 · success
+# 部署 cdf036b7 · 2026-12-03 17:11:20 · success
 
-提交：个股日总结：像人写的复盘那样分条说原因（近期涨跌幅和涨停、借大盘的势、放量滞涨、分时走法、出货 / 抢筹形态、业绩和估值、题材、减持 / 解禁 / 定增公告），再给技术位和两种走法、一句结论
+提交：自选日报：可以输入任意股票（不用加自选）现算日报和日总结
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-46 passed, 57 warnings in 65.21s (0:01:05)
+46 passed, 57 warnings in 71.56s (0:01:11)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-46 passed, 57 warnings in 78.47s (0:01:18)
+46 passed, 57 warnings in 80.12s (0:01:20)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 552104f68d63b3e01cf5d28e2890ab2dff72db51
+✓ 已启用版本 cdf036b7ed3ea29c9523650aa06f8c0230be7400
 ```
 
 ## 服务器状态
 
 ```
-版本：552104f68d63b3e01cf5d28e2890ab2dff72db51
+版本：cdf036b7ed3ea29c9523650aa06f8c0230be7400
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -72,10 +72,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 20:30:00 CST 3h 25min Wed 2026-12-02 20:30:01 CST      20h ago tsignal-backup.timer     tsignal-backup.service
-Fri 2026-12-04 09:00:05 CST      15h Thu 2026-12-03 14:59:06 CST  2h 5min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Fri 2026-12-04 14:30:00 CST      21h Thu 2026-12-03 14:30:01 CST 2h 34min ago tsignal-intraday.timer   tsignal-intraday.service
-Fri 2026-12-04 15:30:00 CST      22h Thu 2026-12-03 15:30:01 CST 1h 34min ago tsignal-close.timer      tsignal-close.service
+Thu 2026-12-03 20:30:00 CST 3h 18min Wed 2026-12-02 20:30:01 CST      20h ago tsignal-backup.timer     tsignal-backup.service
+Fri 2026-12-04 09:00:05 CST      15h Thu 2026-12-03 14:59:06 CST 2h 12min ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Fri 2026-12-04 14:30:00 CST      21h Thu 2026-12-03 14:30:01 CST 2h 41min ago tsignal-intraday.timer   tsignal-intraday.service
+Fri 2026-12-04 15:30:00 CST      22h Thu 2026-12-03 15:30:01 CST 1h 41min ago tsignal-close.timer      tsignal-close.service
 
 
 最近任务日志：
@@ -95,6 +95,6 @@ Fri 2026-12-04 15:30:00 CST      22h Thu 2026-12-03 15:30:01 CST 1h 34min ago ts
 [close] 量化交易 ok 净值 2,003 万，成交 1 笔，明日计划 5 条
 ok 
 
-/dev/vda2        40G   38G  147M 100% /
-Mem:            3723        1512         965           3        1520        2210
+/dev/vda2        40G   38G  145M 100% /
+Mem:            3723        1549         926           3        1522        2173
 ```
