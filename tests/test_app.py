@@ -402,6 +402,8 @@ def _fake_em(monkeypatch):
             return {"diff": [{"f12": f"60000{i}", "f13": 1, "f14": f"成分{i}", "f2": 10 + i, "f3": 9 - i, "f6": 1e8 * (i + 1)} for i in range(8)]}
         raise AssertionError(path)
     monkeypatch.setattr(sectors, "_get", get)
+    from app import quotes
+    monkeypatch.setattr(quotes, "get", lambda syms: {})        # 不连真实的腾讯行情（沪深300 盘中点位）
     sectors._cache.clear()
     return sectors
 

@@ -239,11 +239,31 @@ def test_sector_fallback_when_push2_down(app_env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(sectors, "_get", boom)
     monkeypatch.setattr(sectors, "_dc_members", lambda code: [("300001.SZ", "甲"), ("600002.SH", "乙"), ("000003.SZ", "丙")])
     monkeypatch.setattr(quotes, "get", lambda syms: {
-        "300001.SZ": {"price": 11.0, "chg": 0.10, "amount": 1e8, "turnover": 6.0},
-        "600002.SH": {"price": 9.5, "chg": -0.05, "amount": 2e8, "turnover": 3.0},
+        "300001.SZ": {"price": 11.0, "chg": 0.10, "amount": 1e8, "turnover": 6.0, "open": 10.2, "prev_close": 10.0},
+        "600002.SH": {"price": 9.5, "chg": -0.05, "amount": 2e8, "turnover": 3.0, "open": 9.9, "prev_close": 10.0},
         "000003.SZ": {"price": 20.0, "chg": 0.02, "amount": 5e7, "turnover": 1.0}})
     db.ex("INSERT INTO board_bar(code,date,open,high,low,close) VALUES('BK0009','2020-01-02',1000,1000,1000,1000)")
     m = sectors.members("BK0009")
     assert [x["symbol"] for x in m] == ["300001.SZ", "000003.SZ", "600002.SH"] and m[0]["chg"] == 10.0
     q = sectors.quotes(["BK0009"])["BK0009"]
     assert q["est"] and q["up"] == 2 and q["down"] == 1 and q["lead_name"] == "甲" and abs(q["chg"] - (10 - 5 + 2) / 3) < 0.01
+    # 开盘按成分股开盘涨跌等权（+2%、-1% → +0.5%），不编影线：最高 / 最低只在开盘和现价之间
+    assert abs(q["open"] - 1005) < 0.01 and q["high"] == q["price"] and q["low"] == q["open"]
+
+
+def test_hs300_live_row(app_env, monkeypatch):  # noqa: F811
+    """盘中把沪深300 实时点位拼成今天一行（板块今日强弱和今天的沪深300比）；开盘前腾讯给的还是昨天的点位，不拼。"""
+    from app import db, market, quotes, sectors
+    monkeypatch.setattr(market, "is_trading_day", lambda d=None: True)
+    today = str(market.today())
+
+    def boom(*a):
+        raise sectors.SectorError("down")
+    monkeypatch.setattr(sectors, "_get", boom)
+    db.ex("INSERT INTO board_bar(code,date,open,high,low,close) VALUES(?,?,?,?,?,?)", (sectors.HS300, "2020-01-02", 4000, 4000, 4000, 4000))
+    monkeypatch.setattr(quotes, "get", lambda syms: {"000300.SH": {"price": 4040.0, "time": today + " 10:00:00", "halted": False}})
+    hs = sectors.hs300()
+    assert str(hs.date.iat[-1]) == today and hs.close.iat[-1] == 4040.0
+    assert str(sectors.hs300(live=False).date.iat[-1]) == "2020-01-02"
+    monkeypatch.setattr(quotes, "get", lambda syms: {"000300.SH": {"price": 4000.0, "time": "2020-01-02 15:00:00", "halted": False}})
+    assert str(sectors.hs300().date.iat[-1]) == "2020-01-02"

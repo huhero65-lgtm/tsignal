@@ -236,8 +236,10 @@ def _members_fallback(code):
     out = []
     for s, n in mem:
         q = qs.get(s) or {}
+        op, pc = q.get("open"), q.get("prev_close")
         out.append({"symbol": s, "name": n, "price": q.get("price"), "chg": None if q.get("chg") is None else round(q["chg"] * 100, 2),
-                    "amount": q.get("amount"), "turnover": q.get("turnover"), "mcap": None, "main_net": None})
+                    "amount": q.get("amount"), "turnover": q.get("turnover"), "mcap": None, "main_net": None,
+                    "open_chg": round((op / pc - 1) * 100, 3) if op and pc else None})
     out.sort(key=lambda x: -(x["chg"] if x["chg"] is not None else -999))
     return out
 
@@ -257,8 +259,14 @@ def _quotes_fallback(codes):
         last = db.q1("SELECT close FROM board_bar WHERE code=? AND date<? ORDER BY date DESC LIMIT 1", (c, str(market.today())))
         prev = last["close"] if last else None
         price = prev * (1 + chg / 100) if prev else None
+        # 开盘价按成分股开盘涨跌等权估算（等权指数开盘那一刻就是这个值）；最高 / 最低拿不到，只取开盘和现价，
+        # 不编上下影线，免得 K 线描述把每天都说成“十字星”
+        ops = [m["open_chg"] for m in live if m.get("open_chg") is not None]
+        opn = prev * (1 + float(np.mean(ops)) / 100) if prev and ops else price
         lead = max(live, key=lambda m: m["chg"])
-        out[c] = {"price": price, "chg": round(chg, 2), "open": price, "high": price, "low": price, "prev_close": prev,
+        out[c] = {"price": price, "chg": round(chg, 2), "open": opn,
+                  "high": max(opn, price) if opn and price else price, "low": min(opn, price) if opn and price else price,
+                  "prev_close": prev,
                   "amount": sum(m.get("amount") or 0 for m in live) or None,
                   "up": sum(1 for m in live if m["chg"] > 0), "down": sum(1 for m in live if m["chg"] < 0),
                   "lead_name": lead["name"], "lead_code": lead["symbol"][:6], "lead_chg": lead["chg"], "vol_ratio": None,
@@ -445,11 +453,24 @@ def analyze(code, q=None, hs=None):
             "est_quote": bool(q and q.get("est"))}
 
 
-def hs300():
+def hs300(live=True):
+    """沪深300 日K。盘中（live）把腾讯实时点位拼成今天一行，板块的“今日强弱”“5 日强弱”才是和今天的沪深300比。"""
     try:
-        return bars(HS300)
+        hs = bars(HS300)
     except SectorError:
         return None
+    if not live or hs.empty or not market.is_trading_day(market.today()):
+        return hs
+    today = str(market.today())
+    if str(hs.date.iat[-1]) >= today:
+        return hs
+    from . import quotes as tq
+    q = tq.get(["000300.SH"]).get("000300.SH") or {}
+    if q.get("halted") or not q.get("price") or not str(q.get("time", "")).startswith(today):
+        return hs                                   # 开盘前腾讯给的还是昨天的点位
+    row = {"date": today, "open": q.get("open") or q["price"], "high": q.get("high") or q["price"],
+           "low": q.get("low") or q["price"], "close": q["price"], "vol": np.nan, "amount": np.nan}
+    return pd.concat([hs, pd.DataFrame([row])], ignore_index=True)
 
 
 def watched(user_id):

@@ -317,6 +317,7 @@ def _member_data(code, T):
     fs = {s: q["float_shares"] for s, q in qs.items() if q.get("float_shares")}
     # 先去掉当天换手不到 3% 的（近 5 日平均很难到 5%），少拉一些日K，免得请求太密被限流
     keep = _fetch_stat.get("keep") or set()            # 自选股不预筛，没选上要写明原因
+    _fetch_stat["total"] = len(mem)
     mem = [m for m in mem if m["symbol"] in keep or (qs.get(m["symbol"]) or {}).get("turnover") is None
            or qs[m["symbol"]]["turnover"] >= 3.0]
     out, failed, streak = [], 0, 0
@@ -391,7 +392,7 @@ def select(code, T, user_id, exclude):
             picks.append(dict(r, src="补充"))
     for p in picks:
         p["bought"] = None
-    info = {"n_members": len(data), "n_pass": len(rows), "watch_rejected": rejected, "selected_at": T,
+    info = {"n_total": _fetch_stat.get("total"), "n_members": len(data), "n_pass": len(rows), "watch_rejected": rejected, "selected_at": T,
             "n_failed": _fetch_stat.get("failed", 0)}
     return picks, info
 

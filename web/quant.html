@@ -106,7 +106,9 @@ function renderLines() {
         <span class="spacer"></span><span class="small">${bd}</span>
         ${ended ? "" : `<button class="btn sm" data-restart="${l.id}" title="重新取成分、重新定候选，买入窗口重新算 10 天；已有持仓不动">重新开始</button>`}</div>
       <div>${cs || `<span class="small mute">${inf.error ? T.esc(inf.error) : "没有符合条件的候选股"}</span>`}</div>
-      <div class="small mute" style="margin-top:6px">${inf.n_members != null ? `成分 ${inf.n_members} 只，符合换手 ≥ 5% 等条件 ${inf.n_pass} 只` : ""}${rej ? `；没选上的自选股：${rej}` : ""}</div></div>`;
+      <div class="small mute" style="margin-top:6px">${inf.n_members != null ? (inf.n_total != null && inf.n_total !== inf.n_members
+        ? `成分 ${inf.n_total} 只（当天换手不到 3% 的 ${inf.n_total - inf.n_members} 只先排除），其余 ${inf.n_members} 只里符合近 5 日换手 ≥ 5% 等条件 ${inf.n_pass} 只`
+        : `成分 ${inf.n_members} 只，符合近 5 日换手 ≥ 5% 等条件 ${inf.n_pass} 只`) : ""}${rej ? `；没选上的自选股：${rej}` : ""}</div></div>`;
   }).join("");
   box.querySelectorAll("[data-restart]").forEach(b => b.onclick = async () => {
     try { await T.api(`/api/quant/lines/${b.dataset.restart}/restart`, { method: "POST" }); T.toast("已标记重新开始，今晚结算时重新定候选"); load(); }
