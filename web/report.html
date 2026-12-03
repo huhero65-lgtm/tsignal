@@ -59,6 +59,7 @@
     <div class="head">
       <div><div class="crumb"><a href="index.html">我的自选</a> / 自选日报</div><h1>自选日报 <span class="small mute" id="sub"></span></h1></div>
       <div class="row">
+        <input class="input" id="any" placeholder="看任意股票：代码 / 名称" aria-label="看任意股票的日总结" style="width:190px">
         <select class="input" id="date" aria-label="日期"></select>
         <button class="btn" id="regen" hidden>立即生成</button>
       </div>
@@ -222,6 +223,32 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") dlgClose && dlgClose();
 });
 window.addEventListener("resize", () => charts.forEach(([c, el]) => c.applyOptions({ width: el.clientWidth })));
+// 任意股票（不加自选）：现算日报和日总结
+async function openAny(q) {
+  q = q.trim(); if (!q) return;
+  let sym = q;
+  if (!/^\d{6}(\.(SH|SZ|BJ))?$/i.test(q)) {
+    const s = await T.api("/api/search?q=" + encodeURIComponent(q));
+    const hit = (s.results || []).find(x => x.kind === "stock");
+    if (!hit) { T.toast("没找到这只股票", true); return; }
+    sym = hit.symbol;
+  }
+  T.toast("正在分析…");
+  const d = await T.api("/api/report/preview/" + encodeURIComponent(sym));
+  if (dlgClose) dlgClose();
+  dlgClose = T.dialog("", (box, close) => {
+    box.classList.add("rp-dlg");
+    dlgClose = () => { close(); dlgClose = null; charts.forEach(([c]) => c.remove()); charts.length = 0; };
+    box.parentElement.addEventListener("click", e => { if (e.target === box.parentElement) dlgClose && dlgClose(); });
+    box.innerHTML = `<div class="rp-bar"><span class="small mute">不在自选里，现算的（不保存）</span><span class="sp"></span>
+      <span class="small mute">${d.date} 收盘</span><button class="btn" id="rp-x" aria-label="关闭">关闭</button></div>` + card(d, "m");
+    box.querySelector("#rp-x").onclick = () => dlgClose && dlgClose();
+    drawChart(d, "m");
+  });
+}
+document.getElementById("any").addEventListener("keydown", e => {
+  if (e.key === "Enter") openAny(e.target.value).catch(x => T.toast(x.message, true));
+});
 document.getElementById("date").onchange = e => load(e.target.value).catch(x => T.toast(x.message, true));
 document.getElementById("regen").onclick = async () => {
   const b = document.getElementById("regen"); b.disabled = true; b.textContent = "生成中…";

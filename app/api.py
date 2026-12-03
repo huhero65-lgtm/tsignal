@@ -625,6 +625,27 @@ def get_report(date: str = "", u=Depends(current_user)):
     return {"dates": ds, "date": d, "items": items, "missing": missing}
 
 
+@r.get("/report/preview/{symbol}")
+def report_preview(symbol: str, u=Depends(current_user)):
+    """任意股票（不用加自选）的日报和日总结：现补日K、现算，不保存。"""
+    from . import report
+    sym = market.to_symbol(symbol)
+    if not sym:
+        raise HTTPException(400, "代码格式不对")
+    last = db.q1("SELECT MAX(date) d FROM bars WHERE symbol=?", (sym,))["d"]
+    try:
+        if not last or last < str(store.expected_date()):
+            store.refresh(sym)
+    except datasource.SourceError as e:
+        raise HTTPException(502, str(e))
+    d = report.build(sym)
+    if not d:
+        raise HTTPException(404, "日K不足，没法分析")
+    d["brief"] = report.brief(d)
+    d["analysis"] = report.analysis(d)
+    return d
+
+
 @r.post("/admin/report")
 def make_report(u=Depends(admin_user)):
     """立即生成全部自选股的日报（收盘任务每天也会自动生成）。"""

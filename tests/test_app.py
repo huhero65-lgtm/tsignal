@@ -268,6 +268,9 @@ def test_daily_report(app_env):
     assert all(len(x) <= 160 for x in [A["kline"], A["position"], A["volume"]] + A["scenario"] + A["history"]), A
     assert len(b["head"]) <= 4 and all(len(x) <= 60 for x in b["lines"]), b
     assert A["why"][0].startswith(("上涨", "下跌")) and A["outlook"][-1].startswith("综合倾向")      # 今天为什么涨跌、后续怎么走
+    p = a.get("/api/report/preview/600519")                           # 任意股票现算（不加自选、不保存）
+    assert p.status_code == 200 and p.json()["symbol"] == "600519.SH" and "analysis" in p.json()
+    assert a.get("/api/report/preview/abc").status_code == 400
     assert a.get("/report.html").status_code == 200
 
 
