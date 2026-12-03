@@ -86,8 +86,8 @@ def test_quant_flow(app_env, monkeypatch):  # noqa: F811
 
     _run(quant, D, state, 63, 69)
     sells = db.q("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='sell' ORDER BY id")
-    assert "10 日线" in sells[0]["reason"] and sells[0]["shares"] == ta["shares"] // 2 // 100 * 100
-    assert "20 日线" in sells[-1]["reason"] or "止损" in sells[-1]["reason"]
+    # 买入后站上 5 日线（armed），第 65 天收盘同时跌破 5 日线和 10 日线：按“破 10 日线离场”全部卖出
+    assert "10 日线" in sells[0]["reason"] and sells[0]["shares"] == ta["shares"]
     assert not db.q1("SELECT 1 FROM q_pos WHERE symbol='300001.SZ'")
     assert any("分红" in (n["note"] or "") for n in db.q("SELECT note FROM q_nav"))
     # 同一天重复结算不重复记账
@@ -193,3 +193,16 @@ def test_quant_intraday_tick(app_env, monkeypatch):  # noqa: F811
     s = db.q1("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='sell'")
     assert abs(s["price"] - round(pc2 * 0.99, 4)) < 1e-3 and s["time"] == "09:31:00"
     assert not db.q1("SELECT 1 FROM q_pos WHERE symbol='300001.SZ'")
+
+
+def test_quant_break_ma5_half(app_env, monkeypatch):  # noqa: F811
+    """破 5 日线减半：买入后先站上 5 日线，之后收盘跌破 5 日线（仍在 10 日线上方）卖一半。"""
+    from app import db, quant
+    D, state = _setup(monkeypatch)
+    db.ex("UPDATE q_bar SET close=19.3, hfq=19.3 WHERE symbol='300001.SZ' AND date=?", (D[65],))
+    _run(quant, D, state, 60, 66)
+    buy = db.q1("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='buy'")
+    s = db.q1("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='sell' ORDER BY id")
+    assert s and "5 日线" in s["reason"] and s["shares"] == buy["shares"] // 2 // 100 * 100 and s["date"] == D[66]
+    p = db.q1("SELECT * FROM q_pos WHERE symbol='300001.SZ'")
+    assert p is None or (p["cut"] == 1 and p["armed"] == 1)

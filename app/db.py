@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS q_line (            -- 主线：每次加入板块（
 CREATE TABLE IF NOT EXISTS q_pos (             -- 当前持仓（真实股数、含费用的总成本）
   account_id INTEGER NOT NULL, symbol TEXT NOT NULL, line_id INTEGER, shares INTEGER NOT NULL, cost_total REAL NOT NULL,
   buy_date TEXT NOT NULL, buy_px REAL NOT NULL, age INTEGER NOT NULL DEFAULT 0, cut INTEGER NOT NULL DEFAULT 0,
-  last_px REAL, last_adj REAL,
+  last_px REAL, last_adj REAL, armed INTEGER NOT NULL DEFAULT 0,   -- armed：买入后收盘站上过 5 日线（之后跌破才算“破 5”）
   PRIMARY KEY (account_id, symbol)
 );
 CREATE TABLE IF NOT EXISTS q_order (           -- 计划 / 挂单：收盘后生成，exec_date 执行
@@ -197,7 +197,7 @@ def _connect(path):
 
 MIGRATIONS = [("signal", "direction", "TEXT NOT NULL DEFAULT 'short'"), ("signal", "role", "TEXT NOT NULL DEFAULT 'open'"),
               ("track", "direction", "TEXT"), ("stocks", "float_shares", "REAL"),
-              ("sector_watch", "tier", "INTEGER NOT NULL DEFAULT 2")]
+              ("sector_watch", "tier", "INTEGER NOT NULL DEFAULT 2"), ("q_pos", "armed", "INTEGER NOT NULL DEFAULT 0")]
 
 
 def _migrate(c):

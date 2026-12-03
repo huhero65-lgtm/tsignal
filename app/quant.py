@@ -7,8 +7,8 @@
   （近 60 日和概念指数日收益相关 ≥ 0.5，按近 20 日涨幅）；剔除停牌、ST、上市不满 60 个交易日、北交所、已持有。
 - 买：每天收盘后按 10 日线（后复权）× 1.01 挂次日限价单，最低价碰到即成交，价格 = min(开盘, 限价)，一字板不算；
   概念指数收盘在 10 日线下方的那天不挂。
-- 卖（收盘判断，次日按成交均价，开盘跌停或停牌顺延）：跌破 10 日线先卖一半（只减一次）；跌破 20 日线、
-  概念指数跌破 10 日线、收盘低于成本 10%、持有满 40 个交易日，清仓。破线类规则从买入后第二天开始判断。
+- 卖（收盘判断，次日开盘卖，开盘跌停或停牌顺延）：破 5 日线减半（买入后先收盘站上 5 日线、之后跌破才算，只减一次）；
+  破 10 日线、概念指数跌破 10 日线、收盘低于成本 10%、持有满 40 个交易日，离场。破线类规则从买入后第二天开始判断。
 - 仓位：每只 = 净值 × 12%，且 ≤ 近 20 日日均成交额 × 5%；最多 15 只；100 股一手，现金不够减手数。
 - 记账：不复权真实价格；佣金万 2.5（最低 5 元）、过户费十万分之一、卖出印花税 0.05%，按均价 / 实时价卖出另加 0.08% 滑点；
   闲置现金年化 1.5%；后复权因子跳变 = 分红（入现金）或送转（≥ 1.2 倍，加股数）。
@@ -29,7 +29,7 @@ from . import db, market, store
 log = logging.getLogger("tsignal.quant")
 
 P = {"pick": 3, "min_corr": 0.5, "min_turn": 5.0, "ma": 10, "touch": 0.01, "window": 10, "hold": 40,
-     "stop": -0.10, "cut_ma": 10, "clear_ma": 20, "board_ma": 10, "slot": 0.12, "adv_cap": 0.05, "max_pos": 15,
+     "stop": -0.10, "cut_ma": 5, "clear_ma": 10, "board_ma": 10, "slot": 0.12, "adv_cap": 0.05, "max_pos": 15,
      "commission": 0.00025, "min_commission": 5.0, "transfer": 0.00001, "stamp": 0.0005, "slippage": 0.0008,
      "cash_yield": 0.015, "init_cash": 20_000_000.0}
 LOT = 100
@@ -539,6 +539,7 @@ def tick(now=None):
     today, tm = str(now.date()), now.strftime("%H:%M:%S")
     with _lock:
         orders = db.q("SELECT * FROM q_order WHERE account_id=? AND status='open' AND exec_date<=? ORDER BY side DESC, id", (acc["id"], today))
+        db.put_setting("quant_tick_last", json.dumps({"at": f"{today} {tm}", "orders": len(orders)}))
         if not orders:
             return {"trades": 0}
         qs = quotes.get(sorted({o["symbol"] for o in orders}))
@@ -858,23 +859,26 @@ def _plan(acc, T):
             continue                                    # 停牌：当天不判断
         c = float(g.close.iloc[-1])
         h, _ = _basis(g)
-        ma10, ma20 = _ma(h, P["cut_ma"]), _ma(h, P["clear_ma"])
+        m_cut, m_clear = _ma(h, P["cut_ma"]), _ma(h, P["clear_ma"])        # 减半线（5 日）、离场线（10 日）
         ln = lines.get(p["line_id"])
         bs = board_state(ln["code"], T) if ln else None
         kind, why = None, None
+        hc = float(h.iloc[-1])
         if c * p["shares"] <= p["cost_total"] * (1 + P["stop"]):
             kind, why = "all", "收盘低于成本 10%，止损"
         elif p["age"] + 1 >= P["hold"]:
             kind, why = "all", f"持有满 {P['hold']} 个交易日"
         elif p["age"] >= 1:
-            if ma20 and h.iloc[-1] < ma20:
-                kind, why = "all", "收盘跌破 20 日线，清仓"
+            if m_clear and hc < m_clear:
+                kind, why = "all", f"收盘跌破 {P['clear_ma']} 日线，离场"
             elif bs and bs[0] < bs[1]:
                 kind, why = "all", f"板块「{ln['name']}」跌破 10 日线（退潮），清仓"
-            elif not p["cut"] and ma10 and h.iloc[-1] < ma10:
-                half = int(p["shares"] / 2 / LOT) * LOT
-                if half > 0:
-                    kind, why = "half", "收盘跌破 10 日线，先卖一半"
+            elif not p["cut"] and m_cut:
+                if not p["armed"]:
+                    if hc >= m_cut:                                   # 买入后先站上 5 日线，之后跌破才算“破 5”
+                        db.ex("UPDATE q_pos SET armed=1 WHERE account_id=? AND symbol=?", (acc["id"], p["symbol"]))
+                elif hc < m_cut and int(p["shares"] / 2 / LOT) * LOT > 0:
+                    kind, why = "half", f"收盘跌破 {P['cut_ma']} 日线，先卖一半"
         if kind:
             qty = p["shares"] if kind == "all" else int(p["shares"] / 2 / LOT) * LOT
             rows.append((acc["id"], T, N, p["symbol"], p["line_id"], "sell", kind, "open", None, None, qty, None, why))
@@ -947,14 +951,14 @@ def view():
     for p in db.q("SELECT * FROM q_pos WHERE account_id=? ORDER BY buy_date", (acc["id"],)):
         g = bars(p["symbol"], T)
         h, adj = _basis(g) if not g.empty else (pd.Series(dtype=float), 1.0)
-        ma10, ma20 = _ma(h, 10), _ma(h, 20)
+        m_cut, m_clear = _ma(h, P["cut_ma"]), _ma(h, P["clear_ma"])      # 减半线（5 日）、离场线（10 日）
         px = p["last_px"] or p["buy_px"]
         ln = next((x for x in lines if x["id"] == p["line_id"]), None)
         pos.append({"symbol": p["symbol"], "name": _name(p["symbol"]), "line": ln["name"] if ln else "", "shares": p["shares"],
                     "cost": p["cost_total"] / p["shares"], "price": px, "mv": px * p["shares"],
                     "pnl": px * p["shares"] - p["cost_total"], "pnl_pct": px * p["shares"] / p["cost_total"] - 1,
-                    "buy_date": p["buy_date"], "age": p["age"], "cut": bool(p["cut"]),
-                    "ma10": ma10 / adj if ma10 else None, "ma20": ma20 / adj if ma20 else None,
+                    "buy_date": p["buy_date"], "age": p["age"], "cut": bool(p["cut"]), "armed": bool(p["armed"]),
+                    "m_cut": m_cut / adj if m_cut else None, "m_clear": m_clear / adj if m_clear else None,
                     "stop": p["cost_total"] * (1 + P["stop"]) / p["shares"]})
     orders = [dict(o, name=_name(o["symbol"])) for o in db.q(
         "SELECT * FROM q_order WHERE account_id=? AND (status='open' OR plan_date=(SELECT MAX(plan_date) FROM q_order WHERE account_id=?)) "
@@ -967,4 +971,5 @@ def view():
                  day_pnl=last["nav"] - (prev["nav"] if prev else acc["init_cash"]), n_pos=last["n_pos"],
                  invested=last["mv"] / last["nav"] if last["nav"] else 0)
     return {"account": a, "nav": nav_series, "bear": bear, "lines": lines, "positions": pos, "orders": orders,
-            "trades": trades, "params": P, "manual": json.loads(db.get_setting("quant_last_manual") or "null")}
+            "trades": trades, "params": P, "manual": json.loads(db.get_setting("quant_last_manual") or "null"),
+            "tick": json.loads(db.get_setting("quant_tick_last") or "null")}
