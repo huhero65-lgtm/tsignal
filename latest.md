@@ -1,13 +1,55 @@
-# 部署 cdf036b7 · 2026-12-03 17:11:20 · success
+# 部署 8451342f · 2026-12-03 17:16:06 · failure
 
-提交：自选日报：可以输入任意股票（不用加自选）现算日报和日总结
+提交：日总结：收在最低 / 最高按当天振幅的 15% 内判断，换手很高也算放量；尾盘半小时大跌大涨也写出来
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-..............................................                           [100%]
+.................F............................                           [100%]
+=================================== FAILURES ===================================
+___________________________ test_stock_daily_summary ___________________________
+
+    def test_stock_daily_summary():
+        """个股日总结：急涨后放量滞涨、高位放量长阴（类似用户给的例子），分条写出原因、业绩、抛压、技术位和结论。"""
+        import numpy as np
+        import pandas as pd
+        from app import summary
+        days = [x.strftime("%Y-%m-%d") for x in pd.bdate_range("2026-06-01", periods=120)]
+        c = [23.0 + 0.05 * np.sin(i) for i in range(109)] + [23.0]
+        amt = [3.0] * 110
+        for k, (g, a) in enumerate([(20, 8), (4, 8), (5, 9), (-2, 7), (3, 8), (1, 7), (20, 10), (5.9, 13.2), (2.1, 13.5), (-7.4, 12.7)]):
+            c.append(round(c[-1] * (1 + g / 100), 2)); amt.append(a)
+        bars = []
+        for i, (dd, x) in enumerate(zip(days, c)):
+            pc = c[i - 1] if i else x
+            o = x if i < 110 else (round(pc * 0.962, 2) if i == 119 else round(pc * 1.01, 2))
+            h = max(o, x) * (1.0 if i in (110, 116) else 1.005 if i != 118 else 1.036)
+            lo = min(o, x) * (0.995 if i != 119 else 0.9915)
+            bars.append([dd, o, round(h, 2), round(lo, 2), x, amt[i]])
+        turn = {dd: (5.0 if i < 110 else 12.0) for i, dd in enumerate(days)}
+        turn[days[117]], turn[days[118]], turn[days[119]] = 20.0, 21.0, 19.0
+        d = {"symbol": "688999.SH", "name": "测试股份", "chg": -7.4, "bars": bars, "chip": {"winner": 91.0, "avg_cost": 26.1},
+             "position": {"pos60": 80}, "levels": {"resist": [{"price": 40.5, "name": "60日最高"}], "support": [{"price": 32.5, "name": "10日线"}]},
+             "context": {"lim": 0.2, "turn": turn, "idx_name": "科创50", "idx_hist": {days[116]: 15.0}, "vr": 1.3, "kind": "大跌",
+                         "intraday": {"open": bars[-1][1], "high": bars[-1][1], "low": bars[-1][3], "close": c[-1], "t_high": "09:30", "t_low": "14:57",
+                                      "above_prev": False, "below_prev": True, "last30_rank": 2, "last30_share": 18.0, "last30_chg": -3.2,
+                                      "first30_chg": -4.0, "close_at_low": True, "close_at_high": False},
+                         "fund": {"period": "2026年三季报", "eps": 0.08, "np": 30813500, "np_yoy": -45.55, "pe": 320, "mcap": 140},
+                         "concepts": [{"code": "BK1", "name": "先进封装", "reason": "公司提供先进封装检测设备", "chg": -3.0, "tracked": False}],
+                         "holders": [{"date": "2026-09-20", "start": "2026-09-10", "holder": "某创投", "dir": "减持", "num": 400, "price": 31.0, "after_ratio": 5.0}],
+                         "lifts": [], "anns_recent": [{"date": "2026-11-10", "title": "关于向特定对象发行股票申请获得上海证券交易所审核通过的公告"}]}}
+        S = summary.build(d)
+        titles = [x["title"] for x in S["sections"]]
+        assert titles[0].startswith("两周涨了") and "获利盘太重" in titles[0], titles
+        assert "前两天已经出现放量滞涨，今天是兑现" in titles, titles
+        assert "业绩撑不住这个价格" in titles and "头上还压着潜在的抛压" in titles, titles
+        txt = " ".join(p for x in S["sections"] for p in x["points"])
+>       assert "2 个20cm 涨停" in txt and "科创50涨了 15.0%" in txt and "全天一次都没回到昨天收盘" in txt and "砸到全天最低附近收盘" in txt
+E       AssertionError: assert ('2 个20cm 涨停' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。' and '科创50涨了 15.0%' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。' and '全天一次都没回到昨天收盘' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。' and '砸到全天最低附近收盘' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。')
+
+tests/test_app.py:531: AssertionError
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -36,65 +78,8 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-46 passed, 57 warnings in 71.56s (0:01:11)
-== 软件包（已安装的不动）
-== 用户与目录
-== 证书（自签；本系统走单独端口）
-== Nginx（只新增一个 8444 端口的站点，不改其他站点）
-== systemd 服务与定时器
-✓ 服务器初始化完成
-== 依赖
-== 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-46 passed, 57 warnings in 80.12s (0:01:20)
-== 密钥（来自 GitHub Secrets，合并进 secrets.env）
-已更新：TSP_TOKEN WECOM_WEBHOOK 
-== 管理员（只在没有任何用户时创建）
-管理员 admin 已存在，跳过
-== 等收盘任务跑完再切换（最多等 60 分钟）
-== 切换版本
-✓ 已启用版本 cdf036b7ed3ea29c9523650aa06f8c0230be7400
+=========================== short test summary info ============================
+FAILED tests/test_app.py::test_stock_daily_summary - AssertionError: assert ('2 个20cm 涨停' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。' and '科创50涨了 15.0%' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。' and '全天一次都没回到昨天收盘' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。' and '砸到全天最低附近收盘' in '10/30 收盘 23.00，到 11/12 盘中最高 41.32，9 个交易日涨了约 80%，中间有 2 个20cm 涨停（11/02、11/10）。 11/10 那个涨停当天科创50涨了 15.0%，借了大盘行情的势。 按估算的筹...创投 09/10~09/20 减持 400 万股，均价 31.00 元，减持后持股约 5.00%。 现在股价比他们减持的价格还高，市场会担心有新的减持计划。 11/10 公告：关于向特定对象发行股票申请获得上海证券交易所审核通过的公告。')
+1 failed, 45 passed, 57 warnings in 79.48s (0:01:19)
 ```
-
-## 服务器状态
-
-```
-版本：cdf036b7ed3ea29c9523650aa06f8c0230be7400
-tsignal-web              active
-tsignal-intraday.timer   active
-tsignal-close.timer      active
-tsignal-backup.timer     active
-TSP 容器               
-网站健康检查       200
-TSP Token                已配置
-企业微信 Webhook     已配置
-
-下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 20:30:00 CST 3h 18min Wed 2026-12-02 20:30:01 CST      20h ago tsignal-backup.timer     tsignal-backup.service
-Fri 2026-12-04 09:00:05 CST      15h Thu 2026-12-03 14:59:06 CST 2h 12min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Fri 2026-12-04 14:30:00 CST      21h Thu 2026-12-03 14:30:01 CST 2h 41min ago tsignal-intraday.timer   tsignal-intraday.service
-Fri 2026-12-04 15:30:00 CST      22h Thu 2026-12-03 15:30:01 CST 1h 41min ago tsignal-close.timer      tsignal-close.service
-
-
-最近任务日志：
-[close] 交易日检查 ok 
-[close] 等待数据 running 0/22
-[close] 等待数据 running 22/22 已有当天日K
-[close] 等待数据 ok 22/22
-[close] 算分与信号 ok 22 只
-[close] 推送 ok 2 条
-[close] 排行榜 ok 
-[close] 日报 ok 22/22 只
-[close] 分钟线 ok 22/22 只，14080 行
-板块日K失败 IDX000300：东方财富不可用（kline）：RemoteProtocolError
-[close] 板块 ok 2/2 个
-东方财富日K断连，10 分钟内改用新浪 / 腾讯日K
-板块日K更新失败 IDX000300：东方财富不可用（kline）：RemoteProtocolError
-[close] 量化交易 ok 净值 2,003 万，成交 1 笔，明日计划 5 条
-ok 
-
-/dev/vda2        40G   38G  145M 100% /
-Mem:            3723        1549         926           3        1522        2173
-```
+（取不到服务器状态）
