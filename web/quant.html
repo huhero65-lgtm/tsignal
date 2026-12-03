@@ -121,7 +121,7 @@ function renderOrders() {
   const stat = { open: "待执行", filled: "已成交", expired: "未成交", cancelled: "已撤销", void: "作废" };
   document.getElementById("orders").innerHTML = os.map(o => `<tr><td><span class="pill ${o.side === "buy" ? "buy" : "sell"}">${kind(o)}</span></td>
     <td><b>${T.esc(o.name)}</b> <span class="small mute">${o.symbol.slice(0, 6)}</span></td><td class="small">${o.exec_date}</td>
-    <td class="r num">${o.qty ?? "—"}</td><td class="r num">${o.side === "buy" ? T.px(o.lim_raw) : ({ vwap: "成交均价", open: "开盘价", pm_open: "13:00 开盘价" }[o.price_type] || "")}</td>
+    <td class="r num">${o.qty ?? "—"}</td><td class="r num">${o.side === "buy" ? T.px(o.lim_raw) : ({ vwap: "开盘价", open: "开盘价", pm_open: "13:00 后实时价" }[o.price_type] || "")}</td>
     <td class="r num">${o.budget ? wan(o.budget) : "—"}</td><td class="reason">${T.esc(o.reason)}</td>
     <td class="small">${stat[o.status] || o.status}${o.note ? `<div class="mute">${T.esc(o.note)}</div>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">没有计划</td></tr>`;
 }
@@ -154,10 +154,10 @@ function renderRules() {
   document.getElementById("rules").innerHTML = [
     `主线：板块热点里的每个板块是一条主线；加入后当晚结算开始，${p.window} 个交易日内挂单买入；一类优先选股、用资金。删除板块 = 主线结束，当天立即卖出这条主线的持仓（盘中实时价，午休 13:00 开盘价，收盘后下一交易日开盘价）。`,
     `选股（主线开始那天定下，"重新开始"可刷新）：每条主线 ${p.pick} 只；近 5 日平均换手 ≥ ${p.min_turn}%；自选股优先（按近 20 日涨幅），不够从概念成分补（近 60 日和概念指数相关 ≥ ${p.min_corr}，按近 20 日涨幅）；剔除停牌、ST、上市不满 60 个交易日、北交所、已持有。`,
-    `买：每天收盘后按 10 日线 × ${1 + p.touch} 挂次日限价单，最低价碰到即成交，价格取开盘价和限价中较低的；一字板不算；概念指数收盘在 10 日线下方的那天不挂。`,
-    `卖（收盘判断，次日按成交均价，开盘跌停或停牌顺延）：跌破 10 日线先卖一半（只减一次）；跌破 20 日线、概念指数跌破 10 日线、收盘低于成本 ${-p.stop * 100}%、持有满 ${p.hold} 个交易日，清仓。破线类从买入后第二天开始判断。`,
+    `买：每天收盘后按 10 日线 × ${1 + p.touch} 挂次日限价单；交易时段每分钟按实时行情撮合：开盘价低于限价按开盘价成交，盘中碰到限价按限价成交；一字板不算；概念指数收盘在 10 日线下方的那天不挂。`,
+    `卖（收盘判断，次日开盘按开盘价卖出，开盘跌停的等打开后按实时价，停牌顺延）：跌破 10 日线先卖一半（只减一次）；跌破 20 日线、概念指数跌破 10 日线、收盘低于成本 ${-p.stop * 100}%、持有满 ${p.hold} 个交易日，清仓。破线类从买入后第二天开始判断。`,
     `仓位：每只 = 净值 × ${p.slot * 100}%，且不超过近 20 日日均成交额的 ${p.adv_cap * 100}%；最多 ${p.max_pos} 只；100 股一手。`,
-    `记账：真实价格；佣金万 ${p.commission * 1e4}（最低 ${p.min_commission} 元）、过户费十万分之一、卖出印花税 ${p.stamp * 100}%，按均价 / 实时价卖出另加 ${p.slippage * 100}% 滑点；闲置现金年化 ${p.cash_yield * 100}%；分红送转自动入账。不推送。`,
+    `记账：真实价格；佣金万 ${p.commission * 1e4}（最低 ${p.min_commission} 元）、过户费十万分之一、卖出印花税 ${p.stamp * 100}%，卖出另加 ${p.slippage * 100}% 滑点；闲置现金年化 ${p.cash_yield * 100}%；分红送转自动入账。不推送。`,
     `回测（2015–2026，719 次"板块已涨起来"）：平均每次 −0.2%，判断准确率要高于约 31% 才不亏，随手挑约 12%。这个账户检验的是选热点板块的眼光，规则本身不产生优势（docs/strategy.md 4.22）。`,
   ].map(x => `<li>${x}</li>`).join("");
 }
@@ -168,6 +168,11 @@ document.getElementById("settle").onclick = async e => {
   catch (x) { T.toast(x.message, true); }
   e.target.disabled = false;
 };
+// 交易时段每分钟刷新（盘中成交会实时出现）
+setInterval(() => {
+  const d = new Date(), w = d.getDay(), m = d.getHours() * 60 + d.getMinutes();
+  if (w >= 1 && w <= 5 && ((m >= 570 && m <= 692) || (m >= 780 && m <= 902)) && document.visibilityState === "visible") load().catch(() => {});
+}, 60000);
 T.shell("quant.html").then(me => { if (!me) return; if (me.role !== "admin") { document.querySelector("main").innerHTML = '<div class="card"><div class="empty">只有管理员可以查看</div></div>'; return; } load().catch(e => T.toast(e.message, true)); });
 </script>
 </body>

@@ -155,3 +155,41 @@ def test_quant_without_back_adjusted_prices(app_env, monkeypatch):  # noqa: F811
     assert not any("送转" in (n["note"] or "") for n in db.q("SELECT note FROM q_nav"))
     p = db.q1("SELECT * FROM q_pos WHERE symbol='300001.SZ'")
     assert p is None or p["shares"] == t["shares"] or p["shares"] < t["shares"]
+
+
+def test_quant_intraday_tick(app_env, monkeypatch):  # noqa: F811
+    """盘中撮合：开盘前挂着的限价买单，盘中碰到限价按限价成交、记下时间；收盘结算不重复成交；次日卖单按开盘价成交。"""
+    from app import db, quant, quotes
+    D, state = _setup(monkeypatch)
+    _run(quant, D, state, 60, 60)
+    od = {o["symbol"]: o for o in db.q("SELECT * FROM q_order WHERE status='open' AND side='buy'")}
+    la = od["300001.SZ"]["lim_raw"]
+    pc = db.q1("SELECT close FROM q_bar WHERE symbol='300001.SZ' AND date=?", (D[60],))["close"]
+    book = {"300001.SZ": {"price": la + 0.3, "prev_close": pc, "open": la + 0.5, "high": la + 0.8, "low": la + 0.2, "halted": False}}
+    monkeypatch.setattr(quotes, "get", lambda syms: {s: book[s] for s in syms if s in book})
+    t1 = dt.datetime.fromisoformat(D[61] + " 09:45:00").replace(tzinfo=quant.market.TZ)
+    assert quant.tick(t1)["trades"] == 0                                    # 还没碰到限价
+    book["300001.SZ"].update(price=la - 0.1, low=la - 0.2)
+    t2 = dt.datetime.fromisoformat(D[61] + " 10:12:00").replace(tzinfo=quant.market.TZ)
+    assert quant.tick(t2)["trades"] == 1
+    t = db.q1("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='buy'")
+    assert t["time"] == "10:12:00" and abs(t["price"] - la) < 1e-6
+    assert quant.tick(t2)["trades"] == 0                                    # 不重复成交
+    assert db.q1("SELECT cash FROM q_account")["cash"] < 20_000_000
+    lunch = dt.datetime.fromisoformat(D[61] + " 12:00:00").replace(tzinfo=quant.market.TZ)
+    assert quant.tick(lunch).get("skipped")
+    state["T"] = D[61]
+    quant.settle(D[61], fetch=False)
+    assert len(db.q("SELECT id FROM q_trade WHERE symbol='300001.SZ' AND side='buy'")) == 1
+    assert db.q1("SELECT last_adj FROM q_pos WHERE symbol='300001.SZ'")["last_adj"]          # 收盘补上复权系数
+    # 次日开盘市价卖
+    p = db.q1("SELECT * FROM q_pos WHERE symbol='300001.SZ'")
+    db.ex("INSERT INTO q_order(account_id,plan_date,exec_date,symbol,line_id,side,kind,price_type,qty,reason) VALUES(1,?,?,?,?,'sell','all','open',?,'测试卖出')",
+          (D[61], D[62], "300001.SZ", p["line_id"], p["shares"]))
+    pc2 = db.q1("SELECT close FROM q_bar WHERE symbol='300001.SZ' AND date=?", (D[61],))["close"]
+    book["300001.SZ"] = {"price": pc2 * 1.01, "prev_close": pc2, "open": pc2 * 0.99, "high": pc2 * 1.02, "low": pc2 * 0.98, "halted": False}
+    t3 = dt.datetime.fromisoformat(D[62] + " 09:31:00").replace(tzinfo=quant.market.TZ)
+    assert quant.tick(t3)["trades"] >= 1
+    s = db.q1("SELECT * FROM q_trade WHERE symbol='300001.SZ' AND side='sell'")
+    assert abs(s["price"] - round(pc2 * 0.99, 4)) < 1e-3 and s["time"] == "09:31:00"
+    assert not db.q1("SELECT 1 FROM q_pos WHERE symbol='300001.SZ'")

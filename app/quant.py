@@ -522,6 +522,108 @@ def on_sector_deleted(user_id, code, now=None):
         return out
 
 
+# ---------------- 盘中撮合（交易时段每分钟一次，模拟真实挂单） ----------------
+def tick(now=None):
+    """交易时段内检查当天的挂单：
+    - 卖单：前一天收盘后定的，按今天开盘价成交（集合竞价市价单）；开盘跌停的，等价格离开跌停价后按当时价格成交；
+      午休删除主线留下的（pm_open），13:00 以后按当时价格成交。
+    - 买单（限价）：开盘价 ≤ 限价按开盘价成交；盘中最低价碰到限价按限价成交（一字板不算）。除权日限价按昨收比例换算。
+    成交立即入账，记下成交时间。返回成交笔数。"""
+    from . import quotes
+    now = now or market.now()
+    if _session(now) != "open":
+        return {"skipped": "不在交易时段"}
+    acc = account()
+    if not acc:
+        return {"skipped": "没有账户"}
+    today, tm = str(now.date()), now.strftime("%H:%M:%S")
+    with _lock:
+        orders = db.q("SELECT * FROM q_order WHERE account_id=? AND status='open' AND exec_date<=? ORDER BY side DESC, id", (acc["id"], today))
+        if not orders:
+            return {"trades": 0}
+        qs = quotes.get(sorted({o["symbol"] for o in orders}))
+        n = 0
+        with db.tx() as cx:
+            cash = db.q1("SELECT cash FROM q_account WHERE id=?", (acc["id"],))["cash"]
+            n_pos = cx.execute("SELECT COUNT(*) FROM q_pos WHERE account_id=?", (acc["id"],)).fetchone()[0]
+            for o in orders:
+                q = qs.get(o["symbol"]) or {}
+                if q.get("halted") or not q.get("price") or not q.get("prev_close") or not q.get("open"):
+                    continue
+                if o["side"] == "sell":
+                    p = db.q1("SELECT * FROM q_pos WHERE account_id=? AND symbol=?", (acc["id"], o["symbol"]))
+                    if not p:
+                        cx.execute("UPDATE q_order SET status='void', note='已无持仓' WHERE id=?", (o["id"],))
+                        continue
+                    dl = _down_limit(o["symbol"], q["prev_close"], _name(o["symbol"]))
+                    if o["price_type"] == "pm_open":
+                        if now.time() < dt.time(13, 0) or q["price"] <= dl + 1e-9:
+                            continue
+                        px, how = q["price"], "13:00 后实时价"
+                    elif o["exec_date"] == today and q["open"] > dl + 1e-9:
+                        px, how = q["open"], "开盘价"             # 开盘前就挂着的市价卖单：按集合竞价开盘价成交
+                    elif q["price"] > dl + 1e-9:
+                        px, how = q["price"], "实时价"
+                    else:
+                        continue                            # 还在跌停价上，卖不出
+                    qty = p["shares"] if o["kind"] == "all" else min(p["shares"], int(o["qty"] or 0))
+                    if qty <= 0:
+                        cx.execute("UPDATE q_order SET status='void' WHERE id=?", (o["id"],))
+                        continue
+                    before = cash
+                    cash += _sell(cx, dict(acc), p, qty, px, today, o["reason"], True, tm)
+                    if o["kind"] == "half":
+                        cx.execute("UPDATE q_pos SET cut=1 WHERE account_id=? AND symbol=?", (acc["id"], o["symbol"]))
+                    cx.execute("UPDATE q_order SET status='filled', note=?, updated_at=datetime('now','localtime') WHERE id=?",
+                               (f"{tm} 按{how}成交 {qty} 股 @ {px:.2f}，到账 {cash - before:,.0f}", o["id"]))
+                    n += 1
+                    continue
+                if o["exec_date"] != today:
+                    continue
+                if db.q1("SELECT 1 FROM q_pos WHERE account_id=? AND symbol=?", (acc["id"], o["symbol"])):
+                    cx.execute("UPDATE q_order SET status='expired', note='已持有' WHERE id=?", (o["id"],))
+                    continue
+                pb = _prev_bar(o["symbol"], today)
+                lim = o["lim_raw"]
+                if pb and pb["close"] and abs(q["prev_close"] / pb["close"] - 1) > 0.002:
+                    lim = round(lim * q["prev_close"] / pb["close"], 2)       # 今天除权：限价按除权参考价换算
+                lo, hi = q.get("low") or q["price"], q.get("high") or q["price"]
+                if q["open"] <= lim:
+                    px = q["open"]
+                elif lo <= lim and hi > lo:
+                    px = lim
+                else:
+                    continue
+                if n_pos >= P["max_pos"]:
+                    cx.execute("UPDATE q_order SET status='expired', note='持仓已满 15 只' WHERE id=?", (o["id"],))
+                    continue
+                sh = int(o["budget"] / px / LOT) * LOT
+                while sh > 0 and sh * px + _fee(sh * px, False, False) > cash:
+                    sh -= LOT
+                if sh <= 0:
+                    cx.execute("UPDATE q_order SET status='expired', note='现金不足' WHERE id=?", (o["id"],))
+                    continue
+                amt = sh * px
+                fee = _fee(amt, False, False)
+                cash -= amt + fee
+                cx.execute("INSERT INTO q_pos(account_id,symbol,line_id,shares,cost_total,buy_date,buy_px,age,cut,last_px,last_adj) "
+                           "VALUES(?,?,?,?,?,?,?,0,0,?,NULL)", (acc["id"], o["symbol"], o["line_id"], sh, amt + fee, today, px, q["price"]))
+                n_pos += 1
+                _trade(cx, acc["id"], today, o["symbol"], o["line_id"], "buy", sh, px, fee, 0.0, o["reason"], tm)
+                cx.execute("UPDATE q_order SET status='filled', note=?, updated_at=datetime('now','localtime') WHERE id=?",
+                           (f"{tm} {'开盘价低于限价，按开盘价' if px == q['open'] else '盘中碰到限价，按限价'}成交 {sh} 股 @ {px:.2f}", o["id"]))
+                ln = db.q1("SELECT cands FROM q_line WHERE id=?", (o["line_id"],))
+                if ln:
+                    cs = json.loads(ln["cands"])
+                    for c in cs:
+                        if c["symbol"] == o["symbol"]:
+                            c["bought"] = today
+                    cx.execute("UPDATE q_line SET cands=? WHERE id=?", (json.dumps(cs, ensure_ascii=False), o["line_id"]))
+                n += 1
+            cx.execute("UPDATE q_account SET cash=? WHERE id=?", (cash, acc["id"]))
+        return {"trades": n}
+
+
 # ---------------- 收盘结算 ----------------
 def _pm_open_price(symbol, date):
     """当天 13:00 之后第一分钟的价格（腾讯 1 分钟线）。"""
@@ -653,12 +755,10 @@ def _execute(acc, T):
                 nd = next_trading_day(T)
                 cx.execute("UPDATE q_order SET exec_date=?, note=? WHERE id=?", (nd, "停牌或开盘跌停，顺延", o["id"]))
                 continue
-            if o["price_type"] == "open":
-                px, slip = b["open"], False
-            elif o["price_type"] == "pm_open":
-                px, slip = _pm_open_price(o["symbol"], T) or b["amount"] / b["vol"], False
-            else:
-                px, slip = b["amount"] / b["vol"], True
+            if o["price_type"] == "pm_open":
+                px, slip = _pm_open_price(o["symbol"], T) or b["open"], True
+            else:                                       # 开盘市价卖（盘中没检查到的，收盘时按日K开盘价补）
+                px, slip = b["open"], True
             qty = p["shares"] if o["kind"] == "all" else min(p["shares"], int(o["qty"] or 0))
             if qty <= 0:
                 cx.execute("UPDATE q_order SET status='void' WHERE id=?", (o["id"],))
@@ -777,7 +877,7 @@ def _plan(acc, T):
                     kind, why = "half", "收盘跌破 10 日线，先卖一半"
         if kind:
             qty = p["shares"] if kind == "all" else int(p["shares"] / 2 / LOT) * LOT
-            rows.append((acc["id"], T, N, p["symbol"], p["line_id"], "sell", kind, "vwap", None, None, qty, None, why))
+            rows.append((acc["id"], T, N, p["symbol"], p["line_id"], "sell", kind, "open", None, None, qty, None, why))
     held = {p["symbol"] for p in positions}
     slots = P["max_pos"] - len(held) + len([r for r in rows if r[6] == "all"])
     for ln in _active_lines(acc["id"]):

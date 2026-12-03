@@ -150,6 +150,7 @@ unit tsignal-close "做T信号 15:30 收盘确认" close
 unit tsignal-backup "做T信号 数据库备份" backup
 unit tsignal-review-push "做T信号 大盘复盘推送（复盘同步后由 GitHub 工作流触发，无定时器）" push-review
 unit tsignal-sector-export "做T信号 板块数据导出（GitHub 工作流触发，供 Claude 写板块点评，无定时器）" export-sectors
+unit tsignal-quant-tick "做T信号 量化交易盘中撮合（交易时段每分钟）" quant-tick
 timer() {  # timer <名字> <说明> <OnCalendar>
   cat > /etc/systemd/system/$1.timer <<C
 [Unit]
@@ -165,8 +166,9 @@ C
 timer tsignal-intraday "工作日 14:30 盘中预警（非交易日任务自动跳过）" "Mon..Fri 14:30"
 timer tsignal-close "工作日 15:30 收盘确认（等数据最晚到 19:00）" "Mon..Fri 15:30"
 timer tsignal-backup "每天 20:30 备份数据库" "*-*-* 20:30"
+timer tsignal-quant-tick "工作日 9:30–15:00 每分钟量化交易撮合（非交易时段自动跳过）" "Mon..Fri *-*-* 09..14:*:05"
 systemctl daemon-reload
 if [[ -L $D/app ]]; then
-  systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-backup.timer >/dev/null
+  systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-backup.timer tsignal-quant-tick.timer >/dev/null
 fi
 echo "✓ 服务器初始化完成"

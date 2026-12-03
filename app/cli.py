@@ -7,6 +7,7 @@
   backup                备份数据库（保留 30 天）
   push-review [日期]     推送当天（或指定日期）的大盘复盘到企业微信群（复盘同步后由 GitHub 工作流调用）
   quant-settle [日期] [--force]  量化交易（热点主线做T版）结算，默认最近一个已收盘的交易日
+  quant-tick            量化交易盘中撮合（交易时段每分钟由定时器调用；没成交时不输出）
   export-sectors        导出跟踪的板块数据（reviews/sectors/watch.json），供 Claude 写板块点评
   create-admin          创建管理员（读环境变量 ADMIN_USERNAME / ADMIN_PASSWORD，已存在则跳过）
   add USER CODE...      给用户加自选（初始化 / 测试用）
@@ -35,6 +36,16 @@ def run(argv):
         return _exit(jobs.run_intraday())
     elif cmd == "rescore":
         return _exit(jobs.run_close(manual=True))
+    elif cmd == "quant-tick":
+        from . import quant
+        try:
+            r = quant.tick()
+        except Exception as e:      # noqa: BLE001
+            print(f"{market.now():%F %T} quant-tick 失败：{type(e).__name__}: {e}")
+            return 1
+        if r.get("trades"):
+            print(f"{market.now():%F %T} quant-tick 成交 {r['trades']} 笔")
+        return 0
     elif cmd == "quant-settle":
         from . import quant
         d = next((a for a in args if not a.startswith("--")), None)
