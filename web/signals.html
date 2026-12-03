@@ -105,13 +105,14 @@ function renderToday() {
   const tot = TODAY.sell.length + TODAY.buy.length;
   const sells = TODAY.sell.filter(s => T.match(s, Q())), buys = TODAY.buy.filter(s => T.match(s, Q()));
   const n = sells.length + buys.length;
-  document.getElementById("t-date").textContent = `${TODAY.date} · ${n === tot ? tot : n + " / " + tot} 条`;
+  document.getElementById("t-date").innerHTML = `${TODAY.date} · ${n === tot ? tot : n + " / " + tot} 条` +
+    (TODAY.est ? ` <span class="pill warn" title="按 ${TODAY.est_time} 的价格估算，收盘确认后会换成正式信号">${TODAY.est_time} 估算 · 待收盘确认</span>` : "");
   const row = s => {
     const { note, why } = todayRow(s);
     const quiet = (OV && !OV.counted.includes(s.indicator) ? ` <span class="tag" title="这个指标只在页面展示，不推送，也不计入首页统计">不推送</span>` : "") +
       (s.opposite && s.opposite.length ? ` <span class="pill warn" title="同一天${T.esc(s.opposite.join("、"))}给出了相反方向的信号">方向冲突</span>` : "");
     return `<tr><td>${T.sigPill(s.title, s.side)} <span class="small mute">${s.direction_name}${s.role_name}</span>${quiet}</td><td><a href="stock.html?s=${s.symbol}"><b>${T.esc(s.name)}</b></a> <span class="small mute">${s.symbol.slice(0, 6)}</span></td>
-      <td class="r num">${T.px(s.close)}</td><td class="r num">${T.sc(s.score)}</td><td>${T.esc(why)}</td><td class="small mute">${T.esc(note)}</td></tr>`;
+      <td class="r num">${T.px(s.close)}${s.est ? `<div class="small mute">${TODAY.est_time} 价</div>` : ""}</td><td class="r num">${T.sc(s.score)}</td><td>${T.esc(why)}</td><td class="small mute">${T.esc(note)}</td></tr>`;
   };
   const head = (side, xs) => `<tr class="sig-grp ${side}"><td colspan="6"><b>${side === "sell" ? "卖出" : "买入"}</b> <span class="small mute">${xs.length} 条 · ${side === "sell" ? "正T开仓（先卖后买）或反T平仓" : "反T开仓（先买后卖）或正T平仓"}</span></td></tr>`;
   document.getElementById("today").innerHTML = n ? head("sell", sells) + (sells.map(row).join("") || `<tr><td colspan="6" class="small mute" style="padding:10px 16px">无</td></tr>`) +
@@ -203,7 +204,7 @@ T.shell("signals.html").then(async me => {
   const E = OV.est;
   if (E && E.items.length) {
     const it = E.items.map(x => `<a href="stock.html?s=${x.symbol}"><b>${T.esc(x.name)}</b></a> ${T.sigPill(x.short + (x.side === "sell" ? "卖出" : "买入"), x.side)} ${x.direction_name}${x.role === "open" ? "开仓" : "平仓"}${x.reason_name ? "（" + x.reason_name + "）" : ""} <span class="small">估 ${T.sc(x.score)} · ${E.time} 价 ${T.px(x.price)}</span>`).join("　");
-    document.getElementById("est-banner").innerHTML = `<div class="banner info"><b>今日 ${E.time} 估算：按这个价格收盘会出 ${E.items.length} 个信号</b>${it}<span class="small">以 15:30 收盘确认为准；下面“今日信号”是上一个收盘日（${OV.date}）的。</span></div>`;
+    document.getElementById("est-banner").innerHTML = `<div class="banner info"><b>今日 ${E.time} 估算：按这个价格收盘会出 ${E.items.length} 个信号</b>${it}<span class="small">下面“今日信号”已按 ${E.time} 估算显示，15:30 收盘确认后自动换成正式信号。</span></div>`;
   } else if (E) {
     document.getElementById("est-banner").innerHTML = `<div class="banner info">今日 ${E.time} 估算：按这个价格收盘不会出${OV.counted.map(k => OV.short[k]).join("、")}信号（以 15:30 收盘确认为准）。</div>`;
   }
@@ -213,6 +214,11 @@ T.shell("signals.html").then(async me => {
   await Promise.all([loadToday(), loadTracks(), loadPairs(), loadSuit()]).catch(e => T.toast(e.message, true));
   try { const last = sessionStorage.getItem("tsignal.sigq") || ""; buildStockOptions(); if (last && [...qSel.options].some(o => o.value === last)) { qSel.value = last; renderAll(); } } catch (e) { buildStockOptions(); }
   T.liveQuotes(() => [...new Set(TR.map(t => t.symbol))], q => { QT = Object.assign(QT, q); renderTracks(); })();
+  // 14:30–16:30 每 3 分钟刷新：14:30 出估算，收盘确认后换成正式信号
+  setInterval(() => {
+    const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+    if (m >= 870 && m <= 990 && document.visibilityState === "visible") loadToday().catch(() => {});
+  }, 180000);
   if (location.hash) document.querySelector(location.hash === "#buy" ? "#sell" : location.hash)?.scrollIntoView();
 });
 </script>

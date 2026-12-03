@@ -335,11 +335,18 @@ def preview(symbol: str, u=Depends(current_user)):
 @r.get("/signals/today")
 def signals_today(indicator: str = "", date: str = "", u=Depends(current_user)):
     syms = _my_symbols(u)
+    asked = bool(date)
     date = date or str(store.expected_date())
     ks = [indicator] if indicator in INDICATORS else params.enabled_indicators()
     if not syms or not ks:
         return {"date": date, "sell": [], "buy": []}
     ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
+    # 14:30 盘中估算跑过、今天收盘确认还没完成：今日信号先显示 14:30 估算，收盘确认后换成正式信号
+    today = str(market.today())
+    est_run = db.q1("SELECT * FROM run WHERE task='intraday' AND date=? AND status='ok' ORDER BY id DESC LIMIT 1", (today,))
+    close_done = db.q1("SELECT 1 x FROM run WHERE task IN ('close','rescore') AND date=? AND status='ok' LIMIT 1", (today,))
+    if not asked and est_run and not close_done:
+        return _est_signals(today, (est_run["started"] or "")[11:16], syms, ks)
     rows = db.q(f"SELECT * FROM signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk})", (date, *syms, *ks))
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
     out = {"sell": [], "buy": []}
@@ -369,6 +376,39 @@ def signals_today(indicator: str = "", date: str = "", u=Depends(current_user)):
     for side in out.values():
         instruments.fill_abbr(side)
     return {"date": date, **out}
+
+
+def _est_signals(today, tm, syms, ks):
+    """14:30 估算的信号，字段和正式信号一致（价格 = 14:30 现价，标 est）。"""
+    ph, pk = ",".join("?" * len(syms)), ",".join("?" * len(ks))
+    rows = db.q(f"SELECT * FROM est_signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({pk})", (today, *syms, *ks))
+    allk = params.enabled_indicators()
+    every = db.q(f"SELECT symbol, indicator, side, role FROM est_signal WHERE date=? AND symbol IN ({ph}) AND indicator IN ({','.join('?' * len(allk))})",
+                 (today, *syms, *allk))
+    order = {k: i for i, k in enumerate(allk)}
+    out = {"sell": [], "buy": []}
+    for x in sorted(rows, key=lambda r: (order.get(r["indicator"], 9), r["symbol"])):
+        d = dict(x)
+        d.update(name=store.name_of(x["symbol"]), title=params.signal_name(x["indicator"], x["side"]), short=params.short(x["indicator"]),
+                 reason_name=REASON_NAMES.get(x["reason"] or "", ""), direction_name=DIRECTION_NAMES.get(x["direction"] or "short", ""),
+                 role_name="开仓" if (x["role"] or "open") == "open" else "平仓", triggers=[], close=x["price"], est=True)
+        d["opposite"] = [params.short(y["indicator"]) for y in every
+                         if y["symbol"] == x["symbol"] and y["side"] != x["side"] and y["indicator"] != x["indicator"]]
+        if x["role"] == "close":
+            p = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND role='open' ORDER BY date DESC LIMIT 1",
+                      (x["symbol"], x["indicator"]))
+            d["pair"] = p
+            d["est_spread"] = None
+            if p and p["next_open"] and x["price"]:
+                d["est_spread"] = ((p["next_open"] - x["price"]) / p["next_open"] if x["direction"] == "short"
+                                   else (x["price"] - p["next_open"]) / p["next_open"])
+        else:
+            d["same_day"] = [params.short(y["indicator"]) for y in every
+                             if y["symbol"] == x["symbol"] and y["side"] == x["side"] and y["role"] == "open" and y["indicator"] != x["indicator"]]
+        out[x["side"]].append(d)
+    for side in out.values():
+        instruments.fill_abbr(side)
+    return {"date": today, "est": True, "est_time": tm, **out}
 
 
 @r.get("/tracks")

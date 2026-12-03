@@ -182,8 +182,13 @@ def test_intraday_estimate(app_env, monkeypatch):
     assert ov["est"] and ov["est"]["date"] == nxt and ov["est"]["time"]
     n_main = sum(1 for k, _ in want if k == "chan")
     assert ov["est"]["counts"]["sell"] + ov["est"]["counts"]["buy"] == n_main == len(ov["est"]["items"])
+    st = a.get("/api/signals/today").json()              # 信号中心“今日信号”：收盘前先显示 14:30 估算
+    assert st.get("est") and st["date"] == nxt and st["est_time"]
+    assert sorted((x["indicator"], x["side"]) for x in st["sell"] + st["buy"]) == want
+    assert all(x["est"] and x["close"] for x in st["sell"] + st["buy"])
     db.ex("INSERT INTO run(date, task, status, started) VALUES(?, 'close', 'ok', datetime('now'))", (nxt,))
     assert a.get("/api/overview").json()["est"] is None    # 收盘算分完成后回到收盘确认
+    assert not a.get("/api/signals/today").json().get("est")
 
 
 def test_backup(app_env):
