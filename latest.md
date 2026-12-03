@@ -1,20 +1,20 @@
-# 部署 bd06aa71 · 2026-12-03 12:04:16 · success
+# 部署 81295549 · 2026-12-03 13:02:14 · success
 
-提交：信号中心：14:30 后“今日信号”先显示估算信号（标注待收盘确认），收盘确认后自动换成正式信号；页面 14:30–16:30 每 3 分钟刷新
+提交：板块热点：东方财富 push2 断连时成分股改用数据中心 + 腾讯行情、板块行情按成分股等权估算（页面标注），断连 5 分钟内直接走备用
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-........................................                                 [100%]
+.........................................                                [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 6 warnings
+tests/test_quant.py: 7 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -25,7 +25,7 @@ tests/test_sources.py: 1 warning
     @app.on_event("startup")
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 6 warnings
+tests/test_quant.py: 7 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-40 passed, 47 warnings in 67.47s (0:01:07)
+41 passed, 49 warnings in 47.69s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-40 passed, 47 warnings in 70.55s (0:01:10)
+41 passed, 49 warnings in 73.45s (0:01:13)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 bd06aa715a47b6dfc3cc77d269dd5551b5d64b00
+✓ 已启用版本 8129554946551426b38f473e12c5d136ee6c0058
 ```
 
 ## 服务器状态
 
 ```
-版本：bd06aa715a47b6dfc3cc77d269dd5551b5d64b00
+版本：8129554946551426b38f473e12c5d136ee6c0058
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -72,10 +72,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 12:05:05 CST      45s Thu 2026-12-03 12:04:06 CST 13s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Thu 2026-12-03 14:30:00 CST 2h 25min Wed 2026-12-02 14:30:01 CST 21h ago tsignal-intraday.timer   tsignal-intraday.service
-Thu 2026-12-03 15:30:00 CST 3h 25min Wed 2026-12-02 15:30:01 CST 20h ago tsignal-close.timer      tsignal-close.service
-Thu 2026-12-03 20:30:00 CST       8h Wed 2026-12-02 20:30:01 CST 15h ago tsignal-backup.timer     tsignal-backup.service
+Thu 2026-12-03 13:03:05 CST      46s Thu 2026-12-03 13:02:05 CST 13s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Thu 2026-12-03 14:30:00 CST 1h 27min Wed 2026-12-02 14:30:01 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
+Thu 2026-12-03 15:30:00 CST 2h 27min Wed 2026-12-02 15:30:01 CST 21h ago tsignal-close.timer      tsignal-close.service
+Thu 2026-12-03 20:30:00 CST       7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal-backup.timer     tsignal-backup.service
 
 
 最近任务日志：
@@ -95,6 +95,6 @@ Thu 2026-12-03 20:30:00 CST       8h Wed 2026-12-02 20:30:01 CST 15h ago tsignal
   evaluate CODE         重跑某只股票的历史评估
 
 
-/dev/vda2        40G   38G   95M 100% /
-Mem:            3723        1520        1058           3        1418        2202
+/dev/vda2        40G   38G   86M 100% /
+Mem:            3723        1712         852           3        1433        2010
 ```
