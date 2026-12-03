@@ -684,11 +684,19 @@ def settle(T=None, fetch=True, force=False):
             return {"skipped": "今天已结算"}
         if fetch:
             from . import sectors
-            for code in set(sectors.tiers_of(acc["user_id"])) | {ln["code"] for ln in _active_lines(acc["id"])}:
-                try:
-                    sectors.bars(code)
-                except Exception as e:      # noqa: BLE001
-                    log.warning("板块日K失败 %s：%s", code, e)
+            codes = set(sectors.tiers_of(acc["user_id"])) | {ln["code"] for ln in _active_lines(acc["id"])}
+            for attempt in (0, 1):                      # 板块日K缺当天：买入闸门和“板块退潮”都没法判断，隔 20 秒再拉一次
+                for code in codes:
+                    try:
+                        sectors.bars(code)
+                    except Exception as e:      # noqa: BLE001
+                        log.warning("板块日K失败 %s：%s", code, e)
+                codes = {c for c in codes if not board_closes(c, T).index[-1:].isin([T]).any()}
+                if not codes or attempt:
+                    break
+                time.sleep(20)
+            if codes:
+                log.warning("板块日K缺 %s：%s（这些主线今天不挂买单、不判断板块退潮）", T, ",".join(sorted(codes)))
             for f in (fetch_index, lambda: sectors.bars(sectors.HS300)):
                 try:
                     f()

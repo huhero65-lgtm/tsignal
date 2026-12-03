@@ -96,7 +96,7 @@ function renderLines() {
     const ended = !!l.end;
     const st = ended ? `<span class="pill gray">已结束 ${l.end}</span>` : !l.start ? `<span class="pill warn">等今晚结算重新定候选</span>`
       : l.left > 0 ? `<span class="pill ok">买入窗口还剩 ${l.left} 天</span>` : `<span class="pill gray">窗口已过，只管理持仓</span>`;
-    const bd = l.board ? `板块 ${l.board.close.toFixed(0)}，离 10 日线 ${T.pctc(l.board.dist, 1)}${l.board.dist < 0 && !ended ? ' <span class="pill warn">在 10 日线下方，不挂单</span>' : ""}` : '<span class="mute">板块今天没有数据</span>';
+    const bd = l.board ? `板块 ${l.board.close.toFixed(0)}，离 10 日线 ${T.pctc(l.board.dist, 1)}${l.board.dist < 0 && !ended ? ' <span class="pill warn">在 10 日线下方，不挂单</span>' : ""}` : (ended ? '<span class="mute">板块没有当天日K</span>' : '<span class="pill warn">板块缺当天日K：不挂买单、不判断板块退潮</span>');
     const cs = (l.cands || []).map(c => `<span class="cand"><b>${T.esc(c.name)}</b><span class="small mute">${c.symbol.slice(0, 6)}</span>
       <span class="pill ${c.src === "自选" ? "buy-l" : "gray"}">${c.src}</span><span class="small">20日 ${T.pctc(c.r20, 1)} · 换手 ${c.turn5.toFixed(1)}%</span>
       ${c.bought ? `<span class="pill ok">${c.bought} 已买</span>` : ""}</span>`).join("");
