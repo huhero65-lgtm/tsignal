@@ -1,6 +1,6 @@
-# 部署 8f893e53 · 2026-12-03 13:16:44 · success
+# 部署 0aa910ce · 2026-12-03 13:20:39 · success
 
-提交：板块热点：盘中沪深300 拼实时点位再算今日 / 5 日强弱；估算K线开盘按成分股开盘等权、不编影线；量化主线写清成分预筛口径
+提交：量化交易：收盘结算时板块日K缺当天就隔 20 秒再拉一次，仍缺记日志、页面标明当天不挂单
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-42 passed, 51 warnings in 49.45s
+42 passed, 51 warnings in 46.50s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-42 passed, 51 warnings in 74.35s (0:01:14)
+42 passed, 51 warnings in 72.13s (0:01:12)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 8f893e537de81a592ecabf92457c8f10197e72b6
+✓ 已启用版本 0aa910ced1a5d281611576e096c7f25bd666a7da
 ```
 
 ## 服务器状态
 
 ```
-版本：8f893e537de81a592ecabf92457c8f10197e72b6
+版本：0aa910ced1a5d281611576e096c7f25bd666a7da
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -71,11 +71,11 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 13:17:05 CST      18s Thu 2026-12-03 13:16:05 CST 41s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Thu 2026-12-03 14:30:00 CST 1h 13min Wed 2026-12-02 14:30:01 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
-Thu 2026-12-03 15:30:00 CST 2h 13min Wed 2026-12-02 15:30:01 CST 21h ago tsignal-close.timer      tsignal-close.service
-Thu 2026-12-03 20:30:00 CST       7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal-backup.timer     tsignal-backup.service
+NEXT                           LEFT LAST                         PASSED UNIT                     ACTIVATES
+Thu 2026-12-03 13:21:05 CST     21s Thu 2026-12-03 13:20:05 CST 37s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Thu 2026-12-03 14:30:00 CST 1h 9min Wed 2026-12-02 14:30:01 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
+Thu 2026-12-03 15:30:00 CST 2h 9min Wed 2026-12-02 15:30:01 CST 21h ago tsignal-close.timer      tsignal-close.service
+Thu 2026-12-03 20:30:00 CST      7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal-backup.timer     tsignal-backup.service
 
 
 最近任务日志：
@@ -95,6 +95,6 @@ Thu 2026-12-03 20:30:00 CST       7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal
   evaluate CODE         重跑某只股票的历史评估
 
 
-/dev/vda2        40G   38G   82M 100% /
-Mem:            3723        1603         956           3        1437        2119
+/dev/vda2        40G   38G   80M 100% /
+Mem:            3723        1626         930           3        1440        2096
 ```
