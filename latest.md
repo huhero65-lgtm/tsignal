@@ -1,6 +1,6 @@
-# 部署 12ac22bd · 2026-12-03 16:21:56 · success
+# 部署 336198b9 · 2026-12-03 16:30:53 · success
 
-提交：个股分析：东方财富连不上时，所属概念当天涨跌按成分股实时行情等权估算（标注）；量化净值的沪深300 后补
+提交：个股分析：生成日报前并行预取概念、公告和概念涨跌，生成更快；涨跌原因开头不重复正负号
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-45 passed, 57 warnings in 52.04s
+45 passed, 57 warnings in 79.14s (0:01:19)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-45 passed, 57 warnings in 78.30s (0:01:18)
+45 passed, 57 warnings in 78.87s (0:01:18)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 12ac22bd9e42bc5ed6d4b2a49614dc309c1d3af7
+✓ 已启用版本 336198b937db171e4fd367c38935f0264358a799
 ```
 
 ## 服务器状态
 
 ```
-版本：12ac22bd9e42bc5ed6d4b2a49614dc309c1d3af7
+版本：336198b937db171e4fd367c38935f0264358a799
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -71,11 +71,11 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                           LEFT LAST                              PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 20:30:00 CST 4h 8min Wed 2026-12-02 20:30:01 CST      19h ago tsignal-backup.timer     tsignal-backup.service
-Fri 2026-12-04 09:00:05 CST     16h Thu 2026-12-03 14:59:06 CST 1h 22min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Fri 2026-12-04 14:30:00 CST     22h Thu 2026-12-03 14:30:01 CST 1h 51min ago tsignal-intraday.timer   tsignal-intraday.service
-Fri 2026-12-04 15:30:00 CST     23h Thu 2026-12-03 15:30:01 CST    51min ago tsignal-close.timer      tsignal-close.service
+NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
+Thu 2026-12-03 20:30:00 CST 3h 59min Wed 2026-12-02 20:30:01 CST      20h ago tsignal-backup.timer     tsignal-backup.service
+Fri 2026-12-04 09:00:05 CST      16h Thu 2026-12-03 14:59:06 CST 1h 31min ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Fri 2026-12-04 14:30:00 CST      21h Thu 2026-12-03 14:30:01 CST  2h 0min ago tsignal-intraday.timer   tsignal-intraday.service
+Fri 2026-12-04 15:30:00 CST      22h Thu 2026-12-03 15:30:01 CST  1h 0min ago tsignal-close.timer      tsignal-close.service
 
 
 最近任务日志：
@@ -95,6 +95,6 @@ Fri 2026-12-04 15:30:00 CST     23h Thu 2026-12-03 15:30:01 CST    51min ago tsi
 [close] 量化交易 ok 净值 2,003 万，成交 1 笔，明日计划 5 条
 ok 
 
-/dev/vda2        40G   38G  159M 100% /
-Mem:            3723        1533         957           3        1507        2190
+/dev/vda2        40G   38G  155M 100% /
+Mem:            3723        1540         946           3        1511        2182
 ```
