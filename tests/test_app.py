@@ -267,7 +267,44 @@ def test_daily_report(app_env):
     assert A["kline"].startswith("今天") and "60 日区间" in A["position"] and "成交" in A["volume"] and A["scenario"]
     assert all(len(x) <= 160 for x in [A["kline"], A["position"], A["volume"]] + A["scenario"] + A["history"]), A
     assert len(b["head"]) <= 4 and all(len(x) <= 60 for x in b["lines"]), b
+    assert A["why"][0].startswith(("上涨", "下跌")) and A["outlook"][-1].startswith("综合倾向")      # 今天为什么涨跌、后续怎么走
     assert a.get("/report.html").status_code == 200
+
+
+def test_report_why_and_outlook(app_env, monkeypatch):
+    """个股分析：大盘 / 概念带动 / 公告的归因，大涨大跌的重点分析和同类历史统计。"""
+    from app import report, stockctx
+    a = client(app_env, "admin", "Admin1234")
+    assert a.post("/api/watchlist", json={"code": "600519"}).status_code == 200
+    monkeypatch.setattr(stockctx, "offline", lambda: False)
+    monkeypatch.setattr(stockctx, "index_changes", lambda date: {"上证指数": 0.3, "沪深300": 0.5, "创业板指": 1.0, "科创50": 0.2})
+    monkeypatch.setattr(stockctx, "concepts_of", lambda s: [{"code": "BK0001", "name": "白酒", "reason": "公司主营高端白酒"},
+                                                            {"code": "BK0002", "name": "消费", "reason": ""}])
+    monkeypatch.setattr(stockctx, "concept_changes", lambda date: ({"BK0001": 4.2, "BK0002": 0.3}, None))
+    monkeypatch.setattr(stockctx, "announcements", lambda s, a_, b_: [{"time": "2022-12-29 18:00", "title": "关于回购股份的公告", "type": "回购"}])
+    d = report.build("600519.SH")
+    ctx = d["context"]
+    assert ctx["market"] == {"上证指数": 0.3, "沪深300": 0.5} and ctx["concepts"][0]["chg"] == 4.2 and ctx["anns"]
+    # 当天改成大涨：放量涨停（10cm）
+    bars = d["bars"]
+    pc = bars[-2][4]
+    bars[-1] = [bars[-1][0], round(pc * 1.02, 2), round(pc * 1.1, 2), round(pc * 1.01, 2), round(pc * 1.1, 2), bars[-1][5]]
+    d["chg"] = 10.0
+    ctx["move"] = {"kind": "涨停", "vol": "放量", "pos": "高位", "board": "10cm",
+                   "market": {"n": 33909, "r1": 1.28, "up1": 53.8, "r5": 0.29, "up5": 42.3, "r10": -0.31, "up10": 39.5, "r5_a": 0.36, "r5_b": 0.13},
+                   "base": {"r1": 0.02, "r5": 0.14, "r10": 0.28}, "span": "x", "own": {"n": 4, "since": "2020-01-02", "r1": 1, "up1": 50,
+                                                                                          "r5": 2.0, "up5": 75, "r10": 3.0, "up10": 75}}
+    A = report.analysis(d)
+    assert "板块带动" in A["why"][0] and any("白酒 +4.2%" in x for x in A["why"]) and any("回购" in x for x in A["why"])
+    assert A["big"]["title"].startswith("大涨重点：涨停") and A["big"]["lines"]
+    assert any("全市场同类情形" in x and "33909 次" in x for x in A["outlook"]) and any("自 2020-01-02 以来 4 次涨停" in x for x in A["outlook"])
+    assert A["outlook"][-1].startswith("综合倾向")
+    # 板块、大盘都没动、没有公告 → 个股自身走势
+    monkeypatch.setattr(stockctx, "concept_changes", lambda date: ({"BK0001": 0.2, "BK0002": -0.1}, None))
+    monkeypatch.setattr(stockctx, "announcements", lambda s, a_, b_: [])
+    d2 = report.build("600519.SH")
+    d2["chg"] = -6.0
+    assert "个股自己的走势" in report.analysis(d2)["why"][0]
 
 
 SAMPLE_REVIEW = """【A股复盘 2026-12-01】缩量震荡，权重护盘下的个股普跌

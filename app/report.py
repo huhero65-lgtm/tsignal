@@ -19,7 +19,7 @@ import indicators as ind
 from indicators import INDICATORS
 from indicators.chip import chip_dist
 
-from . import db, engine, params, store
+from . import db, engine, moves, params, stockctx, store
 from .signals import DIRECTION_NAMES, REASON_NAMES
 
 log = logging.getLogger("tsignal.report")
@@ -396,7 +396,179 @@ def analysis(d):
         lines.append(f"{d.get('main_name', '主指标')}在这只票上回测 {float(ev['years']):.1f} 年，每年多降成本 {ev['ann_excess'] * 100:+.1f}%"
                      f"（约 {float(ev['rounds_py']):.0f} 对/年" + (f"，有利 {ev['winrate'] * 100:.0f}%" if ev.get("winrate") is not None else "") + "）")
     out["history"] = lines
+    ctx = d.get("context")
+    if ctx and len(bars) >= 25:
+        out["why"] = _why(d, ctx, bars)
+        out["big"] = _big(d, ctx, bars)
+        out["outlook"] = _outlook(d, ctx)
     return out
+
+
+def _lv(x):
+    return f"{x['price']}（{x['name']}）"
+
+
+def _why(d, ctx, bars):
+    """今天为什么涨 / 跌：拆成大盘、所属概念、公告、技术位几块，给出主要原因（只说数据看得到的，不编消息）。"""
+    chg = d.get("chg") or 0
+    o, h, l, c = (bars[-1][i] for i in (1, 2, 3, 4))
+    mk = ctx.get("market") or {}
+    bench_name = next((k for k in ("创业板指", "科创50", "沪深300") if k in mk), None)
+    bench = mk.get(bench_name) if bench_name else None
+    cps = [x for x in ctx.get("concepts") or [] if x.get("chg") is not None]
+    lead = sorted([x for x in cps if (x["chg"] > 0) == (chg >= 0) and abs(x["chg"]) >= 1],
+                  key=lambda x: -abs(x["chg"]))[:3]
+    lines = []
+    if mk:
+        lines.append("大盘：" + "、".join(f"{k} {v:+.2f}%" for k, v in mk.items()) + "。")
+    if cps:
+        if lead:
+            lines.append(f"所属概念里{'涨' if chg >= 0 else '跌'}得最多：" + "、".join(
+                f"{x['name']} {x['chg']:+.1f}%" + ("（你在跟踪）" if x.get("tracked") else "") for x in lead) + "。")
+        else:
+            mx = max(cps, key=lambda x: abs(x["chg"]))
+            lines.append(f"所属 {len(cps)} 个概念今天涨跌都不大（最大的 {mx['name']} {mx['chg']:+.1f}%）。")
+    elif ctx.get("concepts"):
+        lines.append("所属概念的当天涨跌暂时取不到（东方财富连不上），没法看板块带动。")
+    anns = ctx.get("anns") or []
+    b = lead[0]["chg"] if lead else None
+    if abs(chg) < 1.5 and (bench is None or abs(chg - bench) < 1.5):
+        verdict = "小幅波动" + ("，基本跟着大盘走" if bench is not None else "")
+    elif b is not None and abs(b) >= max(1.5, 0.4 * abs(chg)):
+        rel = chg - b
+        verdict = f"主要是板块带动（{lead[0]['name']} {b:+.1f}%）" + (
+            f"，比板块{'强' if rel > 0 else '弱'} {abs(rel):.1f} 个百分点" if abs(rel) >= 1 else "，和板块同步")
+        rs = lead[0].get("reason") or ""
+        if rs:
+            lines.append(f"它属于{lead[0]['name']}的原因（东方财富）：{rs[:60]}{'…' if len(rs) > 60 else ''}")
+    elif bench is not None and (bench > 0) == (chg > 0) and abs(bench) >= max(1.5, 0.4 * abs(chg)):
+        verdict = f"主要跟着大盘（{bench_name} {bench:+.2f}%）"
+    elif mk or cps:
+        verdict = "大盘和所属板块涨跌都不大，主要是个股自己的走势"
+        verdict += "，前一交易日收盘后到今天有公告，可能和公告有关（以公告原文为准）" if anns else "，这段时间没查到公司公告，可能是资金或市场消息推动，需自己核实"
+    else:
+        verdict = "大盘和板块数据没取到，没法拆分原因"
+    head = f"{'上涨' if chg >= 0 else '下跌'} {chg:+.2f}%：{verdict}。"
+    for x in anns[:4]:
+        lines.append(f"公告（{x['time'][5:]}）：{x['title']}" + (f"〔{x['type']}〕" if x.get("type") else ""))
+    tech = []
+    pl = ctx.get("prev_levels") or {}
+    r1 = (pl.get("resist") or [None])[0]; s1 = (pl.get("support") or [None])[0]
+    if r1 and c >= r1["price"]:
+        tech.append(f"收盘站上昨天的压力位 {_lv(r1)}")
+    elif r1 and h >= r1["price"]:
+        tech.append(f"盘中冲到昨天的压力位 {_lv(r1)} 后回落")
+    if s1 and c <= s1["price"]:
+        tech.append(f"收盘跌破昨天的支撑位 {_lv(s1)}")
+    elif s1 and l <= s1["price"]:
+        tech.append(f"盘中跌到昨天的支撑位 {_lv(s1)} 后收回")
+    vr = ctx.get("vr")
+    if vr is not None and vr >= 1.5:
+        tech.append(f"成交额放大到前 5 日均额的 {vr} 倍")
+    elif vr is not None and vr <= 0.7:
+        tech.append(f"成交额只有前 5 日均额的 {vr} 倍（缩量）")
+    if tech:
+        lines.append("技术面：" + "，".join(tech) + "。")
+    return [head] + lines
+
+
+def _big(d, ctx, bars):
+    """大涨大跌重点分析：盘中走法、量能、位置。"""
+    mv = ctx.get("move")
+    if not mv:
+        return None
+    kind, chg = mv["kind"], d.get("chg") or 0
+    o, h, l, c = (bars[-1][i] for i in (1, 2, 3, 4))
+    pc = bars[-2][4]
+    og, hi, lo = (o / pc - 1) * 100, (h / pc - 1) * 100, (l / pc - 1) * 100
+    lines = []
+    if kind == "涨停":
+        lines.append("一字涨停，全天没打开" if h == l else f"开盘 {og:+.1f}%，盘中最低 {lo:+.1f}%，收盘封住涨停")
+    elif kind == "跌停":
+        lines.append("一字跌停，全天没打开" if h == l else f"开盘 {og:+.1f}%，盘中最高 {hi:+.1f}%，收盘封死跌停")
+    elif kind == "冲板回落":
+        lines.append(f"盘中最高 {hi:+.1f}% 摸到涨停没封住，收盘回落到 {chg:+.1f}%（从最高回落 {(1 - c / h) * 100:.1f}%）：上方抛压重")
+    elif kind == "大涨":
+        pos_in = (c - l) / (h - l) if h > l else 1
+        lines.append(f"开盘 {og:+.1f}%，最高 {hi:+.1f}%，收盘 {chg:+.1f}%" +
+                     ("，收在全天高位" if pos_in >= 0.8 else f"，冲高回落了 {(1 - c / h) * 100:.1f}%" if pos_in <= 0.5 else ""))
+    else:
+        pos_in = (c - l) / (h - l) if h > l else 0
+        lines.append(f"开盘 {og:+.1f}%，最低 {lo:+.1f}%，收盘 {chg:+.1f}%" +
+                     ("，收在全天低位" if pos_in <= 0.2 else f"，尾盘从最低收回 {(c / l - 1) * 100:.1f}%" if pos_in >= 0.5 else ""))
+    v = d["volume"]
+    lines.append(f"成交 {v['amount_yi']} 亿" + (f"、换手 {v['turnover']}%" if v.get("turnover") is not None else "")
+                 + (f"，是前 5 日均额的 {ctx['vr']} 倍（{mv['vol']}）" if ctx.get("vr") is not None else ""))
+    p = d["position"]
+    lines.append(f"60 日区间{mv['pos']}（{p.get('pos60') if p.get('pos60') is not None else '—'}%），"
+                 f"距 60 日高点 {p['to_high']:+.1f}%、距低点 {p['to_low']:+.1f}%")
+    return {"title": f"{'大涨' if chg > 0 else '大跌'}重点：{kind} {chg:+.1f}%", "tone": "up" if chg > 0 else "down", "lines": lines}
+
+
+def _outlook(d, ctx):
+    """技术面看后续：同类大涨大跌之后的历史表现（全市场 + 这只票自己）、关键位、综合倾向。"""
+    chg = d.get("chg") or 0
+    lines, score, why = [], 0, []
+    mv = ctx.get("move")
+    if mv and mv.get("market") and mv.get("base"):
+        m, b = mv["market"], mv["base"]
+        diff = m["r5"] - b["r5"]
+        judge = "之后 5 天整体偏强" if diff >= 1 else "之后 5 天整体偏弱" if diff <= -1 else "之后没有明显方向"
+        unstable = m.get("r5_a") is not None and m.get("r5_b") is not None and (
+            (m["r5_a"] > 0) != (m["r5_b"] > 0) or abs(m["r5_a"] - m["r5_b"]) > 3)
+        lines.append(f"全市场同类情形（{mv['board']}、{mv['kind']}、{mv['vol']}、60 日{mv['pos']}）{m['n']} 次：次日平均 {m['r1']:+.1f}%"
+                     f"（收涨 {m['up1']:.0f}%），5 天 {m['r5']:+.1f}%（上涨 {m['up5']:.0f}%），10 天 {m['r10']:+.1f}%；"
+                     f"所有交易日 5 天平均 {b['r5']:+.1f}%：{judge}" + ("（2016–2023 和 2024 年以来差别大，参考价值有限）" if unstable else "") + "。")
+        if abs(diff) >= 1 and not unstable:
+            score += 1 if diff > 0 else -1
+            why.append("同类历史" + ("偏强" if diff > 0 else "偏弱"))
+    elif mv:
+        lines.append(f"全市场同类情形（{mv['board']}、{mv['kind']}、{mv['vol']}、60 日{mv['pos']}）样本太少，没有统计。")
+    own = (mv or {}).get("own") or {}
+    if own.get("n", 0) >= 3:
+        lines.append(f"这只票自 {own['since']} 以来 {own['n']} 次{mv['kind']}：之后 5 天平均 {own['r5']:+.1f}%（上涨 {own['up5']:.0f}%），"
+                     f"10 天 {own['r10']:+.1f}%" + ("，次数少，仅供参考" if own["n"] < 8 else "") + "。")
+    t, lv = d["trend"], d.get("levels") or {}
+    rs, sp = lv.get("resist") or [], lv.get("support") or []
+    r1, r2 = (rs + [None, None])[:2]
+    s1, s2 = (sp + [None, None])[:2]
+    if mv and chg > 0:
+        tx = []
+        if s1:
+            tx.append(f"明天守住 {_lv(s1)} 还是强势，收盘跌回它下方说明冲高失败")
+        if r1:
+            tx.append(f"上方 {_lv(r1)} 是下一个压力")
+        if tx:
+            lines.append("看能不能守住今天的涨幅：" + "；".join(tx) + "。")
+    elif mv and chg < 0:
+        tx = []
+        if s1:
+            tx.append(f"守住 {_lv(s1)} 有望企稳" + (f"，跌破再看 {_lv(s2)}" if s2 else ""))
+        if r1:
+            tx.append(f"反弹先看 {_lv(r1)}（跌破的位置会变成压力）")
+        if tx:
+            lines.append("先看能不能止跌：" + "；".join(tx) + "。")
+    else:
+        tx = []
+        if r1:
+            tx.append(f"上方压力 {_lv(r1)}" + (f"，站上再看 {_lv(r2)}" if r2 else ""))
+        if s1:
+            tx.append(f"下方支撑 {_lv(s1)}" + (f"，跌破再看 {_lv(s2)}" if s2 else ""))
+        if tx:
+            lines.append("；".join(tx) + "。")
+    if t["align"] == "多头排列":
+        score += 1; why.append("均线多头")
+    elif t["align"] == "空头排列":
+        score -= 1; why.append("均线空头")
+    hs = d.get("history") or {}
+    if hs.get("n", 0) >= 20 and hs.get("ret10") is not None and hs.get("episodes", 0) >= 5:
+        dd = hs["ret10"] - hs["all_ret10"]
+        if abs(dd) >= 1.5:
+            score += 1 if dd > 0 else -1
+            why.append("相似位置历史" + ("偏强" if dd > 0 else "偏弱"))
+    tilt = "偏强" if score >= 2 else "偏弱" if score <= -2 else "震荡、方向不明"
+    lines.append(f"综合倾向：{tilt}" + (f"（{'、'.join(why)}）" if why else "") + "。这是按历史统计和技术位置的推演，不是预测。")
+    return lines
 
 
 def build(symbol):
@@ -462,7 +634,71 @@ def build(symbol):
         log.exception("情景推演失败 %s", symbol)
         d["scenarios"] = []
     d["view"] = view(d)
+    try:
+        d["context"] = context(symbol, d["name"], g, zones, chip)
+    except Exception:              # noqa: BLE001
+        log.exception("当天背景失败 %s", symbol)
     return d
+
+
+def _own_moves(g, kind, lim):
+    """这只票自己历史上同类大涨大跌之后 1 / 5 / 10 天的表现（不含最近 10 天）。"""
+    c, h = g["close"].to_numpy(float), g["high"].to_numpy(float)
+    f1, f5, f10 = [], [], []
+    for i in range(1, len(c) - 10):
+        if moves.kind_of(c[i - 1], h[i], c[i], lim) == kind:
+            f1.append(c[i + 1] / c[i] - 1); f5.append(c[i + 5] / c[i] - 1); f10.append(c[i + 10] / c[i] - 1)
+    if not f1:
+        return {"n": 0}
+    a1, a5, a10 = (np.array(x) for x in (f1, f5, f10))
+    return {"n": len(a1), "since": str(g.date.iat[0]), "r1": _r(a1.mean() * 100), "up1": _r((a1 > 0).mean() * 100, 0),
+            "r5": _r(a5.mean() * 100), "up5": _r((a5 > 0).mean() * 100, 0), "r10": _r(a10.mean() * 100), "up10": _r((a10 > 0).mean() * 100, 0)}
+
+
+def context(symbol, name, g, zones, chip):
+    """当天背景（生成日报时取一次存下）：大盘、所属概念涨跌（带入选理由）、公告、昨天的关键位、大涨大跌分类和历史统计。"""
+    date, prev = str(g.date.iat[-1]), str(g.date.iat[-2])
+    o, h, l, c, a = (g[k].to_numpy(float) for k in ("open", "high", "low", "close", "amount"))
+    lim = moves.limit_pct(symbol, name)
+    kind = moves.kind_of(c[-2], h[-1], c[-1], lim)
+    a5 = a[-6:-1].mean() if len(a) > 6 else np.nan
+    vr = a[-1] / a5 if a5 > 0 else None
+    hh, ll = h[-60:].max(), l[-60:].min()
+    pos = (c[-1] - ll) / (hh - ll) if hh > ll else None
+    ctx = {"date": date, "lim": lim, "atr_pct": _r(float(g["atr"].iat[-1]) / c[-1] * 100, 1) if pd.notna(g["atr"].iat[-1]) else None,
+           "vr": _r(vr), "kind": kind}
+    g0 = g.iloc[:-1]
+    ctx["prev_levels"] = key_levels(g0, volume_zones(g0), chips(g0))
+    if kind:
+        vb, pb = moves.vol_bucket(vr), moves.pos_bucket(pos)
+        cell, base, span = moves.lookup(kind, vb, pb, lim)
+        ctx["move"] = {"kind": kind, "vol": vb, "pos": pb, "board": "20cm" if lim >= 0.195 else "10cm",
+                       "market": cell, "base": base, "span": span, "own": _own_moves(g, kind, lim)}
+    mk = stockctx.market_line(stockctx.index_changes(date), symbol)
+    if mk:
+        ctx["market"] = mk
+    cps = stockctx.concepts_of(symbol)
+    if cps:
+        chg, asof = stockctx.concept_changes(date)
+        for x in cps:
+            x["chg"] = chg.get(x["code"])
+        tracked = set(sectors_watched())
+        for x in cps:
+            x["tracked"] = x["code"] in tracked
+        ctx["concepts"] = cps
+        ctx["concept_asof"] = asof
+    since, until = stockctx.prev_trading_close(date, prev)
+    anns = stockctx.announcements(symbol, since, until)
+    if anns:
+        ctx["anns"] = anns
+    return ctx
+
+
+def sectors_watched():
+    try:
+        return [r["code"] for r in db.q("SELECT DISTINCT code FROM sector_watch")]
+    except Exception:              # noqa: BLE001
+        return []
 
 
 def generate(symbols=None):

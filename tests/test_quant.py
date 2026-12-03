@@ -181,7 +181,6 @@ def test_quant_intraday_tick(app_env, monkeypatch):  # noqa: F811
     state["T"] = D[61]
     quant.settle(D[61], fetch=False)
     assert len(db.q("SELECT id FROM q_trade WHERE symbol='300001.SZ' AND side='buy'")) == 1
-    assert db.q1("SELECT last_adj FROM q_pos WHERE symbol='300001.SZ'")["last_adj"]          # 收盘补上复权系数
     # 次日开盘市价卖
     p = db.q1("SELECT * FROM q_pos WHERE symbol='300001.SZ'")
     db.ex("INSERT INTO q_order(account_id,plan_date,exec_date,symbol,line_id,side,kind,price_type,qty,reason) VALUES(1,?,?,?,?,'sell','all','open',?,'测试卖出')",
@@ -286,3 +285,40 @@ def test_catalog_snapshot_when_push2_down(app_env, monkeypatch):  # noqa: F811
     items = sectors.catalog(None, meta)
     assert meta["asof"] == "2026-12-03 11:35" and len(items) == 250 and items[0]["code"] == "BK1249" and items[0]["chg"] == 24.9
     assert any(x["code"] == "BK1240" for x in sectors.search("快照概念240"))
+
+
+def test_quant_mixed_hfq_sources(app_env, monkeypatch):  # noqa: F811
+    """东方财富和腾讯的后复权基数不同：挂单后换了来源，收盘补撮合不能拿挂单时的后复权限价换算（2026-12-03 卡莱特误成交）；
+    混着存的系数不连贯时均线退回不复权；复查能撤回误成交。"""
+    from app import db, quant
+    D, state = _setup(monkeypatch)
+    db.ex("UPDATE q_bar SET hfq=close*1.2 WHERE symbol='300001.SZ'")          # 挂单时的来源：系数 1.2
+    _run(quant, D, state, 60, 60)
+    o = db.q1("SELECT * FROM q_order WHERE symbol='300001.SZ' AND side='buy' AND status='open'")
+    assert o["price_type"] == "limit"
+    lim = o["lim_raw"]
+    # 第二天整批换成另一来源（系数 0.9），当天最低价没碰到限价；旧算法限价会被算高 1/3、按开盘价误成交
+    db.ex("UPDATE q_bar SET hfq=close*0.9 WHERE symbol='300001.SZ'")
+    db.ex("UPDATE q_bar SET open=?, low=?, high=? WHERE symbol='300001.SZ' AND date=?", (lim + 0.5, lim + 0.3, lim + 0.9, D[61]))
+    _run(quant, D, state, 61, 61)
+    assert not db.q1("SELECT 1 FROM q_trade WHERE symbol='300001.SZ'")
+    assert "没碰到限价" in db.q1("SELECT note FROM q_order WHERE id=?", (o["id"],))["note"]
+    # 混着存：前面的系数 1.2、当天 0.9 → 系数变化不合理，均线退回不复权
+    db.ex("UPDATE q_bar SET hfq=close*1.2 WHERE symbol='300001.SZ' AND date<?", (D[61],))
+    assert quant._adj_change("300001.SZ", D[60], D[61]) is None
+    g = quant.bars("300001.SZ", D[61])
+    assert not quant._factor_ok(g) and quant._basis(g)[1] == 1.0
+    # 复查：手工造一笔“误成交”，复查撤回
+    acc = quant.account()
+    db.ex("UPDATE q_order SET status='filled' WHERE id=?", (o["id"],))
+    db.ex("INSERT INTO q_trade(account_id,date,time,symbol,line_id,side,shares,price,amount,fee) VALUES(?,?,?,?,?,?,?,?,?,?)",
+          (acc["id"], D[61], "", "300001.SZ", o["line_id"], "buy", 1000, lim + 0.5, 1000 * (lim + 0.5), 5.0))
+    db.ex("INSERT INTO q_pos(account_id,symbol,line_id,shares,cost_total,buy_date,buy_px) VALUES(?,?,?,?,?,?,?)",
+          (acc["id"], "300001.SZ", o["line_id"], 1000, 1000 * (lim + 0.5) + 5, D[61], lim + 0.5))
+    db.ex("UPDATE q_account SET cash=cash-? WHERE id=?", (1000 * (lim + 0.5) + 5, acc["id"]))
+    cash0 = quant.account()["cash"]
+    assert quant.recheck_buys(D[61]) == ["300001.SZ"]
+    assert not db.q1("SELECT 1 FROM q_pos WHERE symbol='300001.SZ'") and not db.q1("SELECT 1 FROM q_trade WHERE symbol='300001.SZ'")
+    assert abs(quant.account()["cash"] - cash0 - (1000 * (lim + 0.5) + 5)) < 1e-6
+    assert db.q1("SELECT status FROM q_order WHERE id=?", (o["id"],))["status"] == "expired"
+    assert db.q1("SELECT COUNT(*) n FROM q_order WHERE plan_date=? AND status='open'", (D[61],))["n"] >= 1     # 重新生成了次日计划

@@ -208,13 +208,29 @@ def name_of(code):
 
 
 # ---------------- 日K ----------------
+def _tx_index_bars(code, lmt):
+    """沪深300 日K 的备用：腾讯（东方财富断连时）。返回东方财富格式的 klines 字符串列表（成交额用 0）。"""
+    r = _client().get("https://web.ifzq.gtimg.cn/appstock/app/kline/kline", params={"param": f"sh000300,day,,,{lmt}"})
+    rows = ((r.json().get("data") or {}).get("sh000300") or {}).get("day") or []
+    return [f"{x[0]},{x[1]},{x[2]},{x[3]},{x[4]},{x[5]},0" for x in rows]
+
+
 def fetch_bars(code, lmt=320):
     secid = "1.000300" if code == HS300 else f"90.{code}"
-    d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": 0, "lmt": lmt, "end": "20500101",
-                                              "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
+    try:
+        d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": 0, "lmt": lmt, "end": "20500101",
+                                                  "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
+        kl = d.get("klines") or []
+    except SectorError:
+        if code != HS300:
+            raise
+        try:
+            kl = _tx_index_bars(code, lmt)
+        except (httpx.HTTPError, ValueError) as e:
+            raise SectorError(f"沪深300 日K 东方财富和腾讯都取不到：{type(e).__name__}") from e
     out = []
     exp = _expected_date()            # 东方财富的日K含盘中未走完的今天，只存已收盘的日子（今天用实时行情拼）
-    for k in d.get("klines") or []:
+    for k in kl:
         x = k.split(",")
         if x[0] > exp:
             continue

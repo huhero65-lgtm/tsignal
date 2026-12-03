@@ -157,8 +157,13 @@ def fetch_bars(symbols, lmt=90):
                 vw = a / vol if vol > 0 else None
                 if vw and not (lo * 0.9 <= vw <= h * 1.1):        # 个别品种成交量单位是股
                     vol = v
-                prev = db.q1("SELECT hfq FROM q_bar WHERE symbol=? AND date=?", (s, d)) if d not in hfq else None
-                hf = hfq.get(d) or (prev["hfq"] if prev else None)          # 拿不到后复权就留空，不拿不复权顶替
+                # 后复权只用这一次取到的：东方财富和腾讯的后复权基数不一样，混着存会把除权、均线全算错。
+                # 这次整个没取到就保留库里原来的（原来那批是同一来源）；取到了但缺某天就留空
+                if hfq:
+                    hf = hfq.get(d)
+                else:
+                    prev = db.q1("SELECT hfq FROM q_bar WHERE symbol=? AND date=?", (s, d))
+                    hf = prev["hfq"] if prev else None
                 rows.append((s, d, o, h, lo, c, vol, a, hf))
             with db.tx() as cx:
                 cx.executemany("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", rows)
@@ -714,6 +719,57 @@ def settle(T=None, fetch=True, force=False):
         return {"date": T, **res, "orders": plan, "new_lines": n_new}
 
 
+def recheck_buys(T):
+    """复查 T 日收盘时补撮合的买单（2026-12-03 修复：之前限价按挂单时存的后复权价换算，东方财富和腾讯的后复权基数不同，
+    会把限价算高、误成交）。按现在的规则（挂单限价 × 复权系数变化）重新判断：没碰到限价的撤回——删成交和持仓、退回现金、
+    挂单记为未成交，重新估值当天净值并重新生成下一交易日计划。返回撤回的 [股票代码]。"""
+    acc = account()
+    if not acc:
+        return []
+    undone = []
+    with _lock:
+        with db.tx() as cx:
+            for t in db.q("SELECT * FROM q_trade WHERE account_id=? AND date=? AND side='buy' AND time=''", (acc["id"], T)):
+                o = db.q1("SELECT * FROM q_order WHERE account_id=? AND symbol=? AND exec_date=? AND side='buy' AND status='filled'",
+                          (acc["id"], t["symbol"], T))
+                b = _bar(t["symbol"], T)
+                p = db.q1("SELECT * FROM q_pos WHERE account_id=? AND symbol=? AND buy_date=?", (acc["id"], t["symbol"], T))
+                if not o or not b or not p or p["shares"] != t["shares"]:
+                    continue
+                k = _adj_change(t["symbol"], o["plan_date"], T) if o["price_type"] == "limit" else None
+                lim = round(o["lim_raw"] / k, 2) if k else o["lim_raw"]
+                if b["low"] <= lim and b["high"] > b["low"]:
+                    continue                                   # 确实碰到了限价，成交没问题
+                cx.execute("DELETE FROM q_pos WHERE account_id=? AND symbol=?", (acc["id"], t["symbol"]))
+                cx.execute("DELETE FROM q_trade WHERE id=?", (t["id"],))
+                cx.execute("UPDATE q_account SET cash=cash+? WHERE id=?", (t["amount"] + t["fee"], acc["id"]))
+                cx.execute("UPDATE q_order SET status='expired', note=?, updated_at=datetime('now','localtime') WHERE id=?",
+                           (f"最低 {b['low']:.2f} 没碰到限价 {lim:.2f}（复查撤回：之前限价换算有误、误按 {t['price']:.2f} 成交）", o["id"]))
+                cx.execute("UPDATE q_nav SET fees=MAX(fees-?,0) WHERE account_id=? AND date=?", (t["fee"], acc["id"], T))
+                ln = db.q1("SELECT cands FROM q_line WHERE id=?", (t["line_id"],))
+                if ln:
+                    cs = json.loads(ln["cands"])
+                    for c in cs:
+                        if c["symbol"] == t["symbol"] and c.get("bought") == T:
+                            c["bought"] = None
+                    cx.execute("UPDATE q_line SET cands=? WHERE id=?", (json.dumps(cs, ensure_ascii=False), t["line_id"]))
+                undone.append(t["symbol"])
+                log.warning("复查撤回误成交 %s %s：%s 股 @ %.2f（限价 %.2f，最低 %.2f）", T, t["symbol"], t["shares"], t["price"], lim, b["low"])
+        if undone:
+            acc = account()
+            mv = 0.0
+            for p in db.q("SELECT * FROM q_pos WHERE account_id=?", (acc["id"],)):
+                b = _bar(p["symbol"], T)
+                mv += p["shares"] * ((b["close"] if b else p["last_px"]) or 0)
+            n_pos = db.q1("SELECT COUNT(*) n FROM q_pos WHERE account_id=?", (acc["id"],))["n"]
+            hs = db.q1("SELECT close FROM board_bar WHERE code='IDX000300' AND date=?", (T,))
+            db.ex("UPDATE q_nav SET nav=?, cash=?, mv=?, n_pos=?, hs300=COALESCE(hs300, ?) WHERE account_id=? AND date=?",
+                  (acc["cash"] + mv, acc["cash"], mv, n_pos, hs["close"] if hs else None, acc["id"], T))
+            db.ex("DELETE FROM q_order WHERE account_id=? AND plan_date=? AND status='open'", (acc["id"], T))
+            _plan(acc, T)
+    return undone
+
+
 def _end_removed(acc, T):
     """板块已不在热点列表里、但主线还没结束的（没走删除接口），按下一交易日开盘价卖出。"""
     from . import sectors
@@ -751,15 +807,12 @@ def _execute(acc, T):
         if last and first:
             cash += max(cash, 0) * P["cash_yield"] / 244
         # 1) 公司行为：后复权因子跳变
-        for p in db.q("SELECT * FROM q_pos WHERE account_id=?", (acc["id"],)):
-            b = _bar(p["symbol"], T)
-            if not b or not b["hfq"] or not b["close"]:
-                continue                                   # 没有后复权数据：当天不识别除权
+        for p in db.q("SELECT * FROM q_pos WHERE account_id=?", (acc["id"],)) if first else []:
+            b, pb = _bar(p["symbol"], T), _prev_bar(p["symbol"], T)
+            if not b or not b["hfq"] or not b["close"] or not pb or p["buy_date"] >= T:
+                continue                                   # 没有后复权数据：当天不识别除权；当天买的不算
             adj = b["hfq"] / b["close"]
-            if not p["last_adj"]:
-                cx.execute("UPDATE q_pos SET last_adj=? WHERE account_id=? AND symbol=?", (adj, acc["id"], p["symbol"]))
-                continue
-            k = adj / p["last_adj"]
+            k = _adj_change(p["symbol"], pb["date"], T) or 1.0
             if k > 1.002:
                 if k >= 1.2:
                     cx.execute("UPDATE q_pos SET shares=? WHERE account_id=? AND symbol=?", (int(round(p["shares"] * k)), acc["id"], p["symbol"]))
@@ -810,7 +863,8 @@ def _execute(acc, T):
             if held or not b or not b["vol"]:
                 cx.execute("UPDATE q_order SET status='expired', note=? WHERE id=?", ("已持有" if held else "停牌，未成交", o["id"]))
                 continue
-            lim = round(o["lim_adj"] / (b["hfq"] / b["close"]), 2) if o["price_type"] == "limit" and b["hfq"] else o["lim_raw"]
+            k = _adj_change(o["symbol"], o["plan_date"], T) if o["price_type"] == "limit" else None
+            lim = round(o["lim_raw"] / k, 2) if k else o["lim_raw"]
             if not (b["low"] <= lim and b["high"] > b["low"]):
                 cx.execute("UPDATE q_order SET status='expired', note=? WHERE id=?", (f"最低 {b['low']:.2f} 没碰到限价 {lim:.2f}", o["id"]))
                 continue
@@ -860,11 +914,35 @@ def _execute(acc, T):
     return {"nav": cash + mv, "n_pos": n_pos, "trades": nt, "note": "；".join(notes)}
 
 
+def _factor_ok(g, n=25):
+    """近 n 天后复权系数（后复权 / 不复权）是否连贯：只会在除权日变大，变小说明混了不同来源的数据。"""
+    t = g.tail(n)
+    if t.empty or not t.hfq.notna().all():
+        return False
+    f = (t.hfq.astype(float) / t.close.astype(float)).to_numpy()
+    return bool((f[1:] >= f[:-1] * 0.998).all())
+
+
 def _basis(g):
-    """算均线用的序列和当天的复权系数：近 25 天后复权都有就用后复权，否则用不复权（当天不识别除权）。"""
-    if not g.empty and g.hfq.tail(25).notna().all():
+    """算均线用的序列和当天的复权系数：近 25 天后复权齐全且连贯就用后复权，否则用不复权（当天不识别除权）。"""
+    if not g.empty and _factor_ok(g):
         return g.hfq.astype(float), float(g.hfq.iloc[-1]) / float(g.close.iloc[-1])
+    if not g.empty and g.hfq.tail(25).notna().all():
+        log.warning("后复权系数不连贯（混了不同来源）%s，按不复权算", g.attrs.get("symbol", ""))
     return g.close.astype(float), 1.0
+
+
+def _adj_change(symbol, d0, d1):
+    """d0 → d1 的复权系数变化（> 1 表示中间除权）；两天都用库里当前这批数据（同一来源）。取不到或不合理返回 None。"""
+    a = db.q1("SELECT close, hfq FROM q_bar WHERE symbol=? AND date=?", (symbol, d0))
+    b = db.q1("SELECT close, hfq FROM q_bar WHERE symbol=? AND date=?", (symbol, d1))
+    if not a or not b or not a["hfq"] or not b["hfq"] or not a["close"] or not b["close"]:
+        return None
+    k = (b["hfq"] / b["close"]) / (a["hfq"] / a["close"])
+    if k < 0.998 or k > 3.5:
+        log.warning("复权系数变化不合理 %s %s→%s：%.4f，忽略", symbol, d0, d1, k)
+        return None
+    return k
 
 
 def _ma(series, n):

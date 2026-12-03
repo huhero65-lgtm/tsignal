@@ -757,6 +757,13 @@ def quant_settle(force: bool = False, u=Depends(admin_user)):
     return {"ok": True}
 
 
+@r.post("/admin/quant/recheck")
+def quant_recheck(date: str, u=Depends(admin_user)):
+    """复查某天收盘补撮合的买单，误成交的撤回（2026-12-03 修复用）。"""
+    from . import quant
+    return {"undone": quant.recheck_buys(date)}
+
+
 @r.get("/sectors/{code}")
 def sector_detail(code: str, u=Depends(current_user)):
     """单个板块：近 120 天日K、分析、成分股（涨幅前列、成交额前列）、Claude 点评里这个板块的段落。"""

@@ -35,6 +35,11 @@
   .rp-brief ul{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.75;color:#333}
   .rp-head{font-weight:600;white-space:nowrap} .rp-head.up{color:var(--up)} .rp-head.down{color:var(--down)} .rp-head.sig{color:var(--link)}
   .rp-line{font-size:13px;line-height:1.75;color:#333}
+  .rp-big{margin:0 0 14px;padding:10px 12px;border-radius:10px;border:1px solid var(--line2)}
+  .rp-big.up{background:#FDF2F1;border-color:#F5C9C4} .rp-big.down{background:#EFF7F1;border-color:#C2E0CB}
+  .rp-big h3{font-size:14px;margin:0 0 4px;font-weight:700} .rp-big.up h3{color:var(--up)} .rp-big.down h3{color:var(--down)}
+  .rp-why-h{font-size:13.5px;line-height:1.7;font-weight:600;margin-bottom:2px}
+  .rp-note{font-size:12px;color:var(--mute);margin-top:2px}
   .rp-ul{margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#333}
   .rp-more{margin:0 16px 14px;border-top:1px solid var(--line2)}
   .rp-more>summary{cursor:pointer;padding:10px 0;font-size:13px;color:var(--link);list-style:none}
@@ -117,6 +122,11 @@ function card(d, key) {
         <div class="rp-sec"><h3>指标</h3>${scs}<div class="small" style="margin-top:6px">${trk}</div></div>
       </div>
       <div>${A ? `
+        ${A.big ? `<div class="rp-big ${A.big.tone}"><h3>${T.esc(A.big.title)}</h3><ul class="rp-ul">${A.big.lines.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul></div>` : ""}
+        ${A.why ? `<div class="rp-sec"><h3>今天为什么${(d.chg || 0) >= 0 ? "涨" : "跌"}</h3><div class="rp-why-h">${T.esc(A.why[0])}</div>
+          ${A.why.length > 1 ? `<ul class="rp-ul">${A.why.slice(1).map(x => `<li>${T.esc(x)}</li>`).join("")}</ul>` : ""}
+          <div class="rp-note">按大盘、所属概念（东方财富）、公司公告和技术位拆分，只说数据看得到的；具体消息以公告原文为准。</div></div>` : ""}
+        ${A.outlook ? `<div class="rp-sec"><h3>后续怎么走（技术面）</h3><ul class="rp-ul">${A.outlook.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul></div>` : ""}
         ${A.kline ? `<div class="rp-sec"><h3>K线走势</h3><div class="rp-line">${T.esc(A.kline)}</div></div>` : ""}
         <div class="rp-sec"><h3>位置与均线</h3><div class="rp-line">${T.esc(A.position)}</div></div>
         <div class="rp-sec"><h3>量能</h3><div class="rp-line">${T.esc(A.volume)}</div></div>
