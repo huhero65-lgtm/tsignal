@@ -1037,6 +1037,11 @@ def view():
     if not acc:
         return {"account": None, "params": P, "manual": json.loads(db.get_setting("quant_last_manual") or "null")}
     navs = db.q("SELECT * FROM q_nav WHERE account_id=? ORDER BY date", (acc["id"],))
+    for n in navs:                          # 结算时沪深300 当天日K还没到的，后来补上了就用补上的
+        if not n["hs300"]:
+            r = db.q1("SELECT close FROM board_bar WHERE code='IDX000300' AND date=?", (n["date"],))
+            if r:
+                n["hs300"] = r["close"]
     last = navs[-1] if navs else None
     prev = navs[-2] if len(navs) > 1 else None
     T = last["date"] if last else str(store.expected_date())

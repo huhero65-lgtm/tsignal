@@ -101,10 +101,11 @@ def concepts_of(symbol):
     return _cached(f"cp:{symbol}", 43200, go) or []
 
 
-def concept_changes(date):
-    """({板块代码: 当天涨跌%}, 说明)。用“板块热点”的全部概念列表（东方财富连不上时用当天收盘后的快照，不是当天的就不用）。"""
+def concept_changes(date, codes=()):
+    """({板块代码: 当天涨跌%}, 说明, 是否估算)。先用“板块热点”的全部概念列表（东方财富实时，或当天收盘后的快照）；
+    取不到的、而且是今天的，按成分股实时行情等权估算（东方财富数据中心成分 + 腾讯行情）。"""
     if offline():
-        return {}, None
+        return {}, None, False
 
     def go():
         from . import sectors
@@ -114,7 +115,51 @@ def concept_changes(date):
         if asof == "" or (asof and (asof[:10] != date or asof[11:16] < "15:00")):
             return {}, None                       # 只有名称，或者快照不是当天收盘后的
         return {x["code"]: x["chg"] for x in items if x.get("chg") is not None}, asof
-    return _cached(f"cc:{date}", 300, go) or ({}, None)
+    chg, asof = _cached(f"cc:{date}", 300, go) or ({}, None)
+    chg = dict(chg)
+    from . import market
+    miss = [c for c in codes if c and c not in chg]
+    est = False
+    if miss and date == str(market.today()):
+        got = _est_concepts(miss)
+        chg.update(got)
+        est = bool(got)
+    return chg, asof, est
+
+
+def _est_concepts(codes):
+    """概念当天涨跌的估算：成分股实时涨跌等权平均（停牌的不算）。每个概念缓存 30 分钟。"""
+    from . import quotes as tq
+    from . import sectors
+    out, need = {}, []
+    now = time.time()
+    with _lock:
+        for c in codes:
+            hit = _cache.get("ce:" + c)
+            if hit and now - hit[0] < 1800:
+                if hit[1] is not None:
+                    out[c] = hit[1]
+            else:
+                need.append(c)
+    if not need:
+        return out
+    mem = {}
+    for c in need:
+        try:
+            mem[c] = [x for x, _ in sectors._dc_members(c)]
+        except Exception as e:      # noqa: BLE001
+            log.info("概念成分没取到 %s：%s", c, e)
+            mem[c] = []
+    syms = sorted({x for v in mem.values() for x in v})
+    qs = tq.get(syms) if syms else {}
+    for c in need:
+        xs = [qs[x]["chg"] * 100 for x in mem[c] if x in qs and qs[x].get("chg") is not None and not qs[x].get("halted")]
+        v = round(sum(xs) / len(xs), 2) if len(xs) >= 5 else None
+        with _lock:
+            _cache["ce:" + c] = (now, v)
+        if v is not None:
+            out[c] = v
+    return out
 
 
 # ---------------- 公告 ----------------

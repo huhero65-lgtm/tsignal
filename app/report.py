@@ -421,13 +421,14 @@ def _why(d, ctx, bars):
     lines = []
     if mk:
         lines.append("大盘：" + "、".join(f"{k} {v:+.2f}%" for k, v in mk.items()) + "。")
+    est = "（概念涨跌按成分股等权估算）" if ctx.get("concept_est") else ""
     if cps:
         if lead:
             lines.append(f"所属概念里{'涨' if chg >= 0 else '跌'}得最多：" + "、".join(
-                f"{x['name']} {x['chg']:+.1f}%" + ("（你在跟踪）" if x.get("tracked") else "") for x in lead) + "。")
+                f"{x['name']} {x['chg']:+.1f}%" + ("（你在跟踪）" if x.get("tracked") else "") for x in lead) + f"。{est}")
         else:
             mx = max(cps, key=lambda x: abs(x["chg"]))
-            lines.append(f"所属 {len(cps)} 个概念今天涨跌都不大（最大的 {mx['name']} {mx['chg']:+.1f}%）。")
+            lines.append(f"所属 {len(cps)} 个概念今天涨跌都不大（最大的 {mx['name']} {mx['chg']:+.1f}%）。{est}")
     elif ctx.get("concepts"):
         lines.append("所属概念的当天涨跌暂时取不到（东方财富连不上），没法看板块带动。")
     anns = ctx.get("anns") or []
@@ -679,9 +680,10 @@ def context(symbol, name, g, zones, chip):
         ctx["market"] = mk
     cps = stockctx.concepts_of(symbol)
     if cps:
-        chg, asof = stockctx.concept_changes(date)
+        chg, asof, est = stockctx.concept_changes(date, [x["code"] for x in cps])
         for x in cps:
             x["chg"] = chg.get(x["code"])
+        ctx["concept_est"] = est
         tracked = set(sectors_watched())
         for x in cps:
             x["tracked"] = x["code"] in tracked

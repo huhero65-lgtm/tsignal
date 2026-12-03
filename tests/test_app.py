@@ -280,7 +280,7 @@ def test_report_why_and_outlook(app_env, monkeypatch):
     monkeypatch.setattr(stockctx, "index_changes", lambda date: {"上证指数": 0.3, "沪深300": 0.5, "创业板指": 1.0, "科创50": 0.2})
     monkeypatch.setattr(stockctx, "concepts_of", lambda s: [{"code": "BK0001", "name": "白酒", "reason": "公司主营高端白酒"},
                                                             {"code": "BK0002", "name": "消费", "reason": ""}])
-    monkeypatch.setattr(stockctx, "concept_changes", lambda date: ({"BK0001": 4.2, "BK0002": 0.3}, None))
+    monkeypatch.setattr(stockctx, "concept_changes", lambda date, codes=(): ({"BK0001": 4.2, "BK0002": 0.3}, None, False))
     monkeypatch.setattr(stockctx, "announcements", lambda s, a_, b_: [{"time": "2022-12-29 18:00", "title": "关于回购股份的公告", "type": "回购"}])
     d = report.build("600519.SH")
     ctx = d["context"]
@@ -300,11 +300,18 @@ def test_report_why_and_outlook(app_env, monkeypatch):
     assert any("全市场同类情形" in x and "33909 次" in x for x in A["outlook"]) and any("自 2020-01-02 以来 4 次涨停" in x for x in A["outlook"])
     assert A["outlook"][-1].startswith("综合倾向")
     # 板块、大盘都没动、没有公告 → 个股自身走势
-    monkeypatch.setattr(stockctx, "concept_changes", lambda date: ({"BK0001": 0.2, "BK0002": -0.1}, None))
+    monkeypatch.setattr(stockctx, "concept_changes", lambda date, codes=(): ({"BK0001": 0.2, "BK0002": -0.1}, None, True))
     monkeypatch.setattr(stockctx, "announcements", lambda s, a_, b_: [])
     d2 = report.build("600519.SH")
     d2["chg"] = -6.0
     assert "个股自己的走势" in report.analysis(d2)["why"][0]
+    assert any("成分股等权估算" in x for x in report.analysis(d2)["why"])
+    # 概念涨跌估算：成分股实时涨跌等权
+    from app import quotes, sectors
+    monkeypatch.setattr(sectors, "_dc_members", lambda c: [(f"60000{i}.SH", "") for i in range(6)])
+    monkeypatch.setattr(quotes, "get", lambda syms: {s: {"chg": 0.02, "halted": False} for s in syms})
+    stockctx._cache.clear()
+    assert stockctx._est_concepts(["BK0009"]) == {"BK0009": 2.0}
 
 
 SAMPLE_REVIEW = """【A股复盘 2026-12-01】缩量震荡，权重护盘下的个股普跌
