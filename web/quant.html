@@ -17,6 +17,7 @@
   .rules li{margin-bottom:4px}
   #navc{height:260px}
   td.reason{white-space:normal;min-width:240px;font-size:12.5px}
+  @media (max-width:860px){ table.tight td, table.tight th{padding:9px 6px} }
 </style>
 </head>
 <body>
@@ -31,13 +32,13 @@
     <div class="cards4" id="kpi"></div>
     <section class="card"><h2>净值 <span class="small mute">（初始 = 1，对比沪深 300）</span></h2><div id="navc"></div></section>
     <section class="card"><h2>主线 <span class="small mute">= 板块热点里的板块；加入后 10 个交易日内挂单，删除板块当天立即卖出</span></h2><div id="lines"></div></section>
-    <section class="card"><h2>明日计划 <span class="small mute" id="plan-d"></span></h2><div class="scroll"><table>
+    <section class="card"><h2>明日计划 <span class="small mute" id="plan-d"></span></h2><div class="scroll"><table class="tight">
       <thead><tr><th>方向</th><th>股票</th><th class="desk">执行日</th><th class="r">股数</th><th class="r">价格</th><th class="r desk">计划资金</th><th class="desk">原因</th><th>状态</th></tr></thead>
       <tbody id="orders"></tbody></table></div></section>
-    <section class="card"><h2>当前持仓</h2><div class="scroll"><table>
+    <section class="card"><h2>当前持仓</h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th class="desk">主线</th><th class="r desk">股数</th><th class="r desk">成本</th><th class="r">现价</th><th class="r desk">市值</th><th class="r">盈亏</th><th class="r">持有</th><th class="r">离 5 日线</th><th class="r">离 10 日线</th><th class="r desk">止损价</th></tr></thead>
       <tbody id="pos"></tbody></table></div></section>
-    <section class="card"><h2>成交记录</h2><div class="scroll"><table>
+    <section class="card"><h2>成交记录</h2><div class="scroll"><table class="tight">
       <thead><tr><th>日期</th><th>方向</th><th>股票</th><th class="r desk">股数</th><th class="r">价格</th><th class="r desk">金额</th><th class="r desk">费用</th><th class="r">盈亏</th><th class="desk">原因</th></tr></thead>
       <tbody id="trades"></tbody></table></div></section>
     <section class="card"><h2>每日净值</h2><div class="scroll" style="max-height:320px"><table>
