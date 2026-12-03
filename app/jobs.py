@@ -154,6 +154,10 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
             if config.S.data_source != "parquet":
                 from . import sectors
                 ok_n, tot = sectors.snapshot()
+                try:
+                    sectors.catalog()           # 顺手存一份全部概念的收盘涨跌（东方财富白天连不上时下拉列表按它排序）
+                except Exception as e:      # noqa: BLE001
+                    log.info("板块列表涨跌没取到：%s", e)
                 if tot:
                     R.step("板块", "ok" if ok_n == tot else "warn", f"{ok_n}/{tot} 个")
         except Exception as e:
