@@ -681,7 +681,7 @@ def settle(T=None, fetch=True, force=False):
     with _lock:
         acc = ensure_account(T)
         if db.q1("SELECT 1 FROM q_nav WHERE account_id=? AND date=?", (acc["id"], T)) and not force:
-            return {"skipped": "今天已结算"}
+            return {"skipped": f"{T} 已结算过，不用重复结算"}
         if fetch:
             from . import sectors
             codes = set(sectors.tiers_of(acc["user_id"])) | {ln["code"] for ln in _active_lines(acc["id"])}
