@@ -1,20 +1,20 @@
-# 部署 9f2b6626 · 2026-12-03 10:53:09 · success
+# 部署 91e36084 · 2026-12-03 11:02:59 · success
 
-提交：量化交易：卖点改为破 5 日线减半（先站上 5 日线才算）、破 10 日线离场；页面显示盘中撮合最近检查时间
+提交：量化交易：自选股（有底仓）T+0，补进来的非自选股 T+1
 
-回测 research/exp_hot5.py：与原规则平均同为每次 −0.2%，持有更短（约 3 天），盈亏平衡约 30%
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-.......................................                                  [100%]
+........................................                                 [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 5 warnings
+tests/test_quant.py: 6 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -25,7 +25,7 @@ tests/test_sources.py: 1 warning
     @app.on_event("startup")
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 5 warnings
+tests/test_quant.py: 6 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-39 passed, 45 warnings in 67.29s (0:01:07)
+40 passed, 47 warnings in 64.96s (0:01:04)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-39 passed, 45 warnings in 71.75s (0:01:11)
+40 passed, 47 warnings in 71.96s (0:01:11)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 9f2b66265fab4d141759582b687c2e4caf2fec0f
+✓ 已启用版本 91e360841abe24e1e27f5ac98d4dc97273a625d7
 ```
 
 ## 服务器状态
 
 ```
-版本：9f2b66265fab4d141759582b687c2e4caf2fec0f
+版本：91e360841abe24e1e27f5ac98d4dc97273a625d7
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -72,9 +72,9 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 10:54:05 CST      51s Thu 2026-12-03 10:53:05 CST  7s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Thu 2026-12-03 14:30:00 CST 3h 36min Wed 2026-12-02 14:30:01 CST 20h ago tsignal-intraday.timer   tsignal-intraday.service
-Thu 2026-12-03 15:30:00 CST 4h 36min Wed 2026-12-02 15:30:01 CST 19h ago tsignal-close.timer      tsignal-close.service
+Thu 2026-12-03 11:03:05 CST       1s Thu 2026-12-03 11:02:05 CST 57s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Thu 2026-12-03 14:30:00 CST 3h 26min Wed 2026-12-02 14:30:01 CST 20h ago tsignal-intraday.timer   tsignal-intraday.service
+Thu 2026-12-03 15:30:00 CST 4h 26min Wed 2026-12-02 15:30:01 CST 19h ago tsignal-close.timer      tsignal-close.service
 Thu 2026-12-03 20:30:00 CST       9h Wed 2026-12-02 20:30:01 CST 14h ago tsignal-backup.timer     tsignal-backup.service
 
 
@@ -95,6 +95,6 @@ Thu 2026-12-03 20:30:00 CST       9h Wed 2026-12-02 20:30:01 CST 14h ago tsignal
   evaluate CODE         重跑某只股票的历史评估
 
 
-/dev/vda2        40G   38G  108M 100% /
-Mem:            3723        1476        1134           3        1386        2246
+/dev/vda2        40G   38G  105M 100% /
+Mem:            3723        1581        1010           3        1405        2141
 ```
