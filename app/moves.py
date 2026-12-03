@@ -15,12 +15,13 @@ BIG = 0.05
 
 
 def limit_pct(symbol, name=""):
-    if "ST" in (name or "").upper():
-        return 0.05
+    """涨跌幅限制：北交所 30%；创业板、科创板 20%（ST 也是 20%）；主板 10%，主板 ST 5%。"""
     code = symbol.split(".")[0]
     if symbol.endswith(".BJ"):
         return 0.30
-    return 0.20 if code.startswith(("300", "301", "688", "689")) else 0.10
+    if code.startswith(("300", "301", "688", "689")):
+        return 0.20
+    return 0.05 if "ST" in (name or "").upper() else 0.10
 
 
 def kind_of(pc, h, c, lim):

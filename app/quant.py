@@ -203,9 +203,8 @@ def board_state(code, T):
 
 
 def _limit_pct(symbol, name=""):
-    if "ST" in (name or "").upper():
-        return 0.05
-    return 0.20 if symbol[:3] in ("300", "301", "688", "689") else 0.10
+    from .moves import limit_pct
+    return limit_pct(symbol, name)          # 创业板 / 科创板的 ST 也是 20%
 
 
 def _down_limit(symbol, prev_close, name=""):

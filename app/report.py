@@ -270,9 +270,8 @@ def brief(d):
 
 
 def _limit_pct(symbol, name=""):
-    if "ST" in (name or "").upper():
-        return 0.05
-    return 0.20 if symbol[:3] in ("300", "301", "688", "689") else (0.30 if symbol.endswith(".BJ") else 0.10)
+    from .moves import limit_pct
+    return limit_pct(symbol, name)          # 创业板 / 科创板的 ST 也是 20%
 
 
 def analysis(d):
@@ -533,8 +532,13 @@ def _outlook(d, ctx):
     rs, sp = lv.get("resist") or [], lv.get("support") or []
     r1, r2 = (rs + [None, None])[:2]
     s1, s2 = (sp + [None, None])[:2]
+    bars = d.get("bars") or []
+    c0, l0 = (bars[-1][4], bars[-1][3]) if bars else (None, None)
+    pc0 = bars[-2][4] if len(bars) >= 2 else None
     if mv and chg > 0:
         tx = []
+        if c0 and pc0:
+            tx.append(f"短线先看明天能不能守住今天一半的涨幅（{(c0 + pc0) / 2:.2f}）")
         if s1:
             tx.append(f"明天守住 {_lv(s1)} 还是强势，收盘跌回它下方说明冲高失败")
         if r1:
@@ -543,6 +547,8 @@ def _outlook(d, ctx):
             lines.append("看能不能守住今天的涨幅：" + "；".join(tx) + "。")
     elif mv and chg < 0:
         tx = []
+        if l0:
+            tx.append(f"明天不再跌破今天最低 {l0} 算初步止跌")
         if s1:
             tx.append(f"守住 {_lv(s1)} 有望企稳" + (f"，跌破再看 {_lv(s2)}" if s2 else ""))
         if r1:

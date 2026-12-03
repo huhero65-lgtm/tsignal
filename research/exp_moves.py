@@ -62,9 +62,8 @@ def panel():
         dates = pd.to_datetime(g.date).dt.strftime("%Y-%m-%d").to_numpy()
         code = sym.split(".")[0]
         big = code.startswith(("688", "689")) or (code.startswith(("300", "301")))
-        lim = np.where(g.is_st.to_numpy() == 1, 0.05,
-                       np.where(code.startswith(("688", "689")), 0.20,
-                                np.where(big & (dates >= "2020-08-24"), 0.20, 0.10)))
+        twenty = code.startswith(("688", "689")) | (big & (dates >= "2020-08-24"))
+        lim = np.where(twenty, 0.20, np.where(g.is_st.to_numpy() == 1, 0.05, 0.10))     # 创业板 / 科创板 ST 也是 20%
         out.append(events(sym, o, h, l, c, g.amount.to_numpy(float), lim))
     return pd.concat([x for x in out if x is not None])
 
