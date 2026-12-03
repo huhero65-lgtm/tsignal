@@ -156,11 +156,11 @@ async function load() {
 
 /* ---------- 添加：下拉列表（按今日涨幅排序，可输入筛选） ---------- */
 const inp = document.getElementById("add"), drop = document.getElementById("drop");
-let act = -1;
+let act = -1, CAT_ASOF = null;
 async function openDrop() {
   if (!CAT) {
     drop.innerHTML = `<div class="hd">加载概念板块…</div>`; drop.classList.add("on");
-    try { CAT = (await T.api("/api/sectors/catalog")).items; } catch (e) { drop.innerHTML = `<div class="hd">${T.esc(e.message)}</div>`; return; }
+    try { const r = await T.api("/api/sectors/catalog"); CAT = r.items; CAT_ASOF = r.asof; } catch (e) { drop.innerHTML = `<div class="hd">${T.esc(e.message)}</div>`; return; }
   }
   fill();
 }
@@ -168,7 +168,8 @@ function fill() {
   const q = inp.value.trim().toLowerCase();
   const xs = CAT.filter(x => !q || x.name.toLowerCase().includes(q) || (x.abbr || "").includes(q) || x.code.toLowerCase().includes(q)).slice(0, 300);
   act = -1;
-  drop.innerHTML = `<div class="hd">概念板块 ${xs.length}${xs.length === 300 ? "+" : ""} 个 · 按今日涨幅排序</div>` + (xs.map(x =>
+  const by = CAT_ASOF == null ? "按今日涨幅排序" : CAT_ASOF ? `东方财富暂时连不上，按 ${CAT_ASOF.slice(5)} 的涨跌排序` : "东方财富暂时连不上，按名称排序";
+  drop.innerHTML = `<div class="hd">概念板块 ${xs.length}${xs.length === 300 ? "+" : ""} 个 · ${by}</div>` + (xs.map(x =>
     `<div class="it ${x.added ? "added" : ""}" data-c="${x.code}" role="option"><span>${T.esc(x.name)}${x.added ? " · 已跟踪" : ""}</span>${pc(x.chg, 2)}</div>`).join("") ||
     `<div class="hd">没有匹配的概念板块</div>`);
   drop.classList.add("on");

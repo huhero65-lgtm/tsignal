@@ -414,6 +414,7 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     a = client(app_env, "admin", "Admin1234")
     cat = a.get("/api/sectors/catalog").json()["items"]
     assert len(cat) == 260 and cat[0]["chg"] >= cat[-1]["chg"] and any(x["name"] == "半导体概念" for x in cat)
+    assert a.get("/api/sectors/catalog").json()["asof"] is None and sectors._snapshot_path().exists()   # 实时的；顺手存了快照
     assert a.post("/api/sectors", json={"code": "BK9999"}).status_code == 400
     assert a.post("/api/sectors", json={"code": "BK1007", "tier": 4}).status_code == 400
     assert a.post("/api/sectors", json={"code": "BK1007", "tier": 1}).status_code == 200

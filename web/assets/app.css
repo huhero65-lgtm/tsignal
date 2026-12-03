@@ -89,6 +89,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
 .mcard{background:#FFF;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
 .tabbar{display:none}
 .hide{display:none!important}
+.mob{display:none}
 @media (max-width:860px){
   .side{display:none}
   main{padding:14px 12px 84px}
@@ -97,6 +98,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
   .tabbar a{flex:1;text-align:center;padding:10px 0;font-size:12px;color:var(--mute);min-height:52px;display:flex;align-items:center;justify-content:center;text-decoration:none}
   .tabbar a.on{color:var(--ink);font-weight:700}
   .desk{display:none!important}
+  .mob{display:block}
   .mcards{display:flex;flex-direction:column;gap:10px}
   .chart{height:320px}
   td,th{padding:10px 10px}

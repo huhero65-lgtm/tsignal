@@ -121,8 +121,35 @@ def _ensure_catalog():
                 raise
 
 
-def catalog(user_id=None):
-    """全部概念板块 + 今日涨跌（缓存 60 秒），按涨幅从高到低；取不到实时行情时用库里的列表。"""
+def _snapshot_path():
+    return notes_dir() / "catalog.json"
+
+
+def _save_snapshot(items):
+    """把拿到的板块涨跌存一份；东方财富连不上时下拉列表按它排序（GitHub 的“板块数据导出”中午和收盘后也会送一份过来）。"""
+    try:
+        f = _snapshot_path()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"at": f"{market.now():%Y-%m-%d %H:%M}", "items": items}, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(f)
+    except OSError as e:
+        log.info("板块涨跌快照没存上：%s", e)
+
+
+def _load_snapshot():
+    try:
+        d = json.loads(_snapshot_path().read_text(encoding="utf-8"))
+        items = [x for x in d.get("items") or [] if str(x.get("code", "")).startswith("BK") and x.get("name")]
+        return (d.get("at"), items) if len(items) >= 200 else (None, [])
+    except (OSError, ValueError, AttributeError):
+        return None, []
+
+
+def catalog(user_id=None, meta=None):
+    """全部概念板块 + 今日涨跌（缓存 60 秒），按涨幅从高到低。东方财富连不上时用最近一份涨跌快照（meta["asof"] 写明是什么时候的），
+    快照也没有就用库里的列表（不带涨跌）。"""
+    meta = {} if meta is None else meta
     def go():
         out = []
         for kind, (_, fs) in KINDS.items():
@@ -138,14 +165,26 @@ def catalog(user_id=None):
                 pn += 1
         return out
     try:
+        before = _cache.get("catalog")
         items = _cached("catalog", 60, go)
-        if len(items) >= 200:
+        meta["asof"] = None
+        if len(items) >= 200 and _cache.get("catalog") is not before:      # 刚从东方财富拿到的（不是 60 秒缓存）
             with db.tx() as c:
                 c.executemany("INSERT OR REPLACE INTO board(code, name, kind, abbr, updated_at) VALUES(?,?,'concept',?,datetime('now','localtime'))",
                               [(x["code"], x["name"], instruments.text_abbr(x["name"])) for x in items])
+            _save_snapshot(items)
     except SectorError:
-        _ensure_catalog()
-        items = [{"code": r["code"], "name": r["name"], "chg": None} for r in db.q("SELECT code, name FROM board WHERE kind='concept' ORDER BY name")]
+        at, snap = _load_snapshot()
+        if snap:
+            meta["asof"] = at
+            items = [{"code": str(x["code"]), "name": str(x["name"]).strip(), "chg": _num(x.get("chg"))} for x in snap]
+            with db.tx() as c:                      # 新出的概念也补进库里（搜索用）
+                c.executemany("INSERT OR IGNORE INTO board(code, name, kind, abbr, updated_at) VALUES(?,?,'concept',?,datetime('now','localtime'))",
+                              [(x["code"], x["name"], instruments.text_abbr(x["name"])) for x in items])
+        else:
+            _ensure_catalog()
+            meta["asof"] = ""
+            items = [{"code": r["code"], "name": r["name"], "chg": None} for r in db.q("SELECT code, name FROM board WHERE kind='concept' ORDER BY name")]
     mine = {r["code"] for r in db.q("SELECT code FROM sector_watch WHERE user_id=?", (user_id,))} if user_id else set()
     items = sorted(items, key=lambda x: -(x["chg"] if x["chg"] is not None else -999))
     return [{**x, "abbr": instruments.text_abbr(x["name"]), "added": x["code"] in mine} for x in items]

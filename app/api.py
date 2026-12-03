@@ -661,8 +661,9 @@ def get_sectors(u=Depends(current_user)):
 def sector_catalog(u=Depends(current_user)):
     """可添加的概念板块（下拉列表用），按今日涨幅从高到低。"""
     from . import sectors
+    meta = {}
     try:
-        return {"items": sectors.catalog(u["id"])}
+        return {"items": sectors.catalog(u["id"], meta), "asof": meta.get("asof")}
     except sectors.SectorError as e:
         raise HTTPException(502, str(e))
 

@@ -1,13 +1,21 @@
 # 板块数据导出：每个交易日 17:10（北京时间）从服务器导出用户跟踪的板块数据（走势、热度分类、成交额前列成分股），
 # 放到 reviews 分支的 sectors/watch.json，供 Claude 的“板块热点点评”定时任务读取后写点评。
 # 用 GITHUB_TOKEN 推送，不会触发“同步大盘复盘”工作流。
+# 另外每次都从东方财富取一份全部概念板块的涨跌（GitHub 机房能连上 push2delay，服务器连不上时用），
+# 拷到服务器 sectors/catalog.json：“板块热点”加板块的下拉列表在东方财富连不上时按它排序。11:35 那次只做这一步。
 name: 板块数据导出
 on:
   schedule:                       # GitHub 定时任务不保证准点、偶尔会漏跑：17:10 / 17:40 / 18:20（北京时间）各跑一次，重复导出无害
     - cron: "10 9 * * 1-5"
     - cron: "40 9 * * 1-5"
     - cron: "20 10 * * 1-5"
+    - cron: "35 3 * * 1-5"         # 11:35 午间：只送板块涨跌
   workflow_dispatch:
+    inputs:
+      catalog_only:
+        description: "只送板块涨跌，不导出跟踪板块"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -36,7 +44,48 @@ jobs:
             "$HOST" "${SSH_USER:-ubuntu}" > ~/.ssh/config
           ssh srv true || { echo "✗ SSH 登录失败"; exit 1; }
 
+      - name: 全部概念板块涨跌 → 服务器
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import datetime, json, time, urllib.parse, urllib.request
+          HOSTS = ["push2delay.eastmoney.com", "push2.eastmoney.com", "82.push2.eastmoney.com"]
+          def get(params):
+              last = None
+              for h in HOSTS:
+                  for _ in range(2):
+                      try:
+                          req = urllib.request.Request(f"https://{h}/api/qt/clist/get?" + urllib.parse.urlencode(params),
+                                                       headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/"})
+                          return json.load(urllib.request.urlopen(req, timeout=15)).get("data") or {}
+                      except Exception as e:      # noqa: BLE001
+                          last = e
+                          time.sleep(1)
+              raise SystemExit(f"取不到板块列表：{last}")
+          items, pn = [], 1
+          while True:
+              d = get({"pn": pn, "pz": 100, "po": 1, "np": 1, "fltt": 2, "invt": 2, "fid": "f3", "fs": "m:90+t:3", "fields": "f12,f14,f3"})
+              diff, total = d.get("diff") or [], d.get("total") or 0
+              items += [{"code": str(x["f12"]), "name": str(x["f14"]).strip(), "chg": x["f3"] if isinstance(x.get("f3"), (int, float)) else None}
+                        for x in diff if str(x.get("f12", "")).startswith("BK")]
+              if not diff or pn * 100 >= total:
+                  break
+              pn += 1
+              time.sleep(0.3)
+          if len(items) < 200:
+              raise SystemExit(f"板块列表不完整（{len(items)} 个）")
+          at = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+          json.dump({"at": at, "items": items}, open("catalog.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print(at, len(items), "个概念板块")
+          PY
+          ssh srv 'sudo mkdir -p /srv/tsignal/reviews/sectors && sudo tee /srv/tsignal/reviews/sectors/catalog.json.tmp >/dev/null \
+            && sudo chown --reference=/srv/tsignal/reviews/sectors /srv/tsignal/reviews/sectors/catalog.json.tmp \
+            && sudo chmod 644 /srv/tsignal/reviews/sectors/catalog.json.tmp \
+            && sudo mv /srv/tsignal/reviews/sectors/catalog.json.tmp /srv/tsignal/reviews/sectors/catalog.json' < catalog.json
+          rm -f catalog.json
+
       - name: 导出并提交
+        if: ${{ !(github.event_name == 'schedule' && github.event.schedule == '35 3 * * 1-5') && !inputs.catalog_only }}
         run: |
           ssh srv 'systemctl cat tsignal-sector-export >/dev/null 2>&1' || { echo "服务器还没有 tsignal-sector-export（下次部署后才有）"; exit 0; }
           ssh srv 'sudo systemctl start tsignal-sector-export'

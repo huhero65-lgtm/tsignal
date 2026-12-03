@@ -267,3 +267,22 @@ def test_hs300_live_row(app_env, monkeypatch):  # noqa: F811
     assert str(sectors.hs300(live=False).date.iat[-1]) == "2020-01-02"
     monkeypatch.setattr(quotes, "get", lambda syms: {"000300.SH": {"price": 4000.0, "time": "2020-01-02 15:00:00", "halted": False}})
     assert str(sectors.hs300().date.iat[-1]) == "2020-01-02"
+
+
+def test_catalog_snapshot_when_push2_down(app_env, monkeypatch):  # noqa: F811
+    """加板块的下拉列表：东方财富连不上时按最近一份涨跌快照排序（写明是什么时候的），新概念也补进库里能搜到。"""
+    import json
+    from app import sectors
+    sectors._cache.clear()
+
+    def boom(hosts, path, params):
+        raise sectors.SectorError("东方财富不可用（clist）：RemoteProtocolError")
+    monkeypatch.setattr(sectors, "_get", boom)
+    f = sectors._snapshot_path()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"at": "2026-12-03 11:35", "items": [{"code": f"BK{1000 + i}", "name": f"快照概念{i}", "chg": i / 10}
+                                                                for i in range(250)]}, ensure_ascii=False), encoding="utf-8")
+    meta = {}
+    items = sectors.catalog(None, meta)
+    assert meta["asof"] == "2026-12-03 11:35" and len(items) == 250 and items[0]["code"] == "BK1249" and items[0]["chg"] == 24.9
+    assert any(x["code"] == "BK1240" for x in sectors.search("快照概念240"))
