@@ -1,20 +1,20 @@
-# 部署 74884a89 · 2026-12-03 13:27:25 · success
+# 部署 175c58de · 2026-12-03 13:54:36 · success
 
-提交：量化交易：手动结算跳过时写明哪一天已结算
+提交：板块热点：东方财富连不上时加板块的下拉列表按最近一份涨跌快照排序（GitHub 午间和收盘后送一份，服务器连上时也存）；量化交易页手机上收起次要列
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-..........................................                               [100%]
+...........................................                              [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 8 warnings
+tests/test_quant.py: 9 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -25,7 +25,7 @@ tests/test_sources.py: 1 warning
     @app.on_event("startup")
 
 tests/test_app.py: 16 warnings
-tests/test_quant.py: 8 warnings
+tests/test_quant.py: 9 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
           on_event is deprecated, use lifespan event handlers instead.
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-42 passed, 51 warnings in 72.06s (0:01:12)
+43 passed, 53 warnings in 55.47s
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -47,20 +47,20 @@ tests/test_sources.py: 1 warning
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-42 passed, 51 warnings in 73.40s (0:01:13)
+43 passed, 53 warnings in 73.81s (0:01:13)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 74884a89aac86d77f8305408396b767fab91e2bc
+✓ 已启用版本 175c58deffb592c46159ed031a80154edefd5d61
 ```
 
 ## 服务器状态
 
 ```
-版本：74884a89aac86d77f8305408396b767fab91e2bc
+版本：175c58deffb592c46159ed031a80154edefd5d61
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -71,11 +71,11 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                           LEFT LAST                         PASSED UNIT                     ACTIVATES
-Thu 2026-12-03 13:28:05 CST     34s Thu 2026-12-03 13:27:06 CST 23s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Thu 2026-12-03 14:30:00 CST 1h 2min Wed 2026-12-02 14:30:01 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
-Thu 2026-12-03 15:30:00 CST 2h 2min Wed 2026-12-02 15:30:01 CST 21h ago tsignal-close.timer      tsignal-close.service
-Thu 2026-12-03 20:30:00 CST      7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal-backup.timer     tsignal-backup.service
+NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
+Thu 2026-12-03 13:55:05 CST      26s Thu 2026-12-03 13:54:05 CST 33s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Thu 2026-12-03 14:30:00 CST    35min Wed 2026-12-02 14:30:01 CST 23h ago tsignal-intraday.timer   tsignal-intraday.service
+Thu 2026-12-03 15:30:00 CST 1h 35min Wed 2026-12-02 15:30:01 CST 22h ago tsignal-close.timer      tsignal-close.service
+Thu 2026-12-03 20:30:00 CST       6h Wed 2026-12-02 20:30:01 CST 17h ago tsignal-backup.timer     tsignal-backup.service
 
 
 最近任务日志：
@@ -95,6 +95,6 @@ Thu 2026-12-03 20:30:00 CST      7h Wed 2026-12-02 20:30:01 CST 16h ago tsignal-
   evaluate CODE         重跑某只股票的历史评估
 
 
-/dev/vda2        40G   38G  122M 100% /
-Mem:            3723        1490        1056           3        1450        2232
+/dev/vda2        40G   38G  117M 100% /
+Mem:            3723        1603         938           3        1457        2120
 ```
