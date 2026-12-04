@@ -1,7 +1,7 @@
 """每日大盘复盘：盘后定时任务写的公众号式文章（2026-12-01 起）。
 
-来源：定时任务“A股每日盘后复盘（邮件）”写完文章、发完邮件后，把全文提交到代码库的 reviews 分支
-（reviews/YYYY-MM-DD.md）；GitHub 工作流“同步大盘复盘”再把文件拷到服务器的 TSIGNAL_REVIEW_DIR。
+来源：定时任务“A股每日盘后复盘（邮件）”写完文章后写进 Supabase 表 tsignal_articles（2026-12-04 起；定时任务
+没有 GitHub 权限，原来提交到 reviews 分支的办法一直没成功），服务器每 5 分钟取回存到 TSIGNAL_REVIEW_DIR（见 app/feed.py）。
 管理员也可以用 POST /api/admin/review 直接上传或覆盖一篇。
 
 这里只做三件事：列出有哪些日期、取标题、把约定的排版转成 HTML。约定的排版：
