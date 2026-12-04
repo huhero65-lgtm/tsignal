@@ -531,3 +531,54 @@ def test_stock_daily_summary():
     assert "2 个20cm 涨停" in txt and "科创50涨了 15.0%" in txt and "全天一次都没回到昨天收盘" in txt and "砸到全天最低附近收盘" in txt
     assert "资金出货形态" in txt and "市盈率（TTM）约 320 倍" in txt and "减持 400 万股" in txt and "审核通过" in txt
     assert any("涨停价" in x for x in S["tech"]) and S["scenarios"] and "不太适合急着抄底" in S["conclusion"]
+
+
+def test_feed_supabase_relay(app_env, monkeypatch):
+    """Supabase 中转：收盘导出的板块数据写进 tsignal_watch；定时任务写的复盘 / 板块点评取回存成文件，当天复盘取到时推送一次。"""
+    import dataclasses
+    import json as _json
+    from app import config, feed, jobs, market, reviews, sectors
+    monkeypatch.setattr(config, "S", dataclasses.replace(config.S, supabase_url="https://x.supabase.co", supabase_key="pk"))
+    today = str(market.today())
+    sent, pushed = [], []
+
+    class R:
+        def __init__(self, code, data=None):
+            self.status_code, self._d, self.text = code, data, ""
+
+        def json(self):
+            return self._d
+
+    class C:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def post(self, path, params=None, headers=None, content=None):
+            sent.append((path, _json.loads(content)))
+            return R(201)
+
+        def get(self, path, params=None):
+            return R(200, [{"kind": "review", "date": today, "content": "今天的标题\n\n▍正文\n这是正文内容，足够长。"},
+                           {"kind": "sector", "date": today, "content": "板块热点点评 " + today + "\n\n【判断】\n▍半导体概念（二类）\n· 走势：分歧"},
+                           {"kind": "other", "date": today, "content": "忽略忽略忽略忽略忽略忽略忽略"}])
+    monkeypatch.setattr(feed, "_client", lambda: C())
+    monkeypatch.setattr(jobs, "run_review_push", lambda d=None: pushed.append(d))
+    assert feed.push_watch({"date": today, "sectors": []}) and sent[0][0] == "/tsignal_watch" and sent[0][1]["date"] == today
+    assert jobs.run_feed_pull() == 0
+    assert reviews._path(today).is_file() and (sectors.notes_dir() / f"{today}.md").is_file() and pushed == [today]
+    assert jobs.run_feed_pull() == 0 and pushed == [today]                      # 没变化：不重复存、不重复推
+    monkeypatch.setattr(config, "S", dataclasses.replace(config.S, supabase_url="", supabase_key=""))
+    assert jobs.run_feed_pull() == 0 and not feed.push_watch({"date": today})   # 没配置：什么都不做
+
+
+def test_feed_conf_api(app_env):
+    """管理员在网页设置 Supabase 中转：只收项目地址和公开密钥，不回显。"""
+    a = client(app_env, "admin", "Admin1234")
+    assert a.put("/api/admin/feed", json={"url": "https://evil.example.com", "key": "sb_publishable_x"}).status_code == 400
+    assert a.put("/api/admin/feed", json={"url": "https://abcdefghijklmnopqrst.supabase.co", "key": "sb_secret_x"}).status_code == 400
+    assert a.put("/api/admin/feed", json={"url": "https://abcdefghijklmnopqrst.supabase.co", "key": "sb_publishable_abc"}).json()["ok"]
+    st = a.get("/api/admin/feed").json()
+    assert st["configured"] and "sb_publishable_abc" not in str(st)

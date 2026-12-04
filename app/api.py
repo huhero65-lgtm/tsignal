@@ -778,6 +778,40 @@ def quant_settle(force: bool = False, u=Depends(admin_user)):
     return {"ok": True}
 
 
+class FeedConf(BaseModel):
+    url: str
+    key: str
+
+
+@r.put("/admin/feed")
+def feed_conf(body: FeedConf, u=Depends(admin_user)):
+    """设置 Supabase 中转（地址 + 公开密钥）。只存在服务器上，接口不回显密钥。"""
+    from . import feed
+    try:
+        feed.set_conf(body.url, body.key)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@r.get("/admin/feed")
+def feed_status(u=Depends(admin_user)):
+    from . import feed
+    return {"configured": feed.configured(), "last": json.loads(db.get_setting("feed_last") or "null")}
+
+
+@r.post("/admin/feed/pull")
+def feed_pull(u=Depends(admin_user)):
+    """立即取回一次 Supabase 里的复盘和板块点评。"""
+    from . import feed
+    if not feed.configured():
+        raise HTTPException(400, "还没有配置 Supabase 中转")
+    try:
+        return {"got": feed.pull()}
+    except feed.FeedError as e:
+        raise HTTPException(502, str(e))
+
+
 @r.post("/admin/quant/recheck")
 def quant_recheck(date: str, u=Depends(admin_user)):
     """复查某天收盘补撮合的买单，误成交的撤回（2026-12-03 修复用）。"""

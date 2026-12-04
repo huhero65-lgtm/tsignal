@@ -8,7 +8,7 @@ from pathlib import Path
 
 import indicators as ind
 
-from . import board, config, datasource, db, engine, evaluate, instruments, market, minutes, params, push, report, store
+from . import board, config, datasource, db, engine, evaluate, feed, instruments, market, minutes, params, push, report, store
 
 log = logging.getLogger("tsignal.jobs")
 
@@ -176,6 +176,15 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.exception("量化交易")
             R.step("量化交易", "warn", f"{type(e).__name__}: {e}"[:120])
+        # 板块数据导出给板块点评任务（写进 Supabase；没配置就只存文件）
+        try:
+            if config.S.data_source != "parquet":
+                n, sent = export_watch()
+                R.step("板块数据导出", "ok" if sent or not feed.configured() else "warn",
+                       f"{n} 个板块" + ("，已写进 Supabase" if sent else "，Supabase 没写进去" if feed.configured() else ""))
+        except Exception as e:
+            log.warning("板块数据导出失败：%s", e)
+            R.step("板块数据导出", "warn", type(e).__name__)
         # 证券列表（超过 7 天才刷新；失败不影响信号）
         try:
             if config.S.data_source != "parquet" and instruments.is_stale():
@@ -337,13 +346,40 @@ def run_intraday():
     return R.id
 
 
-def run_sector_export():
-    """导出跟踪的板块数据给 Claude 写点评（GitHub 工作流取走，放到 reviews 分支 sectors/watch.json）。"""
+def export_watch():
+    """导出跟踪的板块数据（sectors/watch.json），并写进 Supabase 给板块点评任务读。返回 (板块数, 是否写进 Supabase)。"""
     from . import sectors
+    path, n = sectors.export()
+    sent = feed.push_watch(json.loads(path.read_text(encoding="utf-8"))) if feed.configured() else False
+    return n, sent
+
+
+def run_feed_pull():
+    """取回定时任务写在 Supabase 的复盘和板块点评（每 5 分钟，18:00–22:00）。当天的复盘第一次取到时推企业微信群。
+    不记任务运行记录（太频繁），结果写在设置 feed_last 里。返回 0 / 1。"""
+    today = str(market.today())
+    if not feed.configured():
+        return 0
+    try:
+        got = feed.pull()
+        db.put_setting("feed_last", json.dumps({"at": f"{market.now():%Y-%m-%d %H:%M}", "ok": True, "got": got}, ensure_ascii=False))
+        if got["review"] or got["sector"]:
+            log.info("取回文章：复盘 %s，板块点评 %s", got["review"], got["sector"])
+        if today in got["review"]:
+            run_review_push(today)
+        return 0
+    except feed.FeedError as e:
+        db.put_setting("feed_last", json.dumps({"at": f"{market.now():%Y-%m-%d %H:%M}", "ok": False, "error": str(e)}, ensure_ascii=False))
+        log.warning("取回文章失败：%s", e)
+        return 1
+
+
+def run_sector_export():
+    """导出跟踪的板块数据给 Claude 写点评（写进 Supabase；收盘任务也会做一次）。"""
     R = Run("sector_export", str(market.today()))
     try:
-        path, n = sectors.export()
-        R.step("导出", "ok", f"{n} 个板块")
+        n, sent = export_watch()
+        R.step("导出", "ok", f"{n} 个板块" + ("，已写进 Supabase" if sent else ""))
         R.finish("ok")
     except Exception as e:
         log.exception("板块导出失败")

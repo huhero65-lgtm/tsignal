@@ -29,13 +29,13 @@ if [[ -f $D/incoming/.secrets ]]; then
   while IFS= read -r line; do
     [[ "$line" =~ ^([A-Z_]+)=(.*)$ ]] || continue
     k="${BASH_REMATCH[1]}"
-    case "$k" in TSP_TOKEN|WECOM_WEBHOOK|WECOM_CORP_ID|WECOM_AGENT_ID|WECOM_APP_SECRET|CRM_URL|CRM_TOKEN) ;; *) continue ;; esac
+    case "$k" in TSP_TOKEN|WECOM_WEBHOOK|WECOM_CORP_ID|WECOM_AGENT_ID|WECOM_APP_SECRET|CRM_URL|CRM_TOKEN|SUPABASE_URL|SUPABASE_KEY) ;; *) continue ;; esac
     grep -v "^$k=" "$tmp" > "$tmp.n" || true; mv "$tmp.n" "$tmp"
     printf '%s\n' "$line" >> "$tmp"
   done < $D/incoming/.secrets
   install -m 600 -o root -g root "$tmp" $D/secrets.env; rm -f "$tmp"
   shred -u $D/incoming/.secrets 2>/dev/null || rm -f $D/incoming/.secrets
-  echo "已更新：$(grep -oE '^(TSP_TOKEN|WECOM_WEBHOOK|WECOM_CORP_ID|WECOM_AGENT_ID|WECOM_APP_SECRET|CRM_URL|CRM_TOKEN)=' $D/secrets.env | tr -d '=' | tr '\n' ' ')"
+  echo "已更新：$(grep -oE '^(TSP_TOKEN|WECOM_WEBHOOK|WECOM_CORP_ID|WECOM_AGENT_ID|WECOM_APP_SECRET|CRM_URL|CRM_TOKEN|SUPABASE_URL|SUPABASE_KEY)=' $D/secrets.env | tr -d '=' | tr '\n' ' ')"
 fi
 
 echo "== 管理员（只在没有任何用户时创建）"

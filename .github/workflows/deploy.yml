@@ -8,6 +8,7 @@
 #   WECOM_WEBHOOK   企业微信群机器人 Webhook 地址（只推管理员自己的信号和任务失败提醒）
 #   WECOM_CORP_ID / WECOM_AGENT_ID / WECOM_APP_SECRET   企业微信自建应用：按成员单独推送（每人只收到自己的）
 #   CRM_URL / CRM_TOKEN  CRM 持仓接口（可选，接入时再配）
+#   SUPABASE_URL / SUPABASE_KEY  Supabase 中转（定时任务写复盘和板块点评，服务器取回；公开密钥）
 name: 部署到服务器
 on:
   push:
@@ -34,6 +35,8 @@ jobs:
       WECOM_APP_SECRET: ${{ secrets.WECOM_APP_SECRET }}
       CRM_URL: ${{ secrets.CRM_URL }}
       CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
       SHA: ${{ github.sha }}
       COMMIT_MSG: ${{ github.event.head_commit.message }}
     steps:
@@ -88,6 +91,8 @@ jobs:
             [ -n "$WECOM_APP_SECRET" ] && printf 'WECOM_APP_SECRET=%s\n' "$WECOM_APP_SECRET"
             [ -n "$CRM_URL" ] && printf 'CRM_URL=%s\n' "$CRM_URL"
             [ -n "$CRM_TOKEN" ] && printf 'CRM_TOKEN=%s\n' "$CRM_TOKEN"
+            [ -n "$SUPABASE_URL" ] && printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
+            [ -n "$SUPABASE_KEY" ] && printf 'SUPABASE_KEY=%s\n' "$SUPABASE_KEY"
             true
           } | ssh srv 'sudo install -m 600 /dev/stdin /srv/tsignal/incoming/.secrets'
 

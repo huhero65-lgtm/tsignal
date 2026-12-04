@@ -30,6 +30,8 @@ class Settings:
     today_override: str       # 测试用：固定“今天”，格式 YYYY-MM-DD
     log_dir: str
     review_dir: str           # 每日大盘复盘文章（reviews/YYYY-MM-DD.md）
+    supabase_url: str = ""    # Supabase 中转（定时任务写文章、服务器取回；2026-12-04 起）
+    supabase_key: str = ""    # 公开（publishable）密钥，表有行级权限
 
     @property
     def app_configured(self):
@@ -60,6 +62,8 @@ def load():
         today_override=_env("TSIGNAL_TODAY"),
         log_dir=_env("TSIGNAL_LOG_DIR", str(ROOT / "data" / "logs")),
         review_dir=_env("TSIGNAL_REVIEW_DIR", str(ROOT / "data" / "reviews")),
+        supabase_url=_env("SUPABASE_URL"),
+        supabase_key=_env("SUPABASE_KEY"),
     )
 
 
