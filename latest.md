@@ -1,4 +1,4 @@
-# 部署 76643546 · 2026-12-07 17:43:30 · failure
+# 部署 76643546 · 2026-12-07 17:49:49 · success
 
 提交：数据源健康监控+收盘缺数提醒、板块日K估算兜底、盘中到价提醒
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-50 passed, 65 warnings in 79.75s (0:01:19)
+50 passed, 65 warnings in 89.12s (0:01:29)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,15 +45,22 @@ tests/test_sources.py: 1 warning
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-ERROR tests/test_sources.py::test_list_filter_by_code_name_abbr - OSError: co...
-ERROR tests/test_sources.py::test_quotes_parse_and_api - OSError: could not c...
-5 failed, 6 passed, 5 warnings, 39 errors in 16.21s
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+50 passed, 65 warnings in 84.53s (0:01:24)
+== 密钥（来自 GitHub Secrets，合并进 secrets.env）
+已更新：TSP_TOKEN WECOM_WEBHOOK 
+== 管理员（只在没有任何用户时创建）
+管理员 admin 已存在，跳过
+== 等收盘任务跑完再切换（最多等 60 分钟）
+== 切换版本
+✓ 已启用版本 76643546b8da06827e380cfae86c188207e95e2e
 ```
 
 ## 服务器状态
 
 ```
-版本：6ac0aa89dc7e97861bc70fea72d8e6a925554395
+版本：76643546b8da06827e380cfae86c188207e95e2e
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -65,11 +72,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
-Mon 2026-12-07 18:00:30 CST    16min Fri 2026-12-04 21:55:30 CST   2 days ago tsignal-feed.timer       tsignal-feed.service
-Mon 2026-12-07 20:30:00 CST 2h 46min Sun 2026-12-06 20:30:01 CST      21h ago tsignal-backup.timer     tsignal-backup.service
-Tue 2026-12-08 09:00:05 CST      15h Mon 2026-12-07 14:59:06 CST 2h 44min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Tue 2026-12-08 14:30:00 CST      20h Mon 2026-12-07 14:30:01 CST 3h 13min ago tsignal-intraday.timer   tsignal-intraday.service
-Tue 2026-12-08 15:30:00 CST      21h Mon 2026-12-07 15:30:01 CST 2h 13min ago tsignal-close.timer      tsignal-close.service
+Mon 2026-12-07 18:00:30 CST    10min Fri 2026-12-04 21:55:30 CST   2 days ago tsignal-feed.timer       tsignal-feed.service
+Mon 2026-12-07 20:30:00 CST 2h 40min Sun 2026-12-06 20:30:01 CST      21h ago tsignal-backup.timer     tsignal-backup.service
+Tue 2026-12-08 09:00:05 CST      15h Mon 2026-12-07 14:59:06 CST 2h 50min ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Tue 2026-12-08 14:30:00 CST      20h Mon 2026-12-07 14:30:01 CST 3h 19min ago tsignal-intraday.timer   tsignal-intraday.service
+Tue 2026-12-08 15:30:00 CST      21h Mon 2026-12-07 15:30:01 CST 2h 19min ago tsignal-close.timer      tsignal-close.service
 
 最近任务日志：
 板块日K失败 BK0995：东方财富不可用（kline）：RemoteProtocolError
@@ -88,6 +95,6 @@ Tue 2026-12-08 15:30:00 CST      21h Mon 2026-12-07 15:30:01 CST 2h 13min ago ts
 [close] 板块数据导出 ok 2 个板块，已写进 Supabase
 ok 
 
-/dev/vda2        40G   38G     0 100% /
-Mem:            3723        1565        1672           3         755        2157
+/dev/vda2        40G   38G   67M 100% /
+Mem:            3723         971        2179           3         841        2751
 ```
