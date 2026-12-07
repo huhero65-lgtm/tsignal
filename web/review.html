@@ -17,6 +17,7 @@
   .rv-list a .t{font-size:13px;line-height:1.45;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .rv-art{padding:30px 36px 26px}
   .rv-body{max-width:720px;margin:0 auto;font-size:16px;line-height:1.9;color:#222}
+  .rv-copy{max-width:720px;margin:0 auto 14px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
   .rv-body h1{font-size:23px;line-height:1.45;margin:0 0 8px}
   .rv-meta{font-size:13px;color:var(--mute);margin-bottom:22px}
   .rv-body h3{font-size:17px;margin:30px 0 10px;padding-left:10px;border-left:4px solid var(--link);line-height:1.5}
@@ -87,7 +88,9 @@ function render() {
     return;
   }
   const older = ds[i + 1], newer = ds[i - 1];
-  art.innerHTML = `<article class="rv-body">
+  art.innerHTML = `<div class="rv-copy"><button class="btn" id="cp-title">复制标题</button>
+      <button class="btn primary" id="cp-body">复制正文（公众号格式）</button></div>
+    <article class="rv-body">
       <h1>${T.esc(rv.title || "每日大盘复盘")}</h1>
       <div class="rv-meta">A股盘后复盘 · ${rv.date} ${wd(rv.date)} · 约 ${rv.chars} 字，阅读约 ${Math.max(1, Math.round(rv.chars / 450))} 分钟</div>
       ${rv.html}
@@ -96,9 +99,74 @@ function render() {
       <button class="btn" id="older" ${older ? "" : "disabled"}>‹ 前一天${older ? " " + older.date.slice(5) : ""}</button>
       <button class="btn" id="newer" ${newer ? "" : "disabled"}>后一天${newer ? " " + newer.date.slice(5) : ""} ›</button>
     </div>`;
+  document.getElementById("cp-title").onclick = () => copyText(rv.title || "").then(() => T.toast("标题已复制"), e => T.toast(e.message, true));
+  document.getElementById("cp-body").onclick = () => copyBody(rv).then(() => T.toast("正文已复制，到公众号编辑器里直接粘贴"), e => T.toast(e.message, true));
   if (older) document.getElementById("older").onclick = () => go(older.date);
   if (newer) document.getElementById("newer").onclick = () => go(newer.date);
   history.replaceState(null, "", "review.html?date=" + rv.date);
+}
+
+// 复制到公众号：公众号编辑器不认页面上的样式表，所以把样式直接写进每个标签
+const WX = {
+  root: "font-size:16px;line-height:1.9;color:#222;letter-spacing:0.5px",
+  h3: "font-size:17px;font-weight:bold;margin:28px 0 10px;padding-left:10px;border-left:4px solid #2563EB;line-height:1.5;color:#111",
+  "h3.fine": "font-size:14px;font-weight:bold;margin:28px 0 8px;padding-left:10px;border-left:4px solid #DDDDDD;line-height:1.5;color:#888888",
+  p: "margin:0 0 14px",
+  "p.key": "margin:0 0 14px;background:#FFF7E6;border-left:3px solid #F59E0B;border-radius:6px;padding:10px 14px;font-weight:bold",
+  "p.fine": "margin:0 0 10px;font-size:13px;line-height:1.75;color:#888888",
+  "p.note": "font-size:12.5px;color:#888888;text-align:center;margin-top:22px",
+  ul: "margin:0 0 14px;padding-left:1.3em",
+  "ul.fine": "margin:0 0 10px;padding-left:1.3em;font-size:13px;line-height:1.75;color:#888888",
+  li: "margin:2px 0",
+  b: "font-weight:bold",
+};
+function wxHtml(rv) {
+  const box = document.createElement("section");
+  box.innerHTML = rv.html;
+  box.querySelectorAll("*").forEach(el => {
+    const tag = el.tagName.toLowerCase(), cls = el.classList[0];
+    const st = WX[`${tag}.${cls}`] || WX[tag];
+    el.removeAttribute("class");
+    if (st) el.setAttribute("style", st);
+  });
+  box.setAttribute("style", WX.root);
+  return box.outerHTML;
+}
+function plainText(rv) {
+  const box = document.createElement("div");
+  box.innerHTML = rv.html;
+  const out = [];
+  box.childNodes.forEach(el => {
+    if (!el.tagName) return;
+    const tag = el.tagName.toLowerCase();
+    if (tag === "h3") out.push("▍" + el.textContent.trim());
+    else if (tag === "ul") out.push([...el.querySelectorAll("li")].map(li => "· " + li.textContent.trim()).join("\n"));
+    else out.push(el.innerText ? el.innerText.trim() : el.textContent.trim());
+  });
+  return out.join("\n\n");
+}
+async function copyText(t) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+  const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select();
+  const ok = document.execCommand("copy"); ta.remove();
+  if (!ok) throw new Error("浏览器不允许复制，请手动选中复制");
+}
+async function copyBody(rv) {
+  const html = wxHtml(rv), text = plainText(rv);
+  if (navigator.clipboard && window.ClipboardItem && window.isSecureContext) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" })})]);
+      return;
+    } catch (e) { /* 退回下面的办法 */ }
+  }
+  const div = document.createElement("div");
+  div.contentEditable = "true"; div.style.cssText = "position:fixed;left:-9999px;top:0";
+  div.innerHTML = html; document.body.appendChild(div);
+  const r = document.createRange(); r.selectNodeContents(div);
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  const ok = document.execCommand("copy"); sel.removeAllRanges(); div.remove();
+  if (!ok) throw new Error("浏览器不允许复制，请手动选中复制");
 }
 
 async function load(date) {
