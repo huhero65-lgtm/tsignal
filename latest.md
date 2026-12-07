@@ -1,6 +1,6 @@
-# 部署 9cd997c2 · 2026-12-04 11:45:36 · success
+# 部署 6ac0aa89 · 2026-12-07 16:39:38 · success
 
-提交：复盘 / 板块点评改走 Supabase 中转：定时任务没有 GitHub 权限，改为任务写进 Supabase、服务器每 5 分钟（18:00–22:00）取回存文件并推送；收盘任务把跟踪板块数据写进 Supabase 给板块点评用；管理员可在接口设置中转地址和公开密钥
+提交：每日大盘复盘：一键复制标题、复制正文（公众号格式，样式写进标签，粘贴到公众号编辑器保留排版）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -36,32 +36,31 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-48 passed, 61 warnings in 69.16s (0:01:09)
+48 passed, 61 warnings in 60.20s (0:01:00)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
 == Nginx（只新增一个 8444 端口的站点，不改其他站点）
 == systemd 服务与定时器
-Created symlink /etc/systemd/system/timers.target.wants/tsignal-feed.timer → /etc/systemd/system/tsignal-feed.timer.
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-48 passed, 61 warnings in 80.58s (0:01:20)
+48 passed, 61 warnings in 79.98s (0:01:19)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 9cd997c26178cc16fe88e5a517bb1180806acdfb
+✓ 已启用版本 6ac0aa89dc7e97861bc70fea72d8e6a925554395
 ```
 
 ## 服务器状态
 
 ```
-版本：9cd997c26178cc16fe88e5a517bb1180806acdfb
+版本：6ac0aa89dc7e97861bc70fea72d8e6a925554395
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -72,30 +71,30 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
-Fri 2026-12-04 11:46:05 CST      23s Fri 2026-12-04 11:45:06 CST 35s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Fri 2026-12-04 14:30:00 CST 2h 44min Thu 2026-12-03 14:30:01 CST 21h ago tsignal-intraday.timer   tsignal-intraday.service
-Fri 2026-12-04 15:30:00 CST 3h 44min Thu 2026-12-03 15:30:01 CST 20h ago tsignal-close.timer      tsignal-close.service
-Fri 2026-12-04 18:00:30 CST       6h -                                 - tsignal-feed.timer       tsignal-feed.service
-Fri 2026-12-04 20:30:00 CST       8h Thu 2026-12-03 20:30:01 CST 15h ago tsignal-backup.timer     tsignal-backup.service
+NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
+Mon 2026-12-07 18:00:30 CST 1h 20min Fri 2026-12-04 21:55:30 CST   2 days ago tsignal-feed.timer       tsignal-feed.service
+Mon 2026-12-07 20:30:00 CST 3h 50min Sun 2026-12-06 20:30:01 CST      20h ago tsignal-backup.timer     tsignal-backup.service
+Tue 2026-12-08 09:00:05 CST      16h Mon 2026-12-07 14:59:06 CST 1h 40min ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Tue 2026-12-08 14:30:00 CST      21h Mon 2026-12-07 14:30:01 CST  2h 9min ago tsignal-intraday.timer   tsignal-intraday.service
+Tue 2026-12-08 15:30:00 CST      22h Mon 2026-12-07 15:30:01 CST  1h 9min ago tsignal-close.timer      tsignal-close.service
 
 最近任务日志：
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
+板块日K失败 BK0995：东方财富不可用（kline）：RemoteProtocolError
+[close] 板块 warn 0/2 个
+板块日K更新失败 BK0995：东方财富不可用（kline）：RemoteProtocolError
+板块日K更新失败 BK0917：东方财富不可用（kline）：RemoteProtocolError
+东方财富日K断连，10 分钟内改用新浪 / 腾讯日K
+后复权系数不连贯（混了不同来源），按不复权算
+后复权系数不连贯（混了不同来源），按不复权算
+[close] 量化交易 ok 净值 2,000 万，成交 0 笔，明日计划 3 条
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[sector_export] 导出 ok 2 个板块
+[close] 板块数据导出 ok 2 个板块，已写进 Supabase
 ok 
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[sector_export] 导出 ok 2 个板块
-ok 
-/srv/tsignal/backup/tsignal-20261203.db
 
-/dev/vda2        40G   38G   74M 100% /
-Mem:            3723        1370        1571           3        1052        2352
+/dev/vda2        40G   38G  114M 100% /
+Mem:            3723        1352         946           3        1696        2370
 ```
