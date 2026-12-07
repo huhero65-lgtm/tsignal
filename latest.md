@@ -1,19 +1,19 @@
-# 部署 6ac0aa89 · 2026-12-07 16:39:38 · success
+# 部署 76643546 · 2026-12-07 17:43:30 · failure
 
-提交：每日大盘复盘：一键复制标题、复制正文（公众号格式，样式写进标签，粘贴到公众号编辑器保留排版）
+提交：数据源健康监控+收盘缺数提醒、板块日K估算兜底、盘中到价提醒
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+- health: 各数据源当天状态（正常/备用/估算/缺失），设置页数据源表，收盘后/19:30缺数据推送管理员
 
 ## 部署输出
 
 ```
-................................................                         [100%]
+..................................................                       [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
-tests/test_app.py: 19 warnings
+tests/test_app.py: 21 warnings
 tests/test_quant.py: 10 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
@@ -24,7 +24,7 @@ tests/test_sources.py: 1 warning
           
     @app.on_event("startup")
 
-tests/test_app.py: 19 warnings
+tests/test_app.py: 21 warnings
 tests/test_quant.py: 10 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-48 passed, 61 warnings in 60.20s (0:01:00)
+50 passed, 65 warnings in 79.75s (0:01:19)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,16 +45,9 @@ tests/test_sources.py: 1 warning
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-48 passed, 61 warnings in 79.98s (0:01:19)
-== 密钥（来自 GitHub Secrets，合并进 secrets.env）
-已更新：TSP_TOKEN WECOM_WEBHOOK 
-== 管理员（只在没有任何用户时创建）
-管理员 admin 已存在，跳过
-== 等收盘任务跑完再切换（最多等 60 分钟）
-== 切换版本
-✓ 已启用版本 6ac0aa89dc7e97861bc70fea72d8e6a925554395
+ERROR tests/test_sources.py::test_list_filter_by_code_name_abbr - OSError: co...
+ERROR tests/test_sources.py::test_quotes_parse_and_api - OSError: could not c...
+5 failed, 6 passed, 5 warnings, 39 errors in 16.21s
 ```
 
 ## 服务器状态
@@ -72,11 +65,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
-Mon 2026-12-07 18:00:30 CST 1h 20min Fri 2026-12-04 21:55:30 CST   2 days ago tsignal-feed.timer       tsignal-feed.service
-Mon 2026-12-07 20:30:00 CST 3h 50min Sun 2026-12-06 20:30:01 CST      20h ago tsignal-backup.timer     tsignal-backup.service
-Tue 2026-12-08 09:00:05 CST      16h Mon 2026-12-07 14:59:06 CST 1h 40min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Tue 2026-12-08 14:30:00 CST      21h Mon 2026-12-07 14:30:01 CST  2h 9min ago tsignal-intraday.timer   tsignal-intraday.service
-Tue 2026-12-08 15:30:00 CST      22h Mon 2026-12-07 15:30:01 CST  1h 9min ago tsignal-close.timer      tsignal-close.service
+Mon 2026-12-07 18:00:30 CST    16min Fri 2026-12-04 21:55:30 CST   2 days ago tsignal-feed.timer       tsignal-feed.service
+Mon 2026-12-07 20:30:00 CST 2h 46min Sun 2026-12-06 20:30:01 CST      21h ago tsignal-backup.timer     tsignal-backup.service
+Tue 2026-12-08 09:00:05 CST      15h Mon 2026-12-07 14:59:06 CST 2h 44min ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Tue 2026-12-08 14:30:00 CST      20h Mon 2026-12-07 14:30:01 CST 3h 13min ago tsignal-intraday.timer   tsignal-intraday.service
+Tue 2026-12-08 15:30:00 CST      21h Mon 2026-12-07 15:30:01 CST 2h 13min ago tsignal-close.timer      tsignal-close.service
 
 最近任务日志：
 板块日K失败 BK0995：东方财富不可用（kline）：RemoteProtocolError
@@ -95,6 +88,6 @@ Tue 2026-12-08 15:30:00 CST      22h Mon 2026-12-07 15:30:01 CST  1h 9min ago ts
 [close] 板块数据导出 ok 2 个板块，已写进 Supabase
 ok 
 
-/dev/vda2        40G   38G  114M 100% /
-Mem:            3723        1352         946           3        1696        2370
+/dev/vda2        40G   38G     0 100% /
+Mem:            3723        1565        1672           3         755        2157
 ```
