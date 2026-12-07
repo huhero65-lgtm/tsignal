@@ -25,7 +25,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from . import db, market, store
+from . import db, health, market, store
 
 log = logging.getLogger("tsignal.quant")
 
@@ -56,6 +56,7 @@ def _em_kline(secid, fqt, lmt):
     """东方财富日K；东方财富断连时改用腾讯（腾讯没有成交额，用 成交量 × 均价 近似），10 分钟内不再试东方财富。"""
     from .sectors import EMH, SectorError, _get
     if time.time() < _em_down["until"]:
+        health.mark("hfq", "fallback", "东方财富日K断连，用新浪 / 腾讯")
         return _fallback_kline(secid, fqt, lmt)
     try:
         d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": fqt, "lmt": lmt, "end": "20500101",
@@ -63,6 +64,7 @@ def _em_kline(secid, fqt, lmt):
     except SectorError:
         _em_down["until"] = time.time() + 600
         log.warning("东方财富日K断连，10 分钟内改用新浪 / 腾讯日K")
+        health.mark("hfq", "fallback", "东方财富日K断连，用新浪 / 腾讯")
         return _fallback_kline(secid, fqt, lmt)
     out = []
     for k in d.get("klines") or []:
@@ -928,6 +930,7 @@ def _basis(g):
         return g.hfq.astype(float), float(g.hfq.iloc[-1]) / float(g.close.iloc[-1])
     if not g.empty and g.hfq.tail(25).notna().all():
         log.warning("后复权系数不连贯（混了不同来源）%s，按不复权算", g.attrs.get("symbol", ""))
+        health.mark("hfq", "est", "后复权数据混了不同来源，均线按不复权算")
     return g.close.astype(float), 1.0
 
 

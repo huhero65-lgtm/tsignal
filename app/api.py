@@ -800,6 +800,22 @@ def feed_status(u=Depends(admin_user)):
     return {"configured": feed.configured(), "last": json.loads(db.get_setting("feed_last") or "null")}
 
 
+@r.get("/admin/health")
+def src_health(u=Depends(admin_user)):
+    """数据源健康：今天每类数据的状态，近 7 天每天最差的状态。"""
+    from . import health
+    return health.today()
+
+
+@r.post("/admin/feed/export")
+def feed_export(u=Depends(admin_user)):
+    """立即导出一次跟踪板块数据并写进 Supabase（收盘任务每天也会做）。"""
+    rid = jobs.run_sector_export()
+    run = db.q1("SELECT status, note FROM run WHERE id=?", (rid,))
+    steps = db.q("SELECT step,status,note FROM run_step WHERE run_id=? ORDER BY rowid", (rid,))
+    return {"status": run["status"] if run else None, "steps": steps}
+
+
 @r.post("/admin/feed/pull")
 def feed_pull(u=Depends(admin_user)):
     """立即取回一次 Supabase 里的复盘和板块点评。"""

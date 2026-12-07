@@ -35,10 +35,13 @@ def _cached(key, ttl, fn):
         hit = _cache.get(key)
         if hit and now - hit[0] < ttl:
             return hit[1]
+    from . import health
     try:
         v = fn()
+        health.mark("stockctx", "ok")
     except Exception as e:      # noqa: BLE001
         log.info("背景数据没取到 %s：%s", key, e)
+        health.mark("stockctx", "missing", f"{key.split(':')[0]}：{type(e).__name__}")
         v = None
     with _lock:
         _cache[key] = (now if v is not None else now - ttl + 60, v)     # 没取到的 1 分钟后再试

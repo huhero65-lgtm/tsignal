@@ -7,7 +7,7 @@
   backup                备份数据库（保留 30 天）
   push-review [日期]     推送当天（或指定日期）的大盘复盘到企业微信群（复盘同步后由 GitHub 工作流调用）
   quant-settle [日期] [--force]  量化交易（热点主线做T版）结算，默认最近一个已收盘的交易日
-  quant-tick            量化交易盘中撮合（交易时段每分钟由定时器调用；没成交时不输出）
+  quant-tick            盘中到价提醒 + 量化交易撮合（交易时段每分钟由定时器调用；没事不输出）
   feed-pull             从 Supabase 取回定时任务写的复盘和板块点评（每 5 分钟，18:00–22:00）
   export-sectors        导出跟踪的板块数据（reviews/sectors/watch.json），供 Claude 写板块点评
   create-admin          创建管理员（读环境变量 ADMIN_USERNAME / ADMIN_PASSWORD，已存在则跳过）
@@ -38,7 +38,13 @@ def run(argv):
     elif cmd == "rescore":
         return _exit(jobs.run_close(manual=True))
     elif cmd == "quant-tick":
-        from . import quant
+        from . import alerts, quant
+        try:
+            n = alerts.check()                       # 盘中到价提醒（自选股做T）
+            if n:
+                print(f"{market.now():%F %T} 到价提醒 {n} 条")
+        except Exception as e:      # noqa: BLE001
+            print(f"{market.now():%F %T} 到价提醒失败：{type(e).__name__}: {e}")
         try:
             r = quant.tick()
         except Exception as e:      # noqa: BLE001

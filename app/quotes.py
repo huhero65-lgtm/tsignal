@@ -73,6 +73,7 @@ def get(symbols):
     now = time.time()
     with _lock:
         need = [s for s in dict.fromkeys(symbols) if s and (s not in _cache or now - _cache[s][0] > TTL)]
+    bad = 0
     for i in range(0, len(need), BATCH):
         chunk = need[i:i + BATCH]
         try:
@@ -80,11 +81,16 @@ def get(symbols):
             r.raise_for_status()
             r.encoding = "gbk"
             got = parse(r.text)
-        except (httpx.HTTPError, ValueError):
+        except (httpx.HTTPError, ValueError) as e:
+            bad += 1
+            err = type(e).__name__
             continue
         with _lock:
             for s, q in got.items():
                 _cache[s] = (now, q)
+    if need:
+        from . import health
+        health.mark("quotes", "ok" if not bad else "missing", "" if not bad else f"{bad} 批取不到：{err}")
     with _lock:
         return {s: _cache[s][1] for s in symbols if s in _cache}
 

@@ -582,3 +582,58 @@ def test_feed_conf_api(app_env):
     assert a.put("/api/admin/feed", json={"url": "https://abcdefghijklmnopqrst.supabase.co", "key": "sb_publishable_abc"}).json()["ok"]
     st = a.get("/api/admin/feed").json()
     assert st["configured"] and "sb_publishable_abc" not in str(st)
+    assert a.post("/api/admin/feed/export").status_code == 200
+
+
+def test_source_health_and_board_estimate(app_env, monkeypatch):
+    """数据源健康：记状态、最差状态、提醒一天一次；板块日K取不到时收盘后按成分股估算当天（est=1），真数据回来覆盖。"""
+    from app import db, health, market, push, sectors
+    health._last.clear()
+    health.mark("quotes", "ok")
+    health._last.clear()
+    health.mark("quotes", "missing", "取不到")
+    health._last.clear()
+    health.mark("quotes", "ok")
+    r = {x["item"]: x for x in health.today()["items"]}
+    assert r["quotes"]["status"] == "ok" and r["quotes"]["last_ok"] and \
+        db.q1("SELECT worst FROM src_health WHERE item='quotes'")["worst"] == "missing"
+    today = str(market.today())
+    monkeypatch.setattr(sectors, "_expected_date", lambda: today)
+    db.ex("INSERT INTO board_bar(code,date,open,high,low,close) VALUES('BK0001','2000-01-03',10,10,10,10)")
+    monkeypatch.setattr(sectors, "_quotes_fallback", lambda codes: {"BK0001": {"price": 10.3, "chg": 3.0, "open": 10.1, "high": 10.3,
+                                                                               "low": 10.1, "amount": 1e9}})
+    assert sectors.estimate_today("BK0001", "测试")
+    row = db.q1("SELECT close, est FROM board_bar WHERE code='BK0001' AND date=?", (today,))
+    assert row["est"] == 1 and abs(row["close"] - 10.3) < 1e-9
+    assert any(n.startswith("板块日K") and lb == "估算" for n, lb, _ in health.problems(["board_bar"]))
+    sent = []
+    monkeypatch.setattr(push, "admin_alert", lambda t, lines: [{"t": t}])
+    monkeypatch.setattr(push, "send", lambda p, **k: sent.append(p))
+    assert health.alert_once("x", "标题", ["一行"]) and not health.alert_once("x", "标题", ["一行"]) and len(sent) == 1
+
+
+def test_price_alerts(app_env, monkeypatch):
+    """盘中到价：反T 涨到止盈价提醒卖出、正T 跌到回补价提醒买回；同一价位一天一次；开仓当天不提醒；开关关了不提醒。"""
+    import datetime as dt
+    from app import alerts, db, market, params
+    now = dt.datetime(2026, 12, 7, 10, 0)
+    monkeypatch.setattr(market, "is_trading_day", lambda d=None: True)
+    ind = params.push_indicators()[0]
+    db.ex("INSERT INTO track(symbol,indicator,state,sell_date,direction,base,atr,tp_price,sl_price) VALUES(?,?,?,?,?,?,?,?,?)",
+          ("600519.SH", ind, "long", "2026-12-03", "long", 100, 2, 105, 95))
+    db.ex("INSERT INTO track(symbol,indicator,state,sell_date,direction,base,atr,tp_price,sl_price) VALUES(?,?,?,?,?,?,?,?,?)",
+          ("000001.SZ", ind, "short", "2026-12-04", "short", 10, 0.3, 9.5, 10.5))
+    db.ex("INSERT INTO track(symbol,indicator,state,sell_date,direction,base,atr,tp_price,sl_price) VALUES(?,?,?,?,?,?,?,?,?)",
+          ("300750.SZ", ind, "long", "2026-12-07", "long", 200, 4, 201, 190))           # 今天开仓：不提醒
+    q = {"600519.SH": {"price": 106, "time": "2026-12-07 10:00:00"}, "000001.SZ": {"price": 9.4, "time": "2026-12-07 10:00:00"},
+         "300750.SZ": {"price": 205, "time": "2026-12-07 10:00:00"}}
+    assert alerts.check(now, lambda syms: q) == 2
+    kinds = {(r["symbol"], r["kind"].split(":")[1]) for r in db.q("SELECT * FROM price_alert")}
+    assert kinds == {("600519.SH", "tp"), ("000001.SZ", "tp")}
+    assert alerts.check(now, lambda syms: q) == 0                                     # 一天一次
+    q["600519.SH"]["price"] = 94
+    assert alerts.check(now, lambda syms: q) == 1                                     # 止损是另一个价位
+    assert alerts.check(dt.datetime(2026, 12, 7, 12, 0), lambda syms: q) == 0          # 午休
+    db.put_setting("push_switches", {**params.push_switches(), "price_alert": False})
+    q["000001.SZ"]["price"] = 10.6
+    assert alerts.check(now, lambda syms: q) == 0

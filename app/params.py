@@ -10,7 +10,7 @@ from indicators import INDICATORS, SHORT_NAMES, THRESHOLDS, TRACK_PARAMS
 from . import db
 
 BASE = {"thresholds": {k: list(v) for k, v in THRESHOLDS.items()}, **TRACK_PARAMS}
-DEFAULT_PUSH = {"intraday": True, "close": True, "failure": True, "empty": False, "review": True}
+DEFAULT_PUSH = {"intraday": True, "close": True, "failure": True, "empty": False, "review": True, "price_alert": True}
 # 新指标上线默认“只上排行榜”，实盘表现稳定后由管理员改为“启用”（docs/strategy.md 第 7 节）
 # 默认只推送主指标（量价）；其他指标在页面显示、不推送（2026-11-27 真样本外检验后的决定，见 docs/strategy.md 4.1）
 # 2026-11-27 改为：主指标缠论（推送），其他指标页面显示、不推送（docs/strategy.md 4.2）

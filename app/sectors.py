@@ -17,7 +17,7 @@ import httpx
 import numpy as np
 import pandas as pd
 
-from . import config, db, instruments, market
+from . import config, db, health, instruments, market
 
 log = logging.getLogger("tsignal.sectors")
 
@@ -173,10 +173,12 @@ def catalog(user_id=None, meta=None):
                 c.executemany("INSERT OR REPLACE INTO board(code, name, kind, abbr, updated_at) VALUES(?,?,'concept',?,datetime('now','localtime'))",
                               [(x["code"], x["name"], instruments.text_abbr(x["name"])) for x in items])
             _save_snapshot(items)
+        health.mark("catalog", "ok")
     except SectorError:
         at, snap = _load_snapshot()
         if snap:
             meta["asof"] = at
+            health.mark("catalog", "est", f"东方财富连不上，用 {at} 的快照")
             items = [{"code": str(x["code"]), "name": str(x["name"]).strip(), "chg": _num(x.get("chg"))} for x in snap]
             with db.tx() as c:                      # 新出的概念也补进库里（搜索用）
                 c.executemany("INSERT OR IGNORE INTO board(code, name, kind, abbr, updated_at) VALUES(?,?,'concept',?,datetime('now','localtime'))",
@@ -184,6 +186,7 @@ def catalog(user_id=None, meta=None):
         else:
             _ensure_catalog()
             meta["asof"] = ""
+            health.mark("catalog", "missing", "东方财富连不上，也没有快照，只有名称")
             items = [{"code": r["code"], "name": r["name"], "chg": None} for r in db.q("SELECT code, name FROM board WHERE kind='concept' ORDER BY name")]
     mine = {r["code"] for r in db.q("SELECT code FROM sector_watch WHERE user_id=?", (user_id,))} if user_id else set()
     items = sorted(items, key=lambda x: -(x["chg"] if x["chg"] is not None else -999))
@@ -221,12 +224,15 @@ def fetch_bars(code, lmt=320):
         d = _get(EMH, "/api/qt/stock/kline/get", {"secid": secid, "klt": 101, "fqt": 0, "lmt": lmt, "end": "20500101",
                                                   "fields1": "f1,f2,f3", "fields2": "f51,f52,f53,f54,f55,f56,f57"})
         kl = d.get("klines") or []
+        src = "ok"
     except SectorError:
         if code != HS300:
             raise
         try:
             kl = _tx_index_bars(code, lmt)
+            src = "fallback"
         except (httpx.HTTPError, ValueError) as e:
+            health.mark("hs300", "missing", f"东方财富和腾讯都取不到：{type(e).__name__}")
             raise SectorError(f"沪深300 日K 东方财富和腾讯都取不到：{type(e).__name__}") from e
     out = []
     exp = _expected_date()            # 东方财富的日K含盘中未走完的今天，只存已收盘的日子（今天用实时行情拼）
@@ -239,7 +245,35 @@ def fetch_bars(code, lmt=320):
         raise SectorError(f"{code} 没有日K")
     with db.tx() as c:
         c.executemany("INSERT OR REPLACE INTO board_bar(code, date, open, high, low, close, vol, amount) VALUES(?,?,?,?,?,?,?,?)", out)
+    if code == HS300:
+        health.mark("hs300", src, "东方财富断连，用腾讯" if src == "fallback" else "")
+    elif out[-1][1] >= exp:
+        health.mark("board_bar", "ok")
     return len(out)
+
+
+def estimate_today(code, why=""):
+    """板块日K取不到当天的：收盘后用成分股实时行情等权估算一根当天日K（est=1；之后东方财富恢复会被真数据覆盖）。
+    只在“最近交易日 = 今天、已收盘、库里只到上一个交易日”时做。返回是否补上。"""
+    today = str(market.today())
+    if code == HS300 or _expected_date() != today:
+        return False
+    last = db.q1("SELECT MAX(date) d FROM board_bar WHERE code=?", (code,))["d"]
+    if not last or last >= today:
+        return False
+    try:
+        q = _quotes_fallback([code]).get(code)
+    except Exception as e:      # noqa: BLE001
+        q = None
+        why = f"{why}；估算也失败：{type(e).__name__}"
+    if not q or not q.get("price"):
+        health.mark("board_bar", "missing", f"{code} 当天日K缺失" + (f"（{why}）" if why else ""))
+        return False
+    db.ex("INSERT OR REPLACE INTO board_bar(code, date, open, high, low, close, vol, amount, est) VALUES(?,?,?,?,?,?,?,?,1)",
+          (code, today, q["open"], q["high"], q["low"], q["price"], None, q.get("amount")))
+    health.mark("board_bar", "est", f"{code} 当天按成分股估算（{why or '东方财富取不到'}）")
+    log.warning("板块日K %s 当天按成分股估算：%+.2f%%", code, q["chg"])
+    return True
 
 
 def bars(code, refresh=True):
@@ -253,6 +287,8 @@ def bars(code, refresh=True):
             if not last:
                 raise
             log.warning("板块日K更新失败 %s：%s", code, e)
+            if not estimate_today(code, str(e)[:60]) and code != HS300:
+                health.mark("board_bar", "missing", f"{code}：{str(e)[:80]}")
     rows = db.q("SELECT date, open, high, low, close, vol, amount FROM board_bar WHERE code=? AND date<=? ORDER BY date",
                 (code, _expected_date()))
     return pd.DataFrame([dict(r) for r in rows])
@@ -335,9 +371,12 @@ def quotes(codes):
     if not codes:
         return {}
     try:
-        return _quotes_em(codes)
+        r = _quotes_em(codes)
+        health.mark("board_quote", "ok")
+        return r
     except SectorError as e:
         log.warning("板块行情失败，改用成分股估算：%s", e)
+        health.mark("board_quote", "est", f"按成分股等权估算（{str(e)[:60]}）")
         return _cached("qf:" + ",".join(sorted(codes)), 60, lambda: _quotes_fallback(codes))
 
 
@@ -361,10 +400,18 @@ def _quotes_em(codes):
 def members(code, limit=300):
     """成分股（按今日涨幅排序）。缓存 60 秒。push2 断连时用数据中心成分 + 腾讯实时行情。"""
     try:
-        return _members_em(code, limit)
+        r = _members_em(code, limit)
+        health.mark("board_members", "ok")
+        return r
     except SectorError as e:
         log.warning("成分股失败，改用数据中心：%s", e)
-        return _cached("mf:" + code, 60, lambda: _members_fallback(code))
+        try:
+            r = _cached("mf:" + code, 60, lambda: _members_fallback(code))
+            health.mark("board_members", "fallback", "东方财富行情断连，用数据中心成分 + 腾讯行情")
+            return r
+        except SectorError as e2:
+            health.mark("board_members", "missing", str(e2)[:80])
+            raise
 
 
 def _members_em(code, limit=300):
@@ -574,6 +621,8 @@ def snapshot():
             ok += code != HS300
         except SectorError as e:
             log.warning("板块日K失败 %s：%s", code, e)
+            if code != HS300 and not estimate_today(code, str(e)[:60]):
+                health.mark("board_bar", "missing", f"{code}：{str(e)[:80]}")
     return ok, len(codes)
 
 

@@ -401,3 +401,23 @@ def failure_alert(step, reason, affected=()):
             if mobiles:
                 p.append(mobile_mention(mobiles, "任务失败，请查看"))
     return p
+
+
+def admin_alert(title, lines):
+    """给管理员的提醒（数据源异常等）：配了应用的单独发，否则进群并 @。返回待发的消息列表。"""
+    body = "\n".join(f"> {x}" for x in lines)
+    if config.S.public_url:
+        body += f"\n[查看运行状态]({config.S.public_url}/settings.html)"
+    p, tags, app_ids = [], [], []
+    for u in db.q("SELECT * FROM users WHERE enabled=1 AND role='admin'"):
+        rt = route(u)
+        if rt and rt[0] == "app":
+            app_ids.append(rt[1])
+        else:
+            t, _m = _mention({**u, "mention_on": 1})
+            tags += [t] if t else []
+    if app_ids:
+        p.append(_md(f"**做T信号 · {title}**\n{body}", sorted(set(app_ids))))
+    if (not app_ids or tags) and config.S.wecom_webhook:
+        p.append(_md(f"**做T信号 · {title}** {' '.join(tags)}\n{body}", "group"))
+    return p

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import indicators as ind
 
-from . import board, config, datasource, db, engine, evaluate, feed, instruments, market, minutes, params, push, report, store
+from . import board, config, datasource, db, engine, evaluate, feed, health, instruments, market, minutes, params, push, report, store
 
 log = logging.getLogger("tsignal.jobs")
 
@@ -104,8 +104,10 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                         R.finish("failed", "无当天数据")
                         return R.id
                     _alert("等待数据", f"到截止时间仍有 {len(none)} 只没有当天日K，其余照常算分", none)
+                health.mark("daily", "missing" if none else "fallback", note)
             else:
                 R.step("等待数据", "ok", f"{len(syms)}/{len(syms)}")
+                health.mark("daily", "ok")
         else:
             R.step("等待数据", "skipped", "手动重算")
 
@@ -146,6 +148,7 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
             if config.S.data_source != "parquet" and syms:
                 ok_n, rows_n = minutes.save(syms)
                 R.step("分钟线", "ok" if ok_n == len(syms) else "warn", f"{ok_n}/{len(syms)} 只，{rows_n} 行")
+                health.mark("minutes", "ok" if ok_n == len(syms) else "missing", "" if ok_n == len(syms) else f"{len(syms) - ok_n} 只没存上")
         except Exception as e:
             log.warning("分钟线保存失败：%s", e)
             R.step("分钟线", "warn", type(e).__name__)
@@ -159,7 +162,8 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                 except Exception as e:      # noqa: BLE001
                     log.info("板块列表涨跌没取到：%s", e)
                 if tot:
-                    R.step("板块", "ok" if ok_n == tot else "warn", f"{ok_n}/{tot} 个")
+                    est = db.q1("SELECT COUNT(*) n FROM board_bar WHERE date=? AND est=1", (date,))["n"]
+                    R.step("板块", "ok" if ok_n == tot else "warn", f"{ok_n}/{tot} 个" + (f"，{est} 个按成分股估算" if est else ""))
         except Exception as e:
             log.warning("板块日K更新失败：%s", e)
             R.step("板块", "warn", type(e).__name__)
@@ -185,6 +189,16 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("板块数据导出失败：%s", e)
             R.step("板块数据导出", "warn", type(e).__name__)
+        # 数据不全就提醒管理员（一天一次）
+        try:
+            bad = health.problems(["daily", "minutes", "board_bar", "hs300", "hfq"], at_least="est")
+            if bad:
+                lines = [f"{n}：{lb}" + (f"（{nt}）" if nt else "") for n, lb, nt in bad]
+                if any(n.startswith("板块日K") for n, _, _ in bad):
+                    lines.append("板块日K是估算的：量化“板块在 10 日线上才买”今天按估算判断；缺失的板块明天不挂买单")
+                health.alert_once("close", "收盘数据不全", lines)
+        except Exception as e:      # noqa: BLE001
+            log.warning("数据提醒失败：%s", e)
         # 证券列表（超过 7 天才刷新；失败不影响信号）
         try:
             if config.S.data_source != "parquet" and instruments.is_stale():
@@ -360,15 +374,21 @@ def run_feed_pull():
     today = str(market.today())
     if not feed.configured():
         return 0
+    from . import reviews
     try:
         got = feed.pull()
+        health.mark("feed", "ok")
         db.put_setting("feed_last", json.dumps({"at": f"{market.now():%Y-%m-%d %H:%M}", "ok": True, "got": got}, ensure_ascii=False))
+        if market.is_trading_day(market.today()) and market.now().strftime("%H:%M") >= "19:30" and not reviews._path(today).is_file():
+            health.alert_once("review", "今天的大盘复盘还没同步过来", ["定时任务 18:30 开始写，正常 18:45 前会写进 Supabase",
+                                                                        "可能任务失败了，看看邮箱里有没有失败说明"])
         if got["review"] or got["sector"]:
             log.info("取回文章：复盘 %s，板块点评 %s", got["review"], got["sector"])
         if today in got["review"]:
             run_review_push(today)
         return 0
     except feed.FeedError as e:
+        health.mark("feed", "missing", str(e)[:100])
         db.put_setting("feed_last", json.dumps({"at": f"{market.now():%Y-%m-%d %H:%M}", "ok": False, "error": str(e)}, ensure_ascii=False))
         log.warning("取回文章失败：%s", e)
         return 1

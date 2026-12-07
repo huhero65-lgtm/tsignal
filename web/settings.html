@@ -39,6 +39,13 @@
         </section>
       </div>
       <div class="grid">
+        <section class="card" aria-labelledby="h-src">
+          <div class="card-h"><h2 id="h-src">数据源 <span class="small mute" id="src-date"></span></h2></div>
+          <div class="pad" style="padding-top:4px">
+            <div class="scroll"><table class="src-t"><thead><tr><th>数据</th><th>今天</th><th>最近正常</th><th>近 7 天</th></tr></thead><tbody id="src"></tbody></table></div>
+            <div class="small mute" style="margin-top:6px">正常 = 主来源；备用来源 = 换了来源但数据是真的；估算 = 用成分股等推算的，不是真实数据；缺失 = 没取到。收盘数据不全时会提醒管理员（一天一次）。</div>
+          </div>
+        </section>
         <section class="card" aria-labelledby="h-push">
           <div class="card-h"><h2 id="h-push">推送（企业微信） <span class="tag">仅管理员可改</span></h2></div>
           <div class="pad" style="display:flex;flex-direction:column;gap:6px">
@@ -59,6 +66,19 @@
 let S, ME;
 const STATUS = { ok: "完成", warn: "完成（有提醒）", failed: "失败", running: "运行中", skipped: "跳过" };
 const TASK = { close: "15:30 收盘确认", rescore: "手动重算", intraday: "14:30 盘中预警", review_push: "大盘复盘推送", sector_export: "板块数据导出" };
+const SRC_C = { ok: "#16A34A", fallback: "#2563EB", est: "#D97706", missing: "#DC2626" };
+async function loadHealth() {
+  try {
+    const h = await T.api("/api/admin/health");
+    document.getElementById("src-date").textContent = h.date;
+    document.getElementById("src").innerHTML = h.items.map(x => `<tr title="${T.esc(x.use)}">
+      <td><div style="font-size:13px">${T.esc(x.name)}</div><div class="small mute">${T.esc(x.use)}</div></td>
+      <td><span style="color:${SRC_C[x.status] || "#999"};font-weight:600;font-size:13px">${T.esc(x.label)}</span>
+        ${x.note ? `<div class="small mute">${T.esc(x.note)}</div>` : ""}${x.ts ? `<div class="small mute">${x.ts.slice(11, 16)} 更新</div>` : ""}</td>
+      <td class="small">${x.last_ok ? x.last_ok.slice(5, 16) : "—"}</td>
+      <td style="white-space:nowrap">${x.days.map(d => `<span title="${d.date} ${h.labels[d.worst] || d.worst}" style="display:inline-block;width:9px;height:14px;border-radius:2px;margin-right:2px;background:${SRC_C[d.worst] || "#ddd"}"></span>`).join("")}</td></tr>`).join("");
+  } catch (e) { document.getElementById("src").innerHTML = `<tr><td colspan="4" class="small mute">只有管理员能看</td></tr>`; }
+}
 async function loadRuns() {
   const r = await T.api("/api/runs/today");
   document.getElementById("run-date").textContent = `${r.today}${r.trading_day ? "" : " · 非交易日，不运行任务"}`;
@@ -85,13 +105,14 @@ function fillParams() {
     Object.entries(h.thresholds || {}).map(([k, v]) => `${S.names[k].short} ${v[0]}/${v[1]}`).join("，") + `；ATR ${h.tp_atr}/${h.sl_atr}，${h.max_days} 天</div>`).join("");
   document.getElementById("wh").textContent = S.webhook_configured ? "已配置" : "未配置";
   document.getElementById("app").textContent = S.app_configured ? "已配置" : "未配置";
-  const lab = { intraday: "14:30 盘中预警", close: "15:30 收盘确认", failure: "任务失败告警（@ 管理员）", empty: "无信号也推送“今日无信号”", review: "每日大盘复盘（文字 + 长图，发到群）" };
+  const lab = { intraday: "14:30 盘中预警", close: "15:30 收盘确认", failure: "任务失败告警（@ 管理员）", empty: "无信号也推送“今日无信号”", review: "每日大盘复盘（文字 + 长图，发到群）", price_alert: "盘中到价提醒（进行中的做T 碰到止盈 / 回补 / 止损价）" };
   document.getElementById("sw").innerHTML = Object.entries(lab).map(([k, v]) => `<label class="row" style="justify-content:space-between;min-height:36px;font-size:13px">${v}<input type="checkbox" data-sw="${k}" ${S.push[k] ? "checked" : ""} ${ed ? "" : "disabled"} style="width:20px;height:20px"></label>`).join("");
 }
 async function load() {
   S = await T.api("/api/settings");
   fillParams();
   await loadRuns();
+  loadHealth();
 }
 document.getElementById("save-par").onclick = async () => {
   const thresholds = {}, modes = {};
