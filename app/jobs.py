@@ -417,7 +417,7 @@ def run_review_push(date=None):
             R.step("找文章", "skipped", f"没有 {date} 的复盘")
             R.finish("skipped", "没有文章")
             return R.id
-        R.step("找文章", "ok", "有长图" if reviews.image_path(date).is_file() else "没有长图，只发文字")
+        R.step("找文章", "ok", "全文发群")
         if not params.push_switches().get("review"):
             R.step("推送", "skipped", "推送开关已关"); R.finish("ok"); return R.id
         if push.already_sent(date, "review"):

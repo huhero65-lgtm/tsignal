@@ -402,21 +402,19 @@ def test_push_routes_each_user_separately(app_env, monkeypatch):
     assert [p["_to"] for p in fa] == [["ZhangSan"]]
 
 
-def test_review_push_text_and_image(app_env, monkeypatch):
-    """大盘复盘推送：文字摘要 + 长图，只发群，同一天只推一次。"""
+def test_review_push_once(app_env, monkeypatch):
+    """大盘复盘推送：全文发群，只发群，同一天只推一次。"""
     from app import config, db, jobs, market, push, reviews
     d = str(market.today())
     reviews.save(d, SAMPLE_REVIEW)
-    reviews.image_path(d).write_bytes(b"\xff\xd8\xff" + b"0" * 1000)
     sent = app_env["sent"]
     jobs.run_review_push()
-    assert len(sent) == 2
-    md, img = sent
-    assert md["msgtype"] == "markdown" and "每日大盘复盘" in md["markdown"]["content"]
-    assert "缩量震荡，权重护盘下的个股普跌" in md["markdown"]["content"] and "上涨家数不到一半" in md["markdown"]["content"]
-    assert img["msgtype"] == "image" and len(img["image"]["md5"]) == 32 and "_to" not in md and "_to" not in img
+    assert len(sent) == 1
+    md = sent[0]
+    assert md["msgtype"] == "markdown" and "每日大盘复盘" in md["markdown"]["content"] and "_to" not in md
+    assert "缩量震荡，权重护盘下的个股普跌" in md["markdown"]["content"] and "数据说明" in md["markdown"]["content"]
     jobs.run_review_push()                                          # 同一天不重复推
-    assert len(sent) == 2
+    assert len(sent) == 1
     st = db.q1("SELECT * FROM run_step WHERE run_id=(SELECT MAX(id) FROM run WHERE task='review_push') AND step='推送'")
     assert st["status"] == "skipped"
 
@@ -637,3 +635,21 @@ def test_price_alerts(app_env, monkeypatch):
     db.put_setting("push_switches", {**params.push_switches(), "price_alert": False})
     q["000001.SZ"]["price"] = 10.6
     assert alerts.check(now, lambda syms: q) == 0
+
+
+def test_review_push_full_text(app_env, monkeypatch):
+    """复盘推送：全文直接进群（小标题加粗、【】重点标色），太长自动拆几条，每条不超企业微信上限，最后一条带网页链接。"""
+    import dataclasses
+    from app import config, push, reviews
+    monkeypatch.setattr(config, "S", dataclasses.replace(config.S, public_url="https://x.test"))
+    body = "测试标题\n\n▍昨天对账\n上周五说偏空。\n\n▍今日方向\n【观望，把握中。】\n\n▍理由\n" + \
+        "\n".join(f"· 第{i}条理由" + "很长的说明" * 40 for i in range(12))
+    p = reviews._path("2026-12-07")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(body, encoding="utf-8")
+    msgs = push.build_review("2026-12-07")
+    text = "".join(m["markdown"]["content"] for m in msgs)
+    assert len(msgs) >= 2 and all(len(m["markdown"]["content"].encode()) <= push.MAX_BYTES for m in msgs)
+    assert "**昨天对账**" in text and '<font color="warning">【观望，把握中。】</font>' in text and "第11条理由" in text
+    assert msgs[-1]["markdown"]["content"].endswith("(https://x.test/review.html?date=2026-12-07)")
+    assert "（续）" in msgs[1]["markdown"]["content"]

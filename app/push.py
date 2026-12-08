@@ -8,6 +8,7 @@
 """
 import hashlib
 import json
+import re
 import logging
 import time
 
@@ -306,24 +307,39 @@ def build_intraday(date, est):
     return _assemble(per_user, header, foot, False)
 
 
+def review_markdown(body_lines):
+    """复盘正文 → 企业微信 markdown 片段列表（一行一段，小标题和它下面第一行粘在一起，避免标题落在上一条末尾）。"""
+    from . import reviews
+    units, head = [], ""
+    for raw in body_lines:
+        s = raw.strip()
+        if not s:
+            continue
+        if reviews._HEAD.match(s):
+            head += f"\n**{reviews._HEAD.sub('', s)}**\n"
+            continue
+        if reviews._LIST.match(s):
+            s = "· " + reviews._LIST.sub("", s)
+        s = re.sub(r"(【[^【】]{1,200}】)", r'<font color="warning">\1</font>', s)
+        units.append(head + s + "\n")
+        head = ""
+    if head:
+        units.append(head)
+    return units
+
+
 def build_review(date):
-    """每日大盘复盘：一条文字摘要（标题 + 导语 + 网页链接）+ 一张长图。只发群（管理员），返回 payload 列表。"""
+    """每日大盘复盘：全文直接发群（按小标题切段，超过单条上限自动分几条），末尾附网页链接。只发群（管理员）。"""
     from . import reviews
     p = reviews._path(date)
     if not p.is_file() or not config.S.wecom_webhook:
         return []
     title, body = reviews.parse(p.read_text(encoding="utf-8", errors="replace"))
-    txt = f"**每日大盘复盘 · {date}**\n> {title}\n\n{reviews.lead_of(body)}"
-    if config.S.public_url:
-        txt += f"\n[网页查看全文]({config.S.public_url}/review.html?date={date})"
-    out = [_md(txt[:MAX_BYTES], "group")]
-    img = reviews.image_path(date)
-    if img.is_file() and img.stat().st_size <= 2 * 1024 * 1024:      # 群机器人图片上限 2MB
-        raw = img.read_bytes()
-        import base64
-        out.append({"msgtype": "image", "_to": "group",
-                    "image": {"base64": base64.b64encode(raw).decode(), "md5": hashlib.md5(raw).hexdigest()}})
-    return out
+    header = f"**每日大盘复盘 · {date}**\n> {title}\n"
+    foot = f"\n[网页版]({config.S.public_url}/review.html?date={date})" if config.S.public_url else ""
+    msgs = chunk(review_markdown(body), header, "", MAX_BYTES - len(foot.encode()))
+    msgs[-1] += foot
+    return [_md(m, "group") for m in msgs]
 
 
 def mobile_mention(mobiles, text="请查看上面的信号"):
