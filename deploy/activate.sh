@@ -18,10 +18,13 @@ if [[ "$(cat $D/venv/.req 2>/dev/null || true)" != "$h" ]]; then
 fi
 
 echo "== 自检（新版本目录里跑测试，用临时库，不碰正式数据）"
+rm -rf /tmp/pytest-of-tsignal /tmp/tsignal-numba          # 只清本系统自检留下的临时文件
+df -h / | tail -1 | awk '{print "磁盘剩余 " $4 "（已用 " $5 "）"}'
 chmod -R a+rX $R
 cd $R
 sudo -u tsignal env HOME=/tmp NUMBA_CACHE_DIR=/tmp/tsignal-numba $D/venv/bin/python -m pytest -q -p no:cacheprovider tests 2>&1 | tail -3
-[[ ${PIPESTATUS[0]} -eq 0 ]] || { echo "✗ 自检未通过，保持当前版本"; exit 1; }
+rc=${PIPESTATUS[0]}; rm -rf /tmp/pytest-of-tsignal
+[[ $rc -eq 0 ]] || { echo "✗ 自检未通过，保持当前版本"; exit 1; }
 
 echo "== 密钥（来自 GitHub Secrets，合并进 secrets.env）"
 if [[ -f $D/incoming/.secrets ]]; then

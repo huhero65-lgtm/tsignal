@@ -197,6 +197,14 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                 if any(n.startswith("板块日K") for n, _, _ in bad):
                     lines.append("板块日K是估算的：量化“板块在 10 日线上才买”今天按估算判断；缺失的板块明天不挂买单")
                 health.alert_once("close", "收盘数据不全", lines)
+        except Exception as e:
+            log.warning("数据提醒失败：%s", e)
+        try:
+            free = shutil.disk_usage(config.S.db_path).free / 2**30
+            if free < 2:
+                health.alert_once("disk", "服务器磁盘快满了",
+                                  [f"剩余 {free:.1f} GB（不到 2 GB）。磁盘满了以后数据库写不进去，收盘、量化、复盘都会失败",
+                                   "去服务器看看哪些目录在变大（df -h / du -xsh /srv/* /home/*）"])
         except Exception as e:      # noqa: BLE001
             log.warning("数据提醒失败：%s", e)
         # 证券列表（超过 7 天才刷新；失败不影响信号）
@@ -455,7 +463,7 @@ def add_stock(user_id, symbol, group=""):
     return st
 
 
-def backup(keep_days=30):
+def backup(keep_days=10):
     d = Path(config.S.backup_dir)
     d.mkdir(parents=True, exist_ok=True)
     dst = d / f"tsignal-{market.today():%Y%m%d}.db"
@@ -465,7 +473,11 @@ def backup(keep_days=30):
         src.backup(out)
     src.close()
     out.close()
-    files = sorted(d.glob("tsignal-*.db"))
-    for f in files[:-keep_days]:
+    import gzip
+    for f in sorted(d.glob("tsignal-*.db"))[:-1]:                 # 只留最新一份原样，旧的压缩
+        with open(f, "rb") as a, gzip.open(f.with_suffix(".db.gz"), "wb") as b:
+            shutil.copyfileobj(a, b)
+        f.unlink()
+    for f in sorted(d.glob("tsignal-*.db.gz"))[:-(keep_days - 1)]:
         f.unlink()
     return str(dst)
