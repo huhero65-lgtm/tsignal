@@ -111,6 +111,8 @@ def persist(symbol, bars, res):
         for e in res["events"][k]:
             fr = engine.forward_returns(g, e.idx)
             trig = engine.triggers_of(g, e.idx, e.side) if e.role == "open" else []
+            if e.role == "open" and e.params.get("ext"):
+                trig = [f"离10日线 +{e.params['ext_dist']:.0%}（涨太远）"] + trig
             sig_rows.append((symbol, e.date, k, e.side, e.pair_no, e.reason, e.score, e.close, e.next_open,
                              e.base, e.atr, e.tp_price, e.sl_price, json.dumps(trig, ensure_ascii=False),
                              fr["ret5"], fr["ret10"], fr["ret20"], version, e.direction, e.role))

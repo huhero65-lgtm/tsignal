@@ -10,7 +10,12 @@
 import math
 from dataclasses import asdict, dataclass, field
 
-RULES_VERSION = 2          # 1：只做正T；2：正T + 反T（2026-11-27）
+RULES_VERSION = 3          # 1：只做正T；2：正T + 反T（2026-11-27）；3：缠论加“涨离 10 日线太远先卖”（2026-12-08）
+# 涨太远：指标空闲、分数没到阈值，但收盘高于 10 日线这么多 → 开正T；收盘回到 10 日线 × 1.01 以内买回（止盈），
+# 止损 / 超时 / 看底分数和普通正T 一样。回测见 docs/strategy.md 4.26。只对下面的指标、从 EXT_FROM 起生效（不改写以前的信号）。
+EXT = {"chan": 0.15}
+EXT_FROM = "2026-12-08"
+EXT_BACK = 1.01
 REASON_NAMES = {"bottom": "底部", "top": "顶部", "tp": "止盈", "sl": "止损", "timeout": "超时"}
 DIRECTION_NAMES = {"short": "正T", "long": "反T"}
 STATE_NAMES = {"idle": "空闲", "short": "正T 等待买回", "long": "反T 等待卖出"}
@@ -65,6 +70,11 @@ def replay(dates, o, c, atr, score, indicator, params_at, start=0):
     返回 (events, state)。
     """
     n = len(dates)
+    ext = EXT.get(indicator)
+    ma10 = None
+    if ext:
+        cc = [float(x) for x in c]
+        ma10 = [sum(cc[i - 9:i + 1]) / 10 if i >= 9 else float("nan") for i in range(n)]
     st = State()
     events = []
     last_close = -1
@@ -87,6 +97,8 @@ def replay(dates, o, c, atr, score, indicator, params_at, start=0):
                 else:
                     op.tp_price = op.base + pr["tp_atr"] * op.atr
                     op.sl_price = op.base - pr["sl_atr"] * op.atr
+            if pr.get("ext") and ma10 is not None and _ok(ma10[t]):
+                op.tp_price = ma10[t] * EXT_BACK         # 回补价跟着 10 日线走
             st.days_used = t - op.idx
             s = score[t]
             reason = ""
@@ -120,13 +132,16 @@ def replay(dates, o, c, atr, score, indicator, params_at, start=0):
             continue
         p = P(dates[t])
         s_th, b_th = p["thresholds"][indicator]
+        snap = {"sell": s_th, "bottom": b_th, "tp_atr": p["tp_atr"], "sl_atr": p["sl_atr"], "max_days": p["max_days"]}
         if score[t] >= s_th:
             direction, side = "short", "sell"
         elif score[t] <= b_th:
             direction, side = "long", "buy"
+        elif ext and dates[t] >= EXT_FROM and _ok(ma10[t]) and c[t] >= ma10[t] * (1 + ext):
+            direction, side = "short", "sell"
+            snap.update(ext=ext, ext_dist=round(float(c[t] / ma10[t] - 1), 4))
         else:
             continue
-        snap = {"sell": s_th, "bottom": b_th, "tp_atr": p["tp_atr"], "sl_atr": p["sl_atr"], "max_days": p["max_days"]}
         ev = Event(t, dates[t], side, st.pair_no + 1, float(score[t]), float(c[t]),
                    atr=float(atr[t]), direction=direction, role="open", params=snap)
         events.append(ev)

@@ -109,3 +109,32 @@ def test_param_history(env):
     params.reset_to_backtest("2024-07-01")
     assert not params.differs_from_backtest()
     assert params.at("2024-06-10")["max_days"] == 30
+
+
+def test_chan_ext10_rule():
+    """缠论“涨太远”：空闲、分数没到阈值，收盘高于 10 日线 15% 以上 → 开正T；回补价跟 10 日线 × 1.01 走，回到就买回；
+    别的指标不受影响；EXT_FROM 之前不生效。"""
+    import numpy as np
+    from app import signals
+    n = 40
+    dates = [f"2026-12-{i:02d}" if i <= 31 else f"2027-01-{i - 31:02d}" for i in range(1, n + 1)]
+    c = np.array([100.0] * 20 + [100 + 4 * i for i in range(1, 8)] + [128 - 4 * i for i in range(1, 14)])
+    o = c.copy()
+    atr = np.full(n, 3.0)
+    sc = np.zeros(n)
+    P = {"thresholds": {"chan": (40, -40), "meanrev": (100, -100)}, "tp_atr": 2.0, "sl_atr": 1.5, "max_days": 15}
+    ev, st = signals.replay(dates, o, c, atr, sc, "chan", lambda d: P, 15)
+    opens = [e for e in ev if e.role == "open"]
+    assert opens and opens[0].side == "sell" and opens[0].params.get("ext") == 0.15
+    i0 = opens[0].idx
+    ma10 = c[i0 - 9:i0 + 1].mean()
+    assert c[i0] >= ma10 * 1.15 and c[i0 - 1] < c[i0 - 10:i0].mean() * 1.15
+    closes = [e for e in ev if e.role == "close"]
+    assert closes and closes[0].reason == "tp"
+    j = closes[0].idx
+    assert c[j] <= c[j - 9:j + 1].mean() * 1.01 + 1e-9
+    ev2, _ = signals.replay(dates, o, c, atr, sc, "meanrev", lambda d: P, 15)
+    assert not ev2
+    old = [d.replace("2026-12", "2026-11").replace("2027-01", "2026-12") for d in dates]
+    ev3, _ = signals.replay(old[:30], o[:30], c[:30], atr[:30], sc[:30], "chan", lambda d: P, 15)
+    assert not [e for e in ev3 if e.idx < 30 and e.date < signals.EXT_FROM]
