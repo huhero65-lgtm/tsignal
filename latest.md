@@ -1,6 +1,6 @@
-# 部署 741a4f99 · 2026-12-08 09:27:36 · failure
+# 部署 5334d825 · 2026-12-08 09:39:12 · success
 
-提交：复盘推送改为全文直接发群：小标题加粗、【】重点标色，超长自动拆条，末尾附网页链接
+提交：服务器磁盘满导致部署自检失败：自检前后清理本系统临时文件；备份只留最新一份原样、其余压缩、保留10天；收盘后磁盘剩余不到2GB提醒管理员
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-51 passed, 67 warnings in 75.07s (0:01:15)
+51 passed, 67 warnings in 86.92s (0:01:26)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,15 +45,23 @@ tests/test_sources.py: 1 warning
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-  File "/usr/lib/python3.12/tempfile.py", line 362, in _get_default_tempdir
-    raise FileNotFoundError(_errno.ENOENT,
-FileNotFoundError: [Errno 2] No usable temporary directory found in ['/tmp', '/var/tmp', '/usr/tmp', '/srv/tsignal/releases/741a4f99f3f3a740589168d1156f1c8de7ebfba8']
+磁盘剩余 109M（已用 100%）
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+51 passed, 67 warnings in 89.71s (0:01:29)
+== 密钥（来自 GitHub Secrets，合并进 secrets.env）
+已更新：TSP_TOKEN WECOM_WEBHOOK 
+== 管理员（只在没有任何用户时创建）
+管理员 admin 已存在，跳过
+== 等收盘任务跑完再切换（最多等 60 分钟）
+== 切换版本
+✓ 已启用版本 5334d8257b72efca28a3a9c2694a868f4aa0a4d7
 ```
 
 ## 服务器状态
 
 ```
-版本：76643546b8da06827e380cfae86c188207e95e2e
+版本：5334d8257b72efca28a3a9c2694a868f4aa0a4d7
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -64,15 +72,14 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                           LEFT LAST                         PASSED UNIT                     ACTIVATES
-Tue 2026-12-08 09:28:05 CST     26s Tue 2026-12-08 09:27:05 CST 33s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Tue 2026-12-08 14:30:00 CST 5h 2min Mon 2026-12-07 14:30:01 CST 18h ago tsignal-intraday.timer   tsignal-intraday.service
-Tue 2026-12-08 15:30:00 CST      6h Mon 2026-12-07 15:30:01 CST 17h ago tsignal-close.timer      tsignal-close.service
-Tue 2026-12-08 18:00:30 CST      8h Mon 2026-12-07 21:55:30 CST 11h ago tsignal-feed.timer       tsignal-feed.service
-Tue 2026-12-08 20:30:00 CST     11h Mon 2026-12-07 20:30:01 CST 12h ago tsignal-backup.timer     tsignal-backup.service
+NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
+Tue 2026-12-08 09:40:05 CST      48s Tue 2026-12-08 09:39:05 CST 11s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Tue 2026-12-08 14:30:00 CST 4h 50min Mon 2026-12-07 14:30:01 CST 19h ago tsignal-intraday.timer   tsignal-intraday.service
+Tue 2026-12-08 15:30:00 CST 5h 50min Mon 2026-12-07 15:30:01 CST 18h ago tsignal-close.timer      tsignal-close.service
+Tue 2026-12-08 18:00:30 CST       8h Mon 2026-12-07 21:55:30 CST 11h ago tsignal-feed.timer       tsignal-feed.service
+Tue 2026-12-08 20:30:00 CST      10h Mon 2026-12-07 20:30:01 CST 13h ago tsignal-backup.timer     tsignal-backup.service
 
 最近任务日志：
-ok 
 板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -87,7 +94,8 @@ ok
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
+2026-12-08 09:30:06 到价提醒 1 条
 
-/dev/vda2        40G   38G     0 100% /
-Mem:            3723        1329         840           3        1825        2394
+/dev/vda2        40G   38G  129M 100% /
+Mem:            3723        1002        1512           3        1501        2720
 ```
