@@ -4,7 +4,7 @@
 - 主线：管理员「板块热点」里的每个板块都是一条主线；加入后 10 个交易日内挂单买入，一类优先；
   删除板块 = 主线结束，当天立即卖出这条主线的持仓（盘中按实时价，午休按 13:00 开盘价，收盘后按下一交易日开盘价）。
 - 选股：主线开始那天定下 3 只候选：近 5 日平均换手 ≥ 5%；自选股优先（按近 20 日涨幅），不够从概念成分补
-  （近 60 日和概念指数日收益相关 ≥ 0.5，按近 20 日涨幅）；剔除停牌、ST、上市不满 60 个交易日、北交所、已持有。
+  （近 60 日和概念指数日收益相关 ≥ 0.5，按相关性从高到低，2026-12-08 起；之前按近 20 日涨幅，见 strategy.md 4.27）；剔除停牌、ST、上市不满 60 个交易日、北交所、已持有。
 - 买：每天收盘后按 10 日线（后复权）× 1.01 挂次日限价单，最低价碰到即成交，价格 = min(开盘, 限价)，一字板不算；
   概念指数收盘在 10 日线下方的那天不挂。
 - 卖（收盘判断，次日开盘卖，开盘跌停或停牌顺延）：破 5 日线减半（买入后先收盘站上 5 日线、之后跌破才算，只减一次）；
@@ -391,7 +391,7 @@ def select(code, T, user_id, exclude):
                      "corr": None if corr is None or corr != corr else round(corr, 3), "watch": s in watch})
     rows.sort(key=lambda r: -r["r20"])
     picks = [dict(r, src="自选") for r in rows if r["watch"]][:P["pick"]]
-    for r in rows:
+    for r in sorted(rows, key=lambda r: -(r["corr"] or 0)):         # 补充股按和概念指数的相关性排（4.27）
         if len(picks) >= P["pick"]:
             break
         if not r["watch"] and r["corr"] is not None and r["corr"] >= P["min_corr"]:

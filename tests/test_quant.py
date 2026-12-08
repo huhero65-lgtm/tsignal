@@ -322,3 +322,25 @@ def test_quant_mixed_hfq_sources(app_env, monkeypatch):  # noqa: F811
     assert abs(quant.account()["cash"] - cash0 - (1000 * (lim + 0.5) + 5)) < 1e-6
     assert db.q1("SELECT status FROM q_order WHERE id=?", (o["id"],))["status"] == "expired"
     assert db.q1("SELECT COUNT(*) n FROM q_order WHERE plan_date=? AND status='open'", (D[61],))["n"] >= 1     # 重新生成了次日计划
+
+
+def test_select_fill_by_corr(app_env, monkeypatch):  # noqa: F811
+    """补充股按和概念指数的相关性排（4.27）：涨得更猛但相关性低的排在后面。"""
+    from app import quant
+    D = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-01-05", periods=80)]
+    rng = np.random.default_rng(3)
+    rb = rng.normal(0.002, 0.01, len(D))
+    board = pd.Series(1000 * np.cumprod(1 + rb), index=D)
+
+    def mk(r):
+        px = 10 * np.cumprod(1 + r)
+        return pd.DataFrame({"date": D, "open": px, "close": px, "high": px * 1.01, "low": px * 0.99,
+                             "vol": np.full(len(D), 1e6), "amount": 1e6 * px})
+    hi_corr = mk(rb + rng.normal(0, 0.002, len(D)))                       # 跟板块走
+    hot = mk(rb + 0.01 + rng.normal(0, 0.011, len(D)))                    # 涨得猛，相关性低一些
+    monkeypatch.setattr(quant, "_member_data", lambda code, T: ([("600010.SH", "跟板块", hi_corr), ("600011.SH", "涨得猛", hot)],
+                                                               {"600010.SH": 1e7, "600011.SH": 1e7}))
+    monkeypatch.setattr(quant, "board_closes", lambda code, T: board)
+    picks, info = quant.select("BK0001", D[-1], 1, set())
+    assert [p["symbol"] for p in picks] == ["600010.SH", "600011.SH"]
+    assert picks[0]["corr"] > picks[1]["corr"] >= 0.5 and picks[1]["r20"] > picks[0]["r20"]
