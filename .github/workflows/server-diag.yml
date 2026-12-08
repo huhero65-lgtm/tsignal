@@ -1,0 +1,36 @@
+# 手动运行：只读查看服务器磁盘 / 临时目录 / 内存情况（不改任何东西）。
+name: 服务器诊断
+on:
+  workflow_dispatch:
+  push:
+    branches: [diag]
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HOST: ${{ secrets.SERVER_HOST }}
+      SSH_USER: ${{ secrets.SERVER_USER }}
+      SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+    steps:
+      - name: 准备 SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 20 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host srv\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  ConnectTimeout 20\n' \
+            "$HOST" "${SSH_USER:-ubuntu}" > ~/.ssh/config
+      - name: 诊断
+        run: |
+          ssh srv 'sudo bash -s' <<'EOF'
+          echo "== df"; df -h; echo; df -i | head -5
+          echo "== /tmp"; ls -ld /tmp /var/tmp; mount | grep -E " /tmp | / " ; sudo -u tsignal touch /tmp/.tsig_probe && echo "tsignal 可写 /tmp" && rm -f /tmp/.tsig_probe
+          echo "== /tmp 最大"; du -xsh /tmp/* 2>/dev/null | sort -rh | head -15
+          echo "== / 一级目录"; du -xsh /* 2>/dev/null | sort -rh | head -12
+          echo "== /var"; du -xsh /var/* 2>/dev/null | sort -rh | head -8
+          echo "== /var/log"; du -xsh /var/log/* 2>/dev/null | sort -rh | head -8
+          echo "== journal"; journalctl --disk-usage
+          echo "== /srv"; du -xsh /srv/* 2>/dev/null | sort -rh | head; du -xsh /srv/tsignal/* 2>/dev/null | sort -rh | head -12
+          echo "== /home"; du -xsh /home/* /root 2>/dev/null | sort -rh | head
+          echo "== mem"; free -m
+          EOF
