@@ -1,19 +1,19 @@
-# 部署 76643546 · 2026-12-07 17:49:49 · success
+# 部署 741a4f99 · 2026-12-08 09:27:36 · failure
 
-提交：数据源健康监控+收盘缺数提醒、板块日K估算兜底、盘中到价提醒
+提交：复盘推送改为全文直接发群：小标题加粗、【】重点标色，超长自动拆条，末尾附网页链接
 
-- health: 各数据源当天状态（正常/备用/估算/缺失），设置页数据源表，收盘后/19:30缺数据推送管理员
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-..................................................                       [100%]
+...................................................                      [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
-tests/test_app.py: 21 warnings
+tests/test_app.py: 22 warnings
 tests/test_quant.py: 10 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
@@ -24,7 +24,7 @@ tests/test_sources.py: 1 warning
           
     @app.on_event("startup")
 
-tests/test_app.py: 21 warnings
+tests/test_app.py: 22 warnings
 tests/test_quant.py: 10 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5039: DeprecationWarning: 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-50 passed, 65 warnings in 89.12s (0:01:29)
+51 passed, 67 warnings in 75.07s (0:01:15)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,16 +45,9 @@ tests/test_sources.py: 1 warning
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-50 passed, 65 warnings in 84.53s (0:01:24)
-== 密钥（来自 GitHub Secrets，合并进 secrets.env）
-已更新：TSP_TOKEN WECOM_WEBHOOK 
-== 管理员（只在没有任何用户时创建）
-管理员 admin 已存在，跳过
-== 等收盘任务跑完再切换（最多等 60 分钟）
-== 切换版本
-✓ 已启用版本 76643546b8da06827e380cfae86c188207e95e2e
+  File "/usr/lib/python3.12/tempfile.py", line 362, in _get_default_tempdir
+    raise FileNotFoundError(_errno.ENOENT,
+FileNotFoundError: [Errno 2] No usable temporary directory found in ['/tmp', '/var/tmp', '/usr/tmp', '/srv/tsignal/releases/741a4f99f3f3a740589168d1156f1c8de7ebfba8']
 ```
 
 ## 服务器状态
@@ -71,30 +64,30 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
-Mon 2026-12-07 18:00:30 CST    10min Fri 2026-12-04 21:55:30 CST   2 days ago tsignal-feed.timer       tsignal-feed.service
-Mon 2026-12-07 20:30:00 CST 2h 40min Sun 2026-12-06 20:30:01 CST      21h ago tsignal-backup.timer     tsignal-backup.service
-Tue 2026-12-08 09:00:05 CST      15h Mon 2026-12-07 14:59:06 CST 2h 50min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Tue 2026-12-08 14:30:00 CST      20h Mon 2026-12-07 14:30:01 CST 3h 19min ago tsignal-intraday.timer   tsignal-intraday.service
-Tue 2026-12-08 15:30:00 CST      21h Mon 2026-12-07 15:30:01 CST 2h 19min ago tsignal-close.timer      tsignal-close.service
+NEXT                           LEFT LAST                         PASSED UNIT                     ACTIVATES
+Tue 2026-12-08 09:28:05 CST     26s Tue 2026-12-08 09:27:05 CST 33s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Tue 2026-12-08 14:30:00 CST 5h 2min Mon 2026-12-07 14:30:01 CST 18h ago tsignal-intraday.timer   tsignal-intraday.service
+Tue 2026-12-08 15:30:00 CST      6h Mon 2026-12-07 15:30:01 CST 17h ago tsignal-close.timer      tsignal-close.service
+Tue 2026-12-08 18:00:30 CST      8h Mon 2026-12-07 21:55:30 CST 11h ago tsignal-feed.timer       tsignal-feed.service
+Tue 2026-12-08 20:30:00 CST     11h Mon 2026-12-07 20:30:01 CST 12h ago tsignal-backup.timer     tsignal-backup.service
 
 最近任务日志：
-板块日K失败 BK0995：东方财富不可用（kline）：RemoteProtocolError
-[close] 板块 warn 0/2 个
-板块日K更新失败 BK0995：东方财富不可用（kline）：RemoteProtocolError
-板块日K更新失败 BK0917：东方财富不可用（kline）：RemoteProtocolError
-东方财富日K断连，10 分钟内改用新浪 / 腾讯日K
-后复权系数不连贯（混了不同来源），按不复权算
-后复权系数不连贯（混了不同来源），按不复权算
-[close] 量化交易 ok 净值 2,000 万，成交 0 笔，明日计划 3 条
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：最近断连，暂用备用数据
+ok 
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[close] 板块数据导出 ok 2 个板块，已写进 Supabase
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
+ok 
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
 
-/dev/vda2        40G   38G   67M 100% /
-Mem:            3723         971        2179           3         841        2751
+/dev/vda2        40G   38G     0 100% /
+Mem:            3723        1329         840           3        1825        2394
 ```
