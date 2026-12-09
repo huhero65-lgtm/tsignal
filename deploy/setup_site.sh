@@ -11,8 +11,14 @@ if ! command -v nginx >/dev/null 2>&1; then
   else yum install -y nginx; fi
 fi
 
-# 自签证书（浏览器会提示不安全，确认继续即可；同一台机器上的做T网站也是这样）
-if [ ! -s "$D/tls/cert.pem" ]; then
+# 证书：同一台机器上有做T网站的证书就直接复用（浏览器对这台服务器只需确认一次）；
+# 没有就生成自签证书（浏览器会提示不安全，确认继续即可）。
+if [ -s /srv/tsignal/tls/fullchain.pem ] && [ -s /srv/tsignal/tls/privkey.pem ]; then
+  CRT=/srv/tsignal/tls/fullchain.pem; KEY=/srv/tsignal/tls/privkey.pem
+else
+  CRT="$D/tls/cert.pem"; KEY="$D/tls/key.pem"
+fi
+if [ "$CRT" = "$D/tls/cert.pem" ] && [ ! -s "$D/tls/cert.pem" ]; then
   IP=$(curl -s --max-time 5 https://api.ipify.org || hostname -I | awk '{print $1}')
   openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$IP" -addext "subjectAltName=IP:$IP" \
     -keyout "$D/tls/key.pem" -out "$D/tls/cert.pem" 2>/dev/null
@@ -24,8 +30,8 @@ cat > "$CONF" <<C
 server {
   listen $PORT ssl;
   server_name _;
-  ssl_certificate $D/tls/cert.pem;
-  ssl_certificate_key $D/tls/key.pem;
+  ssl_certificate $CRT;
+  ssl_certificate_key $KEY;
   ssl_protocols TLSv1.2 TLSv1.3;
   server_tokens off;
   root $D/site;
