@@ -180,6 +180,19 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.exception("量化交易")
             R.step("量化交易", "warn", f"{type(e).__name__}: {e}"[:120])
+        # 量化交易 · 双涨停（第二个模拟账户，和热点主线并行）
+        try:
+            if config.S.data_source != "parquet":
+                from . import dbl
+                d = dbl.settle(date)
+                if d.get("skipped"):
+                    R.step("双涨停", "skipped", d["skipped"])
+                else:
+                    R.step("双涨停", "ok", f"净值 {d['nav'] / 1e4:,.0f} 万，持仓 {d['n_pos']} 只；今天涨停 {d['ups']} 只，新连板 {d['new']}，"
+                           f"进入观察 {d['watch_new']}，买 {d['bought']} 笔、卖 {d['sold']} 笔")
+        except Exception as e:
+            log.exception("双涨停")
+            R.step("双涨停", "warn", f"{type(e).__name__}: {e}"[:120])
         # 板块数据导出给板块点评任务（写进 Supabase；没配置就只存文件）
         try:
             if config.S.data_source != "parquet":

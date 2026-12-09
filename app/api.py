@@ -778,6 +778,39 @@ def quant_settle(force: bool = False, u=Depends(admin_user)):
     return {"ok": True}
 
 
+@r.get("/dbl")
+def dbl_view(u=Depends(admin_user)):
+    """量化交易 · 双涨停（第二个模拟账户）。"""
+    from . import dbl
+    v = dbl.view()
+    v["manual"] = json.loads(db.get_setting("dbl_last_manual") or "null")
+    return v
+
+
+@r.post("/admin/dbl/settle")
+def dbl_settle(u=Depends(admin_user)):
+    """双涨停手动结算（后台运行；结果看 /api/dbl）。"""
+    from . import dbl
+    import threading
+
+    def go():
+        try:
+            res = dbl.settle()
+            db.put_setting("dbl_last_manual", json.dumps({"at": str(market.now())[:19], "result": res}, ensure_ascii=False, default=str))
+        except Exception as e:      # noqa: BLE001
+            log.exception("双涨停手动结算失败")
+            db.put_setting("dbl_last_manual", json.dumps({"at": str(market.now())[:19], "error": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+    threading.Thread(target=go, daemon=True).start()
+    return {"ok": True}
+
+
+@r.post("/admin/dbl/bootstrap")
+def dbl_bootstrap(u=Depends(admin_user)):
+    """扫描全部主板最近一个月的连板，建立观察名单（后台运行十几分钟；进度看 /api/dbl 的 boot）。"""
+    from . import dbl
+    return {"ok": dbl.bootstrap_async()}
+
+
 class FeedConf(BaseModel):
     url: str
     key: str

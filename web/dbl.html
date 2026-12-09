@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>量化 · 双涨停 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css?v=20261202">
+<style>
+  .rules li{margin-bottom:4px}
+  #navc{height:260px}
+  td.reason{white-space:normal;min-width:220px;font-size:12.5px}
+  .st{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+  .st.watch{background:#E8F0FE;color:#1967D2}.st.bought{background:#FCE8E6;color:#C5221F}.st.rejected,.st.expired,.st.missed{background:#F1F3F4;color:#5F6368}
+  .st.abandoned{background:#FEF7E0;color:#B06000}.st.skipped{background:#FEF7E0;color:#B06000}.st.boarding{background:#E6F4EA;color:#137333}
+  @media (max-width:860px){ table.tight td, table.tight th{padding:9px 6px} }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / <a href="quant.html">量化交易</a> / 双涨停</div><h1>量化交易 <span class="small mute">双涨停（模拟账户，和热点主线并行）</span></h1></div>
+      <div class="row"><a class="btn sm" href="quant.html">← 热点主线账户</a><span class="small mute" id="asof"></span>
+        <button class="btn sm" id="boot" title="扫描全部主板最近一个月的连板，补齐观察名单（十几分钟）">回补观察名单</button>
+        <button class="btn sm" id="settle" title="收盘任务每天自动结算；这里可以手动补一次">手动结算</button></div>
+    </div>
+    <div id="banners"></div>
+    <div class="cards4" id="kpi"></div>
+    <section class="card"><h2>净值 <span class="small mute">（初始 = 1，对比上证指数）</span></h2><div id="navc"></div></section>
+    <section class="card"><h2>当前持仓 <span class="small mute">止损 / 止盈按当天日K判断，买入当天不卖</span></h2><div class="scroll"><table class="tight">
+      <thead><tr><th>股票</th><th class="desk">买入日</th><th class="r desk">股数</th><th class="r">买入价</th><th class="r">现价</th><th class="r">盈亏</th>
+        <th class="r">止损价</th><th class="r desk">+8% 卖一半</th><th class="r">前高</th><th class="r">剩余天数</th></tr></thead>
+      <tbody id="pos"></tbody></table></div></section>
+    <section class="card"><h2>观察名单 <span class="small mute">连板结束后 20 个交易日：回到起涨点上方 1.5% 以内、再收盘站回 5 日线就当天买</span></h2><div class="scroll"><table class="tight">
+      <thead><tr><th>股票</th><th class="r desk">连板</th><th class="desk">连板结束</th><th class="r">起涨点</th><th class="r">买入区上沿</th><th class="r desk">放弃线</th>
+        <th class="r">现价</th><th>回到起涨点附近</th><th class="r">剩余天数</th><th class="r desk">板上最大换手</th><th class="r desk">市值</th><th class="r desk">1 年位置</th></tr></thead>
+      <tbody id="watch"></tbody></table></div></section>
+    <section class="card"><h2>连板中 <span class="small mute">还在涨停，连板结束那天收盘做选股判断</span></h2><div id="boarding" class="small"></div></section>
+    <section class="card"><h2>最近结果 <span class="small mute">没通过选股、放弃、过期、满仓没买、已买入</span></h2><div class="scroll" style="max-height:420px"><table class="tight">
+      <thead><tr><th>股票</th><th class="desk">第一个涨停</th><th class="r desk">连板</th><th>状态</th><th>说明</th></tr></thead><tbody id="recent"></tbody></table></div></section>
+    <section class="card"><h2>成交记录</h2><div class="scroll"><table class="tight">
+      <thead><tr><th>日期</th><th>方向</th><th>股票</th><th class="r desk">股数</th><th class="r">价格</th><th class="r desk">金额</th><th class="r desk">费用</th><th class="r">盈亏</th><th class="desk">原因</th></tr></thead>
+      <tbody id="trades"></tbody></table></div></section>
+    <section class="card"><h2>规则</h2><ul class="rules small" id="rules"></ul></section>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/lightweight-charts.js"></script>
+<script src="assets/app.js?v=20261209"></script>
+<script>
+let D = null, chart = null;
+const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: 1 }) + " 万";
+const money = x => x === null || x === undefined ? "—" : Number(x).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
+const ST = { boarding: "连板中", watch: "观察中", bought: "已买入", rejected: "没通过选股", abandoned: "放弃", expired: "过期", skipped: "没买", missed: "开始前已出信号" };
+const stp = s => `<span class="st ${s}">${ST[s] || s}</span>`;
+const nm = (n, s) => `<a href="stock.html?s=${s}"><b>${T.esc(n || s.slice(0, 6))}</b></a> <span class="small mute">${s.slice(0, 6)}</span>`;
+
+async function load() {
+  D = await T.api("/api/dbl");
+  const a = D.account, b = D.boot || {};
+  const bn = [];
+  if (!a) bn.push(`<div class="banner info">账户还没建立：今天收盘任务（或点"手动结算"）会自动建立，初始资金 ${wan(D.params.init_cash)}。建议先点"回补观察名单"，把最近一个月已经出现的连板补进来。</div>`);
+  if (b.running) bn.push(`<div class="banner info">正在回补观察名单：已扫描 ${b.done}/${b.total} 只${b.found ? `，找到 ${b.found} 次连板` : ""}（${T.esc(b.started || "")} 开始）</div>`);
+  else if (b.finished) bn.push(`<div class="banner ${b.error ? "bad" : "info"}">回补观察名单 ${T.esc(b.finished.slice(5, 16))} 完成${b.error ? "，出错：" + T.esc(b.error) : `：扫描 ${b.total} 只，最近一个月连板 ${b.found} 次，新记录 ${b.made ?? 0} 条`}</div>`);
+  const m = D.manual;
+  if (m) { const r = m.result || {}; bn.push(`<div class="banner ${m.error ? "bad" : "info"}">最近一次手动结算（${T.esc(m.at.slice(5, 16))}）：${T.esc(m.error || r.skipped || `结算到 ${r.date}，今天涨停 ${r.ups} 只，新连板 ${r.new}，进入观察 ${r.watch_new}，买 ${r.bought} 笔、卖 ${r.sold} 笔`)}</div>`); }
+  document.getElementById("banners").innerHTML = bn.join("");
+  renderRules();
+  if (!a) { ["kpi", "pos", "watch", "recent", "trades"].forEach(id => document.getElementById(id).innerHTML = ""); renderBoarding(); return; }
+  document.getElementById("asof").textContent = a.date ? `结算到 ${a.date}` : "";
+  const kp = (k, v, sub) => `<div class="stat" style="cursor:default"><div class="k">${k}</div><div class="v">${v}</div><div class="small mute">${sub || ""}</div></div>`;
+  document.getElementById("kpi").innerHTML =
+    kp("净值", wan(a.nav), `初始 ${wan(a.init_cash)} · ${a.start_date} 起`) +
+    kp("累计收益", T.pctc(a.ret, 2), "") +
+    kp("今日盈亏", `<span class="${a.day_pnl > 0 ? "up" : a.day_pnl < 0 ? "down" : ""}">${a.day_pnl >= 0 ? "+" : ""}${wan(a.day_pnl)}</span>`, "") +
+    kp("仓位", ((a.invested || 0) * 100).toFixed(0) + "%", `持仓 ${a.n_pos || 0} 只 · 已平仓 ${a.closed} 笔${a.closed ? `，赚钱 ${a.wins} 笔` : ""}`);
+  drawNav(); renderPos(); renderWatch(); renderBoarding(); renderRecent(); renderTrades();
+}
+
+function drawNav() {
+  const el = document.getElementById("navc");
+  el.innerHTML = "";
+  if (!window.LightweightCharts || !D.nav.length) { el.innerHTML = '<div class="empty">还没有净值记录</div>'; return; }
+  chart = LightweightCharts.createChart(el, { height: 260, layout: { background: { color: "transparent" }, textColor: "#5F6368", fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: "#F1F3F4" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false }, localization: { locale: "zh-CN" } });
+  chart.addLineSeries({ color: "#D93025", lineWidth: 2, title: "账户" }).setData(D.nav.map(x => ({ time: x[0], value: x[1] })));
+  const sh = D.nav.filter(x => x[2] != null);
+  if (sh.length) chart.addLineSeries({ color: "#80868B", lineWidth: 1, lineStyle: 2, title: "上证指数" }).setData(sh.map(x => ({ time: x[0], value: x[2] })));
+  chart.timeScale().fitContent();
+  new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
+}
+
+function renderPos() {
+  document.getElementById("pos").innerHTML = D.positions.map(p => `<tr><td>${nm(p.name, p.symbol)}${p.t1 ? ' <span class="pill gray" title="已在 +8% 卖掉一半，剩下的止损提到成本价">已卖一半·保本</span>' : ""}${p.half ? ' <span class="pill gray">碰过前高</span>' : ""}${p.pend ? ' <span class="pill warn">明天开盘卖</span>' : ""}
+      <div class="small mute mob">${p.buy_date} 买 · ${p.shares} 股</div></td>
+    <td class="small desk">${p.buy_date}</td><td class="r num desk">${p.shares}</td><td class="r num">${T.px(p.buy_px)}</td><td class="r num">${T.px(p.px)}</td>
+    <td class="r num">${T.pctc(p.ret, 1)}<div class="small mute">${money(p.pnl)}</div></td>
+    <td class="r num">${T.px(p.sl)}</td><td class="r num desk">${p.t1 ? "已卖" : T.px(p.tp1)}</td><td class="r num">${T.px(p.hi)}</td><td class="r num">${p.half ? "跟 5 日线" : p.left + " 天"}</td></tr>`).join("")
+    || `<tr><td colspan="10" class="empty">空仓</td></tr>`;
+}
+
+function renderWatch() {
+  document.getElementById("watch").innerHTML = D.watch.map(w => {
+    const gap = w.px && w.p0 ? w.px / w.p0 - 1 : null;
+    return `<tr><td>${nm(w.name, w.symbol)}<div class="small mute mob">${w.boards} 连板 · ${w.e_date} 结束</div></td>
+      <td class="r num desk">${w.boards}</td><td class="small desk">${w.e_date || ""}</td><td class="r num">${T.px(w.p0)}</td><td class="r num">${T.px(w.zone)}</td><td class="r num desk">${T.px(w.abandon)}</td>
+      <td class="r num">${T.px(w.px)}${gap != null ? `<div class="small mute">离起涨点 ${T.pctc(gap, 1)}</div>` : ""}</td>
+      <td>${w.near ? '<span class="pill ok">已回到，等站回 5 日线</span>' : '<span class="pill gray">还没回到</span>'}</td>
+      <td class="r num">${w.left ?? "—"}</td><td class="r num desk">${w.to_max != null ? w.to_max.toFixed(1) + "%" : "—"}</td>
+      <td class="r num desk">${w.cap0 != null ? w.cap0.toFixed(0) + " 亿" : "—"}</td><td class="r num desk">${w.pos250 != null ? (w.pos250 * 100).toFixed(0) + "%" : "—"}</td></tr>`;
+  }).join("") || `<tr><td colspan="12" class="empty">观察名单是空的</td></tr>`;
+}
+
+function renderBoarding() {
+  const bs = D.boarding || [];
+  document.getElementById("boarding").innerHTML = bs.length ? bs.map(s => `${nm(s.name, s.symbol)}（${s.boards} 连板，${s.d1} 起）`).join("、") : '<span class="mute">没有</span>';
+}
+
+function renderRecent() {
+  document.getElementById("recent").innerHTML = D.recent.map(s => `<tr><td>${nm(s.name, s.symbol)}<div class="small mute mob">${s.d1} 起 ${s.boards} 连板</div></td>
+    <td class="small desk">${s.d1}</td><td class="r num desk">${s.boards}</td><td>${stp(s.status)}</td><td class="reason">${T.esc(s.reason || (s.status === "bought" ? s.buy_date + " 买入" : ""))}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="empty">还没有</td></tr>`;
+}
+
+function renderTrades() {
+  document.getElementById("trades").innerHTML = D.trades.map(t => `<tr><td class="small">${t.date}</td>
+    <td><span class="pill ${t.side === "buy" ? "buy" : "sell"}">${t.side === "buy" ? "买入" : "卖出"}</span></td>
+    <td>${nm(t.name, t.symbol)}<div class="small mute mob">${t.shares} 股 · ${T.esc(t.reason)}</div></td><td class="r num desk">${t.shares}</td><td class="r num">${T.px(t.price)}</td>
+    <td class="r num desk">${money(t.amount)}</td><td class="r num desk">${money(t.fee)}</td>
+    <td class="r num">${t.side === "sell" ? `<span class="${t.pnl > 0 ? "up" : t.pnl < 0 ? "down" : ""}">${money(t.pnl)}</span>` : ""}</td><td class="reason desk">${T.esc(t.reason)}</td></tr>`).join("")
+    || `<tr><td colspan="9" class="empty">还没有成交</td></tr>`;
+}
+
+function renderRules() {
+  const p = D.params;
+  document.getElementById("rules").innerHTML = [
+    `选股：主板（60 / 00 开头）、非 ST；连续两个及以上收盘涨停；起涨点（第一个涨停前一天收盘）价格 ≤ ${p.max_price} 元、总市值 ≤ ${p.max_cap} 亿、在近 1 年价格区间的下 ${p.low_pos * 100}%；每个涨停板当天换手 < ${p.board_turn}%。连板结束那天收盘判断。`,
+    `观察：连板结束那天起 ${p.window} 个交易日。还没买时，收盘跌破起涨点 ${p.abandon * 100}% 且当天换手不低于连板最大换手，说明主力在出货，放弃。`,
+    `买：股价回到起涨点上方 ${p.band * 100}% 以内之后，某天收盘重新站上 5 日线（前一天还在 5 日线下），当天按收盘价买入（模拟 14:50 买）。每只 = 净值 × ${p.slot * 100}%，最多同时 ${p.max_pos} 只，同一只不重复买。`,
+    `止损：盘中跌破买入价 ${p.stop * 100}% 卖光（开盘就更低按开盘价）；一字跌停卖不出，顺延到下一个能卖的交易日开盘卖。`,
+    `止盈：涨到买入价 +${p.tp1 * 100}% 先卖一半，剩下一半的止损提到成本价（保本）；碰到前高（第一个涨停到买入前一天的最高价）卖掉剩下的。`,
+    `时间：买入后 ${p.hold} 个交易日还没碰到前高，第 ${p.hold} 天收盘卖光。`,
+    `记账：真实价格，费用同热点主线账户（佣金万 2.5 最低 5 元、过户费、卖出印花税 0.05%、卖出滑点 0.08%）。每天收盘任务里结算一次，不推送。`,
+    `回测（2015–2026，修正成交口径后）：621 笔，胜率 58%，每笔平均 +1.83%，样本内 +1.25% / 样本外 +2.24%，11 年里 6 年为正；按每只 10%、最多 5 只算账户年化约 +2%，最大回撤约 −13%（docs/strategy.md 4.28）。`,
+  ].map(x => `<li>${x}</li>`).join("");
+}
+
+document.getElementById("settle").onclick = async e => {
+  e.target.disabled = true;
+  try { await T.api("/api/admin/dbl/settle", { method: "POST" }); T.toast("已开始结算，几分钟后刷新查看"); setTimeout(() => load().catch(() => {}), 60000); }
+  catch (x) { T.toast(x.message, true); }
+  e.target.disabled = false;
+};
+document.getElementById("boot").onclick = async e => {
+  e.target.disabled = true;
+  try { const r = await T.api("/api/admin/dbl/bootstrap", { method: "POST" }); T.toast(r.ok ? "已开始回补，十几分钟后完成" : "回补正在进行中"); setTimeout(() => load().catch(() => {}), 5000); }
+  catch (x) { T.toast(x.message, true); }
+  e.target.disabled = false;
+};
+setInterval(() => { if (D && D.boot && D.boot.running && document.visibilityState === "visible") load().catch(() => {}); }, 15000);
+T.shell("dbl.html").then(me => { if (!me) return; if (me.role !== "admin") { document.querySelector("main").innerHTML = '<div class="card"><div class="empty">只有管理员可以查看</div></div>'; return; } load().catch(e => T.toast(e.message, true)); });
+</script>
+</body>
+</html>
