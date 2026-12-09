@@ -25,6 +25,15 @@ if [ "$CRT" = "$D/tls/cert.pem" ] && [ ! -s "$D/tls/cert.pem" ]; then
   chmod 600 "$D/tls/key.pem"
 fi
 
+# 登录验证：账号密码由部署流程从 GitHub Secrets 写入 $D/htpasswd。
+# 还没设置时生成一个谁也不知道的随机账号，学习站保持锁住（宁可进不去，也不对外公开）。
+NGX_GROUP=$(id -gn www-data 2>/dev/null || id -gn nginx 2>/dev/null || echo root)
+if [ ! -s "$D/htpasswd" ]; then
+  printf 'locked:%s\n' "$(openssl rand -hex 24 | openssl passwd -apr1 -stdin)" > "$D/htpasswd"
+  echo "⚠ 还没有设置登录账号：学习站已锁住。在 GitHub Secrets 设置 STUDY_LOGIN_USER 和 STUDY_LOGIN_PASSWORD 后重新部署。"
+fi
+chown root:"$NGX_GROUP" "$D/htpasswd"; chmod 640 "$D/htpasswd"
+
 CONF=/etc/nginx/conf.d/study.conf
 cat > "$CONF" <<C
 server {
@@ -38,7 +47,10 @@ server {
   index index.html;
   charset utf-8;
   error_page 497 =301 https://\$host:$PORT\$request_uri;
+  auth_basic "读书学习站";
+  auth_basic_user_file $D/htpasswd;
   location ~ /\. { deny all; }
+  location = /htpasswd { deny all; }
   location / { try_files \$uri \$uri/ =404; add_header Cache-Control "no-cache"; }
   gzip on;
   gzip_types text/css application/javascript application/json;

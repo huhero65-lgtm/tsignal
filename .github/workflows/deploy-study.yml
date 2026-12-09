@@ -1,6 +1,7 @@
 # 学习站：推送 study 分支 → 检查 → 拷到服务器 /srv/study/site → 配置 nginx（HTTPS 8445）。
 # 默认部署到做T系统那台服务器，直接用已有的 SERVER_HOST / SERVER_USER / SERVER_SSH_KEY。
 # 想换一台服务器（例如阿里云），在仓库 Secrets 里加 STUDY_HOST / STUDY_USER / STUDY_SSH_KEY，就会优先用它们。
+# 登录：在 Secrets 里设置 STUDY_LOGIN_USER（账号）和 STUDY_LOGIN_PASSWORD（密码），部署时写到服务器；没设置时学习站保持锁住。
 # 只动 /srv/study 和 /etc/nginx/conf.d/study.conf，不碰做T系统的代码、目录和站点。
 name: 部署学习站
 on:
@@ -40,6 +41,22 @@ jobs:
           ssh srv true || { echo "✗ SSH 登录失败"; exit 1; }
           ssh srv 'sudo -n true' || { echo "✗ SSH 用户没有免密 sudo 权限"; exit 1; }
 
+      - name: 设置登录账号
+        env:
+          LOGIN_USER: ${{ secrets.STUDY_LOGIN_USER }}
+          LOGIN_PASS: ${{ secrets.STUDY_LOGIN_PASSWORD }}
+        run: |
+          ssh srv 'sudo mkdir -p /srv/study'
+          if [ -n "$LOGIN_USER" ] && [ -n "$LOGIN_PASS" ]; then
+            case "$LOGIN_USER" in *:*|*" "*) echo "✗ 账号里不能有冒号或空格"; exit 1;; esac
+            if [ ${#LOGIN_PASS} -lt 8 ]; then echo "✗ 密码至少 8 位"; exit 1; fi
+            HASH=$(printf '%s' "$LOGIN_PASS" | openssl passwd -apr1 -stdin)
+            printf '%s:%s\n' "$LOGIN_USER" "$HASH" | ssh srv 'sudo install -m 640 /dev/stdin /srv/study/htpasswd'
+            echo "已设置登录账号（密码只以加密形式保存在服务器上）"
+          else
+            echo "⚠ 没有找到 STUDY_LOGIN_USER / STUDY_LOGIN_PASSWORD：学习站会保持锁住，谁都打不开。"
+          fi
+
       - name: 配置服务器（只新增学习站一个站点）
         run: ssh srv 'sudo bash -s' < deploy/setup_site.sh
 
@@ -51,4 +68,6 @@ jobs:
             echo "失败，第 $try 次重试"; sleep 5
           done
           test $ok = 1
-          ssh srv 'curl -sk -o /dev/null -w "首页 HTTP %{http_code}\n" https://127.0.0.1:8445/ && curl -sk -o /dev/null -w "养家心法 HTTP %{http_code}\n" https://127.0.0.1:8445/books/yangjia/'
+          ssh srv 'curl -sk -o /dev/null -w "未登录访问 HTTP %{http_code}（应为 401）\n" https://127.0.0.1:8445/'
+          code=$(ssh srv 'curl -sk -o /dev/null -w "%{http_code}" https://127.0.0.1:8445/books/yangjia/')
+          test "$code" = 401 || { echo "✗ 未登录也能打开（HTTP $code），登录验证没有生效"; exit 1; }

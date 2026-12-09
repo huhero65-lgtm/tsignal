@@ -6,7 +6,7 @@
 
 ## 访问
 
-- 浏览器版（部署在服务器上）：`https://<服务器IP>:8445/`，书架页列出所有书，点进去学习。证书是自签的，浏览器提示不安全时确认继续即可。
+- 浏览器版（部署在服务器上）：`https://<服务器IP>:8445/`，需要登录（账号密码在 Secrets 的 `STUDY_LOGIN_USER` / `STUDY_LOGIN_PASSWORD`），书架页列出所有书，点进去学习。
 - claude.ai 版：每本书另有一个 claude.ai 页面（链接在 `site/books.json` 的 `claude` 字段），多了“和 Claude 对练”和跨设备保存预测。
 
 ## 目录
@@ -29,6 +29,7 @@ deploy/setup_site.sh      服务器配置：nginx 站点（HTTPS 8445）+ 自签
 - 默认部署到做T系统那台服务器，用已有的 `SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_KEY`，不用另外配置。
 - 想放到另一台服务器（例如阿里云），在仓库 Settings → Secrets and variables → Actions 里加 `STUDY_HOST`、`STUDY_USER`、`STUDY_SSH_KEY`，下次推送就会部署到那台。
 - 云服务器的安全组 / 防火墙要放行 TCP 8445。
+- 登录：在 Secrets 里设置 `STUDY_LOGIN_USER`（账号）和 `STUDY_LOGIN_PASSWORD`（密码，至少 8 位），重新部署后生效。没设置时站点保持锁住，谁都打不开。改密码也是改这两个 Secret 后重新部署。
 - 服务器上只动 `/srv/study` 和 `/etc/nginx/conf.d/study.conf`。
 - 国内服务器访问不了谷歌字体，工作流会检查并拒绝含 `fonts.googleapis.com` 的页面。
 
