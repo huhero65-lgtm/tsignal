@@ -1321,7 +1321,7 @@ document.addEventListener('keydown',e=>{const id=(e.target&&e.target.id)||''; if
 let syncTimer=null, lastSync=LS.get('yj_lastsync','');
 function progressObj(){
  const list=mkts(), ver={}; Object.keys(QV).forEach(ch=>{const s=chStats(ch,list); ver[ch]={verified:s.v,hits:s.h,pending:s.wait,status:s.label}});
- return {today,done:Object.keys(done).filter(k=>done[k]),quiz:{answered:Object.keys(qa).length,correct:QZ.filter((z,i)=>qa[i]===z.a).length,total:QZ.length},verify:ver,coach:coachRes,
+ return {today,title:BOOK.title,chapters:{xu:'序',...CHT},done:Object.keys(done).filter(k=>done[k]),quiz:{answered:Object.keys(qa).length,correct:QZ.filter((z,i)=>qa[i]===z.a).length,total:QZ.length},verify:ver,coach:coachRes,
   recent:preds().sort((a,b)=>a.base<b.base?1:-1).slice(0,12).map(p=>({ch:p.ch,base:p.base,pick:QV[p.ch].o[p.pick],name:p.name||'',result:resolve(p,list).st}))};
 }
 function setSyncNote(t){const e=$('#syncnote'); if(e) e.textContent=t}
