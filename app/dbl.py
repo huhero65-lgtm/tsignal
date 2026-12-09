@@ -584,26 +584,28 @@ def view():
     navs = db.q("SELECT * FROM dbl_nav ORDER BY date")
     T = navs[-1]["date"] if navs else None
     out = {"params": P, "boot": dict(_boot), "name": NAME}
+    names = {r["symbol"]: r["name"] for r in db.q("SELECT symbol,name FROM dbl_setup")}
+    watch = []
+    for s in db.q("SELECT * FROM dbl_setup WHERE status='watch' ORDER BY e_date DESC, id DESC"):
+        r = db.q1("SELECT close FROM q_bar WHERE symbol=? ORDER BY date DESC LIMIT 1", (s["symbol"],))
+        watch.append({**s, "px": r["close"] if r else None, "zone": s["p0"] * (1 + P["band"]), "abandon": s["p0"] * (1 - P["abandon"])})
+    recent = db.q("SELECT * FROM dbl_setup WHERE status NOT IN ('watch','boarding') ORDER BY COALESCE(e_date, d1) DESC, id DESC LIMIT 60")
+    boarding = db.q("SELECT * FROM dbl_setup WHERE status='boarding' ORDER BY d1 DESC")
+    counts = {r["status"]: r["n"] for r in db.q("SELECT status, COUNT(*) n FROM dbl_setup GROUP BY status")}
+    out.update(watch=watch, recent=recent, boarding=boarding, counts=counts)
     if not acc:
-        out.update(account=None, nav=[], positions=[], watch=[], recent=[], trades=[], boarding=[])
+        out.update(account=None, nav=[], positions=[], trades=[])
         return out
     nav = navs[-1]["nav"] if navs else acc["init_cash"]
     prev = navs[-2]["nav"] if len(navs) >= 2 else acc["init_cash"]
     pos = []
     syms = [p["symbol"] for p in db.q("SELECT symbol FROM dbl_pos")]
-    names = {r["symbol"]: r["name"] for r in db.q("SELECT symbol,name FROM dbl_setup")}
     for p in db.q("SELECT * FROM dbl_pos ORDER BY buy_date"):
         px = p["last_px"] or p["buy_px"]
         sl = p["buy_px"] if p["t1"] else p["buy_px"] * (1 - P["stop"])
         pos.append({**p, "name": names.get(p["symbol"], p["symbol"][:6]), "px": px, "mv": p["shares"] * px,
                     "pnl": p["shares"] * px - p["cost_total"], "ret": px / (p["cost_total"] / p["shares"]) - 1 if p["shares"] else None,
                     "sl": sl, "tp1": p["buy_px"] * (1 + P["tp1"]), "left": max(0, P["hold"] - p["age"])})
-    watch = []
-    for s in db.q("SELECT * FROM dbl_setup WHERE status='watch' ORDER BY e_date DESC, id DESC"):
-        r = db.q1("SELECT close FROM q_bar WHERE symbol=? ORDER BY date DESC LIMIT 1", (s["symbol"],))
-        watch.append({**s, "px": r["close"] if r else None, "zone": s["p0"] * (1 + P["band"]), "abandon": s["p0"] * (1 - P["abandon"])})
-    recent = db.q("SELECT * FROM dbl_setup WHERE status NOT IN ('watch','boarding') ORDER BY updated_at DESC, id DESC LIMIT 40")
-    boarding = db.q("SELECT * FROM dbl_setup WHERE status='boarding' ORDER BY d1 DESC")
     trades = db.q("SELECT * FROM dbl_trade ORDER BY id DESC LIMIT 200")
     for t in trades:
         t["name"] = names.get(t["symbol"], t["symbol"][:6])
@@ -615,5 +617,5 @@ def view():
                         "invested": (navs[-1]["mv"] / nav) if navs else 0, "n_pos": len(syms),
                         "closed": len(closed), "wins": wins},
                nav=[[n["date"], n["nav"] / acc["init_cash"], (n["sh"] / sh0) if (n["sh"] and sh0) else None] for n in navs],
-               positions=pos, watch=watch, recent=recent, boarding=boarding, trades=trades)
+               positions=pos, trades=trades)
     return out

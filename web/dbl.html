@@ -37,7 +37,7 @@
         <th class="r">现价</th><th>回到起涨点附近</th><th class="r">剩余天数</th><th class="r desk">板上最大换手</th><th class="r desk">市值</th><th class="r desk">1 年位置</th></tr></thead>
       <tbody id="watch"></tbody></table></div></section>
     <section class="card"><h2>连板中 <span class="small mute">还在涨停，连板结束那天收盘做选股判断</span></h2><div id="boarding" class="small"></div></section>
-    <section class="card"><h2>最近结果 <span class="small mute">没通过选股、放弃、过期、满仓没买、已买入</span></h2><div class="scroll" style="max-height:420px"><table class="tight">
+    <section class="card"><h2>最近结果 <span class="small mute" id="counts">没通过选股、放弃、过期、满仓没买、已买入</span></h2><div class="scroll" style="max-height:420px"><table class="tight">
       <thead><tr><th>股票</th><th class="desk">第一个涨停</th><th class="r desk">连板</th><th>状态</th><th>说明</th></tr></thead><tbody id="recent"></tbody></table></div></section>
     <section class="card"><h2>成交记录</h2><div class="scroll"><table class="tight">
       <thead><tr><th>日期</th><th>方向</th><th>股票</th><th class="r desk">股数</th><th class="r">价格</th><th class="r desk">金额</th><th class="r desk">费用</th><th class="r">盈亏</th><th class="desk">原因</th></tr></thead>
@@ -67,7 +67,7 @@ async function load() {
   if (m) { const r = m.result || {}; bn.push(`<div class="banner ${m.error ? "bad" : "info"}">最近一次手动结算（${T.esc(m.at.slice(5, 16))}）：${T.esc(m.error || r.skipped || `结算到 ${r.date}，今天涨停 ${r.ups} 只，新连板 ${r.new}，进入观察 ${r.watch_new}，买 ${r.bought} 笔、卖 ${r.sold} 笔`)}</div>`); }
   document.getElementById("banners").innerHTML = bn.join("");
   renderRules();
-  if (!a) { ["kpi", "pos", "watch", "recent", "trades"].forEach(id => document.getElementById(id).innerHTML = ""); renderBoarding(); return; }
+  if (!a) { ["kpi", "pos", "trades"].forEach(id => document.getElementById(id).innerHTML = ""); renderWatch(); renderBoarding(); renderRecent(); return; }
   document.getElementById("asof").textContent = a.date ? `结算到 ${a.date}` : "";
   const kp = (k, v, sub) => `<div class="stat" style="cursor:default"><div class="k">${k}</div><div class="v">${v}</div><div class="small mute">${sub || ""}</div></div>`;
   document.getElementById("kpi").innerHTML =
@@ -118,6 +118,8 @@ function renderBoarding() {
 }
 
 function renderRecent() {
+  const c = D.counts || {};
+  document.getElementById("counts").textContent = Object.keys(c).length ? Object.entries(c).map(([k, n]) => `${ST[k] || k} ${n}`).join(" · ") : "";
   document.getElementById("recent").innerHTML = D.recent.map(s => `<tr><td>${nm(s.name, s.symbol)}<div class="small mute mob">${s.d1} 起 ${s.boards} 连板</div></td>
     <td class="small desk">${s.d1}</td><td class="r num desk">${s.boards}</td><td>${stp(s.status)}</td><td class="reason">${T.esc(s.reason || (s.status === "bought" ? s.buy_date + " 买入" : ""))}</td></tr>`).join("")
     || `<tr><td colspan="5" class="empty">还没有</td></tr>`;
