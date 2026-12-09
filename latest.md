@@ -1,8 +1,8 @@
-# 部署 98838282 · 2026-12-09 13:08:06 · success
+# 部署 a14c3c38 · 2026-12-09 13:26:34 · success
 
-提交：新增第二个量化模拟账户：双涨停（和热点主线并行）
+提交：双涨停页面：账户建立前也显示观察名单和最近结果
 
-- app/dbl.py：收盘扫描全主板涨停、跟踪连板、选股（价≤30、市值≤200亿、近1年低位、板上换手<10%）、
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
@@ -38,7 +38,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-56 passed, 75 warnings in 90.31s (0:01:30)
+56 passed, 75 warnings in 79.49s (0:01:19)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -50,20 +50,20 @@ tests/test_sources.py: 1 warning
 磁盘剩余 8.0G（已用 79%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-56 passed, 75 warnings in 90.61s (0:01:30)
+56 passed, 75 warnings in 91.87s (0:01:31)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 98838282f85fdedee798a1c4b80ff84564a211a7
+✓ 已启用版本 a14c3c38b056c858cae7f9214cfeba0d2c8c4569
 ```
 
 ## 服务器状态
 
 ```
-版本：98838282f85fdedee798a1c4b80ff84564a211a7
+版本：a14c3c38b056c858cae7f9214cfeba0d2c8c4569
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -75,10 +75,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                         PASSED UNIT                     ACTIVATES
-Wed 2026-12-09 13:09:05 CST      55s Wed 2026-12-09 13:08:05 CST  4s ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Wed 2026-12-09 14:30:00 CST 1h 21min Tue 2026-12-08 14:30:00 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
-Wed 2026-12-09 15:30:00 CST 2h 21min Tue 2026-12-08 15:30:00 CST 21h ago tsignal-close.timer      tsignal-close.service
-Wed 2026-12-09 18:00:30 CST 4h 52min Tue 2026-12-08 21:55:30 CST 15h ago tsignal-feed.timer       tsignal-feed.service
+Wed 2026-12-09 13:27:05 CST      25s Wed 2026-12-09 13:26:05 CST 34s ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Wed 2026-12-09 14:30:00 CST  1h 3min Tue 2026-12-08 14:30:00 CST 22h ago tsignal-intraday.timer   tsignal-intraday.service
+Wed 2026-12-09 15:30:00 CST  2h 3min Tue 2026-12-08 15:30:00 CST 21h ago tsignal-close.timer      tsignal-close.service
+Wed 2026-12-09 18:00:30 CST 4h 33min Tue 2026-12-08 21:55:30 CST 15h ago tsignal-feed.timer       tsignal-feed.service
 Wed 2026-12-09 20:30:00 CST       7h Tue 2026-12-08 20:30:00 CST 16h ago tsignal-backup.timer     tsignal-backup.service
 
 最近任务日志：
@@ -99,5 +99,5 @@ ok
 ok 
 
 /dev/vda2        40G   30G  8.0G  79% /
-Mem:            3723        1820         631           3        1576        1902
+Mem:            3723        1754         642           3        1631        1968
 ```
