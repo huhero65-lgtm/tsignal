@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>养家心法学习</title>
+<meta name="claude:search" content="按网上流传的《炒股养家心法》整理本主题编排的网页学习版：序言加八章，讲情绪周期、群体博弈、龙头、分歧与一致、打板与低吸、仓位和心态。每章有讲解、配图、真实日K线案例和练习，章末有跟踪大盘的预测验证题和与 Claude 的三题情景对练，统计每章是否学会。另有情绪温度计、多空天平、仓位计算、空仓测试、情绪日记和自测题，A 股红绿配色，像一本可互动的复盘笔记。">
+<style>
+/* VOICE everyday study: a calm, serious trading notebook
+   IDEA a 复盘本 (post-close review notebook) that teaches 养家's method chapter by chapter
+   PICTURE the emotion wave: one full cycle 冰点 → 高潮 → 冰点, clickable stages, a token riding it
+   COLOUR white ground, near-black ink, A-share red = heat/buy, A-share green = cold/sell, red title band
+   TYPE Noto Serif SC 700 for titles + system Chinese sans for text
+   LAYOUT laptop: red band, then wave (2fr) beside stage card (1fr); chapters text left, tool right. phone: one column, wave first */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#17171a,#ecebe7);--mute:light-dark(#5b5b63,#a4a3a9);--line:light-dark(#e3e1dc,#2e2d32);--soft:light-dark(#f5f3ef,#1b1b1f);--red:light-dark(#cf1f2e,#ff5c61);--green:light-dark(#0b8a54,#38cf8c);--band:light-dark(#c3161d,#5c0e13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;font-weight:700;line-height:1.15;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.band{padding-block:clamp(28px,4vw,56px)}
+a{color:var(--red)}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.chip:focus-visible,.opt:focus-visible,.st:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.small{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff}
+.top .wrap{display:grid;gap:18px 40px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.top h1{font-size:clamp(34px,5.4vw,56px)}
+.top p{margin:12px 0 0;max-width:36em;font-size:17px}
+.prog{min-width:210px;font-size:15px}
+.prog b{font-size:30px;font-family:"Noto Serif SC",serif}
+.bar{height:10px;background:rgba(255,255,255,.28);border-radius:5px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+@media(max-width:700px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top band">
+  <div class="wrap">
+    <div>
+      <h1>养家心法 网页学习版</h1>
+      <p>整套心法浓缩成一句话：先看清市场情绪走到了哪个阶段，再决定做不做、做多少、做哪只。</p>
+    </div>
+    <div class="prog" aria-live="polite">已学完 <b id="pnum">0</b> / 9 章<div class="bar"><i id="pbar"></i></div></div>
+  </div>
+</header>
+
+<style>
+.nav{border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
+.nav .wrap{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding-block:6px}
+.nav a{flex:none;padding:10px 11px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:15px}
+.nav a:hover{background:var(--soft)}
+.nav a.on{color:var(--red);font-weight:700}
+.nav a.ok::after{content:" ✓";color:var(--green)}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+</style>
+<nav class="nav" aria-label="章节"><div class="wrap" id="navrow">
+  <a href="../../" id="shelf" hidden>‹ 书架</a><a href="#track">验证</a><a href="#xu">序</a><a href="#c1">一 总纲</a><a href="#c2">二 博弈</a><a href="#c3">三 情绪周期</a><a href="#c4">四 龙头</a><a href="#c5">五 买卖</a><a href="#c6">六 打板与低吸</a><a href="#c7">七 仓位</a><a href="#c8">八 心态</a><a href="#mistakes">误区</a><a href="#practice">练习</a><a href="#quiz">自测</a><a href="#reading">出处</a>
+</div></nav>
+
+<style>
+.hero{display:grid;gap:24px;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:stretch}
+#wavefig{min-height:370px}
+.st{cursor:pointer;outline:none}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--soft);display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:34px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.card h3 small{font:600 15px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+.card dl{margin:0}
+.card dt{font-size:14px;color:var(--mute)}
+.card dd{margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}#wavefig{min-height:290px}}
+</style>
+<section class="band" style="padding-top:22px" aria-label="情绪周期">
+  <div class="wrap hero">
+    <div>
+      <div class="fig" id="wavefig"><svg id="wave" role="group" aria-label="情绪周期曲线：冰点、启动、发酵、高潮、分歧、退潮，循环往复"></svg></div>
+      <p class="small" style="margin:6px 0 0">横轴是时间，纵轴是情绪热度；绿＝冷，红＝热。一轮短则几天，长则几周。点曲线上的阶段看详解。</p>
+    </div>
+    <div class="card" id="stcard" aria-live="polite"></div>
+  </div>
+</section>
+
+<style>
+.trk{background:var(--soft);border-top:1px solid var(--line)}
+.trk h2{font-size:clamp(28px,3.6vw,40px)}
+.thead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.figs div{background:var(--bg);padding:12px 14px}
+.figs span{display:block;font-size:13px;color:var(--mute)}
+.figs b{font-size:clamp(20px,2.4vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs i{font-style:normal;font-size:13px;color:var(--mute);margin-left:4px;white-space:nowrap}
+.up{color:var(--red)}.dn{color:var(--green)}
+.judge{margin:14px 0 0;padding:12px 16px;border-left:4px solid var(--ink);background:var(--bg);border-radius:0 8px 8px 0}
+.tgrid{display:grid;gap:24px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-top:26px;align-items:start}
+.vrow{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.vrow a{color:var(--ink);text-decoration:none;font-weight:700}
+.vbar{height:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.vbar i{display:block;height:100%;background:var(--red)}
+.pill{display:inline-block;font-size:13px;padding:2px 9px;border-radius:12px;border:1px solid var(--line);background:var(--bg);white-space:nowrap;text-align:center}
+.pill.ok{background:var(--green);border-color:var(--green);color:#fff}
+.pill.mid{border-color:var(--red);color:var(--red)}
+details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media(max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.vrow{grid-template-columns:5.5em 4.5em minmax(0,1fr)}.vrow .vbar{display:none}}
+.vrow .pills{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+</style>
+<section class="trk band" id="track"><div class="wrap">
+  <div class="thead"><h2>跟踪大盘，验证你学会了没有</h2><div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span class="small" id="tkstamp" aria-live="polite">正在读取大盘数据…</span><button class="btn sm" id="supbtn" type="button">刷新大盘数据</button></div></div>
+  <div class="figs" id="tkfigs"></div>
+  <div class="judge" id="tkjudge" hidden></div>
+  <div class="tgrid">
+    <div>
+      <h3 style="font-size:22px;margin:0 0 6px">八章验证进度</h3>
+      <p class="small" style="margin:0 0 6px">每章末尾有两道关：一是“跟踪大盘”预测题，收盘后用本章方法预测下一个交易日，第二天自动判对错，最近 10 次里验证满 5 次、命中 60% 以上算过关；二是和 Claude 对练，3 道情景题答下来判定“掌握”算过关。两关都过，这一章才算学会。</p>
+      <div id="tkrows"></div>
+      <p class="small" id="syncnote" style="margin:8px 0 0"></p>
+    </div>
+    <div class="tool">
+      <h3>怎么玩</h3>
+      <ol style="margin:0;padding-left:1.4em">
+        <li>每个交易日晚上，这里会更新当天收盘的大盘数据和 Claude 的情绪判断。</li>
+        <li>读完一章，到章末对着最新数据做预测，只能选一个答案。</li>
+        <li>下一个交易日收盘后回来看结果，错了就回头重读那一章。</li>
+      </ol>
+      <details class="man" style="margin-top:10px"><summary>某天数据没更新？手动录入</summary>
+        <form id="manform">
+          <div class="grid2">
+            <label class="f">日期<input type="date" id="md" required></label>
+            <label class="f">上证涨跌 %<input type="number" id="msh" step="0.01" inputmode="decimal" required></label>
+            <label class="f">涨停家数<input type="number" id="mzt" min="0" inputmode="numeric" required></label>
+            <label class="f">跌停家数<input type="number" id="mdt" min="0" inputmode="numeric" required></label>
+            <label class="f">炸板率 %<input type="number" id="mzb" step="0.1" min="0" inputmode="decimal"></label>
+            <label class="f">最高连板<input type="number" id="mlb" min="0" inputmode="numeric" required></label>
+            <label class="f">昨日涨停今日均涨 %<input type="number" id="mpr" step="0.01" inputmode="decimal" required></label>
+          </div>
+          <label class="f" style="margin:12px 0">最高板股票（多只用逗号隔开）<input type="text" id="mln" maxlength="200"></label>
+          <label class="f" style="margin-bottom:12px">当日涨停股名单（可选，逗号隔开）<input type="text" id="mzl" maxlength="4000"></label>
+          <button class="btn pri" type="submit">保存这一天</button>
+          <p class="small" id="manmsg" style="margin:8px 0 0">手动录入只存在这台设备上。</p>
+        </form>
+      </details>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.vf{border:1.5px solid var(--ink);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.vf h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vf .vq{margin:8px 0 4px;font-weight:600}
+.vf .vopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vf .vopts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.vf ul{list-style:none;padding:0!important;margin:12px 0 0!important;font-size:14px}
+.vf li{padding:6px 0;border-top:1px solid var(--line);margin:0!important}
+.vf .vname{margin-top:8px}
+.coach{border:1.5px solid var(--red);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.coach h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.cmsgs{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.cm{padding:10px 12px;border-radius:10px;white-space:pre-wrap;font-size:15px;line-height:1.65;max-width:92%}
+.cm.assistant{background:var(--soft);align-self:flex-start}
+.cm.user{background:color-mix(in srgb,var(--red) 10%,var(--bg));align-self:flex-end}
+.cin{display:grid;gap:8px}
+.cin textarea{font-size:16px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+</style>
+<style>
+.case{margin:24px 0;padding:16px 16px 6px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.case h3{margin:0 0 6px!important;font-size:21px}
+.case h4{margin:14px 0 6px;font-size:16px}
+.case p{max-width:none}
+.kfig{min-height:300px;touch-action:pan-y}
+.kfig.tall{min-height:380px}
+.kinfo{font-size:14px;color:var(--mute);min-height:44px;font-variant-numeric:tabular-nums;line-height:1.5}
+.kinfo b{color:var(--ink)}
+.kpair{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.kname{margin:0;font-weight:700}
+.ask{background:var(--soft);padding:10px 14px;border-radius:8px}
+.case .legend li{font-size:15px}
+</style>
+<style>
+.ch{border-top:1px solid var(--line)}
+.chg{display:grid;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+.ch h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:18px}
+.ch h2 span{color:var(--red);margin-right:.35em}
+.txt h3{font-size:21px;margin:26px 0 8px}
+.txt p{margin:0 0 14px;max-width:38em}
+.txt ul,.txt ol{padding-left:1.4em;margin:0 0 14px;max-width:38em}
+.txt li{margin-bottom:6px}
+.quote{margin:0 0 20px;padding:14px 18px;border-left:4px solid var(--red);background:var(--soft);border-radius:0 8px 8px 0}
+.quote q,.quote b{font-family:"Noto Serif SC","Songti SC",serif;font-size:21px;font-weight:700;line-height:1.5}
+.quote div{font-size:14px;color:var(--mute);margin-top:4px}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:18px 0;max-width:38em}
+.box h4{margin:0 0 6px;font-size:16px}
+.box ol{margin:0;padding-left:1.4em}
+.box.keys{background:var(--soft)}
+.box.do{border-color:var(--red)}
+.box.do h4{color:var(--red)}
+@media(min-width:900px){.side{position:sticky;top:72px}}
+@media(max-width:900px){.chg{grid-template-columns:minmax(0,1fr)}}
+.done{display:inline-flex;align-items:center;gap:8px}
+.done[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.tool{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.tool h3{font-size:22px;margin:0 0 12px}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f input,label.f select{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+label.f input[type=range]{border:0;padding:0;accent-color:var(--red)}
+label.f output{color:var(--ink);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0;text-align:left}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+
+<section class="ch band" id="xu"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>序</span>养家是谁，这本书怎么读</h2>
+    <p>“炒股养家”是 A 股最有名的游资之一。按他本人在论坛的自述，九十年代就入市，2008 年转做职业，头一段时间从九十多万一路亏到不足四十万；之后靠一套揣摩市场情绪的方法翻身，2010 年起资金快速放大，成了一代短线交易者学习的对象。</p>
+    <p>他没有出过正式的书。大家说的《养家心法》，是网友把他多年的发帖、问答，以及 2019 年在清华大学的演讲整理成的合集。原文是语录体，一条一条，跳跃而零散。</p>
+    <p>这个网页按整理本的主题顺序，把内容重排成八章。每章结构一样：一句原话或要点，用大白话讲透，配一张图或一个小工具，再给“记住三句”和当天就能做的练习。原话只摘最短的一句，完整原文请看页尾的出处链接对照。</p>
+    <div class="box keys"><h4>先记住全书的骨架</h4>情绪决定风险收益，风险收益决定操作。看情绪 → 找龙头 → 等分歧 → 控仓位 → 稳心态。</div>
+    <button class="btn done" data-ch="xu" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>四周学习路线</h3>
+    <table class="stack"><thead><tr><th>时间</th><th>读哪几章</th><th>每天收盘后做什么</th></tr></thead><tbody>
+      <tr><td>第 1 周</td><td>序、第一、二章</td><td>记下涨停数、跌停数、最高连板，用一句话写今天大家是贪还是怕</td></tr>
+      <tr><td>第 2 周</td><td>第三章</td><td>用情绪温度计给当天判一个阶段，第二天验证</td></tr>
+      <tr><td>第 3 周</td><td>第四、五、六章</td><td>找出当天龙头和它的梯队，标出它在分歧还是一致</td></tr>
+      <tr><td>第 4 周</td><td>第七、八章</td><td>模拟盘按建议仓位执行，每笔写下买入理由和当时的情绪</td></tr>
+    </tbody></table>
+    <p class="small" style="margin:10px 0 0">每天 20 分钟就够。坚持记录比读得快更重要，日记和清单在“实战练习”一节。</p>
+  </div></div>
+</div></section>
+
+<style>
+.chain{display:grid;gap:0}
+.lk{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft)}
+.lk b{display:block;font-size:18px}
+.lk span{font-size:15px;color:var(--mute)}
+.lk.hot{border-color:var(--red)}
+.lk.hot b{color:var(--red)}
+.ar{text-align:center;color:var(--mute);font-size:20px;line-height:30px}
+.rr{display:grid;gap:8px;margin-top:16px}
+.rrow{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.rbar{display:flex;height:26px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.rbar i{display:block;height:100%}
+.rbar .l{background:var(--green)}.rbar .g{background:var(--red)}
+</style>
+<section class="ch band" id="c1"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第一章</span>心法总纲：情绪 → 风险收益 → 操作</h2>
+    <div class="quote"><q>基于对市场情绪的揣摩</q><div>养家对自己体系核心的概括，见雪球《炒股养家心法语录最齐全版》</div></div>
+    <p>养家给自己的方法下过定义：核心是揣摩市场情绪，据此比较风险和收益，再指导实际操作。靠的是对人心的体会而不是某个指标，所以叫“心法”。</p>
+    <h3>为什么盯情绪</h3>
+    <p>短线价格不由公司价值决定，而由此刻愿意买和愿意卖的人决定。基本面一个季度才变一次，人心每天都在变。短线赚的，就是人心变化的钱。</p>
+    <h3>不预测，只应对</h3>
+    <p>他反复强调做市场的跟随者：心里不预设顶和底，市场给出什么信号就做什么动作。看错了就出局，不需要证明自己是对的。</p>
+    <h3>风险收益比是情绪的翻译</h3>
+    <p>同一只票，在大家最恐慌时买，下面没多少空间、上面空间很大；在大家最狂热时买，正好相反。所以判断情绪，本质上是在判断此刻的赔率。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>先看情绪，再看个股。</li><li>冰点买风险最小，高潮买风险最大。</li><li>不猜顶底，看到什么做什么。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>收盘后写两行：今天市场是贪、怕还是犹豫，依据是什么；如果现在买你最想买的那只，最坏亏多少、最好赚多少。</div>
+    <div class="vf" id="v-c1" data-ch="c1"></div>
+    <div class="coach" id="co-c1" data-ch="c1"></div>
+    <button class="btn done" data-ch="c1" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>心法的三步链条</h3>
+    <div class="chain">
+      <div class="lk"><b>先看情绪</b><span>市场在贪还是在怕？是赚钱效应还是亏钱效应？</span></div>
+      <div class="ar" aria-hidden="true">↓</div>
+      <div class="lk"><b>再比风险收益</b><span>此刻买入，最坏亏多少，最好赚多少？</span></div>
+      <div class="ar" aria-hidden="true">↓</div>
+      <div class="lk hot"><b>最后才操作</b><span>做不做、做多少、做哪只</span></div>
+    </div>
+    <p class="small" style="margin:10px 0 0">多数人的顺序是反的：先看中一只票，再找理由说服自己。</p>
+    <div class="rr" aria-label="同一只票在两个时点买入的风险收益示意">
+      <div class="rrow"><span>冰点时买</span><div class="rbar"><i class="l" style="width:12%"></i><i class="g" style="width:60%"></i></div></div>
+      <div class="rrow"><span>高潮时买</span><div class="rbar"><i class="l" style="width:45%"></i><i class="g" style="width:10%"></i></div></div>
+      <p class="small" style="margin:0">绿色＝可能的亏损空间，红色＝可能的上涨空间。长度只是示意。</p>
+    </div>
+  </div></div>
+</div></section>
+
+<section class="ch band" id="c2"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第二章</span>群体博弈：场外资金和场内筹码</h2>
+    <div class="quote"><b>场外想进来的钱，大过场内想卖的筹码，就买；反过来就卖。</b><div>要点（大意），整理自养家对“交易本质”的论述</div></div>
+    <p>养家把交易看成一场群体博弈。他随时在比较两股力量：场外还没买的钱有多少、有多想买；场内已经拿着股票的人有多少、有多想卖。</p>
+    <h3>两股力量从哪来</h3>
+    <p>想买的冲动主要来自赚钱效应，看到别人赚钱，场外的钱就坐不住。想卖的冲动主要来自亏钱效应，看到别人亏钱，拿着股票的人就想跑。再结合大盘和主流热点，才落到具体某一笔操作。</p>
+    <h3>多空循环</h3>
+    <p>下跌时，场内的人从“跌不了多少了”慢慢变成失望割肉，同时场外的钱在悄悄攒着；情绪一旦逆转，攒着的钱一拥而入。涨到高潮时反过来：该进的钱都进来了，场内的获利盘却越堆越重。这个循环一遍遍重复。</p>
+    <h3>清华演讲的补充</h3>
+    <p>2019 年在清华的演讲里，他从更大的角度讲这件事：每个市场的参与者结构不同，A 股散户占比高，所以谁更懂散户情绪的变化，谁就更有机会拿到超额收益。</p>
+    <p>判断要随盘面不断更新，下单只是一瞬间的事。所以他不爱提前把计划定死，而是盯着两股力量的此消彼长。</p>
+    <div class="case">
+      <h3>案例：11 月下旬的一轮多空循环</h3>
+      <p class="small" style="margin:0 0 8px">上证指数日 K 线，下方是每天的涨停家数（红，向上）和跌停家数（绿，向下）。</p>
+      <div class="kinfo" id="ki-m2"></div><div class="fig kfig" id="kf-m2" data-case="m2"><svg role="img" aria-label="案例：11 月下旬的一轮多空循环 日K线图"></svg></div>
+      <ol class="legend"><li><span class="mk">1</span><span>11 月 20 日：跌停 58 家，前一天涨停的股票今天平均亏 3.4%。场内的人在割肉，卖的力量在集中宣泄。</span></li><li><span class="mk b">2</span><span>11 月 23 日：涨停一下回到 146 家，跌停只剩 3 家。场外攒着的钱一拥而入。</span></li><li><span class="mk s">3</span><span>11 月 27 日：涨停 417 家，上证涨 3.7%。人人都在买，场外能进的钱基本进完了。</span></li><li><span class="mk">4</span><span>12 月 1 日：涨停骤降到 65 家，跌停 16 家。获利盘开始兑现，卖的一方占了上风。</span></li></ol>
+      <h4>看图要点</h4><p>涨停家数的变化往往比指数更早、更剧烈：11 月 23 日上证只涨 0.15%，涨停却从 28 家跳到 146 家。</p><p>最热的那天恰恰是场外资金用尽的那天，之后两个交易日就转入分歧。</p>
+      <p class="ask"><b>如果是你：</b>11 月 27 日收盘，你会追进当天涨停的股票吗？按本章的天平，想一想场外还剩多少钱。</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>买卖看两股力：场外想买的钱，场内想卖的筹码。</li><li>赚钱效应招来买盘，亏钱效应制造卖盘。</li><li>最恐慌时买盘在攒，最狂热时抛压在攒。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>看今天的最高板：明天场外还有多少人想买它？今天买进去的人明天有多少想卖？写下判断，明天收盘验证。</div>
+    <div class="vf" id="v-c2" data-ch="c2"></div>
+    <div class="coach" id="co-c2" data-ch="c2"></div>
+    <button class="btn done" data-ch="c2" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>多空天平</h3>
+    <div class="fig" id="seefig" style="min-height:270px"><svg id="see" role="img" aria-label="多空天平示意"></svg></div>
+    <div class="grid2">
+      <label class="f"><span>场外资金想买 <output id="buyv">70</output></span><input type="range" id="buy" min="0" max="100" value="70"></label>
+      <label class="f"><span>场内筹码想卖 <output id="sellv">30</output></span><input type="range" id="sell" min="0" max="100" value="30"></label>
+    </div>
+    <p class="small" style="margin:12px 0 6px">试试四个典型时刻：</p>
+    <div class="chips" id="seepre"></div>
+    <p id="seeverdict" style="margin:12px 0 0"></p>
+  </div></div>
+</div></section>
+
+<style>
+.meter{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--green),color-mix(in srgb,var(--green) 50%,var(--red)),var(--red));margin:22px 0 6px}
+.meter i{position:absolute;top:-8px;width:4px;height:32px;background:var(--ink);border-radius:2px;transform:translateX(-2px);transition:left .3s}
+.zones{display:grid;grid-template-columns:20fr 25fr 25fr 30fr;font-size:13px;color:var(--mute)}
+.zones span{border-left:1px solid var(--line);padding-left:4px}
+.res{margin-top:14px;padding:14px;border-radius:10px;background:var(--soft)}
+.res .big{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+.ind{list-style:none;padding:0!important}
+.ind li{padding-left:0;border-bottom:1px solid var(--line);padding-bottom:8px}
+.ind b{margin-right:6px}
+</style>
+<section class="ch band" id="c3"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第三章</span>情绪周期：先认清现在在哪一段</h2>
+    <div class="quote"><q>有赚钱效应的情况下，做热点为主</q><div>养家语录，见雪球《炒股养家语录精选》；下半句是有恐慌效应时做超跌</div></div>
+    <p>市场情绪像潮水，从冰点涨到高潮，再退回冰点，周而复始，就是页首那条曲线。一轮短则几天，长则几周。认清现在在哪一段，比选哪只票重要得多。</p>
+    <h3>六个阶段一览</h3>
+    <div class="scroll"><table class="stack" id="sttable"><thead><tr><th>阶段</th><th>盘面长什么样</th><th>怎么做</th><th>参考仓位</th></tr></thead><tbody></tbody></table></div>
+    <h3>量情绪的六个指标</h3>
+    <ul class="ind">
+      <li><b>涨停家数</b>越多越热。几十家算常态，上百家偏热。</li>
+      <li><b>跌停家数</b>越多越冷。跌停成片出现，说明亏钱效应在扩散。</li>
+      <li><b>最高连板</b>市场敢给的高度。被压到两三板是冰点，七八板以上接近高潮。</li>
+      <li><b>炸板率</b>涨停后又打开的比例。越高，说明封板的资金越犹豫。</li>
+      <li><b>昨日涨停今日表现</b>最直接的赚钱效应。昨天打板的人今天赚钱，明天才有人接着打。</li>
+      <li><b>两市成交额</b>市场的水位。放量说明场外资金在进，缩量说明在观望。</li>
+    </ul>
+    <p class="small">以上数量级是经验值，不是养家原话，要结合自己的复盘慢慢校准。</p>
+    <h3>三种市场，三种打法</h3>
+    <p>整理本里他按市场强弱给过不同的做法（大意）：强势阶段做最强个股的主升浪，可以多拿几天；弱势阶段做超跌反弹，大盘超跌时买超跌股，第二天冲高就走，情况不利也走；多空平衡时，部分持有热点板块观察变盘方向，用试错、加仓的方式顺势而为。</p>
+    <div class="case">
+      <h3>案例：用六个指标给每天定阶段（11 月 19 日—12 月 9 日）</h3>
+      <p class="small" style="margin:0 0 8px">上证指数日 K 线＋涨跌停家数；“阶段”一行是按本书方法做的标注，“最高板”是当天全市场最高连板数。</p>
+      <div class="kinfo" id="ki-m3"></div><div class="fig kfig" id="kf-m3" data-case="m3"><svg role="img" aria-label="案例：用六个指标给每天定阶段（11 月 19 日—12 月 9 日） 日K线图"></svg></div>
+      <ol class="legend"><li><span class="mk">1</span><span>11 月 20 日 冰点：涨停 28、跌停 58，昨日涨停股平均 −3.4%。</span></li><li><span class="mk b">2</span><span>11 月 23 日 启动：涨停 146、跌停 3，昨日涨停股平均 +7.7%，冰点后的第一次修复。</span></li><li><span class="mk s">3</span><span>11 月 27 日 高潮：涨停 417 家，最高板 6 板（克来机电），上证 +3.7%。</span></li><li><span class="mk">4</span><span>12 月 1 日 分歧：涨停 65、跌停 16，昨日涨停股平均只剩 +0.4%。</span></li><li><span class="mk">5</span><span>12 月 4 日 退潮：跌停 57 家，最高板从 6 板被打回 3 板，昨日涨停股平均 −3.2%。</span></li><li><span class="mk b">6</span><span>12 月 8 日 启动：涨停 108、跌停 4，昨日涨停股平均 +3.5%。</span></li></ol>
+      <h4>看图要点</h4><p>一轮完整的周期只用了两周多。注意 11 月 25 日的“二次冰点”：跌停又回到 43 家，但最高板没被打下来（还有 5 板），第二天就重新启动，两天后迎来高潮。高度没塌，说明短线资金还在。</p><p>反过来，12 月 4 日最高板被打回 3 板，是高度塌了，这才是真正的退潮。</p>
+      <p class="ask"><b>如果是你：</b>翻到页首的验证区，按这六个指标，你会把最新一个交易日定在哪个阶段？和 Claude 的判断一致吗？</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>先定阶段，再定动作。</li><li>冰点试错，发酵主攻，高潮只卖，退潮空仓。</li><li>指标看变化：比昨天好还是差，比绝对数更重要。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>用右边的温度计给今天判一次阶段，记进情绪日记；明天收盘验证判断对不对。连续做一周。</div>
+    <div class="vf" id="v-c3" data-ch="c3"></div>
+    <div class="coach" id="co-c3" data-ch="c3"></div>
+    <button class="btn done" data-ch="c3" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>情绪温度计</h3>
+    <div class="grid2">
+      <label class="f">涨停家数<input type="number" id="tzt" inputmode="numeric" min="0" value="45"></label>
+      <label class="f">跌停家数<input type="number" id="tdt" inputmode="numeric" min="0" value="12"></label>
+      <label class="f">最高连板<input type="number" id="tlb" inputmode="numeric" min="0" value="4"></label>
+      <label class="f">炸板率 %<input type="number" id="tzb" inputmode="decimal" min="0" max="100" value="30"></label>
+      <label class="f">昨日涨停今日均涨 %<input type="number" id="tpr" inputmode="decimal" step="0.1" value="1.5"></label>
+      <label class="f">和前一天比<select id="ttr"><option value="up">转好</option><option value="down">转差</option></select></label>
+    </div>
+    <div class="meter" aria-hidden="true"><i id="tptr"></i></div>
+    <div class="zones" aria-hidden="true"><span>冰点</span><span>启动/退潮</span><span>发酵/分歧</span><span>高潮</span></div>
+    <div class="res" id="tres" aria-live="polite"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn" id="tfill" type="button">填入最新大盘</button><button class="btn" id="tolog" type="button">记进情绪日记</button></div>
+    <p class="small" style="margin:10px 0 0">打分规则是练习用的经验阈值，不是养家原话。</p>
+  </div></div>
+</div></section>
+
+<style>
+.pyr{display:grid;gap:10px;justify-items:center}
+.lv{width:100%;display:grid;justify-items:center;gap:2px}
+.lv b{display:block;width:var(--w);text-align:center;padding:8px 0;border-radius:6px;font-size:17px;background:color-mix(in srgb,var(--red) var(--k),var(--bg));color:var(--c)}
+.lv span{font-size:14px;color:var(--mute);text-align:center}
+</style>
+<section class="ch band" id="c4"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第四章</span>热点与龙头：人气在哪，牛股就在哪</h2>
+    <div class="quote"><q>高手买入龙头，超级高手卖出龙头</q><div>养家语录，见凤凰网财经《超用心整理：炒股养家短线心得大集》</div></div>
+    <p>短线的钱只去最热的地方。所以第一步永远是找主线：今天涨停最多、最有持续性的题材是什么？第二步才是在题材里找龙头。</p>
+    <h3>龙头怎么认</h3>
+    <ol>
+      <li>最先涨停，带头冲锋。</li>
+      <li>连板高度最高，是整个市场的标杆。</li>
+      <li>板块分歧时最抗跌，最先回封。</li>
+      <li>带得动板块：它涨板块跟，它倒板块散。</li>
+      <li>人气最高、讨论最多，资金最认。</li>
+    </ol>
+    <h3>为什么卖龙头更难</h3>
+    <p>买龙头靠胆量，卖龙头靠对情绪的判断。龙头往往在最一致、最疯狂、人人喊目标价的那天见顶，而那天恰恰是最难下手卖的一天。</p>
+    <h3>断板之后别急着抄</h3>
+    <p>先分清是分歧还是退潮。分歧之后如果板块里还有新的涨停在接力，龙头可能走出弱转强；如果跟风股成片跌停，那是退潮，别去接飞刀。</p>
+    <div class="case">
+      <h3>案例：拓维信息，分歧时最抗跌</h3>
+      <p class="small" style="margin:0 0 8px">2026 年 11 月 19 日—12 月 9 日日 K 线（前复权），下方是成交量。点 K 线可看每天的换手率。</p>
+      <div class="kinfo" id="ki-k4"></div><div class="fig kfig" id="kf-k4" data-case="k4"><svg role="img" aria-label="案例：拓维信息，分歧时最抗跌 日K线图"></svg></div>
+      <ol class="legend"><li><span class="mk b">1</span><span>11 月 26 日 首板：前一天全市场跌停 43 家，它在冰点后的第一个交易日涨停。</span></li><li><span class="mk">2</span><span>11 月 30 日 一字板：开盘就封死，换手只有 1%，一致，想买也买不到。</span></li><li><span class="mk">3</span><span>12 月 2 日 5 连板：换手放大到 26.5%，分歧，但依然封住涨停。</span></li><li><span class="mk b">4</span><span>12 月 4 日 退潮日：全市场跌停 57 家，它逆势涨 4.8%，盘中最高离涨停只差一点。</span></li></ol>
+      <h4>看图要点</h4><p>5 连板之后它在 12 月 3 日断板，但没有跟着市场退潮下跌。跟风股成片跌停时还能站住，就是本章说的“分歧时最抗跌”。</p><p>之后 12 月 8 日又涨 7.8%，12 月 9 日放量回落 5%。</p>
+      <p class="ask"><b>如果是你：</b>这是你关注的票。12 月 9 日放量回落近 5%，你判断这是分歧还是退潮？依据是什么？</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>先找主线，再找龙头。</li><li>分歧时最抗跌的，才是真龙头。</li><li>龙头在最一致的那天最危险。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>收盘后找出最高板和它所属的题材，照右图把当天的梯队填出来：谁是龙头、谁是中军、谁在跟风。</div>
+    <div class="vf" id="v-c4" data-ch="c4"></div>
+    <div class="coach" id="co-c4" data-ch="c4"></div>
+    <button class="btn done" data-ch="c4" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>板块梯队</h3>
+    <div class="pyr">
+      <div class="lv" style="--w:40%;--k:100%;--c:#fff"><b>龙头</b><span>最高板，带头冲锋，决定板块能走多高</span></div>
+      <div class="lv" style="--w:58%;--k:70%;--c:#fff"><b>中军</b><span>市值大、走势稳，承接大资金</span></div>
+      <div class="lv" style="--w:78%;--k:35%;--c:var(--ink)"><b>跟风</b><span>同题材的二板、首板，跟着龙头走</span></div>
+      <div class="lv" style="--w:100%;--k:15%;--c:var(--ink)"><b>补涨</b><span>后排低位股，龙头歇了才轮到它</span></div>
+    </div>
+    <p class="small" style="margin:14px 0 0">梯队越完整，题材越健康。梯队从下往上塌（补涨、跟风先跌），往往是退潮信号。</p>
+  </div></div>
+</div></section>
+
+<style>
+.legend{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.legend li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-size:15px}
+.mk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;border:2px solid var(--ink)}
+.mk.b{background:var(--red);border-color:var(--red);color:#fff}
+.mk.s{background:var(--green);border-color:var(--green);color:#fff}
+</style>
+<section class="ch band" id="c5"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第五章</span>买卖：分歧与一致</h2>
+    <div class="quote"><q>买在分歧，卖在一致</q><div>养家流传最广的买卖口诀，见东方财富财富号的心法整理</div></div>
+    <h3>先分清两个词</h3>
+    <p><b>分歧</b>：多空在吵架，有人抢着卖、有人抢着买，表现为放量换手、炸板、盘中大幅震荡。<b>一致</b>：大家看法相同，都看多，表现为缩量加速、一字板、开盘秒板。</p>
+    <h3>规律</h3>
+    <p>分歧之后如果转为一致（炸板后回封、次日高开走强），说明买方吵赢了，这是好买点。一致之后如果转为分歧（加速后突然放巨量、封不住），说明想买的人已经买完了，这是卖点。</p>
+    <p>为什么不在一致时买？一致的时候往往买不到；真买到了，经常就是最高点。</p>
+    <h3>只有进场和出局</h3>
+    <p>整理本里养家有个说法：不谈止损止盈，只有进场和出局。买入理由消失就走，不管此刻是赚是亏。</p>
+    <h3>舍得</h3>
+    <p>空仓或小仓位试错，不是浪费机会，而是让自己跳出来，更客观地感受市场。短线从不缺机会，缺的是精准出手的能力。</p>
+    <h3>四种常见买点</h3>
+    <ul>
+      <li><b>分歧低吸</b>：板块分歧日，在龙头或中军回落时低吸。</li>
+      <li><b>回封</b>：炸板后重新封住，分歧当天转一致。</li>
+      <li><b>弱转强</b>：前一天走弱（炸板或低于预期），今天高开强势，超出预期。</li>
+      <li><b>首板确认</b>：新题材第一批涨停里，最早封、封单最硬的那只。</li>
+    </ul>
+    <div class="case">
+      <h3>案例：克来机电，从一致到分歧的一轮完整走势</h3>
+      <p class="small" style="margin:0 0 8px">2026 年 11 月 17 日—12 月 9 日日 K 线（前复权）。红色空心为上涨日，绿色实心为下跌日，一横线是一字板。</p>
+      <div class="kinfo" id="ki-k5"></div><div class="fig kfig" id="kf-k5" data-case="k5"><svg role="img" aria-label="案例：克来机电，从一致到分歧的一轮完整走势 日K线图"></svg></div>
+      <ol class="legend"><li><span class="mk">1</span><span>11 月 20 日 首板：市场冰点当天（跌停 58 家）逆势涨停。</span></li><li><span class="mk">2</span><span>11 月 23—25 日 连续三个一字板：换手不到 3%，一致。11 月 25 日全市场跌停 43 家，它照样一字。</span></li><li><span class="mk b">3</span><span>11 月 26 日 换手板：换手 24.8%，盘中打开又封回。分歧当天回封，是分歧转一致的买点。</span></li><li><span class="mk">4</span><span>11 月 27 日 6 连板：全市场 417 家涨停的高潮日，它是最高板。</span></li><li><span class="mk s">5</span><span>11 月 30 日 断板：冲高到 24.58 元没封住，换手 28%。一致转分歧，卖点。</span></li><li><span class="mk">6</span><span>12 月 1 日起：5 个交易日里 4 个跌停。</span></li></ol>
+      <h4>看图要点</h4><p>从 11 月 30 日最高 24.58 元到 12 月 8 日最低 16.40 元，跌去三分之一。</p><p>一字板阶段想买买不到；真正能买到的两天，一个是分歧回封的买点，一个是高潮日风险最大的时候，区别就在情绪阶段。</p>
+      <p class="ask"><b>如果是你：</b>11 月 27 日收盘你手里有它。按第三章，这天市场处在哪个阶段？第二天该怎么做？</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>分歧转一致是买点，一致转分歧是卖点。</li><li>一致时买不到，买到多半是顶。</li><li>只有进场和出局，理由没了就走。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>回看最近一只连板股，在 K 线上标出它的分歧日和一致日，对照右图，看买卖点是否吻合。</div>
+    <div class="vf" id="v-c5" data-ch="c5"></div>
+    <div class="coach" id="co-c5" data-ch="c5"></div>
+    <button class="btn done" data-ch="c5" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>一只龙头的分歧与一致</h3>
+    <div class="fig" id="splitfig" style="min-height:300px"><svg id="split" role="img" aria-label="示意图：龙头股十个交易日的股价和成交量，标出分歧、转一致买点、一致加速、转分歧卖点"></svg></div>
+    <ol class="legend">
+      <li><span class="mk">1</span><span><b>分歧</b>：放量换手，炸板或大幅震荡，多空激烈争夺</span></li>
+      <li><span class="mk b">2</span><span><b>转一致，买点</b>：次日强势回封，买方吵赢</span></li>
+      <li><span class="mk">3</span><span><b>一致加速</b>：缩量涨停，人人看多，想买也买不到</span></li>
+      <li><span class="mk s">4</span><span><b>转分歧，卖点</b>：巨量、封不住，接力资金用尽</span></li>
+    </ol>
+    <p class="small" style="margin:10px 0 0">示意图，不是真实个股数据。红色为上涨日，绿色为下跌日。</p>
+  </div></div>
+</div></section>
+
+<section class="ch band" id="c6"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第六章</span>打板与低吸</h2>
+    <div class="quote"><b>打板人人都该学，但不该人人都去打。</b><div>要点（大意），整理自养家关于打板的系列帖子</div></div>
+    <p>养家的体系里打板占很大比重，他带出来的人也多以打板为主。但他反复劝一般人别随便打板，原因很实在：板块情绪只有在盘中才看得出来，没法提前提示；没章法地打板，很容易追在最高点。</p>
+    <h3>为什么还要学</h3>
+    <p>学打板，学的是读盘中情绪：哪个板封得住、封单在加还是在撤、板块里谁在带头。这些能力，做低吸时一样用得上。</p>
+    <h3>低吸更适合多数人</h3>
+    <p>在分歧或情绪低点买，买到的是别人恐慌时卖出的筹码。他也说过，做低吸的人收益大体是正的。</p>
+    <h3>弱势市场做超跌</h3>
+    <p>大盘超跌时买超跌股，第二天冲高就走，不顺也走，不要恋战，也不要有太多想法。</p>
+    <div class="case">
+      <h3>案例：证通电子，同一只票的打板和低吸</h3>
+      <p class="small" style="margin:0 0 8px">2026 年 11 月 23 日—12 月 9 日日 K 线（前复权）。</p>
+      <div class="kinfo" id="ki-k6"></div><div class="fig kfig" id="kf-k6" data-case="k6"><svg role="img" aria-label="案例：证通电子，同一只票的打板和低吸 日K线图"></svg></div>
+      <ol class="legend"><li><span class="mk">1</span><span>11 月 25 日 首板。</span></li><li><span class="mk">2</span><span>11 月 27 日—12 月 1 日 三个一字板，一致。</span></li><li><span class="mk">3</span><span>12 月 2 日 6 连板：一度低开到 9.35 元，随后放巨量封板，换手 52%。在涨停价 10.33 元打板买入。</span></li><li><span class="mk s">4</span><span>12 月 3 日 次日低开，收跌 5.8%（9.73 元），打板的人当天浮亏。</span></li><li><span class="mk b">5</span><span>12 月 3—4 日 回落到 9.5—9.8 元一带，是分歧中的低吸位置。</span></li><li><span class="mk">6</span><span>12 月 8 日 收在 11.36 元。</span></li></ol>
+      <h4>看图要点</h4><p>打板买在 10.33 元，到 12 月 8 日约赚 10%，中间要先扛住 −5.8%。低吸买在 9.6 元附近，到同一天约赚 18%，而且买在别人恐慌的时候。</p><p>打板买的是强度，低吸买的是价格；12 月 2 日那种巨量换手板，本身就是分歧的信号。</p>
+      <p class="ask"><b>如果是你：</b>12 月 2 日那种巨量换手板你会去打吗？对照第三章，那天市场处在哪个阶段？</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>打板要学，但别乱打。</li><li>低吸买的是别人恐慌卖出的筹码。</li><li>超跌反弹快进快出，不恋战。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>模拟盘两周只做低吸，每笔写下“我是在谁恐慌的时候买的”。</div>
+    <div class="vf" id="v-c6" data-ch="c6"></div>
+    <div class="coach" id="co-c6" data-ch="c6"></div>
+    <button class="btn done" data-ch="c6" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>打板和低吸对照</h3>
+    <table class="stack"><thead><tr><th></th><th>打板</th><th>低吸</th></tr></thead><tbody>
+      <tr><td>买在哪</td><td>涨停的瞬间</td><td>分歧回落时</td></tr>
+      <tr><td>适合阶段</td><td>启动、发酵</td><td>冰点、分歧、弱势超跌</td></tr>
+      <tr><td>好处</td><td>强者恒强，次日溢价高</td><td>成本低，犯错代价小</td></tr>
+      <tr><td>风险</td><td>炸板吃亏，买在情绪最高点</td><td>可能接到还在下跌的飞刀</td></tr>
+      <tr><td>新手建议</td><td>先模拟盘观察，别实盘硬打</td><td>从这里开始练</td></tr>
+    </tbody></table>
+  </div></div>
+</div></section>
+
+<style>
+.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:10px 0}
+.cells i{height:22px;border-radius:3px;background:var(--soft);border:1px solid var(--line)}
+.cells i.on{background:var(--red);border-color:var(--red)}
+.hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+</style>
+<section class="ch band" id="c7"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第七章</span>仓位与风控</h2>
+    <div class="quote"><b>机会多就多做，机会少就少做。</b><div>要点（大意），整理自养家关于仓位与成交量的论述</div></div>
+    <p>养家说过，短线好手的仓位高低，往往跟市场整体成交量同向变化。仓位跟着机会走，不跟着心情走。</p>
+    <h3>仓位看情绪，不看点位</h3>
+    <p>他还有个说法：敢在大盘低位空仓，敢在大盘高位满仓。意思是仓位取决于情绪和赚钱效应，而不是指数点位。这和“冰点买风险最小”并不矛盾：指数低位时情绪可能还在退潮，没修复就不进；指数高位时只要赚钱效应还在扩散，照样可以重仓。</p>
+    <h3>回避系统性风险</h3>
+    <p>控制回撤的关键是躲开大退潮。退潮来时，个股的逻辑统统失效，空仓就是最好的风控。</p>
+    <h3>满仓的四个条件</h3>
+    <p>主线明确，龙头已经走出来，赚钱效应在扩散，自己近期操作顺手。四条同时满足才考虑重仓，缺一条就降一档。</p>
+    <h3>连亏先休息</h3>
+    <p>很多人亏钱后急着扳回，一再硬扛风险；等机会真来了，又被深套的票拖住动弹不得。连续亏损时先减仓，等手感和机会一起回来。</p>
+    <div class="case">
+      <h3>案例：按情绪阶段调仓位</h3>
+      <p class="small" style="margin:0 0 8px">同一段上证指数 K 线；下方两行是每天的情绪阶段，和按本章规则得到的参考仓位（成）。</p>
+      <div class="kinfo" id="ki-m7"></div><div class="fig kfig" id="kf-m7" data-case="m7"><svg role="img" aria-label="案例：按情绪阶段调仓位 日K线图"></svg></div>
+      <ol class="legend"><li><span class="mk s">1</span><span>11 月 27 日 高潮：指数大涨 3.7%，按本章应该把仓位降到 3 成以下，而不是加仓。</span></li><li><span class="mk">2</span><span>12 月 4 日 退潮：跌停 57 家，空仓。</span></li></ol>
+      <h4>看图要点</h4><p>按阶段走，这段时间仓位一直在 0—3 成之间来回：满仓要的“发酵期”一次都没出现过。这正是“机会少就少做”。</p><p>最想加仓的日子（指数大涨的 11 月 27 日），恰恰是该减仓的日子。</p>
+      <p class="ask"><b>如果是你：</b>拿你这段时间的实际仓位和下面这一行比，差在哪几天？</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>机会多多做，机会少少做。</li><li>仓位看情绪，不看指数点位。</li><li>连亏先休息，别急着扳回。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>每天开盘前写下“今日仓位上限”，收盘对照有没有超。</div>
+    <div class="vf" id="v-c7" data-ch="c7"></div>
+    <div class="coach" id="co-c7" data-ch="c7"></div>
+    <button class="btn done" data-ch="c7" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>今天该几成仓</h3>
+    <div class="grid2">
+      <label class="f">情绪阶段<select id="pst"></select></label>
+      <label class="f">有清晰主线和龙头吗<select id="pline"><option value="y">有</option><option value="n">没有</option></select></label>
+      <label class="f">最近一周操作<select id="ppl"><option value="good">顺手，在赚钱</option><option value="flat" selected>持平</option><option value="bad">连续亏损</option></select></label>
+    </div>
+    <div class="cells" id="pcells" aria-hidden="true"></div>
+    <p id="pout" aria-live="polite" style="margin:0"></p>
+    <hr class="hr">
+    <h3>风险收益比</h3>
+    <div class="grid2">
+      <label class="f">买入价<input type="number" id="rb" inputmode="decimal" step="0.01" value="10.00"></label>
+      <label class="f">看错就走的价（出局）<input type="number" id="rs" inputmode="decimal" step="0.01" value="9.30"></label>
+      <label class="f">看对的目标价<input type="number" id="rt" inputmode="decimal" step="0.01" value="12.00"></label>
+    </div>
+    <p id="rout" aria-live="polite" style="margin:12px 0 0"></p>
+  </div></div>
+</div></section>
+
+<style>
+.q0{border:1.5px solid var(--ink);border-radius:10px;padding:14px;font-size:17px;position:relative;margin-bottom:26px}
+.q0::after{content:"";position:absolute;left:50%;bottom:-20px;width:2px;height:18px;background:var(--mute)}
+.br{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.opt{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
+.opt b{font-size:18px}
+.opt span{font-size:13px;color:var(--mute)}
+.opt[aria-pressed=true]{border-color:var(--red);background:var(--soft)}
+@media(max-width:420px){.br{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="ch band" id="c8"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第八章</span>心态与信念</h2>
+    <div class="quote"><b>技巧前人都讲过，最该反复强调的是信念。</b><div>要点（大意），整理自养家语录</div></div>
+    <p>养家说技巧性的东西前辈高手基本都讲过了，他自己最想反复强调的就是信念：相信群体博弈背后有规律可循。有了它，才能熬过亏损期。他转职业后那段大幅回撤，撑住他的就是这个。</p>
+    <h3>平稳是短线的根本</h3>
+    <p>市场走势和自己判断不一致时，越是关键时刻越要冷静，重新审视，而不是赌气加仓。</p>
+    <h3>空仓测试</h3>
+    <p>持仓时问自己：假如我现在空仓，今天会买它吗？会，就拿；不会，就卖。持有的理由只能是它还值得买，而不是成本价，也不是舍不得。</p>
+    <h3>亏损多半来自心态</h3>
+    <p>亏了急着扳回、被套死扛、高潮时贪、冰点时怕。这四种几乎能在每个人的交易记录里找到，技术问题反倒是少数。</p>
+    <h3>勤奋要花在刀刃上</h3>
+    <p>股市不是多劳多得。放弃一些盘中看似机会的操作，把心放空，反而看得更透；就像出去旅游一阵，回来对大盘的看法最清楚。</p>
+    <div class="case">
+      <h3>案例：同样是 6 连板，空仓测试给出相反的答案</h3>
+      <p class="small" style="margin:0 0 8px">两只股票都在 11 月底、12 月初做到 6 连板，各标出一个做空仓测试的时点。</p>
+      <div class="kpair"><div><p class="kname">克来机电</p><div class="kinfo" id="ki-k8a"></div><div class="fig kfig" id="kf-k8a" data-case="k8a"><svg role="img" aria-label="克来机电 日K线图"></svg></div></div><div><p class="kname">常山北明</p><div class="kinfo" id="ki-k8b"></div><div class="fig kfig" id="kf-k8b" data-case="k8b"><svg role="img" aria-label="常山北明 日K线图"></svg></div></div></div>
+      <ol class="legend"><li><span class="mk s">1</span><span>克来机电 11 月 30 日：高潮次日放量断板。假如空仓，这天收盘你会买它吗？答案是不会，所以卖。之后 5 个交易日里 4 个跌停。</span></li><li><span class="mk b">1</span><span>常山北明 12 月 4 日：全市场退潮（跌停 57 家），它仍涨 8.2%。假如空仓，你会买吗？逆势走强，答案是会，继续拿。到 12 月 9 日收在 25.25 元。</span></li></ol>
+      <h4>看图要点</h4><p>测试问的不是“我赚了多少”，而是“此刻它还值不值得买”。</p><p>克来机电断板那天正好是全市场高潮后的第一天；常山北明是在全市场退潮时逆势走强。同样的高度，所处的情绪阶段完全不同。</p>
+      <p class="ask"><b>如果是你：</b>用这个问题检查一下你现在的每一只持仓。</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>信念是熬过亏损期的底气。</li><li>假如空仓，今天还会买吗？</li><li>少做、做准，比勤快重要。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>交易记录每笔多写一栏：下单时我是贪、怕、急，还是平静？</div>
+    <div class="vf" id="v-c8" data-ch="c8"></div>
+    <div class="coach" id="co-c8" data-ch="c8"></div>
+    <button class="btn done" data-ch="c8" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool">
+    <h3>空仓测试</h3>
+    <label class="f" style="margin-bottom:12px">手里的票（可不填）<input type="text" id="kcname" placeholder="例如 拓维信息" maxlength="20"></label>
+    <div class="q0">假如你现在是空仓，<b>今天会买它吗？</b></div>
+    <div class="br" id="kc">
+      <button class="opt" data-k="0" aria-pressed="false"><b>会</b><span>继续拿</span></button>
+      <button class="opt" data-k="1" aria-pressed="false"><b>不会</b><span>卖掉</span></button>
+      <button class="opt" data-k="2" aria-pressed="false"><b>说不清</b><span>先减一半</span></button>
+    </div>
+    <p id="kcout" aria-live="polite" style="margin:14px 0 0" class="small">点一个答案。</p>
+  </div></div>
+</div></section>
+
+<section class="ch band" id="mistakes"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:18px">常见误区，和养家的解法</h2>
+  <div class="scroll"><table class="stack" id="mtable"><thead><tr><th>误区</th><th>正解</th><th>回看</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<style>
+.ck{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ck input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--green)}
+.ck input:checked+span{color:var(--mute);text-decoration:line-through}
+.btn.sm{min-height:44px;padding:4px 12px;font-size:14px}
+form .grid2{margin-bottom:12px}
+</style>
+<section class="ch band" id="practice"><div class="wrap chg">
+  <div>
+    <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:12px">实战练习：情绪日记</h2>
+    <p class="small" style="margin:0 0 14px">每天收盘后记一条。数据只存在这台设备的浏览器里。</p>
+    <form id="logform" class="tool">
+      <div class="grid2">
+        <label class="f">日期<input type="date" id="ld"></label>
+        <label class="f">涨停<input type="number" id="lzt" inputmode="numeric" min="0"></label>
+        <label class="f">跌停<input type="number" id="ldt" inputmode="numeric" min="0"></label>
+        <label class="f">最高板<input type="number" id="llb" inputmode="numeric" min="0"></label>
+        <label class="f">炸板率 %<input type="number" id="lzb" inputmode="decimal" min="0" max="100"></label>
+        <label class="f">我判断的阶段<select id="lst"></select></label>
+      </div>
+      <label class="f" style="margin-bottom:12px">明日计划（仓位、盯哪只、看错在哪出局）<input type="text" id="lnote" maxlength="120"></label>
+      <button class="btn pri" type="submit">记下今天</button>
+    </form>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0 6px">
+      <span class="small" id="samplenote">带“示例”标签的几行是示范填法，不是真实行情数据。</span>
+      <button class="btn sm" id="delsample" type="button">删除示例</button>
+    </div>
+    <div class="scroll"><table class="stack" id="logtable"><thead><tr><th>日期</th><th class="num">涨停</th><th class="num">跌停</th><th class="num">最高板</th><th class="num">炸板率</th><th>阶段</th><th>明日计划</th><th></th></tr></thead><tbody id="logbody"></tbody></table></div>
+  </div>
+  <div class="side">
+    <div class="tool">
+      <h3>每日复盘清单</h3>
+      <p class="small" style="margin:-6px 0 6px" id="ckcount"></p>
+      <div id="cklist"></div>
+    </div>
+    <div class="tool" style="margin-top:16px">
+      <h3>拿你关注的票练手</h3>
+      <p style="margin:0 0 8px">比如最近看过的华胜天成、拓维信息、胜科纳米，逐只回答：</p>
+      <ol style="margin:0;padding-left:1.4em">
+        <li>第四章：它在板块里是龙头、中军、跟风还是补涨？</li>
+        <li>第五章：它现在在分歧还是一致？下一步更可能转向哪边？</li>
+        <li>第七章：按当前情绪阶段，它最多值得几成仓？</li>
+        <li>第八章：如果拿着，做一次空仓测试。</li>
+      </ol>
+      <p class="small" style="margin:10px 0 0">答案写进日记的“明日计划”，第二天对照。</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.qgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.qz{border:1px solid var(--line);border-radius:12px;padding:16px}
+.qq{margin:0 0 10px;font-weight:700}
+.qo{display:grid;gap:6px}
+.o2{min-height:44px;text-align:left;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.o2:hover:not(:disabled){background:var(--soft)}
+.o2:disabled{cursor:default}
+.o2.ok{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--bg))}
+.o2.no{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.qe{margin:10px 0 0;font-size:15px}
+.qhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.score{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+</style>
+<section class="ch band" id="quiz"><div class="wrap">
+  <div class="qhead">
+    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：十道题检验学得怎么样</h2>
+    <div style="display:flex;align-items:center;gap:14px"><span class="score" id="qscore" aria-live="polite"></span><button class="btn" id="qreset" type="button">重做</button></div>
+  </div>
+  <div class="qgrid" id="qgrid"></div>
+</div></section>
+
+<style>
+.links{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.links a{display:block;height:100%;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--ink)}
+.links a:hover{border-color:var(--red)}
+.links b{display:block;color:var(--red)}
+.links span{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+</style>
+<section class="ch band" id="reading"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:8px">原文出处与延伸阅读</h2>
+  <p class="small" style="margin:0 0 18px">本页的原话摘句和大意整理都来自下面这些公开整理本，想看原文就点进去对照着读。</p>
+  <ul class="links">
+    <li><a href="https://xueqiu.com/2164340306/320958602"><b>炒股养家心法语录最齐全版</b><span>雪球 · 自述经历、体系核心、群体博弈的原话，最接近“全书”</span></a></li>
+    <li><a href="https://xueqiu.com/7635386308/258128073"><b>炒股养家的清华演讲全文（2019 年）</b><span>雪球 · 讲市场生态、散户情绪与超额收益</span></a></li>
+    <li><a href="https://finance.ifeng.com/c/7n7zwtCajhY"><b>超用心整理：炒股养家短线心得大集</b><span>凤凰网财经 · 从心法到仓位管理的分类摘录</span></a></li>
+    <li><a href="https://xueqiu.com/8036441291/221226073"><b>炒股养家语录精选</b><span>雪球 · 强势、弱势、平衡三种市场的打法</span></a></li>
+    <li><a href="https://caifuhao.eastmoney.com/news/20221003100742435528940"><b>养家心法整理：买卖（下）</b><span>东方财富财富号 · 舍得、空仓的意义</span></a></li>
+    <li><a href="https://caifuhao.eastmoney.com/news/20220814101746572517990"><b>养家心法整理：打板</b><span>东方财富财富号 · 为什么要学打板、为什么劝人别乱打</span></a></li>
+  </ul>
+</div></section>
+
+<footer class="band" style="padding-block:24px"><div class="wrap small">学习资料：内容是对公开语录的整理和解读，摘句均注明出处，不构成投资建议。股市有风险，先模拟、后实盘。</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const d0=new Date(), today=`${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,'0')}-${String(d0.getDate()).padStart(2,'0')}`;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cl=x=>Math.max(0,Math.min(1,x));
+
+const ST=[
+ {n:'冰点',hot:0,a:'轻仓试错',look:'涨停寥寥、跌停成片，连板高度被压到两三板，昨天涨停的今天普遍低开，人人想割肉。',act:'不急着重仓，用一两成仓位试错，盯有没有新题材首板冒头。',pos:'0–2 成'},
+ {n:'启动',hot:1,a:'找龙头',look:'新题材出现一批首板、二板，跌停明显减少，开始有个股走出连板。',act:'小仓位试错，找最先涨停、分歧时最硬的那只，确认后再加。',pos:'2–4 成'},
+ {n:'发酵',hot:2,a:'主攻龙头',look:'板块梯队完整，龙头连板，跟风扎堆涨停，昨日涨停今天普遍有溢价。',act:'仓位集中到龙头和中军，分歧回落时加仓，不碰后排。',pos:'5–8 成'},
+ {n:'高潮',hot:3,a:'只卖不买',look:'涨停家数爆表，后排垃圾股也涨停，连板高度创新高，人人晒收益。',act:'不开新仓，持仓在一致加速时分批卖出。',pos:'降到 3 成以下'},
+ {n:'分歧',hot:2,a:'减仓留强',look:'龙头炸板或放巨量，跟风股掉队，炸板率升高，资金开始挑三拣四。',act:'砍掉弱的，只留最强的一只；新开仓只做分歧转一致。',pos:'2–3 成'},
+ {n:'退潮',hot:1,a:'空仓等待',look:'龙头断板大跌，前排补跌，跌停增多，亏钱效应扩散。',act:'空仓休息，不抄底、不接飞刀，等下一个冰点和新方向。',pos:'0 成'}
+];
+const scol=i=>`color-mix(in srgb, var(--red) ${Math.round(ST[i].hot/3*100)}%, var(--green))`;
+let cur=LS.get('yj_stage',0); if(!(cur>=0&&cur<6)) cur=0;
+
+/* market data: shared db docs written by Claude each trading evening, plus this device's manual entries */
+let mloc=LS.get('yj_mkt',{}); if(!mloc||typeof mloc!=='object') mloc={};
+let mdbData=LS.get('yj_mktcache',{}); if(!mdbData||typeof mdbData!=='object') mdbData={};
+let msup=LS.get('yj_mktsup',{}); if(!msup||typeof msup!=='object') msup={};
+let supNote='';
+let stampNote='', db=null, uid=null, pdb=null;
+let plocal=LS.get('yj_pred',{}); if(!plocal||typeof plocal!=='object') plocal={};
+function clean(v){
+ if(!v||typeof v!=='object'||typeof v.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v.date)) return null;
+ const num=x=>{if(x===''||x==null) return null; const n=Number(x); return Number.isFinite(n)?n:null};
+ const arr=x=>Array.isArray(x)?x.filter(s=>typeof s==='string').map(s=>s.replace(/\s+/g,'')).filter(Boolean).slice(0,800):[];
+ const str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+ return {date:v.date,sh:num(v.sh),amt:num(v.amt),zt:num(v.zt),dt:num(v.dt),zbr:num(v.zbr),lb:num(v.lb),lbNames:arr(v.lbNames),prem:num(v.prem),ztList:arr(v.ztList),stage:str(v.stage,8),note:str(v.note,300),theme:str(v.theme,40)};
+}
+function mkts(){const all={}; Object.values(mloc).forEach(v=>{const c=clean(v); if(c) all[c.date]=c}); Object.values(mdbData).forEach(v=>{const c=clean(v); if(c) all[c.date]=c}); Object.values(msup).forEach(v=>{const c=clean(v); if(c) all[c.date]=c}); return Object.values(all).sort((a,b)=>a.date<b.date?-1:1)}
+function lastMkt(){const a=mkts(); return a[a.length-1]||null}
+const md=d=>d?`${+d.slice(5,7)}月${+d.slice(8,10)}日`:'';
+const fmtPct=x=>x==null?'—':(x>0?'+':'')+x.toFixed(2)+'%';
+const nz=x=>x==null?'—':String(x);
+
+/* hero wave */
+const wave=$('#wave');
+function drawWave(){
+ const W=wave.clientWidth,H=wave.clientHeight; if(!W||!H) return;
+ const nar=W<560, mX=nar?34:56, top=nar?40:64, bot=H-(nar?44:64);
+ const mid=(top+bot)/2, amp=(bot-top)/2, X=t=>mX+t*(W-2*mX), Y=t=>mid+amp*Math.cos(2*Math.PI*t);
+ let d=''; for(let k=0;k<=120;k++){const t=k/120; d+=(k?'L':'M')+X(t).toFixed(1)+' '+Y(t).toFixed(1)}
+ const stops=o=>`<stop offset="0" style="stop-color:var(--green);stop-opacity:${o}"/><stop offset=".5" style="stop-color:var(--red);stop-opacity:${o}"/><stop offset="1" style="stop-color:var(--green);stop-opacity:${o}"/>`;
+ let s=`<defs><linearGradient id="wg" x1="0" x2="1">${stops(1)}</linearGradient><linearGradient id="wa" x1="0" x2="1">${stops(.13)}</linearGradient></defs>`;
+ s+=`<path d="${d}L${X(1)} ${H}L${X(0)} ${H}Z" fill="url(#wa)"/><path d="${d}" fill="none" stroke="url(#wg)" stroke-width="5" stroke-linecap="round"/>`;
+ const nx=X(1), ny=Y(1);
+ s+=`<circle cx="${nx}" cy="${ny}" r="7" style="fill:var(--bg);stroke:var(--green);stroke-width:2.5"/><text x="${nx}" y="${ny+(nar?28:30)}" text-anchor="end" style="fill:var(--mute);font-size:14px">下一轮</text>`;
+ ST.forEach((st,i)=>{
+  const t=i/6, x=X(t), y=Y(t), up=y<mid-1, sel=i===cur, anc=i===0?'start':'middle', lx=i===0?x-14:x;
+  const nameY=up?(nar?y-16:y-38):y+(nar?28:30), actY=up?y-16:y+50;
+  s+=`<g class="st" data-i="${i}" tabindex="0" role="button" aria-label="${st.n}：${st.a}">
+   <circle cx="${x}" cy="${y}" r="26" fill="transparent"/>
+   ${sel?`<circle cx="${x}" cy="${y}" r="17" style="fill:none;stroke:${scol(i)};stroke-width:2.5"/>`:''}
+   <circle cx="${x}" cy="${y}" r="${sel?10:8}" style="fill:${scol(i)};stroke:var(--bg);stroke-width:3"/>
+   <text x="${lx}" y="${nameY}" text-anchor="${anc}" style="fill:var(--ink);font-size:${nar?15:19}px;font-weight:700">${st.n}</text>
+   ${nar?'':`<text x="${lx}" y="${actY}" text-anchor="${anc}" style="fill:var(--mute);font-size:14px">${st.a}</text>`}
+  </g>`;
+ });
+ if(!reduce) s+=`<circle r="6" style="fill:var(--ink)"><animateMotion dur="18s" repeatCount="indefinite" path="${d}"/></circle>`;
+ wave.innerHTML=s;
+}
+function renderCard(){
+ const s=ST[cur];
+ $('#stcard').innerHTML=`<div class="chips">${ST.map((t,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===cur}">${t.n}</button>`).join('')}</div>
+ <h3><span style="color:${scol(cur)}">${s.n}</span><small>参考仓位 ${s.pos}</small></h3>
+ <dl><dt>盘面长什么样</dt><dd>${s.look}</dd><dt>该怎么做</dt><dd>${s.act}</dd></dl>
+ ${latestJudge()}
+ <p class="small" style="margin:auto 0 0">怎么量出今天的温度，见<a href="#c3">第三章</a>的情绪温度计。</p>`;
+}
+function latestJudge(){
+ const m=lastMkt(); if(!m||!m.stage) return '';
+ const i=ST.findIndex(s=>s.n===m.stage);
+ return `<p style="margin:0;padding:10px 12px;background:var(--bg);border-radius:8px;font-size:15px">最新交易日（${esc(md(m.date))}）Claude 的判断：<b style="color:${i>=0?scol(i):'var(--ink)'}">${esc(m.stage)}</b>${i>=0&&i!==cur?` <button class="chip" data-i="${i}" aria-pressed="false" style="margin-left:4px">看这一段</button>`:''}</p>`;
+}
+function pick(i){cur=i; LS.set('yj_stage',i); drawWave(); renderCard();}
+wave.addEventListener('click',e=>{const g=e.target.closest('.st'); if(g) pick(+g.dataset.i)});
+wave.addEventListener('keydown',e=>{const g=e.target.closest('.st'); if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault(); pick(+g.dataset.i); const n=wave.querySelector(`.st[data-i="${g.dataset.i}"]`); if(n) n.focus()}});
+$('#stcard').addEventListener('click',e=>{const b=e.target.closest('.chip'); if(b) pick(+b.dataset.i)});
+
+/* stage table */
+$('#sttable tbody').innerHTML=ST.map((s,i)=>`<tr><td><b style="color:${scol(i)}">${s.n}</b></td><td>${s.look}</td><td>${s.act}</td><td style="white-space:nowrap">${s.pos}</td></tr>`).join('');
+
+/* seesaw */
+const see=$('#see'), bIn=$('#buy'), sIn=$('#sell');
+const PRE=[{n:'冰点后',b:55,s:18,t:'该割的都割了，抛压很轻，场外资金在悄悄攒。'},{n:'发酵中',b:82,s:42,t:'赚钱效应吸引买盘，获利盘还不算重。'},{n:'高潮时',b:35,s:86,t:'该进的钱都进来了，获利盘越堆越重。'},{n:'退潮中',b:14,s:66,t:'亏钱效应吓跑买盘，持股的人争相出逃。'}];
+let preNote='';
+$('#seepre').innerHTML=PRE.map((p,i)=>`<button class="chip" data-i="${i}" aria-pressed="false">${p.n}</button>`).join('');
+function drawSee(){
+ const b=+bIn.value, sv=+sIn.value; $('#buyv').textContent=b; $('#sellv').textContent=sv;
+ const W=see.clientWidth,H=see.clientHeight;
+ if(W&&H){
+  const cx=W/2, cy=64, L=Math.min(W-110,440), rot=Math.max(-14,Math.min(14,-(b-sv)*0.16)), a=rot*Math.PI/180, pw=Math.min(110,W*0.26);
+  const lx=cx-L/2*Math.cos(a), ly=cy-L/2*Math.sin(a), rx=cx+L/2*Math.cos(a), ry=cy+L/2*Math.sin(a);
+  const pan=(x,y,v,col,t)=>{const py=y+78, h=Math.max(4,v*0.6);
+   return `<line x1="${x}" y1="${y}" x2="${x-pw/2}" y2="${py}" style="stroke:var(--mute);stroke-width:1.5"/><line x1="${x}" y1="${y}" x2="${x+pw/2}" y2="${py}" style="stroke:var(--mute);stroke-width:1.5"/>
+   <rect x="${x-pw/2+10}" y="${py-h}" width="${pw-20}" height="${h}" rx="3" style="fill:${col}"/>
+   <rect x="${x-pw/2}" y="${py}" width="${pw}" height="6" rx="3" style="fill:var(--ink)"/>
+   <text x="${x}" y="${py+28}" text-anchor="middle" style="fill:var(--ink);font-size:14px;font-weight:700">${t}</text>
+   <text x="${x}" y="${py+46}" text-anchor="middle" style="fill:var(--mute);font-size:14px">力量 ${v}</text>`};
+  see.innerHTML=`<path d="M${cx} ${cy}L${cx-22} ${H-12}L${cx+22} ${H-12}Z" style="fill:var(--soft);stroke:var(--line);stroke-width:1.5"/>
+   <rect x="${cx-46}" y="${H-14}" width="92" height="6" rx="3" style="fill:var(--line)"/>
+   <line x1="${lx}" y1="${ly}" x2="${rx}" y2="${ry}" style="stroke:var(--ink);stroke-width:6;stroke-linecap:round"/>
+   <circle cx="${cx}" cy="${cy}" r="8" style="fill:var(--ink)"/>
+   ${pan(lx,ly,b,'var(--red)','场外资金·想买')}${pan(rx,ry,sv,'var(--green)','场内筹码·想卖')}`;
+ }
+ const df=b-sv; let v;
+ if(df>15) v=`<b style="color:var(--red)">买方占优，价格倾向上涨。</b>场外想进的钱多过场内想卖的筹码，可以参与。`;
+ else if(df<-15) v=`<b style="color:var(--green)">卖方占优，价格倾向下跌。</b>场内抛压大过场外买盘，离场或观望。`;
+ else v=`<b>多空大致平衡。</b>部分持有热点，等变盘方向出来再加减仓。`;
+ $('#seeverdict').innerHTML=(preNote?`<span class="small">${preNote}</span><br>`:'')+v;
+}
+bIn.addEventListener('input',()=>{preNote='';$$('#seepre .chip').forEach(c=>c.setAttribute('aria-pressed','false'));drawSee()});
+sIn.addEventListener('input',()=>{preNote='';$$('#seepre .chip').forEach(c=>c.setAttribute('aria-pressed','false'));drawSee()});
+$('#seepre').addEventListener('click',e=>{const c=e.target.closest('.chip'); if(!c) return; const p=PRE[+c.dataset.i]; bIn.value=p.b; sIn.value=p.s; preNote=`${p.n}：${p.t}`; $$('#seepre .chip').forEach(x=>x.setAttribute('aria-pressed',String(x===c))); drawSee()});
+
+/* thermometer */
+const TI=['tzt','tdt','tlb','tzb','tpr','ttr'];
+const tsaved=LS.get('yj_thermo',null); if(tsaved&&typeof tsaved==='object') TI.forEach(k=>{if(tsaved[k]!=null) $('#'+k).value=tsaved[k]});
+let lastT={sc:0,i:0};
+function thermo(){
+ const zt=+$('#tzt').value||0, dn=+$('#tdt').value||0, lb=+$('#tlb').value||0, zb=+$('#tzb').value||0, pr=+$('#tpr').value||0, up=$('#ttr').value==='up';
+ const sc=Math.round(cl((zt-20)/100)*25+cl((30-dn)/30)*20+cl((lb-2)/6)*20+cl((50-zb)/40)*15+cl((pr+3)/9)*20);
+ let i=sc<20?0:sc<45?(up?1:5):sc<70?(up?2:4):3;
+ if(i===3&&lb<6) i=up?2:4;
+ $('#tptr').style.left=sc+'%';
+ $('#tres').innerHTML=`<div class="small">情绪温度 ${sc} / 100</div><div class="big" style="color:${scol(i)}">${ST[i].n}</div><div>${ST[i].act}</div><div class="small" style="margin-top:4px">参考仓位 ${ST[i].pos}${i===3&&!up?'。高潮后转差，往往就是分歧的开始。':''}</div>`;
+ const o={}; TI.forEach(k=>o[k]=$('#'+k).value); LS.set('yj_thermo',o);
+ lastT={sc,i};
+}
+TI.forEach(k=>$('#'+k).addEventListener('input',thermo));
+
+/* position */
+$('#pst').innerHTML=ST.map((s,i)=>`<option value="${i}">${s.n}</option>`).join('');
+$('#pst').value=String(cur);
+function posCalc(){
+ const st=+$('#pst').value, line=$('#pline').value, pl=$('#ppl').value, base=[1,3,7,3,2,0];
+ let p=base[st]; const why=[`${ST[st].n}期基准约 ${p} 成`];
+ if(line==='n'&&p>2){p=2;why.push('没有清晰主线，最多两成试错')}
+ if(pl==='bad'){p=Math.floor(p/2);why.push('连续亏损，仓位减半先找手感')}
+ if(pl==='good'&&(st===1||st===2)&&line==='y'){p=Math.min(p+1,8);why.push('近期顺手，可以多一成')}
+ $('#pcells').innerHTML=Array.from({length:10},(_,k)=>`<i class="${k<p?'on':''}"></i>`).join('');
+ $('#pout').innerHTML=`<b style="font-size:22px">${p===0?'空仓':'约 '+p+' 成'}</b><br><span class="small">${why.join('；')}。</span>${st===2&&line==='y'&&pl==='good'?'<br><span class="small">满仓四条已满足三条，等龙头确认走出来再考虑重仓。</span>':''}`;
+}
+['pst','pline','ppl'].forEach(k=>$('#'+k).addEventListener('change',posCalc));
+
+function rrCalc(){
+ const b=+$('#rb').value, s=+$('#rs').value, t=+$('#rt').value; let h;
+ if(!(b>0)) h='先填买入价。';
+ else if(!(s>0)||s>=b) h='出局价要低于买入价。';
+ else if(!(t>b)) h='目标价要高于买入价。';
+ else{const r=(b-s)/b*100, g=(t-b)/b*100, k=g/r;
+  const vd=k>=3?['var(--red)','赔率好，值得做']:k>=2?['var(--ink)','一般，仓位放轻']:['var(--green)','不划算，放弃'];
+  h=`可能亏 <b>${r.toFixed(1)}%</b>，可能赚 <b>${g.toFixed(1)}%</b>，赔率 <b>${k.toFixed(1)} : 1</b><br><b style="color:${vd[0]}">${vd[1]}</b><span class="small">（3 : 1 以上再出手）</span>`;}
+ $('#rout').innerHTML=h;
+}
+['rb','rs','rt'].forEach(k=>$('#'+k).addEventListener('input',rrCalc));
+
+/* kongcang test */
+const KC=['那就继续拿，并把“为什么今天还会买”写成一句话。理由一旦消失，就是出局的时候。','那就卖掉。你拿着它只是因为成本价或舍不得，这不是持有的理由。卖掉后若它重新给出买点，可以再买回来。','说不清就等于不会。先减一半，让自己回到能客观看它的位置，明天再做一次测试。'];
+$('#kc').addEventListener('click',e=>{const b=e.target.closest('.opt'); if(!b) return; const k=+b.dataset.k, nm=$('#kcname').value.trim();
+ $$('#kc .opt').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+ const o=$('#kcout'); o.className=''; o.innerHTML=(nm?`<b>${esc(nm)}</b>：`:'')+KC[k];});
+
+/* mistakes */
+const MS=[['看到涨停就追','先看阶段：高潮期只卖不买，这个涨停可能是最后一棒','第三章'],['跌多了就抄底','退潮期不抄，等冰点出现、新方向冒头再试错','第三章'],['只看个股，不看大势','情绪、题材、个股，顺序不能反','第一章'],['被套就死扛','做空仓测试：假如空仓今天不会买，就卖','第八章'],['亏了急着扳回','连亏先减仓休息，等手感和机会回来','第七章'],['天天满仓','仓位跟着机会走，满仓要同时满足四个条件','第七章'],['把龙头当价值股长拿','一致转分歧就走，龙头在最疯狂那天最危险','第四、五章'],['没学会就实盘打板','先学会读盘中情绪，从低吸和模拟盘练起','第六章']];
+$('#mtable tbody').innerHTML=MS.map(m=>`<tr><td><b>${m[0]}</b></td><td>${m[1]}</td><td style="white-space:nowrap">${m[2]}</td></tr>`).join('');
+
+/* log */
+const SAMPLE=[
+ {id:'s1',sample:true,d:'示例',zt:18,dt:46,lb:2,zb:48,st:'冰点',note:'不开仓或一成试错，只盯新方向的首板'},
+ {id:'s2',sample:true,d:'示例',zt:52,dt:9,lb:4,zb:28,st:'启动',note:'盯最先连板的那只，分歧回落时两成试错，跌破分歧日低点出局'},
+ {id:'s3',sample:true,d:'示例',zt:118,dt:2,lb:7,zb:15,st:'高潮',note:'不追新仓，持仓在一致加速时分批卖'}
+];
+let log=LS.get('yj_log',null); if(!Array.isArray(log)) log=SAMPLE.slice();
+$('#lst').innerHTML=ST.map(s=>`<option>${s.n}</option>`).join('');
+$('#ld').value=today;
+function renderLog(){
+ $('#logbody').innerHTML=log.length?log.map(r=>`<tr><td data-l="日期">${r.sample?'<span class="tag">示例</span>':esc(r.d)}</td><td class="num" data-l="涨停">${esc(r.zt)}</td><td class="num" data-l="跌停">${esc(r.dt)}</td><td class="num" data-l="最高板">${esc(r.lb)}</td><td class="num" data-l="炸板率">${r.zb===''||r.zb==null?'':esc(r.zb)+'%'}</td><td data-l="阶段">${esc(r.st)}</td><td data-l="明日计划">${esc(r.note)}</td><td data-l=""><button class="btn sm" type="button" data-del="${esc(r.id)}">删除</button></td></tr>`).join(''):`<tr><td colspan="8" class="small">还没有记录，收盘后填一条吧。</td></tr>`;
+ const hasS=log.some(r=>r.sample); $('#delsample').hidden=!hasS; $('#samplenote').hidden=!hasS;
+}
+$('#logform').addEventListener('submit',e=>{e.preventDefault();
+ const r={id:Date.now().toString(36),d:$('#ld').value||today,zt:$('#lzt').value,dt:$('#ldt').value,lb:$('#llb').value,zb:$('#lzb').value,st:$('#lst').value,note:$('#lnote').value.trim()};
+ log.unshift(r); LS.set('yj_log',log); renderLog(); $('#lnote').value='';});
+$('#logbody').addEventListener('click',e=>{const b=e.target.closest('[data-del]'); if(!b) return; log=log.filter(r=>r.id!==b.dataset.del); LS.set('yj_log',log); renderLog();});
+$('#delsample').addEventListener('click',()=>{log=log.filter(r=>!r.sample); LS.set('yj_log',log); renderLog();});
+$('#tolog').addEventListener('click',()=>{
+ $('#ld').value=today; $('#lzt').value=$('#tzt').value; $('#ldt').value=$('#tdt').value; $('#llb').value=$('#tlb').value; $('#lzb').value=$('#tzb').value; $('#lst').value=ST[lastT.i].n;
+ $('#practice').scrollIntoView({behavior:reduce?'auto':'smooth'}); setTimeout(()=>$('#lnote').focus({preventScroll:true}),reduce?0:500);});
+
+/* checklist */
+const CK=['涨停、跌停各多少家？比昨天好还是差？','最高连板是谁？今天是加速、分歧还是断板？','主线题材是什么？梯队还完整吗？','昨天涨停的票今天平均表现怎样？','今天处在情绪周期哪个阶段？','我的持仓：假如空仓，今天还会买吗？','明天最可能的剧本是什么？看错了在哪出局？','明天仓位上限几成？'];
+const ckKey='yj_check_'+today; let ck=LS.get(ckKey,[]); if(!Array.isArray(ck)) ck=[];
+function renderCk(){
+ $('#cklist').innerHTML=CK.map((t,i)=>`<label class="ck"><input type="checkbox" data-i="${i}" ${ck.includes(i)?'checked':''}><span>${t}</span></label>`).join('');
+ $('#ckcount').textContent=`今天（${today}）已完成 ${ck.length} / ${CK.length}`;
+}
+$('#cklist').addEventListener('change',e=>{const i=+e.target.dataset.i; ck=e.target.checked?[...new Set([...ck,i])]:ck.filter(x=>x!==i); LS.set(ckKey,ck); $('#ckcount').textContent=`今天（${today}）已完成 ${ck.length} / ${CK.length}`;});
+
+/* quiz */
+const QZ=[
+ {q:'养家给自己体系下的定义，核心是什么？',o:['研究公司财报，找低估值','揣摩市场情绪，比较风险与收益','画均线找突破','打听消息跟庄'],a:1,e:'他把核心概括为揣摩市场情绪，再据此判断风险收益、指导操作，所以叫“心法”。'},
+ {q:'情绪周期里，哪个阶段买入风险最大？',o:['冰点','启动','高潮','退潮'],a:2,e:'高潮时人人看多、涨停爆表，场外的钱基本进完了，这时买入下跌空间最大。'},
+ {q:'“买在分歧，卖在一致”里，“一致”通常长什么样？',o:['放量换手、炸板','缩量加速、一字或秒板','跌停成片','成交萎缩、无人问津'],a:1,e:'一致是大家看法相同，表现为缩量加速；放量换手、炸板是分歧。'},
+ {q:'场外资金想买的力量明显小于场内筹码想卖的力量，应该？',o:['加仓','离场或观望','满仓抄底','换一只继续买'],a:1,e:'卖方占优时价格倾向下跌，这是群体博弈最基本的判断。'},
+ {q:'按养家的说法，有恐慌效应时主要做什么？',o:['追高位龙头','做超跌反弹','满仓持有','打板'],a:1,e:'有赚钱效应做热点，有恐慌效应做超跌。'},
+ {q:'识别真龙头，最可靠的时刻是？',o:['第一天涨停时','板块分歧时，看谁最抗跌、最先回封','看谁市值最大','看谁消息最多'],a:1,e:'分歧是试金石：跟风倒下时还能站住、最先回封的，才是资金真正认可的龙头。'},
+ {q:'仓位高低应该跟什么同向变化？',o:['自己的心情','上一笔的盈亏','市场的机会和成交活跃度','指数点位，越低越重'],a:2,e:'机会多多做、机会少少做；仓位看情绪和赚钱效应，不看指数点位。'},
+ {q:'手里的票被套了，最该问自己什么？',o:['成本价是多少','假如空仓，今天还会买它吗','还要多久能回本','要不要补仓摊低成本'],a:1,e:'空仓测试帮你摆脱成本价的干扰：不会买，就该卖。'},
+ {q:'整理本里，养家对止损止盈的看法更接近哪种？',o:['严格设 5% 止损','只设止盈不设止损','不谈止损止盈，只有进场和出局','永远不卖'],a:2,e:'买入理由在就拿，理由没了就出局，不管此刻赚还是亏。'},
+ {q:'清华演讲里，养家认为想在 A 股拿超额收益，更该研究什么？',o:['美联储政策','散户情绪的变化','公司长期价值','技术指标参数'],a:1,e:'A 股散户占比高，懂得散户情绪变化的人更有机会拿到超额收益。'}
+];
+let qa=LS.get('yj_quiz',{}); if(!qa||typeof qa!=='object') qa={};
+function renderQuiz(){
+ $('#qgrid').innerHTML=QZ.map((z,i)=>{const an=qa[i]!=null;
+  return `<div class="qz"><p class="qq">${i+1}. ${z.q}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${o}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${z.e}</p>`:''}</div>`}).join('');
+ const n=Object.keys(qa).length, ok=QZ.filter((z,i)=>qa[i]===z.a).length;
+ $('#qscore').textContent=n?`${ok} / ${QZ.length}`:`共 ${QZ.length} 题`;
+}
+$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; qa[+b.dataset.q]=+b.dataset.o; LS.set('yj_quiz',qa); renderQuiz(); if(typeof syncProgress==='function') syncProgress();});
+$('#qreset').addEventListener('click',()=>{qa={}; LS.set('yj_quiz',qa); renderQuiz();});
+
+/* progress */
+let done=LS.get('yj_done',{}); if(!done||typeof done!=='object') done={};
+function renderDone(){
+ $$('.done').forEach(b=>{const on=!!done[b.dataset.ch]; b.setAttribute('aria-pressed',String(on)); b.textContent=on?'已学完 ✓':'本章学完'});
+ const n=['xu','c1','c2','c3','c4','c5','c6','c7','c8'].filter(k=>done[k]).length;
+ $('#pnum').textContent=n; $('#pbar').style.width=(n/9*100)+'%';
+ $$('#navrow a[href^="#"]').forEach(a=>a.classList.toggle('ok',!!done[a.getAttribute('href').slice(1)]));
+}
+$$('.done').forEach(b=>b.addEventListener('click',()=>{done[b.dataset.ch]=!done[b.dataset.ch]; LS.set('yj_done',done); renderDone(); if(typeof syncProgress==='function') syncProgress();}));
+
+/* stack labels for static tables */
+$$('table.stack').forEach(t=>{const hs=[...t.tHead.rows[0].cells].map(c=>c.textContent); [...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>{if(!c.hasAttribute('data-l')) c.dataset.l=hs[i]||''}))});
+function relabel(){const t=$('#logtable'); const hs=[...t.tHead.rows[0].cells].map(c=>c.textContent); [...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>{if(!c.hasAttribute('data-l')) c.dataset.l=hs[i]||''}))}
+
+/* split chart */
+const SP={c:[10,11,12.1,12.4,13.6,15,16.5,18.1,17,15.4],v:[3,2.2,1.6,6.5,3.4,2.2,1.5,1.1,7.2,5.6]};
+const MK=[{i:3,n:'1',k:'n'},{i:4,n:'2',k:'b'},{i:7,n:'3',k:'n'},{i:8,n:'4',k:'s'}];
+const sp=$('#split');
+function drawSplit(){
+ const W=sp.clientWidth,H=sp.clientHeight; if(!W||!H) return;
+ const mL=14,mR=14,top=50,pb=Math.round(H*0.6),vt=Math.round(H*0.69),vb=H-26,n=10,cw=(W-mL-mR)/n;
+ const x=i=>mL+(i+.5)*cw, lo=9.2, hi=18.6, y=c=>pb-(c-lo)/(hi-lo)*(pb-top), vy=v=>vb-(v/8)*(vb-vt), bw=Math.max(6,cw*.5);
+ const upd=i=>i===0||SP.c[i]>=SP.c[i-1];
+ let o=`<text x="${mL}" y="20" style="fill:var(--mute);font-size:14px">股价</text><text x="${mL}" y="${vt-8}" style="fill:var(--mute);font-size:14px">成交量</text>`;
+ SP.v.forEach((v,i)=>{o+=`<rect x="${x(i)-bw/2}" y="${vy(v)}" width="${bw}" height="${vb-vy(v)}" rx="2" style="fill:var(--${upd(i)?'red':'green'});opacity:.8"/>`});
+ for(let i=1;i<n;i++) o+=`<line x1="${x(i-1)}" y1="${y(SP.c[i-1])}" x2="${x(i)}" y2="${y(SP.c[i])}" style="stroke:var(--${upd(i)?'red':'green'});stroke-width:3.5;stroke-linecap:round"/>`;
+ SP.c.forEach((c,i)=>{o+=`<circle cx="${x(i)}" cy="${y(c)}" r="4" style="fill:var(--ink)"/>`; o+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" style="fill:var(--mute);font-size:13px">${i+1}</text>`});
+ MK.forEach(m=>{const px=x(m.i), py=y(SP.c[m.i]), cy=py-28, f=m.k==='b'?'var(--red)':m.k==='s'?'var(--green)':'var(--bg)', sc=m.k==='n'?'var(--ink)':f, tc=m.k==='n'?'var(--ink)':'#fff';
+  o+=`<line x1="${px}" y1="${cy+12}" x2="${px}" y2="${py-6}" style="stroke:var(--mute)"/><circle cx="${px}" cy="${cy}" r="12" style="fill:${f};stroke:${sc};stroke-width:2"/><text x="${px}" y="${cy+5}" text-anchor="middle" style="fill:${tc};font-size:13px;font-weight:700;stroke:none">${m.n}</text>`});
+ sp.innerHTML=o;
+}
+
+/* nav highlight */
+const secs=$$('section[id]'), navA=$$('#navrow a[href^="#"]');
+const navObs=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){const id=en.target.id; navA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id))}})},{rootMargin:'-40% 0px -55% 0px'});
+secs.forEach(s=>navObs.observe(s));
+
+/* K-line cases: real daily data, fetched 2026-12-09 from EastMoney (前复权) */
+const KD={"sh":{"n":"上证指数","d":["1119","1120","1123","1124","1125","1126","1127","1130","1201","1202","1203","1204","1207","1208","1209"],"k":[[3583.12,3577.62,3584.28,3547.94,41291,-0.28],[3527.3,3533.79,3538.27,3500.83,49971,-1.23],[3503.52,3538.95,3544.6,3476.65,51219,0.15],[3567.84,3548.37,3585.22,3539.01,49353,0.27],[3522.59,3476.47,3526.34,3468.65,47256,-2.03],[3490.14,3476.88,3497.81,3455.04,45406,0.01],[3482.38,3606.49,3610.72,3467.41,63463,3.73],[3600.54,3674.49,3674.49,3592.51,64397,1.89],[3644.2,3653.22,3667.18,3640.41,54674,-0.58],[3655.25,3667.76,3682.58,3649.23,47878,0.4],[3657.99,3664.02,3673.76,3649.47,44298,-0.1],[3685.62,3618.69,3685.62,3607.62,53889,-1.24],[3606.14,3600.62,3622.4,3578.0,45523,-0.5],[3600.1,3639.59,3644.41,3583.17,46365,1.08],[3630.07,3635.07,3644.24,3613.72,43470,-0.12]]},"twxx":{"n":"拓维信息","d":["1105","1106","1109","1110","1111","1112","1113","1116","1117","1118","1119","1120","1123","1124","1125","1126","1127","1130","1201","1202","1203","1204","1207","1208","1209"],"k":[[21.31,22.21,22.29,21.31,3161,3.4,2.76],[21.69,21.76,22.7,21.55,5060,-2.03,4.41],[21.85,21.56,22.07,21.39,2857,-0.92,2.49],[21.85,21.87,21.94,21.65,2204,1.44,1.92],[21.76,21.86,21.93,21.6,1842,-0.05,1.61],[21.9,21.56,22.27,21.55,3433,-1.37,3.0],[22.3,22.15,22.99,21.84,7300,2.74,6.37],[21.74,21.72,22.77,21.51,6364,-1.94,5.55],[21.46,22.96,23.38,21.46,10142,5.71,8.85],[22.58,24.6,24.61,22.22,14043,7.14,12.25],[24.1,22.3,24.6,22.22,10999,-9.35,9.6],[21.19,20.34,22.3,20.3,8134,-8.79,7.1],[19.59,20.01,20.27,18.58,7171,-1.62,6.26],[20.2,19.9,21.05,19.89,6825,-0.55,5.95],[19.69,19.05,20.29,19.04,4688,-4.27,4.09],[19.06,20.96,20.96,18.54,12036,10.03,10.5],[21.99,23.06,23.06,21.69,9167,10.02,8.0],[25.37,25.37,25.37,25.37,1145,10.02,1.0],[27.91,27.91,27.91,27.71,7124,10.01,6.22],[29.5,30.7,30.7,28.86,30398,10.0,26.52],[30.0,30.88,32.5,29.56,33982,0.59,29.65],[30.46,32.36,33.85,29.88,35702,4.79,31.15],[31.84,33.0,33.43,31.06,27618,1.98,24.1],[31.89,35.56,36.03,30.5,33872,7.76,29.55],[35.9,33.8,36.68,33.7,28464,-4.95,24.84]]},"klji":{"n":"克来机电","d":["1105","1106","1109","1110","1111","1112","1113","1116","1117","1118","1119","1120","1123","1124","1125","1126","1127","1130","1201","1202","1203","1204","1207","1208","1209"],"k":[[14.08,14.36,14.58,14.0,631,1.92,2.41],[13.97,13.96,14.24,13.8,483,-2.79,1.84],[14.1,14.29,14.83,14.02,572,2.36,2.18],[14.52,14.63,14.76,14.38,578,2.38,2.21],[14.6,14.99,15.02,14.55,509,2.46,1.94],[14.92,14.51,15.15,14.48,489,-3.2,1.86],[14.74,14.32,14.79,14.13,375,-1.31,1.43],[14.25,13.74,14.25,13.68,501,-4.05,1.91],[13.9,13.33,13.9,13.24,500,-2.98,1.91],[13.47,13.14,13.52,12.95,425,-1.43,1.62],[13.03,12.7,13.25,12.67,452,-3.35,1.72],[12.58,13.97,13.97,12.03,718,10.0,2.74],[15.37,15.37,15.37,15.37,242,10.02,0.92],[16.91,16.91,16.91,16.91,154,10.02,0.59],[18.6,18.6,18.6,18.6,383,9.99,1.46],[20.2,20.46,20.46,19.24,6492,10.0,24.76],[21.11,22.51,22.51,20.26,6235,10.02,23.78],[22.51,23.63,24.58,22.0,7397,4.98,28.21],[21.27,21.27,21.95,21.27,1155,-9.99,4.4],[19.54,22.65,23.18,19.54,7603,6.49,29.0],[21.74,20.39,21.94,20.39,4400,-9.98,16.78],[18.36,18.35,19.45,18.35,3473,-10.0,13.25],[16.72,16.52,17.46,16.52,4111,-9.97,15.68],[16.4,17.15,17.58,16.4,4155,3.81,15.85],[17.31,16.52,17.61,16.4,3649,-3.67,13.92]]},"csbm":{"n":"常山北明","d":["1105","1106","1109","1110","1111","1112","1113","1116","1117","1118","1119","1120","1123","1124","1125","1126","1127","1130","1201","1202","1203","1204","1207","1208","1209"],"k":[[10.95,11.3,11.42,10.9,2861,2.82,1.8],[11.0,11.11,11.48,10.96,2880,-1.68,1.81],[11.19,11.11,11.26,11.03,1478,0.0,0.93],[11.2,11.28,11.31,11.15,1449,1.53,0.91],[11.25,11.21,11.28,11.12,1294,-0.62,0.81],[11.21,11.0,11.28,10.99,1649,-1.87,1.04],[11.15,11.2,11.38,11.11,2768,1.82,1.74],[11.1,11.04,11.36,10.94,2572,-1.43,1.62],[11.0,11.3,11.56,10.97,4851,2.36,3.05],[11.31,12.43,12.43,11.13,7624,10.0,4.79],[12.98,13.03,13.5,12.59,17369,4.83,10.92],[12.75,13.52,14.25,12.75,18447,3.76,11.6],[13.01,13.35,13.45,12.2,15090,-1.26,9.49],[13.35,13.86,14.41,13.16,19927,3.82,12.53],[13.38,12.62,13.38,12.57,13617,-8.95,8.56],[12.85,13.88,13.88,12.43,9645,9.98,6.06],[15.27,15.27,15.27,15.27,2407,10.01,1.51],[16.8,16.8,16.8,16.8,791,10.02,0.5],[18.48,18.48,18.48,18.48,1474,10.0,0.93],[20.33,20.33,20.33,20.33,2964,10.01,1.86],[22.36,22.36,22.36,21.81,28908,9.99,18.17],[23.32,24.19,24.48,22.6,51515,8.18,32.39],[23.46,23.72,24.15,22.87,32747,-1.94,20.59],[23.5,25.0,25.0,22.91,32836,5.4,20.64],[24.83,25.25,25.5,24.1,30688,1.0,19.29]]},"ztdz":{"n":"证通电子","d":["1105","1106","1109","1110","1111","1112","1113","1116","1117","1118","1119","1120","1123","1124","1125","1126","1127","1130","1201","1202","1203","1204","1207","1208","1209"],"k":[[5.48,5.65,5.7,5.46,1859,2.36,3.48],[5.49,5.49,5.62,5.43,1573,-2.83,2.95],[5.57,5.41,5.61,5.41,1375,-1.46,2.58],[5.5,5.63,5.65,5.49,1607,4.07,3.01],[5.59,5.77,5.83,5.58,1566,2.49,2.93],[5.76,5.68,5.9,5.65,1665,-1.56,3.12],[5.67,5.8,5.81,5.67,1731,2.11,3.24],[5.78,5.6,5.78,5.56,2024,-3.45,3.79],[5.51,5.55,5.7,5.48,1821,-0.89,3.41],[5.6,6.11,6.11,5.51,3838,10.09,7.19],[6.52,6.15,6.72,5.91,12259,0.65,22.96],[5.54,5.74,6.2,5.54,9751,-6.67,18.26],[5.66,5.96,6.0,5.4,7348,3.83,13.76],[6.1,5.83,6.16,5.78,5679,-2.18,10.63],[5.73,6.41,6.41,5.73,4075,9.95,7.63],[7.05,7.05,7.05,6.53,8266,9.98,15.48],[7.76,7.76,7.76,7.76,1247,10.07,2.33],[8.54,8.54,8.54,8.54,363,10.05,0.68],[9.39,9.39,9.39,9.39,2072,9.95,3.88],[9.35,10.33,10.33,9.2,27790,10.01,52.04],[9.91,9.73,10.57,9.54,24569,-5.81,46.01],[10.0,10.12,10.5,9.7,23640,4.01,44.27],[9.54,10.89,10.89,9.22,23836,7.61,44.64],[10.5,11.36,11.52,9.8,22306,4.32,41.77],[10.79,11.0,12.36,10.51,23276,-3.17,43.59]]},"pool":[["1119",23,68,24,3,-0.12,"真视通/全筑股份/盛剑科技"],["1120",28,58,7,4,-3.4,"盛剑科技/真视通"],["1123",146,3,24,5,7.69,"盛剑科技"],["1124",55,2,68,4,4.12,"中京电子"],["1125",51,43,30,5,-1.37,"中京电子"],["1126",65,5,29,5,3.22,"克来机电"],["1127",417,0,42,6,5.8,"克来机电"],["1130",226,0,34,5,8.73,"全筑股份/天圣制药"],["1201",65,16,38,5,0.35,"证通电子"],["1202",85,0,29,6,2.53,"证通电子"],["1203",88,15,27,6,1.26,"常山北明"],["1204",37,57,27,3,-3.22,"大唐电信/格尔软件/华映科技"],["1207",51,42,23,4,1.66,"华映科技/格尔软件"],["1208",108,4,25,4,3.51,"电科网安"],["1209",53,7,21,5,0.87,"电科网安"]]};
+const SHST=['冰点','冰点','启动','分歧','冰点','启动','高潮','高潮','分歧','分歧','分歧','退潮','冰点','启动','分歧'];
+const POSB={冰点:1,启动:3,发酵:7,高潮:3,分歧:2,退潮:0};
+const CASES={
+ m2:{src:'sh',panel:1,marks:[[1,'1','n'],[2,'2','b'],[6,'3','s'],[8,'4','n']]},
+ m3:{src:'sh',panel:1,rows:['stage','lb'],marks:[[1,'1','n'],[2,'2','b'],[6,'3','s'],[8,'4','n'],[11,'5','n'],[13,'6','b']]},
+ m7:{src:'sh',rows:['stage','pos'],marks:[[6,'1','s'],[11,'2','n']]},
+ k4:{src:'twxx',from:10,marks:[[15,'1','b'],[17,'2','n'],[19,'3','n'],[21,'4','b']]},
+ k5:{src:'klji',from:8,marks:[[11,'1','n'],[13,'2','n'],[15,'3','b'],[16,'4','n'],[17,'5','s'],[18,'6','n']]},
+ k6:{src:'ztdz',from:12,marks:[[14,'1','n'],[17,'2','n'],[19,'3','n'],[20,'4','s'],[21,'5','b'],[23,'6','n']]},
+ k8a:{src:'klji',from:13,marks:[[17,'1','s']]},
+ k8b:{src:'csbm',from:13,marks:[[21,'1','b']]}
+};
+const ROWN={stage:'阶段',lb:'最高板',pos:'仓位'};
+const f2=x=>x.toFixed(2);
+function kinfoText(cfg,i){
+ const S=KD[cfg.src], from=cfg.from||0, r=S.k[from+i], dd=S.d[from+i]; if(!r) return '';
+ const [o,c,h,l,v,pct,t]=r, idx=cfg.src==='sh', cls=pct>0?'up':pct<0?'dn':'';
+ let x=`<b>${+dd.slice(0,2)}月${+dd.slice(2)}日</b>　开 ${f2(o)}　高 ${f2(h)}　低 ${f2(l)}　收 <b class="${cls}">${f2(c)}</b>　<b class="${cls}">${pct>0?'+':''}${f2(pct)}%</b>`;
+ if(idx){const pp=KD.pool.find(q=>q[0]===dd); if(pp) x+=`<br>涨停 ${pp[1]}　跌停 ${pp[2]}　最高板 ${pp[4]}（${esc(pp[6])}）　昨日涨停今日 ${pp[5]>0?'+':''}${pp[5]}%　阶段 ${SHST[from+i]||''}`}
+ else x+=`　换手 ${f2(t)}%${pct>=9.9?'　涨停':pct<=-9.9?'　跌停':''}${o===c&&c===h&&h===l?'（一字）':''}`;
+ return x;
+}
+function kdraw(svg){
+ const fig=svg.parentNode, cfg=CASES[fig.dataset.case]; if(!cfg) return;
+ const W=svg.clientWidth,H=svg.clientHeight; if(!W||!H) return;
+ const S=KD[cfg.src], from=cfg.from||0, K=S.k.slice(from), D=S.d.slice(from), n=K.length, rows=cfg.rows||[];
+ const mL=rows.length?50:10, mR=10, top=48, dateH=20, rowH=22, panH=cfg.panel?Math.round(H*.2):0, volH=Math.round(H*.14), gap=8;
+ const rowsTop=H-dateH-rows.length*rowH, panTop=rowsTop-panH-(panH?gap:0), volTop=panTop-volH-gap, pb=volTop-gap;
+ const cw=(W-mL-mR)/n, X=i=>mL+(i+.5)*cw, bw=Math.max(3,Math.min(16,cw*.6));
+ let lo=Infinity,hi=-Infinity; K.forEach(r=>{lo=Math.min(lo,r[3]);hi=Math.max(hi,r[2])}); const pad=(hi-lo)*.04||1; lo-=pad; hi+=pad;
+ const Y=v=>top+(hi-v)/(hi-lo)*(pb-top), vmax=Math.max(...K.map(r=>r[4]));
+ let o=`<rect class="khl" x="0" y="${top-6}" width="${cw}" height="${H-dateH-top+6}" style="fill:var(--ink);opacity:0"/>`;
+ o+=`<line x1="${mL}" y1="${pb}" x2="${W-mR}" y2="${pb}" style="stroke:var(--line)"/>`;
+ K.forEach((r,i)=>{const [op,c,h,l,v]=r, up=c>=op, col=up?'var(--red)':'var(--green)', x=X(i);
+  if(op===c&&c===h&&h===l){o+=`<line x1="${x-bw/2}" y1="${Y(c)}" x2="${x+bw/2}" y2="${Y(c)}" style="stroke:var(--red);stroke-width:2.5"/>`}
+  else{const yt=Y(Math.max(op,c)), yb=Y(Math.min(op,c));
+   o+=`<line x1="${x}" y1="${Y(h)}" x2="${x}" y2="${Y(l)}" style="stroke:${col};stroke-width:1.2"/><rect x="${x-bw/2}" y="${yt}" width="${bw}" height="${Math.max(1.2,yb-yt)}" style="fill:${up?'var(--bg)':col};stroke:${col};stroke-width:1.2"/>`}
+  const vh=v/vmax*volH; o+=`<rect x="${x-bw/2}" y="${volTop+volH-vh}" width="${bw}" height="${vh}" style="fill:${col};opacity:.7"/>`;
+ });
+ o+=`<text x="${mL}" y="${volTop+12}" style="fill:var(--mute);font-size:13px">成交量</text>`;
+ if(cfg.panel){const mid=panTop+panH*.55, up=panH*.55-4, dn=panH*.45-2, P=D.map(d=>KD.pool.find(q=>q[0]===d)), zm=Math.sqrt(Math.max(...P.map(q=>q?q[1]:0))||1), dm=Math.sqrt(Math.max(...P.map(q=>q?q[2]:0))||1);
+  o+=`<line x1="${mL}" y1="${mid}" x2="${W-mR}" y2="${mid}" style="stroke:var(--line)"/>`;
+  P.forEach((q,i)=>{if(!q) return; const x=X(i), a=Math.sqrt(q[1])/zm*up, b=Math.sqrt(q[2])/dm*dn;
+   o+=`<rect x="${x-bw/2}" y="${mid-a}" width="${bw}" height="${a}" style="fill:var(--red)"/><rect x="${x-bw/2}" y="${mid}" width="${bw}" height="${b}" style="fill:var(--green)"/>`;
+   if(cw>=30) o+=`<text x="${x}" y="${mid-a-3}" text-anchor="middle" style="fill:var(--mute);font-size:12px">${q[1]}</text>`});
+  o+=`<text x="${mL}" y="${panTop+12}" style="fill:var(--mute);font-size:13px">涨停↑ 跌停↓</text>`;
+ }
+ rows.forEach((rk,ri)=>{const y=rowsTop+ri*rowH;
+  o+=`<text x="4" y="${y+15}" style="fill:var(--mute);font-size:13px;stroke:none">${ROWN[rk]}</text>`;
+  D.forEach((d,i)=>{const x=X(i), st=SHST[from+i], si=ST.findIndex(s=>s.n===st), q=KD.pool.find(z=>z[0]===d);
+   if(rk==='stage'){o+=`<rect x="${x-cw/2+1}" y="${y+2}" width="${cw-2}" height="${rowH-4}" rx="3" style="fill:${si>=0?scol(si):'var(--soft)'}"/>`; if(cw>=18) o+=`<text x="${x}" y="${y+16}" text-anchor="middle" style="fill:#fff;font-size:13px;stroke:none">${st.slice(0,1)}</text>`}
+   else{const val=rk==='lb'?(q?q[4]:''):POSB[st]; if(cw>=14) o+=`<text x="${x}" y="${y+16}" text-anchor="middle" style="fill:var(--ink);font-size:13px;stroke:none">${val}</text>`}
+  });
+ });
+ const step=Math.max(1,Math.ceil(40/cw));
+ D.forEach((d,i)=>{if((n-1-i)%step) return; o+=`<text x="${X(i)}" y="${H-5}" text-anchor="middle" style="fill:var(--mute);font-size:12px">${+d.slice(0,2)}/${+d.slice(2)}</text>`});
+ const placed=[];
+ (cfg.marks||[]).forEach(([ai,num,k])=>{const i=ai-from; if(i<0||i>=n) return; const x=X(i); let cy=Math.max(14,Y(K[i][2])-24);
+  placed.forEach(p=>{if(Math.abs(p[0]-x)<24&&Math.abs(p[1]-cy)<24) cy=p[1]-24}); cy=Math.max(12,cy); placed.push([x,cy]);
+  const f=k==='b'?'var(--red)':k==='s'?'var(--green)':'var(--bg)', sc=k==='n'?'var(--ink)':f, tc=k==='n'?'var(--ink)':'#fff';
+  o+=`<line x1="${x}" y1="${cy+11}" x2="${x}" y2="${Y(K[i][2])-3}" style="stroke:var(--mute)"/><circle cx="${x}" cy="${cy}" r="11" style="fill:${f};stroke:${sc};stroke-width:2"/><text x="${x}" y="${cy+5}" text-anchor="middle" style="fill:${tc};font-size:13px;font-weight:700;stroke:none">${num}</text>`});
+ svg.innerHTML=o; svg._g={mL,cw,n,cfg};
+}
+function kpoint(svg,e){const g=svg._g; if(!g) return; const r=svg.getBoundingClientRect(), i=Math.max(0,Math.min(g.n-1,Math.floor((e.clientX-r.left-g.mL)/g.cw)));
+ const hl=svg.querySelector('.khl'); if(hl){hl.setAttribute('x',g.mL+i*g.cw); hl.style.opacity='.07'}
+ const info=document.getElementById('ki-'+svg.parentNode.dataset.case); if(info) info.innerHTML=kinfoText(g.cfg,i);}
+function kreset(svg){const g=svg._g; if(!g) return; const hl=svg.querySelector('.khl'); if(hl) hl.style.opacity='0';
+ const info=document.getElementById('ki-'+svg.parentNode.dataset.case); if(info) info.innerHTML=kinfoText(g.cfg,g.n-1)+'<br><span class="small">点或划过 K 线，查看每天的数据</span>';}
+const kfigs=$$('.kfig'); kfigs.forEach(f=>{if(f.dataset.case.startsWith('m')&&(CASES[f.dataset.case].panel||CASES[f.dataset.case].rows)) f.classList.add('tall')});
+const roK=new ResizeObserver(es=>es.forEach(e=>{kdraw(e.target); kreset(e.target)}));
+kfigs.forEach(f=>{const sv=f.querySelector('svg'); roK.observe(sv); sv.addEventListener('pointermove',e=>kpoint(sv,e)); sv.addEventListener('pointerdown',e=>kpoint(sv,e)); sv.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch') kreset(sv)})});
+
+/* tracking: one market-checked question per chapter */
+const QV={
+ c1:{q:'下一个交易日，上证指数收涨还是收跌？',o:['收涨','收跌'],g:(t,n)=>n.sh==null?null:(n.sh>0?0:1),show:(t,n)=>`上证 ${fmtPct(n.sh)}`,hint:'先用一句话判断今天大家是贪还是怕，再选。'},
+ c2:{q:'下一个交易日，全市场最高连板高度会不会升高？',o:['会升高','不会'],g:(t,n)=>(t.lb==null||n.lb==null)?null:(n.lb>t.lb?0:1),show:(t,n)=>`最高板 ${nz(t.lb)} → ${nz(n.lb)} 板`,hint:'想想最高板明天还有多少场外资金愿意接，场内获利盘有多想卖。'},
+ c3:{q:'下一个交易日，涨停家数比今天多还是少？',o:['更多','更少'],g:(t,n)=>(t.zt==null||n.zt==null)?null:(n.zt>t.zt?0:1),show:(t,n)=>`涨停 ${nz(t.zt)} → ${nz(n.zt)} 家`,hint:'先给今天定一个情绪阶段，再推下一步。'},
+ c4:{q:'你认定的今日龙头，下一个交易日还会是全市场最高板吗？',name:'今日龙头',fb:true,o:['还是','不是'],g:(t,n,p)=>!n.lbNames.length?null:(n.lbNames.includes(p.name)?0:1),show:(t,n)=>`次日最高板：${esc(n.lbNames.join('、'))}（${nz(n.lb)} 板）`,hint:'先找主线，再按五条标准认龙头。'},
+ c5:{q:'挑一只今日涨停股：下一个交易日它会转一致（继续涨停），还是转分歧（涨停断了）？',name:'今日涨停股',fb:true,o:['转一致','转分歧'],g:(t,n,p)=>!n.ztList.length?null:(n.ztList.includes(p.name)?0:1),show:(t,n,p)=>`${esc(p.name)} 次日${n.ztList.includes(p.name)?'继续涨停':'没有涨停'}`,hint:'看它今天是缩量秒板（一致）还是放量换手、炸板回封（分歧）。'},
+ c6:{q:'今天打板的人，下一个交易日平均能赚钱吗？',o:['能赚','会亏'],g:(t,n)=>n.prem==null?null:(n.prem>0?0:1),show:(t,n)=>`今日涨停股次日平均 ${fmtPct(n.prem)}`,hint:'按“昨日涨停股次日平均涨幅”判分。'},
+ c7:{q:'下一个交易日，适合重仓还是轻仓？',o:['重仓（5 成以上）','轻仓（3 成以下）'],g:(t,n)=>(n.prem==null||n.dt==null)?null:((n.prem>1&&n.dt<15)?0:1),show:(t,n)=>`次日涨停溢价 ${fmtPct(n.prem)}，跌停 ${nz(n.dt)} 家`,rule:'判分规则：次日昨日涨停股平均溢价超过 1% 且跌停少于 15 家，算适合重仓的赚钱日；否则轻仓才对。'},
+ c8:{q:'对手里的一只票做空仓测试：继续拿，还是卖掉？',name:'持仓股',o:['继续拿','卖掉'],self:true,show:()=>'',hint:'下一个交易日收盘后，由你自己回头判断决定对不对。'}
+};
+const CHN={c1:'一 总纲',c2:'二 博弈',c3:'三 情绪周期',c4:'四 龙头',c5:'五 买卖',c6:'六 打板低吸',c7:'七 仓位',c8:'八 心态'};
+const draftName={};
+function preds(){const all={...plocal}; if(pdb) Object.assign(all,pdb); return Object.values(all).filter(p=>p&&typeof p.id==='string'&&QV[p.ch]&&typeof p.base==='string'&&(p.pick===0||p.pick===1))}
+function resolve(p,list){
+ const t=list.find(m=>m.date===p.base)||null, n=list.find(m=>m.date>p.base)||null, q=QV[p.ch];
+ if(!n) return {st:'wait',t,n};
+ if(q.self) return p.self==null?{st:'self',t,n}:{st:p.self===0?'hit':'miss',t,n};
+ const r=q.g(t||{lbNames:[],ztList:[]},n,p);
+ if(r==null&&q.fb) return p.self==null?{st:'self',t,n}:{st:p.self===0?'hit':'miss',t,n};
+ return r==null?{st:'na',t,n}:{st:r===p.pick?'hit':'miss',t,n};
+}
+function chStats(ch,list){
+ const recs=preds().filter(p=>p.ch===ch).sort((a,b)=>a.base<b.base?1:-1).map(p=>({p,...resolve(p,list)}));
+ const ver=recs.filter(r=>r.st==='hit'||r.st==='miss').slice(0,10), v=ver.length, h=ver.filter(r=>r.st==='hit').length, wait=recs.filter(r=>r.st==='wait'||r.st==='self').length;
+ let label='未开始',cls='';
+ if(recs.length){if(v>=5&&h/v>=0.6){label='学会了';cls='ok'}else if(v>=5){label='还需练习';cls='mid'}else{label=`练习中 ${v}/5`;cls='mid'}}
+ return {recs,v,h,wait,label,cls};
+}
+function resText(q,r){
+ const p=r.p;
+ if(r.st==='wait') return '<span class="small">待验证，等下一个交易日收盘</span>';
+ if(r.st==='na') return '<span class="small">那天数据不全，不计分</span>';
+ if(r.st==='self') return `${md(r.n.date)}收盘了，${q.self?'回头看决定对吗？':'这天没有名单可自动核对，请自己核对：预测对吗？'} <button class="btn sm" type="button" data-self="${esc(p.id)}" data-sv="0">对</button> <button class="btn sm" type="button" data-self="${esc(p.id)}" data-sv="1">错</button>`;
+ const ok=r.st==='hit', s=q.show(r.t||{},r.n,p);
+ return `<b style="color:var(--${ok?'green':'red'})">${ok?'✓ 对':'✗ 错'}</b> ${md(r.n.date)}${s?'：'+s:''}`;
+}
+function renderV(ch){
+ const el=$('#v-'+ch); if(!el) return;
+ const q=QV[ch], list=mkts(), last=list[list.length-1], st=chStats(ch,list);
+ const mine=last?preds().find(p=>p.ch===ch&&p.base===last.date):null;
+ let h=`<h4>跟踪大盘验证 <span class="pill ${st.cls}">${st.label}</span></h4><p class="vq">${q.q}</p>`;
+ if(!last) h+=`<p class="small" style="margin:0">还没有大盘数据。每个交易日晚上会自动更新，也可以在页首<a href="#track">验证</a>一节手动录入。</p>`;
+ else{
+  h+=`<p class="small" style="margin:0">依据 ${md(last.date)}收盘数据（见页首<a href="#track">验证</a>）。${q.hint||''}</p>`;
+  if(q.name){
+   const opts=q.name==='今日龙头'?[...new Set([...last.lbNames,...last.ztList])]:q.name==='今日涨停股'?last.ztList:[];
+   h+=`<label class="f vname">${q.name}<input type="text" list="dl-${ch}" maxlength="12" data-vn="${ch}" value="${esc(draftName[ch]??mine?.name??'')}" placeholder="输入股票名称"></label><datalist id="dl-${ch}">${opts.slice(0,400).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+  }
+  h+=`<div class="vopts">${q.o.map((o,j)=>`<button class="btn" type="button" data-vc="${ch}" data-vo="${j}" aria-pressed="${!!mine&&mine.pick===j}">${o}</button>`).join('')}</div>`;
+  h+=`<p class="small" style="margin:8px 0 0" data-vmsg="${ch}">${mine?`已预测：${q.o[mine.pick]}${mine.name?'（'+esc(mine.name)+'）':''}，收盘前都可以改。`:'选一个答案就会记下来。'}</p>`;
+  if(q.rule) h+=`<p class="small" style="margin:4px 0 0">${q.rule}</p>`;
+ }
+ if(st.recs.length) h+=`<ul>${st.recs.slice(0,6).map(r=>`<li>${md(r.p.base)}预测：${q.o[r.p.pick]}${r.p.name?'（'+esc(r.p.name)+'）':''} → ${resText(q,r)}</li>`).join('')}</ul>`;
+ el.innerHTML=h;
+}
+function renderRows(){
+ const list=mkts();
+ $('#tkrows').innerHTML=Object.keys(QV).map(ch=>{const s=chStats(ch,list), rate=s.v?Math.round(s.h/s.v*100):0;
+  const cr=coachRes[ch], cc=cr?(cr.level==='掌握'?'ok':'mid'):'';
+  return `<div class="vrow"><a href="#v-${ch}">${CHN[ch]}</a><div class="vbar"><i style="width:${rate}%"></i></div><span class="num">${s.v?rate+'%':'—'}<br><span class="small">${s.v} 次${s.wait?' · 待验 '+s.wait:''}</span></span><span class="pills"><span class="pill ${s.cls}">验证 ${s.label}</span><a class="pill ${cc}" href="#co-${ch}" style="text-decoration:none">对练 ${cr?esc(cr.level):'未开始'}</a></span></div>`}).join('');
+}
+function renderAllV(){Object.keys(QV).forEach(renderV); renderRows()}
+function setStamp(){const m=lastMkt(); $('#tkstamp').textContent=(m?`最新：${md(m.date)}收盘`:'还没有大盘数据')+(supNote?' · '+supNote:'')}
+function renderStrip(){
+ const list=mkts(), m=list[list.length-1], p=list[list.length-2]; setStamp();
+ if(!m){$('#tkfigs').innerHTML='<div><span>大盘数据</span><b>等待更新</b></div>'; $('#tkjudge').hidden=true; return}
+ const cmp=(a,b)=>(a==null||b==null)?'':`<i>比前日 ${a-b>0?'+':''}${a-b}</i>`;
+ const cls=x=>x>0?'up':x<0?'dn':'';
+ const F=[['上证指数',`<b class="${cls(m.sh)}">${fmtPct(m.sh)}</b>`],['两市成交',`<b>${m.amt!=null?(m.amt/10000).toFixed(2)+' 万亿':'—'}</b>`],['涨停',`<b>${nz(m.zt)}</b>${cmp(m.zt,p?.zt)}`],['跌停',`<b>${nz(m.dt)}</b>${cmp(m.dt,p?.dt)}`],['炸板率',`<b>${m.zbr!=null?m.zbr.toFixed(1)+'%':'—'}</b>`],['最高连板',`<b>${nz(m.lb)} 板</b><i>${esc(m.lbNames.join('、'))}</i>`],['昨日涨停今日',`<b class="${cls(m.prem)}">${fmtPct(m.prem)}</b>`]];
+ $('#tkfigs').innerHTML=F.map(f=>`<div><span>${f[0]}</span>${f[1]}</div>`).join('');
+ const j=$('#tkjudge');
+ if(m.stage||m.note){const i=ST.findIndex(s=>s.n===m.stage); j.hidden=false; j.style.borderLeftColor=i>=0?scol(i):'var(--ink)'; j.innerHTML=`Claude 的判断：<b style="color:${i>=0?scol(i):'inherit'}">${esc(m.stage||'—')}</b>${m.theme?`　主线：${esc(m.theme)}`:''}${m.note?`<br><span class="small">${esc(m.note)}</span>`:''}`}
+ else j.hidden=true;
+}
+function renderMarket(){renderStrip(); renderAllV(); renderCard()}
+let wq=Promise.resolve();
+function putPred(p){
+ wq=wq.then(async()=>{
+  if(db&&uid&&pdb){try{await db.collection('data/users/'+uid).doc(p.id).set(p); pdb[p.id]=p; renderAllV(); return}catch(e){}}
+  plocal[p.id]=p; LS.set('yj_pred',plocal); renderAllV();
+ });
+ return wq;
+}
+function vmsg(ch,t){const e=document.querySelector(`[data-vmsg="${ch}"]`); if(e) e.textContent=t}
+document.addEventListener('input',e=>{const ch=e.target.dataset&&e.target.dataset.vn; if(ch) draftName[ch]=e.target.value});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-vc]');
+ if(b){const ch=b.dataset.vc, pick=+b.dataset.vo, q=QV[ch], last=lastMkt(); if(!last) return;
+  let name='';
+  if(q.name){const inp=document.querySelector(`input[data-vn="${ch}"]`); name=(inp?inp.value:'').replace(/\s+/g,'');
+   if(!name){vmsg(ch,`先填${q.name}的名字。`); if(inp) inp.focus(); return}
+   if(q.name==='今日涨停股'&&last.ztList.length&&!last.ztList.includes(name)){vmsg(ch,`“${name}”不在${md(last.date)}的涨停名单里，从下拉提示里挑一只。`); return}
+  }
+  const p={id:`${ch}_${last.date}`,ch,base:last.date,pick,at:Date.now()}; if(name) p.name=name;
+  delete draftName[ch]; putPred(p); syncProgress(); return;
+ }
+ const s=e.target.closest('[data-self]');
+ if(s){const id=s.dataset.self, p=preds().find(x=>x.id===id); if(!p) return; putPred({...p,self:+s.dataset.sv}); syncProgress();}
+});
+/* 学习站接口：BOOK.id 决定进度行 id（BOOK.id:me / BOOK.id:web）；大盘数据读共享表 study_market */
+const BOOK={id:'yangjia',title:'养家心法'};
+const SUPQ="select date::text as date, data from public.study_market order by date desc limit 90";
+const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
+const STANDALONE=!(window.claude&&typeof window.claude.use==='function');
+const CLAUDE_URL='https://claude.ai/artifact/Jfpe8zfEa3EkqN4tK8FNMm';
+function applyRows(rows){const o={}; rows.forEach(x=>{const d=x&&x.data; if(d&&typeof d==='object'&&!Array.isArray(d)){const date=typeof x.date==='string'?x.date.slice(0,10):d.date; o[date]={...d,date}}}); msup=o; LS.set('yj_mktsup',o)}
+async function loadRest(){
+ try{supNote='正在刷新…'; setStamp();
+  const r=await fetch(SB_URL+'/rest/v1/study_market?select=date,data&order=date.desc&limit=90',{headers:{apikey:SB_KEY}});
+  if(!r.ok) throw new Error(String(r.status)); const rows=await r.json(); if(!Array.isArray(rows)) throw new Error('bad');
+  applyRows(rows); supNote=''; renderMarket(); syncProgress();
+ }catch(e){supNote='大盘数据读取失败，先显示本机缓存'; setStamp()}
+}
+function parseRows(pl){
+ let s=pl;
+ if(Array.isArray(s)) return s;
+ if(s&&typeof s==='object') s=typeof s.result==='string'?s.result:typeof s.text==='string'?s.text:JSON.stringify(s);
+ if(typeof s!=='string') return null;
+ const m=s.match(/<untrusted-data-[^>]*>\s*([\s\S]*?)\s*<\/untrusted-data-/), body=m?m[1]:s;
+ const tryp=x=>{try{const j=JSON.parse(x); return Array.isArray(j)?j:null}catch(e){return null}};
+ let j=tryp(body); if(j) return j;
+ const a=body.indexOf('['), b=body.lastIndexOf(']'); return a>=0&&b>a?tryp(body.slice(a,b+1)):null;
+}
+const SUPERR={approval_required:'需要允许本页读取 Supabase，点“刷新大盘数据”',not_in_manifest:'本页对 Supabase 的访问已关闭',needs_reauth:'Supabase 连接过期，请到 claude.ai 设置 → 连接器重新连接',server_not_connected:'没找到 Supabase 连接器，请到 claude.ai 设置 → 连接器添加',selection_required:'有多个 Supabase 连接器，请先选一个',blocked_by_policy:'这里用不了 Supabase',tool_error:'查询出错',held_export:'这里不能使用连接器'};
+let supBusy=false;
+async function loadSup(retry){
+ if(supBusy) return; supBusy=true;
+ try{
+  const c=window.claude; if(!c||typeof c.use!=='function'){await loadRest(); return}
+  const mcp=await c.use('mcp'); if(!mcp){supNote='连接器不可用，显示缓存或手动录入'; setStamp(); return}
+  supNote='正在刷新…'; setStamp();
+  const r=await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:SUPQ});
+  const rows=parseRows(r&&r.payload);
+  if(!rows){supNote='返回的数据读不懂'; setStamp(); return}
+  applyRows(rows); syncProgress();
+  const st=r&&r.cache&&r.cache.storedAt; supNote=st?`数据取于 ${new Date(st).toLocaleString('zh-CN',{hour12:false})}`:''; renderMarket();
+ }catch(e){
+  const code=e&&e.code; supNote=SUPERR[code]||`读取失败（${code||'未知'}），显示缓存`; setStamp();
+  if(e&&e.retryable&&!retry){supBusy=false; setTimeout(()=>loadSup(true),(e.retryAfterMs||2500)+Math.random()*1500); return}
+ }finally{supBusy=false}
+}
+$('#supbtn').addEventListener('click',()=>loadSup(true));
+async function migrate(){
+ for(const k of Object.keys(plocal).filter(k=>!pdb[k])){try{await db.collection('data/users/'+uid).doc(k).set(plocal[k]); pdb[k]=plocal[k]; delete plocal[k]}catch(e){break}}
+ LS.set('yj_pred',plocal); renderAllV();
+}
+async function initDb(){
+ try{
+  const c=window.claude; if(!c||typeof c.use!=='function'){stampNote='离线模式'; setStamp(); return}
+  db=await c.use('db'); if(!db){stampNote='未连上数据库，只显示本机数据'; setStamp(); return}
+  try{const u=await c.use('user'); uid=u?await u.id():null}catch(e){uid=null}
+  const timer=setTimeout(()=>{stampNote='大盘数据暂时连不上，先显示本机缓存'; setStamp()},10000);
+  db.collection('market').orderBy('date','desc').limit(120).onSnapshot(s=>{
+   const o={}; s.docs.forEach(d=>{const v=d.data(); if(v&&typeof v.date==='string') o[v.date]=v});
+   if(!s.metadata.fromCache){clearTimeout(timer); stampNote=''; mdbData=o; LS.set('yj_mktcache',o)} else if(s.size) mdbData=o;
+   renderMarket();
+  },()=>{clearTimeout(timer); stampNote='大盘数据读取失败，先显示本机缓存'; setStamp()});
+  if(uid){let first=true;
+   db.collection('data/users/'+uid).limit(1000).onSnapshot(s=>{
+    const o={}; s.docs.forEach(d=>{const v=d.data(); if(v&&typeof v.id==='string') o[v.id]={...v}});
+    if(s.metadata.fromCache&&!pdb&&!s.size) return;
+    pdb=o; if(first&&!s.metadata.fromCache){first=false; migrate()} renderAllV();
+   },()=>{});
+  }
+ }catch(e){stampNote='未连上数据库，只显示本机数据'; setStamp()}
+}
+$('#tfill').addEventListener('click',()=>{
+ const list=mkts(), m=list[list.length-1], p=list[list.length-2]; if(!m){$('#tres').insertAdjacentHTML('afterbegin','<p class="small">还没有大盘数据。</p>'); return}
+ if(m.zt!=null) $('#tzt').value=m.zt; if(m.dt!=null) $('#tdt').value=m.dt; if(m.lb!=null) $('#tlb').value=m.lb; if(m.zbr!=null) $('#tzb').value=m.zbr; if(m.prem!=null) $('#tpr').value=m.prem;
+ $('#ttr').value=(p&&p.zt!=null&&m.zt!=null&&m.zt<p.zt)?'down':'up'; thermo();
+});
+$('#md').value=today;
+$('#manform').addEventListener('submit',e=>{e.preventDefault();
+ const v=id=>$('#'+id).value, list=s=>s.split(/[,，、\s]+/).map(x=>x.trim()).filter(Boolean);
+ const o={date:v('md'),sh:v('msh'),zt:v('mzt'),dt:v('mdt'),zbr:v('mzb'),lb:v('mlb'),prem:v('mpr'),lbNames:list(v('mln')),ztList:list(v('mzl')),note:'手动录入'};
+ if(!clean(o)){$('#manmsg').textContent='日期格式不对。'; return}
+ mloc[o.date]=o; LS.set('yj_mkt',mloc); renderMarket(); $('#manmsg').textContent=`已保存 ${md(o.date)}。手动录入只存在这台设备上。`;
+});
+
+/* coach: multi-turn mastery check with Claude, results tracked */
+let coachRes=LS.get('yj_coach',{}); if(!coachRes||typeof coachRes!=='object') coachRes={};
+const coachConv={};
+let sampleFn=null, sampleState='init';
+const CHT={c1:'第一章 心法总纲',c2:'第二章 群体博弈',c3:'第三章 情绪周期',c4:'第四章 热点与龙头',c5:'第五章 买卖：分歧与一致',c6:'第六章 打板与低吸',c7:'第七章 仓位与风控',c8:'第八章 心态与信念'};
+function chText(ch){const t=document.querySelector('#'+ch+' .txt'); if(!t) return ''; const c=t.cloneNode(true); c.querySelectorAll('.vf,.coach,button,.kfig,.kinfo,.box.do').forEach(x=>x.remove()); return (c.textContent||'').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').slice(0,4000)}
+function mktText(){const m=lastMkt(); if(!m) return '暂无'; return `${m.date}：上证${fmtPct(m.sh)}，涨停${nz(m.zt)}家，跌停${nz(m.dt)}家，炸板率${m.zbr==null?'—':m.zbr+'%'}，最高板${nz(m.lb)}板（${m.lbNames.join('、')}），昨日涨停股今日${fmtPct(m.prem)}，Claude 判断的阶段：${m.stage||'—'}。`}
+function coachPrompt(ch){const prev=coachRes[ch];
+ return `你是《养家心法》学习教练，正在检验学生是否掌握了「${CHT[ch]}」。下面是本章讲义（含真实K线案例）和最新一个交易日的收盘数据。
+
+规则：
+1. 一次只问一个问题。优先用讲义里的真实K线案例或最新收盘数据出情景题，让学生做判断并说出理由；不出死记硬背的题。
+2. 学生回答后，先用一两句话点评：对在哪、漏了什么，用本章的原理说明；然后问下一题。
+3. 一共考3题。第3题点评完后给总评：掌握程度（掌握／部分掌握／未掌握）、一句话薄弱点、建议重读的小节；最后单独一行输出 RESULT {"level":"掌握或部分掌握或未掌握","weak":"不超过20字"}，这一行之后不再写任何内容。
+4. 学生说不会、或答非所问时，给一点提示让他再试一次，这次不计题数。
+5. 说人话，简短：每次回复不超过150字，总评不超过200字。不用Markdown符号。不给投资建议，不预测个股明天涨跌。
+${prev?`\n这个学生上次对练（${prev.at}）的结果是「${prev.level}」，薄弱点：${prev.weak}。这次重点考薄弱点，换新题。\n`:''}
+【本章讲义】
+${chText(ch)}
+
+【最新收盘数据】
+${mktText()}
+
+现在直接问第1题，不要开场白。`}
+async function getSample(){if(sampleFn) return sampleFn; try{const c=window.claude; if(!c||typeof c.use!=='function'){sampleState='none'; return null} const sm=await c.use('sample'); if(!sm){sampleState='none'; return null} sampleFn=sm; sampleState='ok'; return sm}catch(e){sampleState='none'; return null}}
+const clip=t=>String(t||'').replace(/RESULT\s*\{[\s\S]*$/,'').trim();
+function renderCoach(ch){
+ const el=$('#co-'+ch); if(!el) return; const r=coachRes[ch], cv=coachConv[ch], cls=r?(r.level==='掌握'?'ok':'mid'):'';
+ let h=`<h4>和 Claude 对练 <span class="pill ${cls}">${r?`${esc(r.level)}（${esc(md(r.at))}，第 ${r.n||1} 次）`:'未对练'}</span></h4>`;
+ if(sampleState==='none'&&!cv){el.innerHTML=h+`<p class="small" style="margin:6px 0 0">对练需要 Claude 在线出题，请打开 <a href="${CLAUDE_URL}">claude.ai 上的同一页面</a>来练；也可以回到和 Claude 的对话里说“考我第${'一二三四五六七八'[+ch.slice(1)-1]}章”。</p>`; return}
+ if(!cv) h+=`<p class="small" style="margin:6px 0 10px">学完本章来这里：Claude 用本章的真实案例和最新大盘出 3 道情景题，逐题点评，最后判断你掌握了没有，可以反复练。${r&&r.weak?'上次的薄弱点是“'+esc(r.weak)+'”，这次会重点考。':''}</p><button class="btn pri" type="button" data-cstart="${ch}">${r?'再练一次':'开始对练'}</button>`;
+ else{
+  h+=`<div class="cmsgs" id="cm-${ch}">${cv.msgs.slice(1).map(m=>`<div class="cm ${m.role}">${esc(m.role==='assistant'?clip(m.content):m.content)}</div>`).join('')}${cv.busy?`<div class="cm assistant" id="cs-${ch}">${esc(clip(cv.stream)||'思考中…')}</div>`:''}</div>`;
+  if(cv.err) h+=`<p class="small" style="color:var(--red);margin:0 0 8px">${esc(cv.err)}</p>`;
+  if(cv.done) h+=`<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn pri" type="button" data-cstart="${ch}">再练一次</button><button class="btn" type="button" data-cstop="${ch}">收起</button></div>`;
+  else h+=`<div class="cin"><textarea id="ct-${ch}" rows="3" placeholder="写下你的判断和理由（Ctrl+Enter 发送）" ${cv.busy?'disabled':''}>${esc(cv.draft||'')}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" type="button" data-csend="${ch}" ${cv.busy?'disabled':''}>发送</button><button class="btn" type="button" data-cstop="${ch}">结束对练</button></div></div>`;
+ }
+ el.innerHTML=h; const box=$('#cm-'+ch); if(box) box.scrollTop=box.scrollHeight;
+}
+function renderAllCoach(){Object.keys(CHT).forEach(renderCoach)}
+async function coachTurn(ch){
+ const cv=coachConv[ch]; if(!cv||cv.busy) return; cv.busy=true; cv.stream=''; cv.err=''; renderCoach(ch);
+ try{
+  const sm=await getSample(); if(!sm){cv.busy=false; cv.err='对练要在 claude.ai 里打开本页才能用。'; renderCoach(ch); return}
+  const r=await sm(cv.msgs.map(m=>({role:m.role,content:m.content})),{cache:false,onText:({text})=>{cv.stream=text; const e=document.getElementById('cs-'+ch); if(e){e.textContent=clip(text)||'思考中…'; const b=$('#cm-'+ch); if(b) b.scrollTop=b.scrollHeight}}});
+  const t=(r&&r.text)||''; cv.msgs.push({role:'assistant',content:t});
+  const m=t.match(/RESULT\s*(\{[\s\S]*?\})/);
+  if(m){try{const j=JSON.parse(m[1]); const lv=['掌握','部分掌握','未掌握'].includes(j.level)?j.level:'部分掌握';
+   coachRes[ch]={level:lv,weak:String(j.weak||'').slice(0,40),at:today,n:((coachRes[ch]&&coachRes[ch].n)||0)+1}; LS.set('yj_coach',coachRes); cv.done=true; renderRows(); syncProgress()}catch(e){}}
+ }catch(e){const c=e&&e.code; cv.err=c==='rate_limited'?'请求太频繁，等一会再发。':c==='not_granted'?'没有获得使用 Claude 的许可，对练用不了。':'这次没连上 Claude，再发一次试试。'; if(c==='not_granted') sampleState='none'; if(cv.msgs.length===1&&c) {}}
+ cv.busy=false; renderCoach(ch);
+}
+document.addEventListener('click',e=>{
+ const st=e.target.closest('[data-cstart]'); if(st){const ch=st.dataset.cstart; coachConv[ch]={msgs:[{role:'user',content:coachPrompt(ch)}],done:false}; coachTurn(ch); return}
+ const sd=e.target.closest('[data-csend]'); if(sd){sendCoach(sd.dataset.csend); return}
+ const sp=e.target.closest('[data-cstop]'); if(sp){delete coachConv[sp.dataset.cstop]; renderCoach(sp.dataset.cstop)}
+});
+function sendCoach(ch){const cv=coachConv[ch], ta=$('#ct-'+ch); if(!cv||cv.busy||!ta) return; const v=ta.value.trim(); if(!v) return; cv.msgs.push({role:'user',content:v}); cv.draft=''; coachTurn(ch)}
+document.addEventListener('input',e=>{const id=e.target.id||''; if(id.startsWith('ct-')){const cv=coachConv[id.slice(3)]; if(cv) cv.draft=e.target.value}});
+document.addEventListener('keydown',e=>{const id=(e.target&&e.target.id)||''; if(id.startsWith('ct-')&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault(); sendCoach(id.slice(3))}});
+
+/* progress sync to Supabase so Claude can follow up */
+let syncTimer=null, lastSync=LS.get('yj_lastsync','');
+function progressObj(){
+ const list=mkts(), ver={}; Object.keys(QV).forEach(ch=>{const s=chStats(ch,list); ver[ch]={verified:s.v,hits:s.h,pending:s.wait,status:s.label}});
+ return {today,done:Object.keys(done).filter(k=>done[k]),quiz:{answered:Object.keys(qa).length,correct:QZ.filter((z,i)=>qa[i]===z.a).length,total:QZ.length},verify:ver,coach:coachRes,
+  recent:preds().sort((a,b)=>a.base<b.base?1:-1).slice(0,12).map(p=>({ch:p.ch,base:p.base,pick:QV[p.ch].o[p.pick],name:p.name||'',result:resolve(p,list).st}))};
+}
+function setSyncNote(t){const e=$('#syncnote'); if(e) e.textContent=t}
+function syncProgress(){clearTimeout(syncTimer); syncTimer=setTimeout(doSync,4000)}
+async function doSync(){
+ try{const o=progressObj(), body=JSON.stringify(o); if(body===lastSync) return;
+  if(STANDALONE){
+   const r=await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:BOOK.id+':web',data:{...o,book:BOOK.id,updated:new Date().toISOString(),via:'web'},updated_at:new Date().toISOString()})});
+   if(!r.ok) throw new Error(String(r.status)); lastSync=body; LS.set('yj_lastsync',body); setSyncNote('学习进度已同步，Claude 会据此跟进。'); return;
+  }
+  const c=window.claude; const mcp=await c.use('mcp'); if(!mcp) return;
+  const js=JSON.stringify({...o,book:BOOK.id,updated:new Date().toISOString(),via:'claude'}); let tag; do{tag='p'+Math.random().toString(36).slice(2,8)}while(js.includes('$'+tag));
+  await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`insert into public.study_progress (id, data) values ('${BOOK.id}:me', $${tag}$${js}$${tag}$::jsonb) on conflict (id) do update set data = excluded.data, updated_at = now();`},{cache:false});
+  lastSync=body; LS.set('yj_lastsync',body); setSyncNote('学习进度已同步，Claude 会据此跟进。');
+ }catch(e){setSyncNote('学习进度这次没同步上，下次操作时会再试。')}
+}
+
+/* boot */
+renderStrip(); renderAllV();
+renderCard(); thermo(); posCalc(); rrCalc(); renderLog(); relabel(); renderCk(); renderQuiz(); renderDone();
+if(STANDALONE){const sh=$('#shelf'); if(sh) sh.hidden=false}
+initDb(); loadSup(false); renderAllCoach(); getSample().then(renderAllCoach);
+const logObs=new MutationObserver(relabel); logObs.observe($('#logbody'),{childList:true});
+const roWave=new ResizeObserver(drawWave); roWave.observe(wave);
+const roSee=new ResizeObserver(drawSee); roSee.observe(see);
+const roSplit=new ResizeObserver(drawSplit); roSplit.observe(sp);
+drawWave(); drawSee(); drawSplit();
+}
+</script>
+</body>
+</html>

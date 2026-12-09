@@ -1,0 +1,79 @@
+# 读书学习站（study 分支）
+
+把交易类书籍做成可互动的网页学习版：按原书结构讲解，配真实 K 线案例，章末用“跟踪大盘”的预测题和 Claude 对练检验是否学会。第一本是《养家心法》，以后的书按同一套接口加进来。
+
+这个分支和做T系统的 `main`、`release` 完全分开，推送它不会影响做T系统。
+
+## 访问
+
+- 浏览器版（部署在服务器上）：`https://<服务器IP>:8445/`，书架页列出所有书，点进去学习。证书是自签的，浏览器提示不安全时确认继续即可。
+- claude.ai 版：每本书另有一个 claude.ai 页面（链接在 `site/books.json` 的 `claude` 字段），多了“和 Claude 对练”和跨设备保存预测。
+
+## 目录
+
+```
+site/
+  index.html              书架页：读 books.json，显示每本书的章节进度
+  books.json              书单（新增一本书就在这里加一条）
+  books/<书id>/
+    index.html            这本书的学习页（单文件，自带样式、脚本和 K 线数据）
+    book.json             这本书的元数据：章节、每章验证题、案例、过关规则
+deploy/setup_site.sh      服务器配置：nginx 站点（HTTPS 8445）+ 自签证书，幂等
+.github/workflows/deploy-study.yml   推送 study 分支自动部署
+```
+
+## 部署
+
+推送 `study` 分支即自动部署（GitHub Actions「部署学习站」）。
+
+- 默认部署到做T系统那台服务器，用已有的 `SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_KEY`，不用另外配置。
+- 想放到另一台服务器（例如阿里云），在仓库 Settings → Secrets and variables → Actions 里加 `STUDY_HOST`、`STUDY_USER`、`STUDY_SSH_KEY`，下次推送就会部署到那台。
+- 云服务器的安全组 / 防火墙要放行 TCP 8445。
+- 服务器上只动 `/srv/study` 和 `/etc/nginx/conf.d/study.conf`。
+- 国内服务器访问不了谷歌字体，工作流会检查并拒绝含 `fonts.googleapis.com` 的页面。
+
+## 数据接口（Supabase 项目 crwltenijjuiknnrlllu）
+
+### study_market：共享的每日大盘数据（各本书都能读）
+
+每个交易日 18:30 的复盘定时任务写入一行，主键 `date`，`data` 是 JSON：
+
+| 字段 | 含义 |
+|---|---|
+| `date` | 日期 YYYY-MM-DD |
+| `sh` | 上证涨跌幅 % |
+| `amt` | 两市成交额（亿元） |
+| `zt` / `dt` | 涨停家数 / 跌停家数 |
+| `zbr` | 炸板率 % |
+| `lb` / `lbNames` | 最高连板数 / 达到最高板的股票名称 |
+| `prem` | 昨日涨停股今日平均涨跌幅 % |
+| `ztList` | 当日全部涨停股名称（拿不到完整名单就没有这个字段） |
+| `stage` | 情绪阶段：冰点／启动／发酵／高潮／分歧／退潮 |
+| `theme` / `note` | 主线题材 / 定阶段的一句话理由 |
+
+浏览器读取：`GET /rest/v1/study_market?select=date,data&order=date.desc`（匿名只读）。新书需要别的每日数据时，往 `data` 里加字段，旧页面会忽略不认识的字段。
+
+### study_progress：学习进度（Claude 据此跟进）
+
+主键 `id` = `<书id>:<来源>`，来源是 `me`（claude.ai 版写入）或 `web`（浏览器版写入）。`data` 至少包含：
+
+```json
+{
+  "book": "yangjia",
+  "updated": "2026-12-09T12:00:00Z",
+  "done":   ["xu", "c1"],
+  "quiz":   {"answered": 10, "correct": 8, "total": 10},
+  "verify": {"c1": {"verified": 5, "hits": 4, "pending": 1, "status": "学会了"}},
+  "coach":  {"c5": {"level": "掌握", "weak": "高潮日判断", "at": "2026-12-09", "n": 2}},
+  "recent": [{"ch": "c1", "base": "2026-12-09", "pick": "收涨", "result": "wait"}]
+}
+```
+
+匿名用户只能读写 `*:web` 行；`*:me` 行只有服务端（Claude 的连接器）能读写。
+
+## 新增一本书
+
+1. 复制 `site/books/yangjia/` 为 `site/books/<新书id>/`（id 用小写字母、数字、连字符）。
+2. 改学习页里的 `BOOK = {id, title}`，再替换章节内容、案例数据（`KD`、`CASES`）、每章验证题（`QV`）和对练用的章节标题（`CHT`）。验证题的判分函数只读 `study_market` 的字段。
+3. 写 `book.json`，并在 `site/books.json` 里加一条。
+4. 推送 `study` 分支，自动上线；需要对练的话，再让 Claude 发布一个 claude.ai 版，把链接填进 `books.json` 的 `claude` 字段。

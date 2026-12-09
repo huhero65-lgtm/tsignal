@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>读书学习站</title>
+<meta name="claude:search" content="个人读书学习站的书架页：列出每本交易书籍的网页学习版，显示每本书已学章节、跟踪大盘验证和对练的进度，点进去学习。红色标题带配白底书卡，像一排复盘笔记本。">
+<style>
+/* VOICE everyday study: a calm shelf of notebooks
+   IDEA a bookshelf of 复盘本, one card per book, progress like a reading ribbon
+   PICTURE each book card with a coloured spine and its chapter ribbon filling as chapters are passed
+   COLOUR white ground, near-black ink, A-share red band and accents, green for passed
+   TYPE system Chinese serif for titles + system sans for text (no web fonts: served in mainland China)
+   LAYOUT red title band, then a grid of book cards; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#17171a,#ecebe7);--mute:light-dark(#5b5b63,#a4a3a9);--line:light-dark(#e3e1dc,#2e2d32);--soft:light-dark(#f5f3ef,#1b1b1f);--red:light-dark(#cf1f2e,#ff5c61);--green:light-dark(#0b8a54,#38cf8c);--band:light-dark(#c3161d,#5c0e13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;font-weight:700;line-height:1.15;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(5vw,16px)}
+.top{background:var(--band);color:#fff;padding:clamp(28px,5vw,56px) 0}
+.top h1{font-size:clamp(34px,5vw,52px)}
+.top p{margin:10px 0 0;max-width:34em}
+.shelf{display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));padding:32px 0}
+.book{display:grid;grid-template-columns:14px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.spine{background:var(--red)}
+.in{padding:18px 18px 16px;display:flex;flex-direction:column;gap:10px}
+.in h2{font-size:28px}
+.sub{color:var(--mute);font-size:15px;margin:0}
+.rib{display:grid;gap:3px}
+.cells{display:grid;gap:3px}
+.cells i{height:14px;border-radius:3px;background:var(--soft);border:1px solid var(--line)}
+.cells i.d{background:color-mix(in srgb,var(--red) 35%,var(--bg));border-color:transparent}
+.cells i.p{background:var(--green);border-color:var(--green)}
+.stat{font-size:14px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;background:var(--bg)}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.note{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>读书学习站</h1>
+  <p>每本书按原书结构做成网页：讲解、真实 K 线案例、跟踪大盘的验证题和与 Claude 的对练。章节格子变绿，就是那一章过关了。</p>
+</div></header>
+<main class="wrap">
+  <div class="shelf" id="shelf" aria-live="polite"><p class="stat">正在读取书单…</p></div>
+</main>
+<footer class="wrap note">
+  格子说明：浅红＝已读完，绿色＝验证和对练都过关。进度来自这台浏览器同步到学习站的记录；在 claude.ai 版里的对练结果，回到 Claude 对话也能查看。学习资料，不构成投资建议。
+</footer>
+<script>
+{
+const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shelf=document.getElementById('shelf');
+function card(b,p){
+ const done=new Set((p&&Array.isArray(p.done))?p.done:[]), ver=(p&&p.verify)||{}, co=(p&&p.coach)||{};
+ const passed=ch=>ver[ch]&&ver[ch].status==='学会了'&&co[ch]&&co[ch].level==='掌握';
+ const chs=Array.isArray(b.chapters)?b.chapters:[];
+ const nd=chs.filter(c=>done.has(c)).length, np=chs.filter(passed).length;
+ const cells=chs.map(c=>`<i class="${passed(c)?'p':done.has(c)?'d':''}" title="${esc(c)}"></i>`).join('');
+ const safe=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:'';
+ const path=typeof b.path==='string'&&/^[a-z0-9\/_-]+$/.test(b.path)?b.path:'#';
+ return `<article class="book"><div class="spine"></div><div class="in">
+  <h2>${esc(b.title)}</h2><p class="sub">${esc(b.subtitle)}</p>
+  <div class="rib"><div class="cells" style="grid-template-columns:repeat(${Math.max(1,chs.length)},minmax(0,1fr))">${cells}</div>
+  <span class="stat">已读 ${nd} / ${chs.length} 章 · 过关 ${np} 章${p&&p.updated?` · 最近学习 ${esc(String(p.updated).slice(0,10))}`:''}</span></div>
+  <div class="acts"><a class="btn pri" href="${path}">${nd?'继续学习':'开始学习'}</a>${safe(b.claude)?`<a class="btn" href="${esc(safe(b.claude))}">claude.ai 版（可对练）</a>`:''}</div>
+ </div></article>`;
+}
+async function load(){
+ let books=[];
+ try{books=await fetch('books.json',{cache:'no-cache'}).then(r=>r.json())}catch(e){shelf.innerHTML='<p class="stat">书单读取失败，请刷新。</p>';return}
+ if(!Array.isArray(books)||!books.length){shelf.innerHTML='<p class="stat">书架还是空的。</p>';return}
+ shelf.innerHTML=books.map(b=>card(b,null)).join('');
+ try{
+  const ids=books.map(b=>String(b.id).replace(/[^a-z0-9-]/g,'')+':web').join(',');
+  const rows=await fetch(`${SB_URL}/rest/v1/study_progress?select=id,data&id=in.(${ids})`,{headers:{apikey:SB_KEY}}).then(r=>r.ok?r.json():[]);
+  const by={}; (Array.isArray(rows)?rows:[]).forEach(r=>{if(r&&typeof r.id==='string') by[r.id.split(':')[0]]=r.data});
+  shelf.innerHTML=books.map(b=>card(b,by[b.id]||null)).join('');
+ }catch(e){}
+}
+load();
+}
+</script>
+</body>
+</html>

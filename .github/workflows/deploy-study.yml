@@ -1,0 +1,54 @@
+# 学习站：推送 study 分支 → 检查 → 拷到服务器 /srv/study/site → 配置 nginx（HTTPS 8445）。
+# 默认部署到做T系统那台服务器，直接用已有的 SERVER_HOST / SERVER_USER / SERVER_SSH_KEY。
+# 想换一台服务器（例如阿里云），在仓库 Secrets 里加 STUDY_HOST / STUDY_USER / STUDY_SSH_KEY，就会优先用它们。
+# 只动 /srv/study 和 /etc/nginx/conf.d/study.conf，不碰做T系统的代码、目录和站点。
+name: 部署学习站
+on:
+  push:
+    branches: [study]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: study-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HOST: ${{ secrets.STUDY_HOST || secrets.SERVER_HOST }}
+      SSH_USER: ${{ secrets.STUDY_USER || secrets.SERVER_USER }}
+      SSH_KEY: ${{ secrets.STUDY_SSH_KEY || secrets.SERVER_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查站点文件
+        run: |
+          test -f site/index.html
+          python3 -c "import json,os,sys; b=json.load(open('site/books.json')); [os.path.isfile('site/'+x['path']+'index.html') or sys.exit('缺少 '+x['path']+'index.html') for x in b]; print('共', len(b), '本书：', '、'.join(x['title'] for x in b))"
+          if grep -l "fonts.googleapis.com" -r site; then echo "✗ 国内服务器访问不了谷歌字体，请去掉"; exit 1; fi
+
+      - name: 准备 SSH
+        run: |
+          test -n "$HOST" || { echo "缺少服务器地址：配置 STUDY_HOST 或 SERVER_HOST"; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 20 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host srv\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  ServerAliveInterval 30\n  ConnectTimeout 20\n' \
+            "$HOST" "${SSH_USER:-ubuntu}" > ~/.ssh/config
+          ssh srv true || { echo "✗ SSH 登录失败"; exit 1; }
+          ssh srv 'sudo -n true' || { echo "✗ SSH 用户没有免密 sudo 权限"; exit 1; }
+
+      - name: 配置服务器（只新增学习站一个站点）
+        run: ssh srv 'sudo bash -s' < deploy/setup_site.sh
+
+      - name: 拷贝站点
+        run: |
+          ok=0
+          for try in 1 2 3; do
+            timeout 300 rsync -rt --delete --chmod=D755,F644 --rsync-path="sudo rsync" site/ srv:/srv/study/site/ && { ok=1; break; }
+            echo "失败，第 $try 次重试"; sleep 5
+          done
+          test $ok = 1
+          ssh srv 'curl -sk -o /dev/null -w "首页 HTTP %{http_code}\n" https://127.0.0.1:8445/ && curl -sk -o /dev/null -w "养家心法 HTTP %{http_code}\n" https://127.0.0.1:8445/books/yangjia/'
