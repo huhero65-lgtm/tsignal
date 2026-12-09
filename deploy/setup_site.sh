@@ -19,20 +19,50 @@ else
   CRT="$D/tls/cert.pem"; KEY="$D/tls/key.pem"
 fi
 if [ "$CRT" = "$D/tls/cert.pem" ] && [ ! -s "$D/tls/cert.pem" ]; then
-  IP=$(curl -s --max-time 5 https://api.ipify.org || hostname -I | awk '{print $1}')
+  IP=$(curl -s --max-time 5 https://api.ipify.org || true)
+  [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || IP=$(hostname -I | awk '{print $1}')
   openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$IP" -addext "subjectAltName=IP:$IP" \
     -keyout "$D/tls/key.pem" -out "$D/tls/cert.pem" 2>/dev/null
   chmod 600 "$D/tls/key.pem"
 fi
 
-# 登录验证：账号密码由部署流程从 GitHub Secrets 写入 $D/htpasswd。
-# 还没设置时生成一个谁也不知道的随机账号，学习站保持锁住（宁可进不去，也不对外公开）。
-NGX_GROUP=$(id -gn www-data 2>/dev/null || id -gn nginx 2>/dev/null || echo root)
-if [ ! -s "$D/htpasswd" ]; then
-  printf 'locked:%s\n' "$(openssl rand -hex 24 | openssl passwd -apr1 -stdin)" > "$D/htpasswd"
-  echo "⚠ 还没有设置登录账号：学习站已锁住。在 GitHub Secrets 设置 STUDY_LOGIN_USER 和 STUDY_LOGIN_PASSWORD 后重新部署。"
+# 登录验证，两种方式：
+#  1) 同机有做T系统（本机 8090 端口在运行）：共用做T系统的管理员账号。nginx 每次请求先问做T系统
+#     这个浏览器是否已用管理员登录（做T的登录 cookie 对同一 IP 的各端口都有效），没登录就显示“请先登录做T系统”。
+#  2) 没有做T系统的服务器：用 GitHub Secrets 里的 STUDY_LOGIN_USER / STUDY_LOGIN_PASSWORD（部署流程写入 $D/htpasswd）；
+#     还没设置时生成一个谁也不知道的随机账号，学习站保持锁住。
+TS_APP=127.0.0.1:8090
+if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://$TS_APP/healthz)" = 200 ] && nginx -V 2>&1 | grep -q http_auth_request_module; then
+  MODE=shared
+  AUTH_BLOCK="  location = /_tsauth {
+    internal;
+    proxy_pass http://$TS_APP/api/admin/users;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length \"\";
+    proxy_set_header Cookie \$http_cookie;
+    proxy_set_header Host \$host;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 10s;
+  }
+  location ^~ /_auth/ { try_files \$uri =404; add_header Cache-Control \"no-store\"; }
+  error_page 401 /_auth/login.html;
+  error_page 403 /_auth/denied.html;
+  error_page 500 502 503 504 /_auth/down.html;"
+  GUARD="auth_request /_tsauth;"
+  echo "登录方式：共用做T系统的管理员账号"
+else
+  MODE=basic
+  NGX_GROUP=$(id -gn www-data 2>/dev/null || id -gn nginx 2>/dev/null || echo root)
+  if [ ! -s "$D/htpasswd" ]; then
+    printf 'locked:%s\n' "$(openssl rand -hex 24 | openssl passwd -apr1 -stdin)" > "$D/htpasswd"
+    echo "⚠ 还没有设置登录账号：学习站已锁住。在 GitHub Secrets 设置 STUDY_LOGIN_USER 和 STUDY_LOGIN_PASSWORD 后重新部署。"
+  fi
+  chown root:"$NGX_GROUP" "$D/htpasswd"; chmod 640 "$D/htpasswd"
+  AUTH_BLOCK="  auth_basic \"读书学习站\";
+  auth_basic_user_file $D/htpasswd;"
+  GUARD=""
+  echo "登录方式：学习站自己的账号密码（GitHub Secrets）"
 fi
-chown root:"$NGX_GROUP" "$D/htpasswd"; chmod 640 "$D/htpasswd"
 
 CONF=/etc/nginx/conf.d/study.conf
 cat > "$CONF" <<C
@@ -47,11 +77,9 @@ server {
   index index.html;
   charset utf-8;
   error_page 497 =301 https://\$host:$PORT\$request_uri;
-  auth_basic "读书学习站";
-  auth_basic_user_file $D/htpasswd;
+$AUTH_BLOCK
   location ~ /\. { deny all; }
-  location = /htpasswd { deny all; }
-  location / { try_files \$uri \$uri/ =404; add_header Cache-Control "no-cache"; }
+  location / { $GUARD try_files \$uri \$uri/ =404; add_header Cache-Control "no-cache"; }
   gzip on;
   gzip_types text/css application/javascript application/json;
 }

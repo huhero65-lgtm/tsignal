@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>请先登录</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#17171a,#ecebe7);--mute:light-dark(#5b5b63,#a4a3a9);--line:light-dark(#e3e1dc,#2e2d32);--band:light-dark(#c3161d,#5c0e13)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}
+.card{max-width:420px;width:100%;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.top{background:var(--band);color:#fff;padding:22px 24px}h1{margin:0;font:700 28px/1.2 "Songti SC","SimSun",serif}
+.in{padding:20px 24px 24px}p{margin:0 0 14px}.small{font-size:14px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none}
+a.btn.pri{background:var(--ink);color:var(--bg)}a.btn:focus-visible{outline:3px solid #cf1f2e;outline-offset:2px}
+</style></head><body>
+<div class="card"><div class="top"><h1>读书学习站</h1></div><div class="in">
+<p>学习站和做T系统共用管理员账号。请先用管理员账号登录做T系统，登录后回到这里即可。</p>
+<div class="acts"><a class="btn pri" data-t="/login.html" href="#">去做T系统登录</a><a class="btn" href="/">我已登录，进入学习站</a></div>
+<p class="small" style="margin-top:14px">登录状态会保持，之后直接打开学习站就行。</p>
+</div></div>
+<script>{const t=location.protocol+'//'+location.hostname+':8444';document.querySelectorAll('a[data-t]').forEach(a=>a.href=t+a.dataset.t)}</script>
+</body></html>

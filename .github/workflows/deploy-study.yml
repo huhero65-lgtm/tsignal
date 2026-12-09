@@ -1,7 +1,8 @@
 # 学习站：推送 study 分支 → 检查 → 拷到服务器 /srv/study/site → 配置 nginx（HTTPS 8445）。
 # 默认部署到做T系统那台服务器，直接用已有的 SERVER_HOST / SERVER_USER / SERVER_SSH_KEY。
 # 想换一台服务器（例如阿里云），在仓库 Secrets 里加 STUDY_HOST / STUDY_USER / STUDY_SSH_KEY，就会优先用它们。
-# 登录：在 Secrets 里设置 STUDY_LOGIN_USER（账号）和 STUDY_LOGIN_PASSWORD（密码），部署时写到服务器；没设置时学习站保持锁住。
+# 登录：和做T系统部署在同一台服务器时，共用做T系统的管理员账号（先登录做T系统即可）。
+# 部署到没有做T系统的服务器时，改用 Secrets 里的 STUDY_LOGIN_USER / STUDY_LOGIN_PASSWORD；都没有时学习站保持锁住。
 # 只动 /srv/study 和 /etc/nginx/conf.d/study.conf，不碰做T系统的代码、目录和站点。
 name: 部署学习站
 on:
