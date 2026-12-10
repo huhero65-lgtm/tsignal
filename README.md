@@ -74,9 +74,13 @@ deploy/setup_site.sh      服务器配置：nginx 站点（HTTPS 8445）+ 自签
 
 匿名用户只能读写 `*:web` 行；`*:me` 行只有服务端（Claude 的连接器）能读写。
 
+## 手机访问
+
+同一个地址电脑和手机都能用，页面按屏幕宽度自动排版。手机上先在同一个浏览器里登录做T系统（8444），再打开学习站；可以用浏览器的“添加到主屏幕”生成图标。微信内置浏览器不接受自签证书，请用 Safari 或 Chrome 打开。
+
 ## 新增一本书
 
 1. 复制 `site/books/yangjia/` 为 `site/books/<新书id>/`（id 用小写字母、数字、连字符）。
-2. 改学习页里的 `BOOK = {id, title}`，再替换章节内容、案例数据（`KD`、`CASES`）、每章验证题（`QV`）和对练用的章节标题（`CHT`）。验证题的判分函数只读 `study_market` 的字段。
+2. 改学习页里的 `BOOK = {id, title}`（claude.ai 版源文件改好后，用 `python3 deploy/build_book.py <源文件> site/books/<书id>/index.html` 生成学习站版本：去掉谷歌字体、加上手机图标标签），再替换章节内容、案例数据（`KD`、`CASES`）、每章验证题（`QV`）和对练用的章节标题（`CHT`）。验证题的判分函数只读 `study_market` 的字段。
 3. 写 `book.json`，并在 `site/books.json` 里加一条。
 4. 推送 `study` 分支，自动上线；需要对练的话，再让 Claude 发布一个 claude.ai 版，把链接填进 `books.json` 的 `claude` 字段。

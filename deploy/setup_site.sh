@@ -78,6 +78,7 @@ server {
   charset utf-8;
   error_page 497 =301 https://\$host:$PORT\$request_uri;
 $AUTH_BLOCK
+  location ~ ^/(manifest\.webmanifest|icon-(192|512)\.png|apple-touch-icon\.png)$ { auth_basic off; try_files \$uri =404; add_header Cache-Control "public, max-age=86400"; }
   location ~ /\. { deny all; }
   location / { $GUARD try_files \$uri \$uri/ =404; add_header Cache-Control "no-cache"; }
   gzip on;

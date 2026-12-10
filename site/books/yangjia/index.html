@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>养家心法学习</title>
 <meta name="claude:search" content="按网上流传的《炒股养家心法》整理本主题编排的网页学习版：序言加九章（第九章是 2019 年清华演讲的进阶内容），讲情绪周期、群体博弈、龙头、分歧与一致、打板与低吸、仓位和心态。每章有讲解、配图、真实日K线案例和练习，章末有跟踪大盘的预测验证题和与 Claude 的三题情景对练，统计每章是否学会。另有情绪温度计、多空天平、仓位计算、空仓测试、情绪日记和自测题，A 股红绿配色，像一本可互动的复盘笔记。">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#c3161d">
+<meta name="apple-mobile-web-app-title" content="学习站">
 <style>
 /* VOICE everyday study: a calm, serious trading notebook
    IDEA a 复盘本 (post-close review notebook) that teaches 养家's method chapter by chapter
@@ -854,6 +859,23 @@ footer{border-top:1px solid var(--line)}
 
 <footer class="band" style="padding-block:24px"><div class="wrap small">学习资料：内容是对公开语录的整理和解读，摘句均注明出处，不构成投资建议。股市有风险，先模拟、后实盘。</div></footer>
 
+<style>
+.fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px;z-index:20}
+.fab button{width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.28);cursor:pointer}
+.fab button:focus-visible,.toc a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:899px){.fab{display:flex}}
+.toc{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end}
+.toc[hidden]{display:none}
+.tocin{background:var(--bg);width:100%;max-height:78vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.tocin h3{margin:0;font-size:20px}
+#toclist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#toclist a{display:flex;align-items:center;min-height:46px;padding:8px 12px;border-radius:8px;background:var(--soft);color:var(--ink);text-decoration:none;font-size:15px}
+#toclist a.ok::after{content:" ✓";color:var(--green);margin-left:4px}
+#toclist a.on{outline:2px solid var(--red)}
+</style>
+<div class="fab" id="fab"><button type="button" id="fabtoc" aria-haspopup="dialog">目录</button><button type="button" id="fabtop" aria-label="回到顶部">↑</button></div>
+<div class="toc" id="toc" hidden role="dialog" aria-modal="true" aria-label="章节目录"><div class="tocin"><h3>章节目录</h3><nav id="toclist"></nav><button type="button" class="btn" id="tocclose" style="width:100%">关闭</button></div></div>
+
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1518,6 +1540,15 @@ const TOPQ=['期待还在：先卖的人还想买回来，场外还有钱，这�
 $('#topq').addEventListener('click',e=>{const b=e.target.closest('.opt'); if(!b) return; $$('#topq .opt').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); const o=$('#topqout'); o.className=''; o.textContent=TOPQ[+b.dataset.k];});
 function sqCalc(){const n=$$('#sq input:checked').length; $('#sqout').innerHTML=n===3?'<b style="color:var(--red)">三问都过：可以重点做。</b>仓位按第七章的规则给。':n===2?'<b>过了两问：小仓位试错。</b>缺的那一项每天盯着，补上了再加仓。':'<b style="color:var(--green)">不值得做：</b>强度或持续性不够，先观望。'}
 $('#sq').addEventListener('change',sqCalc); sqCalc();
+
+/* 手机：目录浮层 + 回到顶部 */
+function openToc(){const l=$('#toclist'); l.innerHTML=$$('#navrow a[href^="#"]').map(a=>`<a href="${a.getAttribute('href')}" class="${a.classList.contains('ok')?'ok':''} ${a.classList.contains('on')?'on':''}">${a.textContent}</a>`).join(''); $('#toc').hidden=false; $('#fab').style.visibility='hidden'; const f=l.querySelector('a.on')||l.querySelector('a'); if(f) f.focus()}
+function closeToc(){$('#toc').hidden=true; $('#fab').style.visibility=''; $('#fabtoc').focus()}
+$('#fabtoc').addEventListener('click',openToc);
+$('#tocclose').addEventListener('click',closeToc);
+$('#toc').addEventListener('click',e=>{if(e.target.id==='toc') closeToc(); else if(e.target.closest('#toclist a')){$('#toc').hidden=true; $('#fab').style.visibility=''}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#toc').hidden) closeToc()});
+$('#fabtop').addEventListener('click',()=>window.scrollTo({top:0,behavior:reduce?'auto':'smooth'}));
 
 /* boot */
 renderStrip(); renderAllV();
