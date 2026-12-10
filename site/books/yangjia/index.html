@@ -1537,13 +1537,13 @@ function rApplyResult(){
  LS.set('yj_coach',coachRes); LS.set('yj_relay_applied',rRow.conv); renderRows(); syncProgress();
 }
 async function rWrite(method,query,body){
- const r=await fetch(`${SB_URL}/rest/v1/study_relay${query}`,{method,headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:method==='POST'?'resolution=merge-duplicates,return=representation':'return=representation'},body:JSON.stringify(body)});
+ const r=await fetch(`${SB_URL}/rest/v1/study_relay${query}`,{method,headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(body)});
  if(!r.ok) throw new Error(String(r.status)); const a=await r.json(); return Array.isArray(a)?a:[];
 }
 const rq=()=>`?id=eq.${BOOK.id}&conv=eq.${encodeURIComponent(rRow.conv)}`;
 async function rStart(ch){
  if(rSending||!QV[ch]) return; rSending=true; renderAllCoach();
- try{const conv=ch+'-'+Date.now().toString(36); const a=await rWrite('POST','',{id:BOOK.id,conv,ch,msgs:[],state:'start',err:null,result:null,phone_at:new Date().toISOString()}); rRow={...(rRow||{}),...(a[0]||{}),conv,ch,msgs:[],state:'start'}; rErr=''; delete rDraft[ch]}
+ try{const conv=ch+'-'+Date.now().toString(36); const body={conv,ch,msgs:[],state:'start',err:null,result:null,phone_at:new Date().toISOString()}; let a=await rWrite('PATCH',`?id=eq.${BOOK.id}`,body); if(!a.length) a=await rWrite('POST','',{id:BOOK.id,...body}); rRow={...(rRow||{}),...(a[0]||{}),conv,ch,msgs:[],state:'start'}; rErr=''; delete rDraft[ch]}
  catch(e){rErr=`没发出去（${e.message}），稍后再试。`}
  rSending=false; renderAllCoach(); rPlan();
 }
