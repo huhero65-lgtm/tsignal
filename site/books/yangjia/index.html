@@ -1275,7 +1275,7 @@ async function qzGenerate(){
  if(qgen.busy) return; qgen={busy:true,err:'',prog:0}; renderQzMore(); const seen=qzSeenList();
  if(typeof askRelay==='function'&&askRelay()) return qzRelaySend(seen);
  try{const sm=await getSample(); if(!sm) throw {code:'not_granted'}; const items=await qzMakeRound(sm,seen,n=>{qgen.prog=n; renderQzMore()}); if(items.length<40) throw {code:'bad'}; qzStartRound(items); return}
- catch(e){const c=e&&e.code; qgen={busy:false,prog:0,err:c==='bad'?'这次题目没出够（格式不对或和出过的题太像），再点一次。':c==='rate_limited'?'请求太频繁，等一会再点。':c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，再点一次。'}}
+ catch(e){const c=e&&e.code; qgen={busy:false,prog:0,err:c==='bad'?'这次题目没出够（格式不对或和出过的题太像），再点一次。':c==='rate_limited'?(e&&e.reason==='usage_limit'?'你的 Claude 用量暂时到上限了，等额度恢复后再试（一般几个小时内恢复）。':'请求太频繁，等一会再点。'):c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，再点一次。'}}
  renderQzMore();
 }
 $('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qKeep.add(i); LS.set('yj_quiz',qa); renderQuiz(); if(typeof syncProgress==='function') syncProgress();});
@@ -1676,7 +1676,7 @@ async function coachTurn(ch){
   const m=t.match(/RESULT\s*(\{[\s\S]*?\})/);
   if(m){try{const j=JSON.parse(m[1]); const lv=['掌握','部分掌握','未掌握'].includes(j.level)?j.level:'部分掌握';
    coachRes[ch]={level:lv,weak:String(j.weak||'').slice(0,40),at:today,n:((coachRes[ch]&&coachRes[ch].n)||0)+1}; LS.set('yj_coach',coachRes); cv.done=true; renderRows(); syncProgress()}catch(e){}}
- }catch(e){const c=e&&e.code; cv.err=c==='rate_limited'?'请求太频繁，等一会再发。':c==='not_granted'?'没有获得使用 Claude 的许可，对练用不了。':'这次没连上 Claude，再发一次试试。'; if(c==='not_granted') sampleState='none'; if(cv.msgs.length===1&&c) {}}
+ }catch(e){const c=e&&e.code; cv.err=c==='rate_limited'?(e&&e.reason==='usage_limit'?'你的 Claude 用量暂时到上限了，等额度恢复后再试（一般几个小时内恢复）。':'请求太频繁，等一会再发。'):c==='not_granted'?'没有获得使用 Claude 的许可，对练用不了。':'这次没连上 Claude，再发一次试试。'; if(c==='not_granted') sampleState='none'; if(cv.msgs.length===1&&c) {}}
  cv.busy=false; renderCoach(ch);
 }
 document.addEventListener('click',e=>{
@@ -1867,7 +1867,7 @@ async function askDirect(ch){
  try{const sm=await getSample(); if(!sm) throw {code:'not_granted'};
   const r=await sm(askMsgs(ch,H.msgs),{cache:false,onText:({text})=>{askStream[ch]=text; const e=document.getElementById('ast-'+ch); if(e){e.textContent=text||'思考中…'; const b=$('#am-'+ch); if(b) b.scrollTop=b.scrollHeight}}});
   const t=String((r&&r.text)||'').trim(); if(!t) throw {code:'empty'}; H.msgs.push({role:'assistant',content:t}); saveAsk();
- }catch(e){const c=e&&e.code; askErr[ch]=c==='rate_limited'?'请求太频繁，等一会点“重发”。':c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，点“重发”再试。'}
+ }catch(e){const c=e&&e.code; askErr[ch]=c==='rate_limited'?(e&&e.reason==='usage_limit'?'你的 Claude 用量暂时到上限了，等额度恢复后再试（一般几个小时内恢复）。':'请求太频繁，等一会点“重发”。'):c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，点“重发”再试。'}
  askBusy[ch]=false; askStream[ch]=''; renderAsk(ch);
 }
 async function askRelaySend(ch){
@@ -1968,7 +1968,7 @@ async function relayJob(r){
   const now=Date.now(); relayCalls=relayCalls.filter(t=>now-t<3600000); if(relayCalls.length>=36) return fail('一小时内请求太多了，过一会再来。'); for(let k=0;k<5;k++) relayCalls.push(now);
   today=ymd(new Date());
   const sm=await getSample(); if(!sm) return fail('电脑端用不了 Claude（没有获得许可），请在电脑上打开 claude.ai 版看看。');
-  let items=[]; try{items=await qzMakeRound(sm,seen,async n=>{await relaySql(`update public.study_relay set result = jsonb_build_object('progress', ${+n||0}), busy_at = now(), host_at = now() where ${W} and state = 'busy'`)})}catch(e){const c=e&&e.code; return fail(c==='rate_limited'?'Claude 请求太频繁，等一会再点。':'电脑端这次没连上 Claude，再点一次。')}
+  let items=[]; try{items=await qzMakeRound(sm,seen,async n=>{await relaySql(`update public.study_relay set result = jsonb_build_object('progress', ${+n||0}), busy_at = now(), host_at = now() where ${W} and state = 'busy'`)})}catch(e){const c=e&&e.code; return fail(c==='rate_limited'?(e&&e.reason==='usage_limit'?'你的 Claude 用量暂时到上限了，等额度恢复后再试（一般几个小时内恢复）。':'Claude 请求太频繁，等一会再点。'):'电脑端这次没连上 Claude，再点一次。')}
   if(items.length<40) return fail('这次题目没出够，再点一次。');
   await relaySql(`update public.study_relay set msgs = msgs || jsonb_build_array(jsonb_build_object('role', 'assistant', 'content', ${dq(JSON.stringify(items))}::text)), state = 'answered', result = null, busy_at = null where ${W} and state = 'busy'`);
   relayN++; return;
@@ -1982,7 +1982,7 @@ async function relayJob(r){
  const prompt=ask?askMsgs(ch,msgs):[{role:'user',content:coachPrompt(ch)},...msgs.map(m=>({role:m.role,content:m.content.slice(0,m.role==='user'?800:2000)}))];
  let t='';
  try{const res=await sm(prompt,{cache:false}); t=(res&&res.text)||''}
- catch(e){const c=e&&e.code; return fail(c==='rate_limited'?'Claude 请求太频繁，等一会点重试。':c==='not_granted'?'电脑端没有获得使用 Claude 的许可。':'电脑端这次没连上 Claude，点重试。')}
+ catch(e){const c=e&&e.code; return fail(c==='rate_limited'?(e&&e.reason==='usage_limit'?'你的 Claude 用量暂时到上限了，等额度恢复后再试（一般几个小时内恢复）。':'Claude 请求太频繁，等一会点重试。'):c==='not_granted'?'电脑端没有获得使用 Claude 的许可。':'电脑端这次没连上 Claude，点重试。')}
  if(!t.trim()) return fail('Claude 没有返回内容，点重试。');
  let state='answered', result=null; const m=ask?null:t.match(/RESULT\s*(\{[\s\S]*?\})/);
  if(m){try{const j=JSON.parse(m[1]); const lv=['掌握','部分掌握','未掌握'].includes(j.level)?j.level:'部分掌握';
