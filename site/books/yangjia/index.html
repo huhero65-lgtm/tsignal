@@ -1459,9 +1459,10 @@ const coachConv={};
 let sampleFn=null, sampleState='init';
 const CHT={c1:'第一章 心法总纲',c2:'第二章 群体博弈',c3:'第三章 情绪周期',c4:'第四章 热点与龙头',c5:'第五章 买卖：分歧与一致',c6:'第六章 打板与低吸',c7:'第七章 仓位与风控',c8:'第八章 心态与信念',c9:'第九章 时间架构与板块持续性'};
 function chText(ch){const t=document.querySelector('#'+ch+' .txt'); if(!t) return ''; const c=t.cloneNode(true); c.querySelectorAll('.vf,.coach,button,.kfig,.kinfo,.box.do').forEach(x=>x.remove()); return (c.textContent||'').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').slice(0,9000)}
-function mktText(){const m=lastMkt(); if(!m) return '暂无'; return `${m.date}：上证${fmtPct(m.sh)}，涨停${nz(m.zt)}家，跌停${nz(m.dt)}家，炸板率${m.zbr==null?'—':m.zbr+'%'}，最高板${nz(m.lb)}板（${m.lbNames.join('、')}），昨日涨停股今日${fmtPct(m.prem)}，Claude 判断的阶段：${m.stage||'—'}。`}
+function mktText(){const a=mkts(); if(!a.length) return '暂无'; const line=m=>`${m.date}：上证${fmtPct(m.sh)}，涨停${nz(m.zt)}家，跌停${nz(m.dt)}家，炸板率${m.zbr==null?'—':m.zbr+'%'}，最高板${nz(m.lb)}板（${(m.lbNames||[]).join('、')}），昨日涨停股今日${fmtPct(m.prem)}，Claude 判断的阶段：${m.stage||'—'}。`;
+ const L=a.slice(-3).reverse(); return '最新一天 '+line(L[0])+(L.length>1?'\n前几天（用来比较强弱）：\n'+L.slice(1).map(line).join('\n'):'')}
 function coachPrompt(ch){const prev=coachRes[ch];
- return `你是《养家心法》学习教练，正在检验学生是否掌握了「${CHT[ch]}」。下面是本章讲义（含真实K线案例）和最新一个交易日的收盘数据。
+ return `你是《养家心法》学习教练，正在检验学生是否掌握了「${CHT[ch]}」。下面是本章讲义（含真实K线案例）和最近几个交易日的收盘数据。
 
 规则：
 1. 一次只问一个问题。优先用讲义里的真实K线案例或最新收盘数据出情景题，让学生做判断并说出理由；不出死记硬背的题。
@@ -1473,7 +1474,7 @@ ${prev?`\n这个学生上次对练（${prev.at}）的结果是「${prev.level}�
 【本章讲义】
 ${chText(ch)}
 
-【最新收盘数据】
+【最近几个交易日收盘数据】（比较强弱只用这里的数字，不要让学生凭记忆或假设前一日数据）
 ${mktText()}
 
 现在直接问第1题，不要开场白。`}
@@ -1562,7 +1563,7 @@ async function rRetry(ch){
  rSending=false; renderAllCoach(); rPlan();
 }
 async function rStop(ch){
- if(!rRow||rRow.ch!==ch) return; try{await rWrite('PATCH',rq(),{state:'idle'})}catch(e){} rRow={...rRow,state:'idle'}; renderAllCoach(); rPlan();
+ if(!rRow||rRow.ch!==ch) return; const q=rq(); rRow={...rRow,state:'idle'}; renderAllCoach(); try{await rWrite('PATCH',q,{state:'idle'})}catch(e){} rPlan();
 }
 function renderRelay(ch,el,h,r){
  const on=hostOn(), st=rRow&&rRow.ch===ch?rRow.state:'idle', mine=st&&st!=='idle', other=rRow&&rRow.ch!==ch&&rActive();
