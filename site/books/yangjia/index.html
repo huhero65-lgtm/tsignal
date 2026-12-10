@@ -1611,7 +1611,7 @@ document.addEventListener('visibilitychange',()=>{if(STANDALONE&&!document.hidde
    学习站还会通过同源代理 /_em/ 取个股近 20 日日K 附在问题后面。 */
 const ASK_ID=BOOK.id+'-ask';
 let askHist=LS.get('yj_ask',{}); if(!askHist||typeof askHist!=='object'||Array.isArray(askHist)) askHist={};
-const askDraft={}, askStock={}, askBusy={}, askErr={}, askStream={};
+const askDraft={}, askStock={}, askBusy={}, askErr={}, askStream={}, askFetching={};
 let aRow=null;
 function saveAsk(){Object.values(askHist).forEach(h=>{if(h&&Array.isArray(h.msgs)&&h.msgs.length>40) h.msgs=h.msgs.slice(-40)}); LS.set('yj_ask',askHist)}
 function askPrompt(ch){
@@ -1649,6 +1649,15 @@ function guessStock(t){
  const names=new Set(); mkts().slice(-10).forEach(m=>{m.ztList.forEach(n=>names.add(n)); m.lbNames.forEach(n=>names.add(n))});
  let best=''; names.forEach(n=>{if(n.length>best.length&&t.includes(n)) best=n}); return best;
 }
+function klineText(name,code,kl){
+ const rows=(Array.isArray(kl)?kl:[]).map(x=>String(x).split(',')).filter(r=>r.length>=11); if(!rows.length) return '';
+ const lim=/ST/.test(name)?4.8:/^(30|68)/.test(code)?19.8:/^[489]/.test(code)?29.8:9.8;
+ let streak=0; for(let i=rows.length-1;i>=0&&+rows[i][8]>=lim;i--) streak++;
+ const c0=+rows[rows.length-1][2], ret=n=>rows.length>n?((c0/+rows[rows.length-1-n][2]-1)*100).toFixed(1)+'%':'—';
+ const lines=rows.slice(-20).map(r=>`${r[0].slice(5)} 收${r[2]} ${+r[8]>=0?'+':''}${r[8]}% 换手${r[10]}% 成交${(+r[6]/1e8).toFixed(1)}亿`).join('\n');
+ return `${name}（${code}）日K（前复权；交易时间里最后一根是今天盘中）：近5日${ret(5)}，近20日${ret(20)}，近30日涨停${rows.filter(r=>+r[8]>=lim).length}次${streak?'，目前连板'+streak+'天':''}。\n最近20个交易日：\n${lines}`;
+}
+/* 学习站：同源代理 /_em/ 取东方财富日K */
 async function stockKline(q){
  const j=async u=>{for(let i=0;i<3;i++){try{const r=await fetch(u,{cache:'no-store'}); if(r.ok) return await r.json()}catch(e){} await new Promise(r=>setTimeout(r,400*(i+1)))} return null}; /* 行情接口偶尔断开，重试三次 */
  const s=await j('/_em/suggest?input='+encodeURIComponent(q)+'&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=5');
@@ -1656,29 +1665,30 @@ async function stockKline(q){
  const hit=arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')&&/A|创业|科创/.test(x.SecurityTypeName||''))||arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')); if(!hit) return null;
  const name=String(hit.Name||q), code=String(hit.Code||'');
  const k=await j(`/_em/kline?secid=${hit.QuoteID}&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=101&fqt=1&end=20500101&lmt=30`);
- const kl=(k&&k.data&&Array.isArray(k.data.klines))?k.data.klines:[]; if(!kl.length) return {name,code,text:''};
- const rows=kl.map(x=>String(x).split(',')).filter(r=>r.length>=11), lim=/ST/.test(name)?4.8:/^(30|68)/.test(code)?19.8:/^[489]/.test(code)?29.8:9.8;
- let streak=0; for(let i=rows.length-1;i>=0&&+rows[i][8]>=lim;i--) streak++;
- const c0=+rows[rows.length-1][2], ret=n=>rows.length>n?((c0/+rows[rows.length-1-n][2]-1)*100).toFixed(1)+'%':'—';
- const lines=rows.slice(-20).map(r=>`${r[0].slice(5)} 收${r[2]} ${+r[8]>=0?'+':''}${r[8]}% 换手${r[10]}% 成交${(+r[6]/1e8).toFixed(1)}亿`).join('\n');
- return {name,code,text:`${name}（${code}）日K（前复权；交易时间里最后一根是今天盘中）：近5日${ret(5)}，近20日${ret(20)}，近30日涨停${rows.filter(r=>+r[8]>=lim).length}次${streak?'，目前连板'+streak+'天':''}。\n最近20个交易日：\n${lines}`};
+ return {name,code,text:klineText(name,code,k&&k.data&&k.data.klines)};
+}
+/* claude.ai 版：通过 Supabase 连接器调用数据库函数 study_kline（数据库用 http 扩展去东方财富取，5 分钟缓存） */
+async function stockKlineSb(q){
+ try{const rows=await relaySql(`select public.study_kline(${dq(q)}) as j`); let o=rows[0]&&rows[0].j; if(typeof o==='string'){try{o=JSON.parse(o)}catch(e){o=null}}
+  if(!o||typeof o!=='object'||!o.name) return null; const name=String(o.name), code=String(o.code||'');
+  return {name,code,text:klineText(name,code,o.klines)};
+ }catch(e){return null}
 }
 async function askData(ch,text){
  const q=(askStock[ch]||'').trim().slice(0,20)||guessStock(text); if(!q) return {};
  let name=q, parts=[], kline=false;
- if(STANDALONE){const k=await stockKline(q); if(k){name=k.name||q; if(k.text){parts.push(k.text); kline=true}}}
+ const k=STANDALONE?await stockKline(q):await stockKlineSb(q); if(k){name=k.name||q; if(k.text){parts.push(k.text); kline=true}}
  const li=listInfo(name); if(li) parts.push(li);
- if(STANDALONE&&!kline) parts.push('（这次没取到这只股票的日K，行情接口暂时连不上。）');
- if(!STANDALONE) parts.push('（这个页面拿不到个股K线；需要更多数据时，请学生把关键数字写进问题。）');
+ if(!kline) parts.push('（这次没取到这只股票的日K，行情接口暂时连不上。）');
  if(!li&&!kline) return {data:parts.join('\n'),tag:`没取到 ${q} 的行情数据`};
- return {data:parts.join('\n'),tag:kline?`已附 ${name} 近20日日K`:`已附 ${name} 的涨停池记录${STANDALONE?'（日K这次没取到）':''}`};
+ return {data:parts.join('\n'),tag:kline?`已附 ${name} 近20日日K`:`已附 ${name} 的涨停池记录（日K这次没取到）`};
 }
 const askRelay=()=>STANDALONE&&sampleState==='none';
 const askWaiting=ch=>askRelay()?!!(askHist[ch]&&askHist[ch].pend):!!askBusy[ch];
 async function askSend(ch){
  const ta=$('#aq-'+ch); if(!ta||!CHT[ch]||askWaiting(ch)||askBusy[ch]) return; const v=ta.value.trim().slice(0,800); if(!v) return;
- const H=askHist[ch]||(askHist[ch]={msgs:[]}); askBusy[ch]=true; askErr[ch]=''; renderAsk(ch);
- const d=await askData(ch,v); const last=H.msgs[H.msgs.length-1];
+ const H=askHist[ch]||(askHist[ch]={msgs:[]}); askBusy[ch]=true; askErr[ch]=''; askFetching[ch]=true; renderAsk(ch);
+ let d={}; try{d=await askData(ch,v)}catch(e){d={}} askFetching[ch]=false; const last=H.msgs[H.msgs.length-1];
  if(last&&last.role==='user'){last.content=(last.content+'\n'+v).slice(-800); if(d.data){last.data=d.data} if(d.tag) last.tag=d.tag}
  else H.msgs.push({role:'user',content:v,...(d.data?{data:d.data}:{}),...(d.tag?{tag:d.tag}:{})});
  askDraft[ch]=''; askStock[ch]=''; H.at=today; saveAsk();
@@ -1714,13 +1724,14 @@ function askApply(){
 function renderAsk(ch){
  const el=$('#ask-'+ch); if(!el) return; const H=askHist[ch]||{msgs:[]}, msgs=Array.isArray(H.msgs)?H.msgs:[], relay=askRelay(), wait=askWaiting(ch)||!!askBusy[ch];
  const last=msgs[msgs.length-1], unanswered=!wait&&last&&last.role==='user', on=relay&&hostOn();
- const sig=JSON.stringify([msgs.length,wait,askErr[ch]||'',relay,on,relay&&aRow&&aRow.conv===H.pend?aRow.state:'',unanswered,!!askStream[ch]]);
+ const sig=JSON.stringify([msgs.length,wait,askErr[ch]||'',relay,on,relay&&aRow&&aRow.conv===H.pend?aRow.state:'',unanswered,!!askStream[ch],!!askFetching[ch]]);
  if(el.dataset.sig===sig) return; el.dataset.sig=sig;
  const old=document.getElementById('aq-'+ch), foc=old&&document.activeElement===old, pos=foc?old.selectionStart:0;
  let h=`<h4>对本章有疑问？问 Claude ${relay?(on?'<span class="pill ok">电脑端在线</span>':'<span class="pill">电脑端离线</span>'):''}</h4>`;
- if(!msgs.length) h+=`<p class="small" style="margin:6px 0 10px">本章哪里没看懂可以直接问，也可以拿具体股票来讨论，Claude 会用本章的方法帮你分析。${STANDALONE?'问题里写了股票名称或代码（或填在右下的框里），会自动附上它近20个交易日的日K数据。':'问题里写了股票名称，会附上它最近的涨停池记录。'}${relay&&!on?'电脑端现在不在线，问题会在电脑上线后回答。':''}学习讨论，不构成投资建议。</p>`;
+ if(!msgs.length) h+=`<p class="small" style="margin:6px 0 10px">本章哪里没看懂可以直接问，也可以拿具体股票来讨论，Claude 会用本章的方法帮你分析。问题里写了股票名称或代码（或填在下面的框里），会自动附上它近20个交易日的日K数据。${relay&&!on?'电脑端现在不在线，问题会在电脑上线后回答。':''}学习讨论，不构成投资建议。</p>`;
  else h+=`<div class="cmsgs" id="am-${ch}">${msgs.map(m=>`<div class="cm ${m.role==='user'?'user':'assistant'}">${esc(m.content)}${m.tag?`<span class="dtag">${esc(m.tag)}</span>`:''}</div>`).join('')}${wait?`<div class="cm assistant" id="ast-${ch}">${esc(askStream[ch]||(askBusy[ch]&&!relay?'思考中…':askBusy[ch]?'正在取行情数据…':aRow&&aRow.conv===H.pend&&aRow.state==='busy'?'Claude 正在思考…':on?'已发到电脑端，Claude 马上接手…':'等电脑端上线…'))}</div>`:''}</div>`;
  if(askErr[ch]) h+=`<p class="small" style="color:var(--red);margin:0 0 8px">${esc(askErr[ch])}</p>`;
+ if(askFetching[ch]) h+=`<p class="small" style="margin:0 0 8px">正在取行情数据…</p>`;
  h+=`<div class="cin"><textarea id="aq-${ch}" rows="2" maxlength="800" placeholder="${msgs.length?'接着问（Ctrl+Enter 发送）':'比如：分歧和退潮怎么区分？或者：电科网安现在处在情绪周期的哪个位置？'}" ${wait?'disabled':''}>${esc(askDraft[ch]||'')}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="as2-${ch}" class="astk" maxlength="20" placeholder="相关股票（选填，名称或代码）" value="${esc(askStock[ch]||'')}" ${wait?'disabled':''}><button class="btn pri" type="button" data-asend="${ch}" ${wait?'disabled':''}>发送</button>${unanswered?`<button class="btn" type="button" data-aretry="${ch}">重发</button>`:''}${msgs.length&&!wait?`<button class="btn" type="button" data-aclear="${ch}">清空，换个话题</button>`:''}</div></div>`;
  el.innerHTML=h; const box=$('#am-'+ch); if(box) box.scrollTop=box.scrollHeight;
  if(foc){const t=document.getElementById('aq-'+ch); if(t&&!t.disabled){t.focus(); try{t.setSelectionRange(pos,pos)}catch(e){}}}
