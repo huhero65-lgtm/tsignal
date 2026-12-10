@@ -1654,8 +1654,8 @@ function klineText(name,code,kl){
  const lim=/ST/.test(name)?4.8:/^(30|68)/.test(code)?19.8:/^[489]/.test(code)?29.8:9.8;
  let streak=0; for(let i=rows.length-1;i>=0&&+rows[i][8]>=lim;i--) streak++;
  const c0=+rows[rows.length-1][2], ret=n=>rows.length>n?((c0/+rows[rows.length-1-n][2]-1)*100).toFixed(1)+'%':'—';
- const lines=rows.slice(-20).map(r=>`${r[0].slice(5)} 收${r[2]} ${+r[8]>=0?'+':''}${r[8]}% 换手${r[10]}% 成交${(+r[6]/1e8).toFixed(1)}亿`).join('\n');
- return `${name}（${code}）日K（前复权；交易时间里最后一根是今天盘中）：近5日${ret(5)}，近20日${ret(20)}，近30日涨停${rows.filter(r=>+r[8]>=lim).length}次${streak?'，目前连板'+streak+'天':''}。\n最近20个交易日：\n${lines}`;
+ const num=x=>x!==''&&x!=null&&isFinite(+x), lines=rows.slice(-20).map(r=>`${r[0].slice(5)} 收${r[2]} ${+r[8]>=0?'+':''}${r[8]}%${num(r[10])?` 换手${r[10]}%`:''}${num(r[6])?` 成交${(+r[6]/1e8).toFixed(1)}亿`:''}`).join('\n'), noAmt=!rows.some(r=>num(r[10]));
+ return `${name}（${code}）日K（前复权；交易时间里最后一根是今天盘中）：近5日${ret(5)}，近20日${ret(20)}，近30日涨停${rows.filter(r=>+r[8]>=lim).length}次${streak?'，目前连板'+streak+'天':''}。${noAmt?'（这次的数据来自备用接口，没有换手率和成交额。）':''}\n最近20个交易日：\n${lines}`;
 }
 /* 学习站：同源代理 /_em/ 取东方财富日K */
 async function stockKline(q){
