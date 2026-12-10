@@ -29,9 +29,9 @@ a{color:var(--red)}
 button,input,select,textarea{font:inherit;color:inherit}
 .btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;font-size:15px}
-.ask{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
-.ask h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.ask .cm{white-space:pre-wrap}
+.qabox{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.qabox h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.qabox .cm{white-space:pre-wrap}
 .dtag{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 .astk{flex:1 1 12em;min-width:0;font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .rbox{border:1.5px dashed var(--line);border-radius:10px;padding:12px 14px;margin:14px 0 0;max-width:38em}
@@ -309,7 +309,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>收盘后写两行：今天市场是贪、怕还是犹豫，依据是什么；如果现在买你最想买的那只，最坏亏多少、最好赚多少。</div>
     <div class="vf" id="v-c1" data-ch="c1"></div>
     <div class="coach" id="co-c1" data-ch="c1"></div>
-    <div class="ask" id="ask-c1" data-ch="c1"></div>
+    <div class="qabox" id="ask-c1" data-ch="c1"></div>
     <button class="btn done" data-ch="c1" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -359,7 +359,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>看今天的最高板：明天场外还有多少人想买它？今天买进去的人明天有多少想卖？写下判断，明天收盘验证。</div>
     <div class="vf" id="v-c2" data-ch="c2"></div>
     <div class="coach" id="co-c2" data-ch="c2"></div>
-    <div class="ask" id="ask-c2" data-ch="c2"></div>
+    <div class="qabox" id="ask-c2" data-ch="c2"></div>
     <button class="btn done" data-ch="c2" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -439,7 +439,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>用右边的温度计给今天判一次阶段，记进情绪日记；明天收盘验证判断对不对。连续做一周。</div>
     <div class="vf" id="v-c3" data-ch="c3"></div>
     <div class="coach" id="co-c3" data-ch="c3"></div>
-    <div class="ask" id="ask-c3" data-ch="c3"></div>
+    <div class="qabox" id="ask-c3" data-ch="c3"></div>
     <button class="btn done" data-ch="c3" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -501,7 +501,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>收盘后找出最高板和它所属的题材，照右图把当天的梯队填出来：谁是龙头、谁是中军、谁在跟风。</div>
     <div class="vf" id="v-c4" data-ch="c4"></div>
     <div class="coach" id="co-c4" data-ch="c4"></div>
-    <div class="ask" id="ask-c4" data-ch="c4"></div>
+    <div class="qabox" id="ask-c4" data-ch="c4"></div>
     <button class="btn done" data-ch="c4" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -556,7 +556,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>回看最近一只连板股，在 K 线上标出它的分歧日和一致日，对照右图，看买卖点是否吻合。</div>
     <div class="vf" id="v-c5" data-ch="c5"></div>
     <div class="coach" id="co-c5" data-ch="c5"></div>
-    <div class="ask" id="ask-c5" data-ch="c5"></div>
+    <div class="qabox" id="ask-c5" data-ch="c5"></div>
     <button class="btn done" data-ch="c5" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -596,7 +596,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>模拟盘两周只做低吸，每笔写下“我是在谁恐慌的时候买的”。</div>
     <div class="vf" id="v-c6" data-ch="c6"></div>
     <div class="coach" id="co-c6" data-ch="c6"></div>
-    <div class="ask" id="ask-c6" data-ch="c6"></div>
+    <div class="qabox" id="ask-c6" data-ch="c6"></div>
     <button class="btn done" data-ch="c6" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -643,7 +643,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>每天开盘前写下“今日仓位上限”，收盘对照有没有超。</div>
     <div class="vf" id="v-c7" data-ch="c7"></div>
     <div class="coach" id="co-c7" data-ch="c7"></div>
-    <div class="ask" id="ask-c7" data-ch="c7"></div>
+    <div class="qabox" id="ask-c7" data-ch="c7"></div>
     <button class="btn done" data-ch="c7" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -702,7 +702,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>交易记录每笔多写一栏：下单时我是贪、怕、急，还是平静？</div>
     <div class="vf" id="v-c8" data-ch="c8"></div>
     <div class="coach" id="co-c8" data-ch="c8"></div>
-    <div class="ask" id="ask-c8" data-ch="c8"></div>
+    <div class="qabox" id="ask-c8" data-ch="c8"></div>
     <button class="btn done" data-ch="c8" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -753,7 +753,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>找出最近一轮行情里最早启动的两三只股票，每天看它们见顶没有；再看今天最强的板块，明天追进去的人赚不赚钱。</div>
     <div class="vf" id="v-c9" data-ch="c9"></div>
     <div class="coach" id="co-c9" data-ch="c9"></div>
-    <div class="ask" id="ask-c9" data-ch="c9"></div>
+    <div class="qabox" id="ask-c9" data-ch="c9"></div>
     <button class="btn done" data-ch="c9" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -1649,29 +1649,37 @@ function guessStock(t){
  const names=new Set(); mkts().slice(-10).forEach(m=>{m.ztList.forEach(n=>names.add(n)); m.lbNames.forEach(n=>names.add(n))});
  let best=''; names.forEach(n=>{if(n.length>best.length&&t.includes(n)) best=n}); return best;
 }
-function klineText(name,code,kl){
+function klineText(name,code,kl,src){
  const rows=(Array.isArray(kl)?kl:[]).map(x=>String(x).split(',')).filter(r=>r.length>=11); if(!rows.length) return '';
  const lim=/ST/.test(name)?4.8:/^(30|68)/.test(code)?19.8:/^[489]/.test(code)?29.8:9.8;
  let streak=0; for(let i=rows.length-1;i>=0&&+rows[i][8]>=lim;i--) streak++;
  const c0=+rows[rows.length-1][2], ret=n=>rows.length>n?((c0/+rows[rows.length-1-n][2]-1)*100).toFixed(1)+'%':'—';
- const num=x=>x!==''&&x!=null&&isFinite(+x), lines=rows.slice(-20).map(r=>`${r[0].slice(5)} 收${r[2]} ${+r[8]>=0?'+':''}${r[8]}%${num(r[10])?` 换手${r[10]}%`:''}${num(r[6])?` 成交${(+r[6]/1e8).toFixed(1)}亿`:''}`).join('\n'), noAmt=!rows.some(r=>num(r[10]));
- return `${name}（${code}）日K（前复权；交易时间里最后一根是今天盘中）：近5日${ret(5)}，近20日${ret(20)}，近30日涨停${rows.filter(r=>+r[8]>=lim).length}次${streak?'，目前连板'+streak+'天':''}。${noAmt?'（这次的数据来自备用接口，没有换手率和成交额。）':''}\n最近20个交易日：\n${lines}`;
+ const num=x=>x!==''&&x!=null&&isFinite(+x), lines=rows.slice(-20).map(r=>`${r[0].slice(5)} 收${r[2]} ${+r[8]>=0?'+':''}${r[8]}%${num(r[10])?` 换手${r[10]}%`:''}${num(r[6])?` 成交${(+r[6]/1e8).toFixed(1)}亿`:''}`).join('\n'), noAmt=!rows.some(r=>num(r[10])), noVal=!rows.some(r=>num(r[6]));
+ return `${name}（${code}）日K（前复权；交易时间里最后一根是今天盘中）：近5日${ret(5)}，近20日${ret(20)}，近30日涨停${rows.filter(r=>+r[8]>=lim).length}次${streak?'，目前连板'+streak+'天':''}。${src==='tencent'||noVal?`（日K来自腾讯财经，没有成交额${noAmt?'和换手率':'，换手率按当前流通股本估算'}。）`:''}\n最近20个交易日：\n${lines}`;
 }
-/* 学习站：同源代理 /_em/ 取东方财富日K */
+/* 腾讯财经日K（[日期,开,收,高,低,成交量(手)]）转成和东方财富一样的 11 列；换手率用 qt 里的流通市值/股价估算流通股本 */
+function tencentRows(arr,qt){
+ if(!Array.isArray(arr)) return []; const fl=Array.isArray(qt)&&+qt[3]>0&&+qt[44]>0?(+qt[44]*1e8)/(+qt[3]):0; const out=[]; let prev=0;
+ arr.forEach(r=>{if(!Array.isArray(r)||r.length<6) return; const o=+r[1],c=+r[2],h=+r[3],l=+r[4],v=+r[5]; if(prev>0) out.push([r[0],o,c,h,l,v,'',((h-l)/prev*100).toFixed(2),((c/prev-1)*100).toFixed(2),(c-prev).toFixed(2),fl?(v*100/fl*100).toFixed(2):''].join(',')); prev=c});
+ return out;
+}
+/* 学习站：同源代理 /_em/ 取东方财富日K，取不到再用 /_qq/ 腾讯财经 */
 async function stockKline(q){
- const j=async u=>{for(let i=0;i<3;i++){try{const r=await fetch(u,{cache:'no-store'}); if(r.ok) return await r.json()}catch(e){} await new Promise(r=>setTimeout(r,400*(i+1)))} return null}; /* 行情接口偶尔断开，重试三次 */
+ const j=async(u,n=3)=>{for(let i=0;i<n;i++){try{const r=await fetch(u,{cache:'no-store'}); if(r.ok) return await r.json()}catch(e){} await new Promise(r=>setTimeout(r,400*(i+1)))} return null}; /* 行情接口偶尔断开，重试三次 */
  const s=await j('/_em/suggest?input='+encodeURIComponent(q)+'&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=5');
  const arr=(s&&s.QuotationCodeTable&&Array.isArray(s.QuotationCodeTable.Data))?s.QuotationCodeTable.Data:[];
  const hit=arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')&&/A|创业|科创/.test(x.SecurityTypeName||''))||arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')); if(!hit) return null;
  const name=String(hit.Name||q), code=String(hit.Code||'');
- const k=await j(`/_em/kline?secid=${hit.QuoteID}&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=101&fqt=1&end=20500101&lmt=30`);
- return {name,code,text:klineText(name,code,k&&k.data&&k.data.klines)};
+ const k=await j(`/_em/kline?secid=${hit.QuoteID}&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=101&fqt=1&end=20500101&lmt=30`,2);
+ let text=klineText(name,code,k&&k.data&&k.data.klines);
+ if(!text&&/^\d{6}$/.test(code)){const mk=/^(6|9)/.test(code)?'sh':/^(4|8)/.test(code)?'bj':'sz'; const t=await j(`/_qq/kline?param=${mk}${code},day,,,31,qfq`); const d=t&&t.data&&t.data[mk+code]; if(d) text=klineText(name,code,tencentRows(d.qfqday||d.day,d.qt&&d.qt[mk+code]),'tencent')}
+ return {name,code,text};
 }
 /* claude.ai 版：通过 Supabase 连接器调用数据库函数 study_kline（数据库用 http 扩展去东方财富取，5 分钟缓存） */
 async function stockKlineSb(q){
  try{const rows=await relaySql(`select public.study_kline(${dq(q)}) as j`); let o=rows[0]&&rows[0].j; if(typeof o==='string'){try{o=JSON.parse(o)}catch(e){o=null}}
   if(!o||typeof o!=='object'||!o.name) return null; const name=String(o.name), code=String(o.code||'');
-  return {name,code,text:klineText(name,code,o.klines)};
+  return {name,code,text:klineText(name,code,o.klines,o.src)};
  }catch(e){return null}
 }
 async function askData(ch,text){

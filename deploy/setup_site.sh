@@ -64,13 +64,14 @@ else
   echo "登录方式：学习站自己的账号密码（GitHub Secrets）"
 fi
 
-# 个股行情代理：学习页“问 Claude”取个股日K（东方财富公开接口）。和页面同源、同样要登录；不把本站 cookie 转出去。
+# 个股行情代理：学习页“问 Claude”取个股日K（东方财富公开接口；东方财富拒绝时用腾讯财经日K）。和页面同源、同样要登录；不把本站 cookie 转出去。
 # 用运行时解析（resolver + 变量），nginx -t 不依赖外网 DNS。
 RESOLVER=$(awk '/^nameserver/{print $2}' /etc/resolv.conf 2>/dev/null | grep -v ':' | head -2 | tr '\n' ' ')
 [ -n "$RESOLVER" ] || RESOLVER="119.29.29.29 223.5.5.5"
 EMP="resolver $RESOLVER valid=300s ipv6=off; resolver_timeout 5s; proxy_ssl_server_name on; proxy_set_header Cookie \"\"; proxy_set_header Authorization \"\"; proxy_set_header Referer \"https://quote.eastmoney.com/\"; proxy_hide_header Set-Cookie; proxy_connect_timeout 5s; proxy_read_timeout 10s; add_header Cache-Control \"no-store\";"
 EM_BLOCK="  location = /_em/kline { $GUARD set \$emh push2his.eastmoney.com; proxy_pass https://\$emh/api/qt/stock/kline/get\$is_args\$args; proxy_set_header Host \$emh; proxy_ssl_name \$emh; $EMP }
-  location = /_em/suggest { $GUARD set \$emh searchapi.eastmoney.com; proxy_pass https://\$emh/api/suggest/get\$is_args\$args; proxy_set_header Host \$emh; proxy_ssl_name \$emh; $EMP }"
+  location = /_em/suggest { $GUARD set \$emh searchapi.eastmoney.com; proxy_pass https://\$emh/api/suggest/get\$is_args\$args; proxy_set_header Host \$emh; proxy_ssl_name \$emh; $EMP }
+  location = /_qq/kline { $GUARD set \$qqh web.ifzq.gtimg.cn; proxy_pass https://\$qqh/appstock/app/fqkline/get\$is_args\$args; proxy_set_header Host \$qqh; proxy_ssl_name \$qqh; $EMP }"
 
 CONF=/etc/nginx/conf.d/study.conf
 cat > "$CONF" <<C
