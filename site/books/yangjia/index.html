@@ -29,6 +29,7 @@ a{color:var(--red)}
 button,input,select,textarea{font:inherit;color:inherit}
 .btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;font-size:15px}
+.rbox{border:1.5px dashed var(--line);border-radius:10px;padding:12px 14px;margin:14px 0 0;max-width:38em}
 .btn:hover{background:var(--soft)}
 .btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.chip:focus-visible,.opt:focus-visible,.st:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .btn.pri{background:var(--ink);color:var(--bg)}
@@ -133,6 +134,7 @@ details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
       <p class="small" style="margin:0 0 6px">每章末尾有两道关：一是“跟踪大盘”预测题，收盘后用本章方法预测下一个交易日，第二天自动判对错，最近 10 次里验证满 5 次、命中 60% 以上算过关；二是和 Claude 对练，3 道情景题答下来判定“掌握”算过关。两关都过，这一章才算学会。</p>
       <div id="tkrows"></div>
       <p class="small" id="syncnote" style="margin:8px 0 0"></p>
+      <div id="relaybox" hidden></div>
     </div>
     <div class="tool">
       <h3>怎么玩</h3>
@@ -882,7 +884,7 @@ footer{border-top:1px solid var(--line)}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const d0=new Date(), today=`${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,'0')}-${String(d0.getDate()).padStart(2,'0')}`;
+const d0=new Date(); let today=`${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,'0')}-${String(d0.getDate()).padStart(2,'0')}`;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cl=x=>Math.max(0,Math.min(1,x));
 
@@ -1480,7 +1482,7 @@ const clip=t=>String(t||'').replace(/RESULT\s*\{[\s\S]*$/,'').trim();
 function renderCoach(ch){
  const el=$('#co-'+ch); if(!el) return; const r=coachRes[ch], cv=coachConv[ch], cls=r?(r.level==='掌握'?'ok':'mid'):'';
  let h=`<h4>和 Claude 对练 <span class="pill ${cls}">${r?`${esc(r.level)}（${esc(md(r.at))}，第 ${r.n||1} 次）`:'未对练'}</span></h4>`;
- if(sampleState==='none'&&!cv){el.innerHTML=h+`<p class="small" style="margin:6px 0 10px">对练由 Claude 出题，要在 claude.ai 版里做。点下面的按钮会直接打开本章的对练框，手机、电脑都行。手机第一次打开要先登录 claude.ai（和电脑同一个账号），装了 Claude App 也可以在 App 里打开。练完的结果会自动同步回这里，刷新就能看到。${r&&r.weak?'上次的薄弱点是“'+esc(r.weak)+'”。':''}</p><a class="btn pri" href="${CLAUDE_URL}#co-${ch}" target="_blank" rel="noopener">去 Claude 版对练本章 →</a>`; return}
+ if(sampleState==='none'&&!cv){if(STANDALONE) return renderRelay(ch,el,h,r); el.innerHTML=h+`<p class="small" style="margin:6px 0 0">这里用不了 Claude 出题（没有获得使用 Claude 的许可）。可以回到和 Claude 的对话里说“考我第${'一二三四五六七八九'[+ch.slice(1)-1]}章”。</p>`; return}
  if(!cv) h+=`<p class="small" style="margin:6px 0 10px">学完本章来这里：Claude 用本章的真实案例和最新大盘出 3 道情景题，逐题点评，最后判断你掌握了没有，可以反复练。${r&&r.weak?'上次的薄弱点是“'+esc(r.weak)+'”，这次会重点考。':''}</p><button class="btn pri" type="button" data-cstart="${ch}">${r?'再练一次':'开始对练'}</button>`;
  else{
   h+=`<div class="cmsgs" id="cm-${ch}">${cv.msgs.slice(1).map(m=>`<div class="cm ${m.role}">${esc(m.role==='assistant'?clip(m.content):m.content)}</div>`).join('')}${cv.busy?`<div class="cm assistant" id="cs-${ch}">${esc(clip(cv.stream)||'思考中…')}</div>`:''}</div>`;
@@ -1508,9 +1510,147 @@ document.addEventListener('click',e=>{
  const sd=e.target.closest('[data-csend]'); if(sd){sendCoach(sd.dataset.csend); return}
  const sp=e.target.closest('[data-cstop]'); if(sp){delete coachConv[sp.dataset.cstop]; renderCoach(sp.dataset.cstop)}
 });
-function sendCoach(ch){const cv=coachConv[ch], ta=$('#ct-'+ch); if(!cv||cv.busy||!ta) return; const v=ta.value.trim(); if(!v) return; cv.msgs.push({role:'user',content:v}); cv.draft=''; coachTurn(ch)}
-document.addEventListener('input',e=>{const id=e.target.id||''; if(id.startsWith('ct-')){const cv=coachConv[id.slice(3)]; if(cv) cv.draft=e.target.value}});
+function sendCoach(ch){if(STANDALONE&&sampleState==='none'){rSend(ch); return} const cv=coachConv[ch], ta=$('#ct-'+ch); if(!cv||cv.busy||!ta) return; const v=ta.value.trim(); if(!v) return; cv.msgs.push({role:'user',content:v}); cv.draft=''; coachTurn(ch)}
+document.addEventListener('input',e=>{const id=e.target.id||''; if(id.startsWith('ct-')){const cv=coachConv[id.slice(3)]; if(cv) cv.draft=e.target.value; if(STANDALONE) rDraft[id.slice(3)]=e.target.value}});
 document.addEventListener('keydown',e=>{const id=(e.target&&e.target.id)||''; if(id.startsWith('ct-')&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault(); sendCoach(id.slice(3))}});
+
+
+/* 手机对练中转（study_relay 表）
+   手机（腾讯云学习站，没有 Claude）：写入“开始/回答”，每 2 秒查一次回复。
+   电脑（claude.ai 版，手动开启）：轮询这张表，用本页的讲义和最新大盘自己拼出题提示，请 Claude 回答后写回。
+   手机只传章节和学生的回答，出题提示永远由电脑端生成。 */
+const CNUM=ch=>'一二三四五六七八九'[+ch.slice(1)-1]||'';
+let rRow=null, rPollT=null, rErr='', rDraft={}, rSending=false;
+function hostAge(){return rRow&&rRow.host_at?Math.max(0,(Date.now()-Date.parse(rRow.host_at))/1000):Infinity}
+const hostOn=()=>hostAge()<150;
+const rActive=()=>!!(rRow&&['start','pending','busy'].includes(rRow.state));
+async function rFetch(){
+ try{const r=await fetch(`${SB_URL}/rest/v1/study_relay?select=conv,ch,msgs,state,err,result,host_at&id=eq.${BOOK.id}`,{headers:{apikey:SB_KEY},cache:'no-store'}); if(!r.ok) throw new Error(String(r.status)); const a=await r.json(); rRow=Array.isArray(a)&&a[0]?a[0]:null; rErr=''}
+ catch(e){rErr='连不上对练中转，检查网络后再试。'}
+ rApplyResult(); renderAllCoach(); rPlan();
+}
+function rPlan(){clearTimeout(rPollT); if(document.hidden) return; rPollT=setTimeout(rFetch,rActive()?2000:30000)}
+function rApplyResult(){
+ if(!rRow||rRow.state!=='done'||!rRow.result||!QV[rRow.ch]) return; if(LS.get('yj_relay_applied','')===rRow.conv) return;
+ const v=rRow.result, lv=['掌握','部分掌握','未掌握'].includes(v.level)?v.level:null; if(!lv) return;
+ coachRes[rRow.ch]={level:lv,weak:String(v.weak||'').slice(0,40),at:String(v.at||today).slice(0,10),n:+v.n||(((coachRes[rRow.ch]&&coachRes[rRow.ch].n)||0)+1)};
+ LS.set('yj_coach',coachRes); LS.set('yj_relay_applied',rRow.conv); renderRows(); syncProgress();
+}
+async function rWrite(method,query,body){
+ const r=await fetch(`${SB_URL}/rest/v1/study_relay${query}`,{method,headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:method==='POST'?'resolution=merge-duplicates,return=representation':'return=representation'},body:JSON.stringify(body)});
+ if(!r.ok) throw new Error(String(r.status)); const a=await r.json(); return Array.isArray(a)?a:[];
+}
+const rq=()=>`?id=eq.${BOOK.id}&conv=eq.${encodeURIComponent(rRow.conv)}`;
+async function rStart(ch){
+ if(rSending||!QV[ch]) return; rSending=true; renderAllCoach();
+ try{const conv=ch+'-'+Date.now().toString(36); const a=await rWrite('POST','',{id:BOOK.id,conv,ch,msgs:[],state:'start',err:null,result:null,phone_at:new Date().toISOString()}); rRow={...(rRow||{}),...(a[0]||{}),conv,ch,msgs:[],state:'start'}; rErr=''; delete rDraft[ch]}
+ catch(e){rErr=`没发出去（${e.message}），稍后再试。`}
+ rSending=false; renderAllCoach(); rPlan();
+}
+async function rSend(ch){
+ const ta=$('#ct-'+ch); if(!ta||!rRow||rRow.ch!==ch||rRow.state!=='answered'||rSending) return; const v=ta.value.trim().slice(0,800); if(!v) return;
+ rSending=true; renderAllCoach();
+ try{const msgs=[...(Array.isArray(rRow.msgs)?rRow.msgs:[]),{role:'user',content:v}]; const a=await rWrite('PATCH',rq()+'&state=eq.answered',{msgs,state:'pending',phone_at:new Date().toISOString()}); if(!a.length) throw new Error('对练状态变了，刷新看看'); rRow={...rRow,...a[0]}; delete rDraft[ch]; rErr=''}
+ catch(e){rErr=`没发出去（${e.message}），再点一次发送。`}
+ rSending=false; renderAllCoach(); rPlan();
+}
+async function rRetry(ch){
+ if(!rRow||rRow.ch!==ch||rSending) return; const m=Array.isArray(rRow.msgs)?rRow.msgs:[]; const last=m[m.length-1];
+ if(m.length&&(!last||last.role!=='user')) return rStart(ch);
+ rSending=true; renderAllCoach();
+ try{const a=await rWrite('PATCH',rq()+'&state=eq.error',{state:m.length?'pending':'start',err:null,phone_at:new Date().toISOString()}); if(a[0]) rRow={...rRow,...a[0]}; rErr=''}catch(e){rErr=`重试没成功（${e.message}）。`}
+ rSending=false; renderAllCoach(); rPlan();
+}
+async function rStop(ch){
+ if(!rRow||rRow.ch!==ch) return; try{await rWrite('PATCH',rq(),{state:'idle'})}catch(e){} rRow={...rRow,state:'idle'}; renderAllCoach(); rPlan();
+}
+function renderRelay(ch,el,h,r){
+ const on=hostOn(), st=rRow&&rRow.ch===ch?rRow.state:'idle', mine=st&&st!=='idle', other=rRow&&rRow.ch!==ch&&rActive();
+ const msgs=mine&&Array.isArray(rRow.msgs)?rRow.msgs:[];
+ const sig=JSON.stringify([on,st,msgs.length,rRow&&rRow.err,rErr,rSending,other,!!(rRow&&rRow.host_at),r&&r.at,r&&r.n]);
+ if(el.dataset.sig===sig) return; if(st==='answered'&&document.activeElement&&document.activeElement.id==='ct-'+ch&&el.dataset.st==='answered') return;
+ el.dataset.sig=sig; el.dataset.st=st;
+ const hs=on?'<span class="pill ok">电脑端在线</span>':rRow&&rRow.host_at?`<span class="pill">电脑端离线（${hostAge()<5400?Math.round(hostAge()/60)+' 分钟':Math.round(hostAge()/3600)+' 小时'}前在线）</span>`:'<span class="pill">电脑端还没开启中转</span>';
+ const alt=`<a href="${CLAUDE_URL}#co-${ch}" target="_blank" rel="noopener">去 Claude 版对练</a>`;
+ if(!mine){
+  h+=`<p class="small" style="margin:8px 0 0">${hs}</p><p class="small" style="margin:6px 0 10px">Claude 用本章的真实案例和最新大盘出 3 道情景题，逐题点评，最后判断你掌握了没有。手机上的题由开着中转的电脑转给 Claude 出。${on?'':'电脑端现在不在线：可以先点开始，电脑上线后题目会自动出来；也可以'+alt+'。'}${r&&r.weak?'上次的薄弱点是“'+esc(r.weak)+'”，这次会重点考。':''}${other?`第${CNUM(rRow.ch)}章的对练还没结束，在这里开始会结束那一轮。`:''}</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn pri" type="button" data-rstart="${ch}" ${rSending?'disabled':''}>${r?'再练一次':'开始对练'}</button>${on?`<span class="small">${alt}</span>`:''}</div>`;
+ }else{
+  const wait=['start','pending','busy'].includes(st);
+  h+=`<p class="small" style="margin:8px 0 0">${hs}</p><div class="cmsgs" id="cm-${ch}">${msgs.map(m=>`<div class="cm ${m.role==='user'?'user':'assistant'}">${esc(m.role==='assistant'?clip(m.content):m.content)}</div>`).join('')}${wait?`<div class="cm assistant">${st==='busy'?'Claude 正在思考…':on?'已发到电脑端，Claude 马上接手…':'等电脑端上线…'}</div>`:''}</div>`;
+  if(st==='error') h+=`<p class="small" style="color:var(--red);margin:0 0 8px">${esc(rRow.err||'出错了')}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" type="button" data-rretry="${ch}">重试</button><button class="btn" type="button" data-rstop="${ch}">结束对练</button></div>`;
+  else if(st==='done') h+=`<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn pri" type="button" data-rstart="${ch}">再练一次</button><button class="btn" type="button" data-rstop="${ch}">收起</button></div>`;
+  else if(st==='answered') h+=`<div class="cin"><textarea id="ct-${ch}" rows="3" maxlength="800" placeholder="写下你的判断和理由" ${rSending?'disabled':''}>${esc(rDraft[ch]||'')}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" type="button" data-rsend="${ch}" ${rSending?'disabled':''}>发送</button><button class="btn" type="button" data-rstop="${ch}">结束对练</button></div></div>`;
+  else h+=`<div><button class="btn" type="button" data-rstop="${ch}">取消</button></div>`;
+ }
+ if(rErr) h+=`<p class="small" style="color:var(--red);margin:8px 0 0">${esc(rErr)}</p>`;
+ el.innerHTML=h; const box=$('#cm-'+ch); if(box) box.scrollTop=box.scrollHeight;
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-rstart],[data-rsend],[data-rretry],[data-rstop]'); if(!a) return; const d=a.dataset;
+ if(d.rstart) rStart(d.rstart); else if(d.rsend) rSend(d.rsend); else if(d.rretry) rRetry(d.rretry); else if(d.rstop) rStop(d.rstop);
+});
+document.addEventListener('visibilitychange',()=>{if(STANDALONE&&!document.hidden) rFetch()});
+
+/* 电脑端：中转主机（只在 claude.ai 版、手动开启后运行） */
+let relayOn=false, relayTimer=null, relaySeq=0, relayW=null, relayWOk=false, relayBusy=false, relaySeen=0, relayN=0, relayErr='', relayCalls=[], relayLoadAt=Date.now();
+function dq(x){x=String(x); let t; do{t='q'+Math.random().toString(36).slice(2,8)}while(x.includes('$'+t+'$')); return '$'+t+'$'+x+'$'+t+'$'}
+async function relaySql(q){const mcp=await window.claude.use('mcp'); if(!mcp) throw {code:'not_in_manifest'}; const r=await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:q},{cache:false}); const rows=parseRows(r&&r.payload); if(!rows) throw {code:'tool_error'}; return rows}
+function relayInitWorker(){
+ if(relayW) return;
+ try{const u=URL.createObjectURL(new Blob(['onmessage=function(e){var d=e.data;setTimeout(function(){postMessage(d.s)},d.ms)}'],{type:'text/javascript'}));
+  relayW=new Worker(u); relayW.onmessage=e=>{relayWOk=true; if(e.data===relaySeq) relayTick()}; relayW.onerror=()=>{relayW=null; relayWOk=false; if(relayOn) relaySched(1000)}}catch(e){relayW=null}
+}
+function relaySched(ms){
+ const s=++relaySeq; clearTimeout(relayTimer); if(!relayOn) return;
+ if(relayW){try{relayW.postMessage({ms,s}); relayTimer=setTimeout(()=>{if(s===relaySeq&&!relayWOk){relayW=null; relayTick()}},ms+5000); return}catch(e){relayW=null}}
+ relayTimer=setTimeout(()=>{if(s===relaySeq) relayTick()},ms);
+}
+async function relayTick(){
+ if(!relayOn||relayBusy) return; relayBusy=true; let next=15000;
+ try{
+  const rows=await relaySql(`insert into public.study_relay (id, host_at) values ('${BOOK.id}', now()) on conflict (id) do update set host_at = now() returning conv, ch, state, jsonb_array_length(msgs) as n, extract(epoch from now() - coalesce(phone_at, now() - interval '1 day'))::int as phone_age, extract(epoch from now() - coalesce(busy_at, now()))::int as busy_age`);
+  const r=rows[0]; relaySeen=Date.now(); relayErr='';
+  if(r){ if(+r.phone_age<900) next=2500;
+   if(r.state==='start'||r.state==='pending'||(r.state==='busy'&&+r.busy_age>120)){await relayJob(r); next=1500} }
+ }catch(e){relayErr=SUPERR[e&&e.code]||`读写中转表出错（${(e&&e.code)||(e&&e.message)||'未知'}）`; next=30000}
+ relayBusy=false; renderRelayHost(); relaySched(next);
+}
+async function relayJob(r){
+ const ch=r.ch, conv=r.conv; if(!QV[ch]||!conv) return;
+ const cl=await relaySql(`update public.study_relay set state = 'busy', busy_at = now(), err = null where id = '${BOOK.id}' and conv = ${dq(conv)} and state = ${dq(r.state)} and (state <> 'busy' or busy_at < now() - interval '120 seconds') returning msgs`);
+ if(!cl[0]) return;
+ const fail=async t=>{try{await relaySql(`update public.study_relay set state = 'error', err = ${dq(t)}, busy_at = null where id = '${BOOK.id}' and conv = ${dq(conv)} and state = 'busy'`)}catch(e){}};
+ let msgs=Array.isArray(cl[0].msgs)?cl[0].msgs:[];
+ msgs=msgs.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,m.role==='user'?800:2000)}));
+ if(msgs.length>16) return fail('这一轮对练太长了，点“再练一次”重新开始。');
+ if(msgs.length&&msgs[msgs.length-1].role!=='user') return fail('没有收到新的回答，请重新发送。');
+ const now=Date.now(); relayCalls=relayCalls.filter(t=>now-t<3600000); if(relayCalls.length>=40) return fail('一小时内对练次数太多，过一会再来。'); relayCalls.push(now);
+ today=ymd(new Date());
+ if(now-relayLoadAt>20*60000){relayLoadAt=now; try{await loadSup(true)}catch(e){}}
+ const sm=await getSample(); if(!sm) return fail('电脑端用不了 Claude（没有获得许可），请在电脑上打开 claude.ai 版看看。');
+ let t='';
+ try{const res=await sm([{role:'user',content:coachPrompt(ch)},...msgs],{cache:false}); t=(res&&res.text)||''}
+ catch(e){const c=e&&e.code; return fail(c==='rate_limited'?'Claude 请求太频繁，等一会点重试。':c==='not_granted'?'电脑端没有获得使用 Claude 的许可。':'电脑端这次没连上 Claude，点重试。')}
+ if(!t.trim()) return fail('Claude 没有返回内容，点重试。');
+ let state='answered', result=null; const m=t.match(/RESULT\s*(\{[\s\S]*?\})/);
+ if(m){try{const j=JSON.parse(m[1]); const lv=['掌握','部分掌握','未掌握'].includes(j.level)?j.level:'部分掌握';
+  coachRes[ch]={level:lv,weak:String(j.weak||'').slice(0,40),at:today,n:((coachRes[ch]&&coachRes[ch].n)||0)+1}; LS.set('yj_coach',coachRes); result=coachRes[ch]; state='done'; renderRows(); renderCoach(ch); syncProgress()}catch(e){}}
+ await relaySql(`update public.study_relay set msgs = msgs || jsonb_build_array(jsonb_build_object('role', 'assistant', 'content', ${dq(t)}::text)), state = '${state}', result = ${result?dq(JSON.stringify(result))+'::jsonb':'null'}, busy_at = null where id = '${BOOK.id}' and conv = ${dq(conv)} and state = 'busy'`);
+ relayN++;
+}
+function relaySet(on){
+ relayOn=!!on; LS.set('yj_relay_host',relayOn);
+ if(relayOn){relayInitWorker(); relayErr=''; relayTick()} else {relaySeq++; clearTimeout(relayTimer)}
+ renderRelayHost();
+}
+function renderRelayHost(){
+ const b=$('#relaybox'); if(!b) return; if(STANDALONE){b.hidden=true; return} b.hidden=false;
+ const tm=relaySeen?new Date(relaySeen).toLocaleTimeString('zh-CN',{hour12:false}):'';
+ b.innerHTML=`<div class="rbox"><b>手机对练中转</b> <span class="pill ${relayOn?(relayErr?'mid':'ok'):''}">${relayOn?(relayErr?'出错':'运行中'):'未开启'}</span>
+ <p class="small" style="margin:6px 0 8px">${relayOn?`这台电脑正在替手机学习站出题点评。本页要一直开着：放在单独的浏览器窗口里，不要最小化、不要关。${tm?'最近检查 '+tm:'正在连接…'}${relayN?'，本次开启后已处理 '+relayN+' 条':''}。${relayErr?'<br><span style="color:var(--red)">'+esc(relayErr)+'</span>':''}`:'开启后，在手机上打开腾讯云学习站，每章的对练框就能直接和 Claude 对练：手机发来的回答由这台电脑上的本页转给 Claude，点评再传回手机。只在一直开着的那台电脑上开启。'}</p>
+ <button class="btn sm${relayOn?'':' pri'}" type="button" id="relaytog">${relayOn?'关闭中转':'在这台电脑开启中转'}</button></div>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('#relaytog')) relaySet(!relayOn)});
 
 /* progress sync to Supabase so Claude can follow up */
 let syncTimer=null, lastSync=LS.get('yj_lastsync','');
@@ -1556,6 +1696,7 @@ renderStrip(); renderAllV();
 renderCard(); thermo(); posCalc(); rrCalc(); renderLog(); relabel(); renderCk(); renderQuiz(); renderDone();
 if(STANDALONE){const sh=$('#shelf'); if(sh) sh.hidden=false}
 initDb(); loadSup(false); renderAllCoach(); getSample().then(renderAllCoach);
+if(STANDALONE) rFetch(); else {renderRelayHost(); if(LS.get('yj_relay_host',false)) relaySet(true)}
 const logObs=new MutationObserver(relabel); logObs.observe($('#logbody'),{childList:true});
 const roWave=new ResizeObserver(drawWave); roWave.observe(wave);
 const roSee=new ResizeObserver(drawSee); roSee.observe(see);
