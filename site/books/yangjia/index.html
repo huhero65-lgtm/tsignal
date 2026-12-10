@@ -1441,9 +1441,9 @@ function predLock(last){
  const prev=new Date(b); do{prev.setDate(prev.getDate()-1)}while(prev.getDay()===0||prev.getDay()===6);
  if(last.date>=td) return '';
  if(wd===0||wd===6) return last.date>=ymd(prev)?'':'最新收盘数据还没更新，暂时不能预测。';
- if(last.date<ymd(prev)) return '最新收盘数据还没更新（每个交易日 18:30 后写入），暂时不能预测；若这几天休市可忽略。';
+ if(last.date<ymd(prev)) return '最新收盘数据还没更新（每个交易日 15:05 后自动写入），暂时不能预测；若这几天休市可忽略。';
  if(t<9*60+15) return '';
- return t<15*60?'今天已经开盘，这一轮预测截止了。今晚 18:30 后数据更新，自动判分并开放下一轮。':'今天已收盘，等 18:30 后数据更新，自动判分并开放下一轮。';
+ return t<15*60?'今天已经开盘，这一轮预测截止了。15:05 收盘数据更新后，自动判分并开放下一轮。':'今天已收盘，收盘数据几分钟内更新，刷新页面即可判分并开放下一轮。';
 }
 function dataChips(last){
  const list=mkts(), p=list[list.length-2], d=(a,b)=>(a==null||b==null)?'':`（比前日${a-b>0?'+':''}${a-b}）`, c=[];
@@ -1497,7 +1497,7 @@ function renderStrip(){
  $('#tkfigs').innerHTML=F.map(f=>`<div><span>${f[0]}</span>${f[1]}</div>`).join('');
  const j=$('#tkjudge');
  if(m.stage||m.note){const i=ST.findIndex(s=>s.n===m.stage); j.hidden=false; j.style.borderLeftColor=i>=0?scol(i):'var(--ink)'; j.innerHTML=`Claude 的判断：<b style="color:${i>=0?scol(i):'inherit'}">${esc(m.stage||'—')}</b>${m.theme?`　主线：${esc(m.theme)}`:''}${m.note?`<br><span class="small">${esc(m.note)}</span>`:''}`}
- else j.hidden=true;
+ else {j.hidden=false; j.style.borderLeftColor='var(--line)'; j.innerHTML=`<span class="small">收盘数字已自动更新。Claude 对今天情绪阶段的判断，晚上复盘后补上。</span>`}
 }
 function autoThermo(){const list=mkts(), m=list[list.length-1], p=list[list.length-2]; if(!m||thermoFrom===m.date) return;
  if(m.zt!=null) $('#tzt').value=m.zt; if(m.dt!=null) $('#tdt').value=m.dt; if(m.lb!=null) $('#tlb').value=m.lb; if(m.zbr!=null) $('#tzb').value=m.zbr; if(m.prem!=null) $('#tpr').value=m.prem;

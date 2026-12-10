@@ -87,3 +87,7 @@ deploy/setup_site.sh      服务器配置：nginx 站点（HTTPS 8445）+ 自签
 2. 改学习页里的 `BOOK = {id, title}`（claude.ai 版源文件改好后，用 `python3 deploy/build_book.py <源文件> site/books/<书id>/index.html` 生成学习站版本：去掉谷歌字体、加上手机图标标签），再替换章节内容、案例数据（`KD`、`CASES`）、每章验证题（`QV`）和对练用的章节标题（`CHT`）。验证题的判分函数只读 `study_market` 的字段。
 3. 写 `book.json`，并在 `site/books.json` 里加一条。
 4. 推送 `study` 分支，自动上线；需要对练的话，再让 Claude 发布一个 claude.ai 版，把链接填进 `books.json` 的 `claude` 字段。
+
+## 大盘数据什么时候更新
+
+工作日北京时间 15:05、15:35、17:00，Supabase 的定时任务（pg_cron：study-market-1505/1535/1700）调用数据库函数 `public.study_market_fetch()`，从东方财富公开接口取当天的涨停池、跌停池、炸板池、昨日涨停表现和指数成交，写进 `study_market`（只写数字，合并更新）。休市日函数自己跳过。情绪阶段 `stage`、主线 `theme`、说明 `note` 仍由晚上的复盘任务写。这两个函数只给数据库管理连接用，匿名 key 调不了。
