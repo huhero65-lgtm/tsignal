@@ -28,6 +28,7 @@ h1,h2,h3{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;font-we
 a{color:var(--red)}
 button,input,select,textarea{font:inherit;color:inherit}
 .btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;font-size:15px}
 .btn:hover{background:var(--soft)}
 .btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.chip:focus-visible,.opt:focus-visible,.st:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .btn.pri{background:var(--ink);color:var(--bg)}
@@ -1479,7 +1480,7 @@ const clip=t=>String(t||'').replace(/RESULT\s*\{[\s\S]*$/,'').trim();
 function renderCoach(ch){
  const el=$('#co-'+ch); if(!el) return; const r=coachRes[ch], cv=coachConv[ch], cls=r?(r.level==='掌握'?'ok':'mid'):'';
  let h=`<h4>和 Claude 对练 <span class="pill ${cls}">${r?`${esc(r.level)}（${esc(md(r.at))}，第 ${r.n||1} 次）`:'未对练'}</span></h4>`;
- if(sampleState==='none'&&!cv){el.innerHTML=h+`<p class="small" style="margin:6px 0 0">对练需要 Claude 在线出题，请打开 <a href="${CLAUDE_URL}">claude.ai 上的同一页面</a>来练；也可以回到和 Claude 的对话里说“考我第${'一二三四五六七八九'[+ch.slice(1)-1]}章”。</p>`; return}
+ if(sampleState==='none'&&!cv){el.innerHTML=h+`<p class="small" style="margin:6px 0 10px">对练由 Claude 出题，要在 claude.ai 版里做。点下面的按钮会直接打开本章的对练框，手机、电脑都行。手机第一次打开要先登录 claude.ai（和电脑同一个账号），装了 Claude App 也可以在 App 里打开。练完的结果会自动同步回这里，刷新就能看到。${r&&r.weak?'上次的薄弱点是“'+esc(r.weak)+'”。':''}</p><a class="btn pri" href="${CLAUDE_URL}#co-${ch}" target="_blank" rel="noopener">去 Claude 版对练本章 →</a>`; return}
  if(!cv) h+=`<p class="small" style="margin:6px 0 10px">学完本章来这里：Claude 用本章的真实案例和最新大盘出 3 道情景题，逐题点评，最后判断你掌握了没有，可以反复练。${r&&r.weak?'上次的薄弱点是“'+esc(r.weak)+'”，这次会重点考。':''}</p><button class="btn pri" type="button" data-cstart="${ch}">${r?'再练一次':'开始对练'}</button>`;
  else{
   h+=`<div class="cmsgs" id="cm-${ch}">${cv.msgs.slice(1).map(m=>`<div class="cm ${m.role}">${esc(m.role==='assistant'?clip(m.content):m.content)}</div>`).join('')}${cv.busy?`<div class="cm assistant" id="cs-${ch}">${esc(clip(cv.stream)||'思考中…')}</div>`:''}</div>`;

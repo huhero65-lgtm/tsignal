@@ -54,7 +54,7 @@ h1,h2{font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;font-w
   <div class="shelf" id="shelf" aria-live="polite"><p class="stat">正在读取书单…</p></div>
 </main>
 <footer class="wrap note">
-  格子说明：浅红＝已读完，绿色＝验证和对练都过关。进度来自这台浏览器同步到学习站的记录；在 claude.ai 版里的对练结果，回到 Claude 对话也能查看。学习资料，不构成投资建议。
+  格子说明：浅红＝已读完，绿色＝验证和对练都过关。进度来自这台浏览器同步到学习站的记录；对练在 claude.ai 版里做（手机登录 claude.ai 或用 Claude App 也能练），结果会同步回这里。学习资料，不构成投资建议。
 </footer>
 <script>
 {
@@ -77,7 +77,7 @@ function card(b,p){
   <h2>${esc(b.title)}</h2><p class="sub">${esc(b.subtitle)}</p>
   <div class="rib"><div class="cells" style="grid-template-columns:repeat(${Math.max(1,chs.length)},minmax(0,1fr))">${cells}</div>
   <span class="stat">已读 ${nd} / ${chs.length} 章 · 过关 ${np} 章${upd?` · 最近学习 ${esc(upd.slice(0,10))}`:''}</span></div>
-  <div class="acts"><a class="btn pri" href="${path}">${nd?'继续学习':'开始学习'}</a>${safe(b.claude)?`<a class="btn" href="${esc(safe(b.claude))}">claude.ai 版（可对练）</a>`:''}</div>
+  <div class="acts"><a class="btn pri" href="${path}">${nd?'继续学习':'开始学习'}</a>${safe(b.claude)?`<a class="btn" href="${esc(safe(b.claude))}" target="_blank" rel="noopener">和 Claude 对练（claude.ai）</a>`:''}</div>
  </div></article>`;
 }
 async function load(){
