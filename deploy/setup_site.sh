@@ -64,6 +64,14 @@ else
   echo "登录方式：学习站自己的账号密码（GitHub Secrets）"
 fi
 
+# 个股行情代理：学习页“问 Claude”取个股日K（东方财富公开接口）。和页面同源、同样要登录；不把本站 cookie 转出去。
+# 用运行时解析（resolver + 变量），nginx -t 不依赖外网 DNS。
+RESOLVER=$(awk '/^nameserver/{print $2}' /etc/resolv.conf 2>/dev/null | grep -v ':' | head -2 | tr '\n' ' ')
+[ -n "$RESOLVER" ] || RESOLVER="119.29.29.29 223.5.5.5"
+EMP="resolver $RESOLVER valid=300s ipv6=off; resolver_timeout 5s; proxy_ssl_server_name on; proxy_set_header Cookie \"\"; proxy_set_header Authorization \"\"; proxy_set_header Referer \"https://quote.eastmoney.com/\"; proxy_hide_header Set-Cookie; proxy_connect_timeout 5s; proxy_read_timeout 10s; add_header Cache-Control \"no-store\";"
+EM_BLOCK="  location = /_em/kline { $GUARD set \$emh push2his.eastmoney.com; proxy_pass https://\$emh/api/qt/stock/kline/get\$is_args\$args; proxy_set_header Host \$emh; proxy_ssl_name \$emh; $EMP }
+  location = /_em/suggest { $GUARD set \$emh searchapi.eastmoney.com; proxy_pass https://\$emh/api/suggest/get\$is_args\$args; proxy_set_header Host \$emh; proxy_ssl_name \$emh; $EMP }"
+
 CONF=/etc/nginx/conf.d/study.conf
 cat > "$CONF" <<C
 server {
@@ -80,6 +88,7 @@ server {
 $AUTH_BLOCK
   location ~ ^/(manifest\.webmanifest|icon-(192|512)\.png|apple-touch-icon\.png)$ { auth_basic off; try_files \$uri =404; add_header Cache-Control "public, max-age=86400"; }
   location ~ /\. { deny all; }
+$EM_BLOCK
   location / { $GUARD try_files \$uri \$uri/ =404; add_header Cache-Control "no-cache"; }
   gzip on;
   gzip_types text/css application/javascript application/json;

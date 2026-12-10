@@ -29,6 +29,11 @@ a{color:var(--red)}
 button,input,select,textarea{font:inherit;color:inherit}
 .btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;font-size:15px}
+.ask{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.ask h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ask .cm{white-space:pre-wrap}
+.dtag{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.astk{flex:1 1 12em;min-width:0;font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .rbox{border:1.5px dashed var(--line);border-radius:10px;padding:12px 14px;margin:14px 0 0;max-width:38em}
 .btn:hover{background:var(--soft)}
 .btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.chip:focus-visible,.opt:focus-visible,.st:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -304,6 +309,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>收盘后写两行：今天市场是贪、怕还是犹豫，依据是什么；如果现在买你最想买的那只，最坏亏多少、最好赚多少。</div>
     <div class="vf" id="v-c1" data-ch="c1"></div>
     <div class="coach" id="co-c1" data-ch="c1"></div>
+    <div class="ask" id="ask-c1" data-ch="c1"></div>
     <button class="btn done" data-ch="c1" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -353,6 +359,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>看今天的最高板：明天场外还有多少人想买它？今天买进去的人明天有多少想卖？写下判断，明天收盘验证。</div>
     <div class="vf" id="v-c2" data-ch="c2"></div>
     <div class="coach" id="co-c2" data-ch="c2"></div>
+    <div class="ask" id="ask-c2" data-ch="c2"></div>
     <button class="btn done" data-ch="c2" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -432,6 +439,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>用右边的温度计给今天判一次阶段，记进情绪日记；明天收盘验证判断对不对。连续做一周。</div>
     <div class="vf" id="v-c3" data-ch="c3"></div>
     <div class="coach" id="co-c3" data-ch="c3"></div>
+    <div class="ask" id="ask-c3" data-ch="c3"></div>
     <button class="btn done" data-ch="c3" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -493,6 +501,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>收盘后找出最高板和它所属的题材，照右图把当天的梯队填出来：谁是龙头、谁是中军、谁在跟风。</div>
     <div class="vf" id="v-c4" data-ch="c4"></div>
     <div class="coach" id="co-c4" data-ch="c4"></div>
+    <div class="ask" id="ask-c4" data-ch="c4"></div>
     <button class="btn done" data-ch="c4" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -547,6 +556,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>回看最近一只连板股，在 K 线上标出它的分歧日和一致日，对照右图，看买卖点是否吻合。</div>
     <div class="vf" id="v-c5" data-ch="c5"></div>
     <div class="coach" id="co-c5" data-ch="c5"></div>
+    <div class="ask" id="ask-c5" data-ch="c5"></div>
     <button class="btn done" data-ch="c5" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -586,6 +596,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>模拟盘两周只做低吸，每笔写下“我是在谁恐慌的时候买的”。</div>
     <div class="vf" id="v-c6" data-ch="c6"></div>
     <div class="coach" id="co-c6" data-ch="c6"></div>
+    <div class="ask" id="ask-c6" data-ch="c6"></div>
     <button class="btn done" data-ch="c6" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -632,6 +643,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>每天开盘前写下“今日仓位上限”，收盘对照有没有超。</div>
     <div class="vf" id="v-c7" data-ch="c7"></div>
     <div class="coach" id="co-c7" data-ch="c7"></div>
+    <div class="ask" id="ask-c7" data-ch="c7"></div>
     <button class="btn done" data-ch="c7" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -690,6 +702,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>交易记录每笔多写一栏：下单时我是贪、怕、急，还是平静？</div>
     <div class="vf" id="v-c8" data-ch="c8"></div>
     <div class="coach" id="co-c8" data-ch="c8"></div>
+    <div class="ask" id="ask-c8" data-ch="c8"></div>
     <button class="btn done" data-ch="c8" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -740,6 +753,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <div class="box do"><h4>今天的练习</h4>找出最近一轮行情里最早启动的两三只股票，每天看它们见顶没有；再看今天最强的板块，明天追进去的人赚不赚钱。</div>
     <div class="vf" id="v-c9" data-ch="c9"></div>
     <div class="coach" id="co-c9" data-ch="c9"></div>
+    <div class="ask" id="ask-c9" data-ch="c9"></div>
     <button class="btn done" data-ch="c9" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -1512,8 +1526,8 @@ document.addEventListener('click',e=>{
  const sp=e.target.closest('[data-cstop]'); if(sp){delete coachConv[sp.dataset.cstop]; renderCoach(sp.dataset.cstop)}
 });
 function sendCoach(ch){if(STANDALONE&&sampleState==='none'){rSend(ch); return} const cv=coachConv[ch], ta=$('#ct-'+ch); if(!cv||cv.busy||!ta) return; const v=ta.value.trim(); if(!v) return; cv.msgs.push({role:'user',content:v}); cv.draft=''; coachTurn(ch)}
-document.addEventListener('input',e=>{const id=e.target.id||''; if(id.startsWith('ct-')){const cv=coachConv[id.slice(3)]; if(cv) cv.draft=e.target.value; if(STANDALONE) rDraft[id.slice(3)]=e.target.value}});
-document.addEventListener('keydown',e=>{const id=(e.target&&e.target.id)||''; if(id.startsWith('ct-')&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault(); sendCoach(id.slice(3))}});
+document.addEventListener('input',e=>{const id=e.target.id||''; if(id.startsWith('ct-')){const cv=coachConv[id.slice(3)]; if(cv) cv.draft=e.target.value; if(STANDALONE) rDraft[id.slice(3)]=e.target.value} else if(id.startsWith('aq-')) askDraft[id.slice(3)]=e.target.value; else if(id.startsWith('as2-')) askStock[id.slice(4)]=e.target.value;});
+document.addEventListener('keydown',e=>{const id=(e.target&&e.target.id)||''; if(id.startsWith('ct-')&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault(); sendCoach(id.slice(3))} if(id.startsWith('aq-')&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault(); askSend(id.slice(3))}});
 
 
 /* 手机对练中转（study_relay 表）
@@ -1522,13 +1536,13 @@ document.addEventListener('keydown',e=>{const id=(e.target&&e.target.id)||''; if
    手机只传章节和学生的回答，出题提示永远由电脑端生成。 */
 const CNUM=ch=>'一二三四五六七八九'[+ch.slice(1)-1]||'';
 let rRow=null, rPollT=null, rErr='', rDraft={}, rSending=false;
-function hostAge(){return rRow&&rRow.host_at?Math.max(0,(Date.now()-Date.parse(rRow.host_at))/1000):Infinity}
+function hostAge(){const t=Math.max(rRow&&rRow.host_at?Date.parse(rRow.host_at):0, aRow&&aRow.host_at?Date.parse(aRow.host_at):0); return t?Math.max(0,(Date.now()-t)/1000):Infinity}
 const hostOn=()=>hostAge()<150;
-const rActive=()=>!!(rRow&&['start','pending','busy'].includes(rRow.state));
+const rActive=()=>!!(rRow&&['start','pending','busy'].includes(rRow.state))||Object.values(askHist).some(h=>h&&h.pend);
 async function rFetch(){
- try{const r=await fetch(`${SB_URL}/rest/v1/study_relay?select=conv,ch,msgs,state,err,result,host_at&id=eq.${BOOK.id}`,{headers:{apikey:SB_KEY},cache:'no-store'}); if(!r.ok) throw new Error(String(r.status)); const a=await r.json(); rRow=Array.isArray(a)&&a[0]?a[0]:null; rErr=''}
+ try{const r=await fetch(`${SB_URL}/rest/v1/study_relay?select=id,conv,ch,msgs,state,err,result,host_at&id=in.(${BOOK.id},${ASK_ID})`,{headers:{apikey:SB_KEY},cache:'no-store'}); if(!r.ok) throw new Error(String(r.status)); const a=await r.json(); const A=Array.isArray(a)?a:[]; rRow=A.find(x=>x.id===BOOK.id)||null; aRow=A.find(x=>x.id===ASK_ID)||null; rErr=''}
  catch(e){rErr='连不上对练中转，检查网络后再试。'}
- rApplyResult(); renderAllCoach(); rPlan();
+ rApplyResult(); askApply(); renderAllCoach(); renderAllAsk(); rPlan();
 }
 function rPlan(){clearTimeout(rPollT); if(document.hidden) return; rPollT=setTimeout(rFetch,rActive()?2000:30000)}
 function rApplyResult(){
@@ -1592,6 +1606,132 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(STANDALONE&&!document.hidden) rFetch()});
 
+
+/* 问 Claude：每章的自由提问和个股讨论。电脑上（claude.ai 版）直接问；腾讯云学习站经中转（study_relay 的 <书id>-ask 行），
+   学习站还会通过同源代理 /_em/ 取个股近 20 日日K 附在问题后面。 */
+const ASK_ID=BOOK.id+'-ask';
+let askHist=LS.get('yj_ask',{}); if(!askHist||typeof askHist!=='object'||Array.isArray(askHist)) askHist={};
+const askDraft={}, askStock={}, askBusy={}, askErr={}, askStream={};
+let aRow=null;
+function saveAsk(){Object.values(askHist).forEach(h=>{if(h&&Array.isArray(h.msgs)&&h.msgs.length>40) h.msgs=h.msgs.slice(-40)}); LS.set('yj_ask',askHist)}
+function askPrompt(ch){
+ const others=Object.entries(CHT).filter(([k])=>k!==ch).map(([,v])=>v).join('、'), r=coachRes[ch];
+ return `你是《养家心法》学习助教。学生正在学「${CHT[ch]}」，现在来提问，或者想用本章的方法讨论具体股票。下面是本章讲义和最近几个交易日的收盘数据。
+
+规则：
+1. 先直接回答，用本章的原理解释，能用讲义里的真实案例或收盘数据举例就举例。本章讲不到的，可以联系其他章节（${others}）说明，并说清是哪一章。
+2. 讨论具体股票时：用本章的方法分析它现在处在什么位置（比如情绪周期的哪个阶段、在板块梯队里是什么角色、处在分歧还是一致），列出支持和反对这个判断的信号，再说按本章方法接下来该观察什么。数据只用页面附上的行情数据、收盘数据和学生给的信息；没有的数据就直说没有，不要编造价格、涨幅、题材或消息。
+3. 不给买卖建议，不说“可以买”“该卖”，不预测涨跌，不给目标价。学生追问买卖时，告诉他按本章方法自己该看哪些信号来判断，并提醒这是学习讨论，不构成投资建议。
+4. 学生理解有偏差时直接指出来，再用一个例子讲清楚。
+5. 说人话，简短：每次回复不超过300字，不用Markdown符号。
+${r&&r.weak?`\n这个学生在本章对练里的薄弱点：${r.weak}。回答时顺带帮他补上。\n`:''}
+【本章讲义】
+${chText(ch)}
+
+【最近几个交易日收盘数据】
+${mktText()}`}
+function askMsgs(ch,msgs){
+ const w=(Array.isArray(msgs)?msgs:[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(-14);
+ while(w.length&&w[0].role!=='user') w.shift();
+ const out=[]; w.forEach(m=>{const role=m.role==='user'?'user':'assistant'; let c=role==='assistant'?m.content.slice(0,2000):m.content.slice(0,800)+(m.data?`\n\n【页面附上的行情数据】\n${String(m.data).slice(0,2500)}`:'');
+  if(out.length&&out[out.length-1].role===role) out[out.length-1].content+='\n'+c; else out.push({role,content:c})});
+ if(out.length) out[0].content=askPrompt(ch)+'\n\n【学生的问题】\n'+out[0].content;
+ return out;
+}
+function listInfo(name){
+ if(!name||/^\d{6}$/.test(name)) return ''; const a=mkts().slice(-10); if(!a.length) return '';
+ const zt=a.filter(m=>m.ztList.includes(name)).map(m=>md(m.date)), top=a.filter(m=>m.lbNames.includes(name)).map(m=>md(m.date));
+ if(!zt.length&&!top.length) return `${name} 在最近 ${a.length} 个交易日的涨停池里没有出现。`;
+ return `${name} 最近 ${a.length} 个交易日：${zt.length?'涨停 '+zt.join('、'):''}${top.length?'；当天全市场最高板 '+top.join('、'):''}。`;
+}
+function guessStock(t){
+ const c=t.match(/(?:^|\D)(\d{6})(?!\d)/); if(c) return c[1];
+ const names=new Set(); mkts().slice(-10).forEach(m=>{m.ztList.forEach(n=>names.add(n)); m.lbNames.forEach(n=>names.add(n))});
+ let best=''; names.forEach(n=>{if(n.length>best.length&&t.includes(n)) best=n}); return best;
+}
+async function stockKline(q){
+ const j=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+ const s=await j('/_em/suggest?input='+encodeURIComponent(q)+'&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=5');
+ const arr=(s&&s.QuotationCodeTable&&Array.isArray(s.QuotationCodeTable.Data))?s.QuotationCodeTable.Data:[];
+ const hit=arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')&&/A|创业|科创/.test(x.SecurityTypeName||''))||arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')); if(!hit) return null;
+ const name=String(hit.Name||q), code=String(hit.Code||'');
+ const k=await j(`/_em/kline?secid=${hit.QuoteID}&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=101&fqt=1&end=20500101&lmt=30`);
+ const kl=(k&&k.data&&Array.isArray(k.data.klines))?k.data.klines:[]; if(!kl.length) return {name,code,text:''};
+ const rows=kl.map(x=>String(x).split(',')).filter(r=>r.length>=11), lim=/ST/.test(name)?4.8:/^(30|68)/.test(code)?19.8:/^[489]/.test(code)?29.8:9.8;
+ let streak=0; for(let i=rows.length-1;i>=0&&+rows[i][8]>=lim;i--) streak++;
+ const c0=+rows[rows.length-1][2], ret=n=>rows.length>n?((c0/+rows[rows.length-1-n][2]-1)*100).toFixed(1)+'%':'—';
+ const lines=rows.slice(-20).map(r=>`${r[0].slice(5)} 收${r[2]} ${+r[8]>=0?'+':''}${r[8]}% 换手${r[10]}% 成交${(+r[6]/1e8).toFixed(1)}亿`).join('\n');
+ return {name,code,text:`${name}（${code}）日K（前复权；交易时间里最后一根是今天盘中）：近5日${ret(5)}，近20日${ret(20)}，近30日涨停${rows.filter(r=>+r[8]>=lim).length}次${streak?'，目前连板'+streak+'天':''}。\n最近20个交易日：\n${lines}`};
+}
+async function askData(ch,text){
+ const q=(askStock[ch]||'').trim().slice(0,20)||guessStock(text); if(!q) return {};
+ let name=q, parts=[], kline=false;
+ if(STANDALONE){const k=await stockKline(q); if(k){name=k.name||q; if(k.text){parts.push(k.text); kline=true}}}
+ const li=listInfo(name); if(li) parts.push(li);
+ if(!parts.length) return {tag:`没找到 ${q} 的行情数据`};
+ if(!STANDALONE) parts.push('（这个页面拿不到个股K线；需要更多数据时，请学生把关键数字写进问题。）');
+ return {data:parts.join('\n'),tag:kline?`已附 ${name} 近20日日K`:`已附 ${name} 的涨停池记录`};
+}
+const askRelay=()=>STANDALONE&&sampleState==='none';
+const askWaiting=ch=>askRelay()?!!(askHist[ch]&&askHist[ch].pend):!!askBusy[ch];
+async function askSend(ch){
+ const ta=$('#aq-'+ch); if(!ta||!CHT[ch]||askWaiting(ch)||askBusy[ch]) return; const v=ta.value.trim().slice(0,800); if(!v) return;
+ const H=askHist[ch]||(askHist[ch]={msgs:[]}); askBusy[ch]=true; askErr[ch]=''; renderAsk(ch);
+ const d=await askData(ch,v); const last=H.msgs[H.msgs.length-1];
+ if(last&&last.role==='user'){last.content=(last.content+'\n'+v).slice(-800); if(d.data){last.data=d.data} if(d.tag) last.tag=d.tag}
+ else H.msgs.push({role:'user',content:v,...(d.data?{data:d.data}:{}),...(d.tag?{tag:d.tag}:{})});
+ askDraft[ch]=''; askStock[ch]=''; H.at=today; saveAsk();
+ if(askRelay()){askBusy[ch]=false; return askRelaySend(ch)}
+ await askDirect(ch);
+}
+async function askDirect(ch){
+ const H=askHist[ch]; if(!H) return; askBusy[ch]=true; askErr[ch]=''; askStream[ch]=''; renderAsk(ch);
+ try{const sm=await getSample(); if(!sm) throw {code:'not_granted'};
+  const r=await sm(askMsgs(ch,H.msgs),{cache:false,onText:({text})=>{askStream[ch]=text; const e=document.getElementById('ast-'+ch); if(e){e.textContent=text||'思考中…'; const b=$('#am-'+ch); if(b) b.scrollTop=b.scrollHeight}}});
+  const t=String((r&&r.text)||'').trim(); if(!t) throw {code:'empty'}; H.msgs.push({role:'assistant',content:t}); saveAsk();
+ }catch(e){const c=e&&e.code; askErr[ch]=c==='rate_limited'?'请求太频繁，等一会点“重发”。':c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，点“重发”再试。'}
+ askBusy[ch]=false; askStream[ch]=''; renderAsk(ch);
+}
+async function askRelaySend(ch){
+ const H=askHist[ch]; if(!H) return; const w=H.msgs.slice(-12); while(w.length&&w[0].role!=='user') w.shift(); if(!w.length) return;
+ const msgs=w.map(m=>({role:m.role,content:String(m.content).slice(0,m.role==='user'?800:2000),...(m.role==='user'&&m.data?{data:String(m.data).slice(0,2500)}:{})}));
+ const conv='a'+ch+'-'+Date.now().toString(36); H.pend=conv; askErr[ch]=''; saveAsk(); renderAsk(ch);
+ const body={conv,ch,msgs,state:'pending',err:null,result:null,phone_at:new Date().toISOString()};
+ try{let a=await rWrite('PATCH',`?id=eq.${ASK_ID}`,body); if(!a.length) a=await rWrite('POST','',{id:ASK_ID,...body}); aRow=a[0]||{id:ASK_ID,...body}}
+ catch(e){H.pend=null; saveAsk(); askErr[ch]=`没发出去（${e.message}），点“重发”。`}
+ renderAsk(ch); rPlan();
+}
+function askApply(){
+ Object.entries(askHist).forEach(([ch,H])=>{
+  if(!H||!H.pend) return;
+  if(!aRow||aRow.conv!==H.pend){ if(aRow&&aRow.conv&&aRow.conv!==H.pend&&Date.now()-parseInt(H.pend.split('-').pop(),36)>15000){H.pend=null; askErr[ch]='这条问题被另一条新问题顶掉了，点“重发”。'; saveAsk()} return }
+  if(aRow.state==='answered'){const m=Array.isArray(aRow.msgs)?aRow.msgs:[], last=m[m.length-1]; if(last&&last.role==='assistant'){H.msgs.push({role:'assistant',content:String(last.content).slice(0,2000)}); H.pend=null; saveAsk()}}
+  else if(aRow.state==='error'){askErr[ch]=aRow.err||'出错了，点“重发”。'; H.pend=null; saveAsk()}
+  else if(aRow.state==='idle'){H.pend=null; saveAsk()}
+ });
+}
+function renderAsk(ch){
+ const el=$('#ask-'+ch); if(!el) return; const H=askHist[ch]||{msgs:[]}, msgs=Array.isArray(H.msgs)?H.msgs:[], relay=askRelay(), wait=askWaiting(ch)||!!askBusy[ch];
+ const last=msgs[msgs.length-1], unanswered=!wait&&last&&last.role==='user', on=relay&&hostOn();
+ const sig=JSON.stringify([msgs.length,wait,askErr[ch]||'',relay,on,relay&&aRow&&aRow.conv===H.pend?aRow.state:'',unanswered,!!askStream[ch]]);
+ if(el.dataset.sig===sig) return; el.dataset.sig=sig;
+ const old=document.getElementById('aq-'+ch), foc=old&&document.activeElement===old, pos=foc?old.selectionStart:0;
+ let h=`<h4>对本章有疑问？问 Claude ${relay?(on?'<span class="pill ok">电脑端在线</span>':'<span class="pill">电脑端离线</span>'):''}</h4>`;
+ if(!msgs.length) h+=`<p class="small" style="margin:6px 0 10px">本章哪里没看懂可以直接问，也可以拿具体股票来讨论，Claude 会用本章的方法帮你分析。${STANDALONE?'问题里写了股票名称或代码（或填在右下的框里），会自动附上它近20个交易日的日K数据。':'问题里写了股票名称，会附上它最近的涨停池记录。'}${relay&&!on?'电脑端现在不在线，问题会在电脑上线后回答。':''}学习讨论，不构成投资建议。</p>`;
+ else h+=`<div class="cmsgs" id="am-${ch}">${msgs.map(m=>`<div class="cm ${m.role==='user'?'user':'assistant'}">${esc(m.content)}${m.tag?`<span class="dtag">${esc(m.tag)}</span>`:''}</div>`).join('')}${wait?`<div class="cm assistant" id="ast-${ch}">${esc(askStream[ch]||(askBusy[ch]&&!relay?'思考中…':askBusy[ch]?'正在取行情数据…':aRow&&aRow.conv===H.pend&&aRow.state==='busy'?'Claude 正在思考…':on?'已发到电脑端，Claude 马上接手…':'等电脑端上线…'))}</div>`:''}</div>`;
+ if(askErr[ch]) h+=`<p class="small" style="color:var(--red);margin:0 0 8px">${esc(askErr[ch])}</p>`;
+ h+=`<div class="cin"><textarea id="aq-${ch}" rows="2" maxlength="800" placeholder="${msgs.length?'接着问（Ctrl+Enter 发送）':'比如：分歧和退潮怎么区分？或者：电科网安现在处在情绪周期的哪个位置？'}" ${wait?'disabled':''}>${esc(askDraft[ch]||'')}</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="as2-${ch}" class="astk" maxlength="20" placeholder="相关股票（选填，名称或代码）" value="${esc(askStock[ch]||'')}" ${wait?'disabled':''}><button class="btn pri" type="button" data-asend="${ch}" ${wait?'disabled':''}>发送</button>${unanswered?`<button class="btn" type="button" data-aretry="${ch}">重发</button>`:''}${msgs.length&&!wait?`<button class="btn" type="button" data-aclear="${ch}">清空，换个话题</button>`:''}</div></div>`;
+ el.innerHTML=h; const box=$('#am-'+ch); if(box) box.scrollTop=box.scrollHeight;
+ if(foc){const t=document.getElementById('aq-'+ch); if(t&&!t.disabled){t.focus(); try{t.setSelectionRange(pos,pos)}catch(e){}}}
+}
+function renderAllAsk(){Object.keys(CHT).forEach(renderAsk)}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-asend],[data-aretry],[data-aclear]'); if(!a) return; const d=a.dataset;
+ if(d.asend) askSend(d.asend);
+ else if(d.aretry){const ch=d.aretry; askErr[ch]=''; if(askRelay()) askRelaySend(ch); else askDirect(ch)}
+ else if(d.aclear){const ch=d.aclear; if(askWaiting(ch)) return; delete askHist[ch]; askErr[ch]=''; saveAsk(); renderAsk(ch)}
+});
+
 /* 电脑端：中转主机（只在 claude.ai 版、手动开启后运行） */
 let relayOn=false, relayTimer=null, relaySeq=0, relayW=null, relayWOk=false, relayBusy=false, relaySeen=0, relayN=0, relayErr='', relayCalls=[], relayLoadAt=Date.now();
 function dq(x){x=String(x); let t; do{t='q'+Math.random().toString(36).slice(2,8)}while(x.includes('$'+t+'$')); return '$'+t+'$'+x+'$'+t+'$'}
@@ -1609,34 +1749,35 @@ function relaySched(ms){
 async function relayTick(){
  if(!relayOn||relayBusy) return; relayBusy=true; let next=15000;
  try{
-  const rows=await relaySql(`insert into public.study_relay (id, host_at) values ('${BOOK.id}', now()) on conflict (id) do update set host_at = now() returning conv, ch, state, jsonb_array_length(msgs) as n, extract(epoch from now() - coalesce(phone_at, now() - interval '1 day'))::int as phone_age, extract(epoch from now() - coalesce(busy_at, now()))::int as busy_age`);
-  const r=rows[0]; relaySeen=Date.now(); relayErr='';
-  if(r){ if(+r.phone_age<900) next=2500;
-   if(r.state==='start'||r.state==='pending'||(r.state==='busy'&&+r.busy_age>120)){await relayJob(r); next=1500} }
+  const rows=await relaySql(`insert into public.study_relay (id, host_at) values ('${BOOK.id}', now()), ('${ASK_ID}', now()) on conflict (id) do update set host_at = now() returning id, conv, ch, state, extract(epoch from now() - coalesce(phone_at, now() - interval '1 day'))::int as phone_age, extract(epoch from now() - coalesce(busy_at, now()))::int as busy_age`);
+  relaySeen=Date.now(); relayErr='';
+  for(const r of rows){ if(!r) continue; if(+r.phone_age<900) next=Math.min(next,2500);
+   if(((r.state==='start'&&r.id===BOOK.id)||r.state==='pending'||(r.state==='busy'&&+r.busy_age>120))){await relayJob(r); next=1500} }
  }catch(e){relayErr=SUPERR[e&&e.code]||`读写中转表出错（${(e&&e.code)||(e&&e.message)||'未知'}）`; next=30000}
  relayBusy=false; renderRelayHost(); relaySched(next);
 }
 async function relayJob(r){
- const ch=r.ch, conv=r.conv; if(!QV[ch]||!conv) return;
- const cl=await relaySql(`update public.study_relay set state = 'busy', busy_at = now(), err = null where id = '${BOOK.id}' and conv = ${dq(conv)} and state = ${dq(r.state)} and (state <> 'busy' or busy_at < now() - interval '120 seconds') returning msgs`);
+ const rid=r.id, ask=rid===ASK_ID, ch=r.ch, conv=r.conv; if((rid!==BOOK.id&&!ask)||!QV[ch]||!conv) return;
+ const W=`id = ${dq(rid)} and conv = ${dq(conv)}`;
+ const cl=await relaySql(`update public.study_relay set state = 'busy', busy_at = now(), err = null where ${W} and state = ${dq(r.state)} and (state <> 'busy' or busy_at < now() - interval '120 seconds') returning msgs`);
  if(!cl[0]) return;
- const fail=async t=>{try{await relaySql(`update public.study_relay set state = 'error', err = ${dq(t)}, busy_at = null where id = '${BOOK.id}' and conv = ${dq(conv)} and state = 'busy'`)}catch(e){}};
- let msgs=Array.isArray(cl[0].msgs)?cl[0].msgs:[];
- msgs=msgs.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,m.role==='user'?800:2000)}));
- if(msgs.length>16) return fail('这一轮对练太长了，点“再练一次”重新开始。');
- if(msgs.length&&msgs[msgs.length-1].role!=='user') return fail('没有收到新的回答，请重新发送。');
- const now=Date.now(); relayCalls=relayCalls.filter(t=>now-t<3600000); if(relayCalls.length>=40) return fail('一小时内对练次数太多，过一会再来。'); relayCalls.push(now);
+ const fail=async t=>{try{await relaySql(`update public.study_relay set state = 'error', err = ${dq(t)}, busy_at = null where ${W} and state = 'busy'`)}catch(e){}};
+ let msgs=(Array.isArray(cl[0].msgs)?cl[0].msgs:[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string');
+ if(msgs.length>(ask?20:16)) return fail(ask?'这段讨论太长了，点“清空，换个话题”重新问。':'这一轮对练太长了，点“再练一次”重新开始。');
+ if(ask?(!msgs.length||msgs[msgs.length-1].role!=='user'):(msgs.length&&msgs[msgs.length-1].role!=='user')) return fail('没有收到新的问题或回答，请重新发送。');
+ const now=Date.now(); relayCalls=relayCalls.filter(t=>now-t<3600000); if(relayCalls.length>=40) return fail('一小时内问得太多了，过一会再来。'); relayCalls.push(now);
  today=ymd(new Date());
  if(now-relayLoadAt>20*60000){relayLoadAt=now; try{await loadSup(true)}catch(e){}}
  const sm=await getSample(); if(!sm) return fail('电脑端用不了 Claude（没有获得许可），请在电脑上打开 claude.ai 版看看。');
+ const prompt=ask?askMsgs(ch,msgs):[{role:'user',content:coachPrompt(ch)},...msgs.map(m=>({role:m.role,content:m.content.slice(0,m.role==='user'?800:2000)}))];
  let t='';
- try{const res=await sm([{role:'user',content:coachPrompt(ch)},...msgs],{cache:false}); t=(res&&res.text)||''}
+ try{const res=await sm(prompt,{cache:false}); t=(res&&res.text)||''}
  catch(e){const c=e&&e.code; return fail(c==='rate_limited'?'Claude 请求太频繁，等一会点重试。':c==='not_granted'?'电脑端没有获得使用 Claude 的许可。':'电脑端这次没连上 Claude，点重试。')}
  if(!t.trim()) return fail('Claude 没有返回内容，点重试。');
- let state='answered', result=null; const m=t.match(/RESULT\s*(\{[\s\S]*?\})/);
+ let state='answered', result=null; const m=ask?null:t.match(/RESULT\s*(\{[\s\S]*?\})/);
  if(m){try{const j=JSON.parse(m[1]); const lv=['掌握','部分掌握','未掌握'].includes(j.level)?j.level:'部分掌握';
   coachRes[ch]={level:lv,weak:String(j.weak||'').slice(0,40),at:today,n:((coachRes[ch]&&coachRes[ch].n)||0)+1}; LS.set('yj_coach',coachRes); result=coachRes[ch]; state='done'; renderRows(); renderCoach(ch); syncProgress()}catch(e){}}
- await relaySql(`update public.study_relay set msgs = msgs || jsonb_build_array(jsonb_build_object('role', 'assistant', 'content', ${dq(t)}::text)), state = '${state}', result = ${result?dq(JSON.stringify(result))+'::jsonb':'null'}, busy_at = null where id = '${BOOK.id}' and conv = ${dq(conv)} and state = 'busy'`);
+ await relaySql(`update public.study_relay set msgs = msgs || jsonb_build_array(jsonb_build_object('role', 'assistant', 'content', ${dq(t.trim())}::text)), state = '${state}', result = ${result?dq(JSON.stringify(result))+'::jsonb':'null'}, busy_at = null where ${W} and state = 'busy'`);
  relayN++;
 }
 function relaySet(on){
@@ -1648,7 +1789,7 @@ function renderRelayHost(){
  const b=$('#relaybox'); if(!b) return; if(STANDALONE){b.hidden=true; return} b.hidden=false;
  const tm=relaySeen?new Date(relaySeen).toLocaleTimeString('zh-CN',{hour12:false}):'';
  b.innerHTML=`<div class="rbox"><b>手机对练中转</b> <span class="pill ${relayOn?(relayErr?'mid':'ok'):''}">${relayOn?(relayErr?'出错':'运行中'):'未开启'}</span>
- <p class="small" style="margin:6px 0 8px">${relayOn?`这台电脑正在替手机学习站出题点评。本页要一直开着：放在单独的浏览器窗口里，不要最小化、不要关。${tm?'最近检查 '+tm:'正在连接…'}${relayN?'，本次开启后已处理 '+relayN+' 条':''}。${relayErr?'<br><span style="color:var(--red)">'+esc(relayErr)+'</span>':''}`:'开启后，在手机上打开腾讯云学习站，每章的对练框就能直接和 Claude 对练：手机发来的回答由这台电脑上的本页转给 Claude，点评再传回手机。只在一直开着的那台电脑上开启。'}</p>
+ <p class="small" style="margin:6px 0 8px">${relayOn?`这台电脑正在替手机学习站出题点评、回答提问。本页要一直开着：放在单独的浏览器窗口里，不要最小化、不要关。${tm?'最近检查 '+tm:'正在连接…'}${relayN?'，本次开启后已处理 '+relayN+' 条':''}。${relayErr?'<br><span style="color:var(--red)">'+esc(relayErr)+'</span>':''}`:'开启后，在手机上打开腾讯云学习站，每章的对练框就能直接和 Claude 对练：手机发来的回答由这台电脑上的本页转给 Claude，点评再传回手机。只在一直开着的那台电脑上开启。'}</p>
  <button class="btn sm${relayOn?'':' pri'}" type="button" id="relaytog">${relayOn?'关闭中转':'在这台电脑开启中转'}</button></div>`;
 }
 document.addEventListener('click',e=>{if(e.target.closest('#relaytog')) relaySet(!relayOn)});
@@ -1697,6 +1838,7 @@ renderStrip(); renderAllV();
 renderCard(); thermo(); posCalc(); rrCalc(); renderLog(); relabel(); renderCk(); renderQuiz(); renderDone();
 if(STANDALONE){const sh=$('#shelf'); if(sh) sh.hidden=false}
 initDb(); loadSup(false); renderAllCoach(); getSample().then(renderAllCoach);
+renderAllAsk(); getSample().then(renderAllAsk);
 if(STANDALONE) rFetch(); else {renderRelayHost(); if(LS.get('yj_relay_host',false)) relaySet(true)}
 const logObs=new MutationObserver(relabel); logObs.observe($('#logbody'),{childList:true});
 const roWave=new ResizeObserver(drawWave); roWave.observe(wave);
