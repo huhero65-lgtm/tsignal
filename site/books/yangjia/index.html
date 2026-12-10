@@ -165,6 +165,12 @@ details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 .vf ul{list-style:none;padding:0!important;margin:12px 0 0!important;font-size:14px}
 .vf li{padding:6px 0;border-top:1px solid var(--line);margin:0!important}
 .vf .vname{margin-top:8px}
+.vf .vwhy{margin-top:10px}
+.vf .vwhy textarea{font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vchip{min-height:36px;padding:4px 10px;border:1px dashed var(--line);border-radius:16px;background:var(--soft);color:var(--ink);font-size:13px;cursor:pointer}
+.vchip:hover{border-color:var(--red)}
+.vlock{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--soft);font-size:14px}
 .coach{border:1.5px solid var(--red);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
 .coach h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .cmsgs{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
@@ -901,8 +907,9 @@ function drawWave(){
  const nx=X(1), ny=Y(1);
  s+=`<circle cx="${nx}" cy="${ny}" r="7" style="fill:var(--bg);stroke:var(--green);stroke-width:2.5"/><text x="${nx}" y="${ny+(nar?28:30)}" text-anchor="end" style="fill:var(--mute);font-size:14px">下一轮</text>`;
  ST.forEach((st,i)=>{
-  const t=i/6, x=X(t), y=Y(t), up=y<mid-1, sel=i===cur, anc=i===0?'start':'middle', lx=i===0?x-14:x;
-  const nameY=up?(nar?y-16:y-38):y+(nar?28:30), actY=up?y-16:y+50;
+  const t=i/6, x=X(t), y=Y(t), sel=i===cur, off=nar?18:24;
+  const L=[[i===0?'start':'middle',i===0?x-14:x,nar?y+28:y+30,y+50],['start',x+off,y+8,y+25],['end',x-off,y-12,y+5],['middle',x,nar?y-16:y-38,y-16],['start',x+off,y-12,y+5],['end',x-off,y+8,y+25]][i];
+  const anc=L[0], lx=L[1], nameY=L[2], actY=L[3];
   s+=`<g class="st" data-i="${i}" tabindex="0" role="button" aria-label="${st.n}：${st.a}">
    <circle cx="${x}" cy="${y}" r="26" fill="transparent"/>
    ${sel?`<circle cx="${x}" cy="${y}" r="17" style="fill:none;stroke:${scol(i)};stroke-width:2.5"/>`:''}
@@ -971,6 +978,7 @@ $('#seepre').addEventListener('click',e=>{const c=e.target.closest('.chip'); if(
 /* thermometer */
 const TI=['tzt','tdt','tlb','tzb','tpr','ttr'];
 const tsaved=LS.get('yj_thermo',null); if(tsaved&&typeof tsaved==='object') TI.forEach(k=>{if(tsaved[k]!=null) $('#'+k).value=tsaved[k]});
+let thermoFrom=(tsaved&&tsaved.from)||'';
 let lastT={sc:0,i:0};
 function thermo(){
  const zt=+$('#tzt').value||0, dn=+$('#tdt').value||0, lb=+$('#tlb').value||0, zb=+$('#tzb').value||0, pr=+$('#tpr').value||0, up=$('#ttr').value==='up';
@@ -979,7 +987,7 @@ function thermo(){
  if(i===3&&lb<6) i=up?2:4;
  $('#tptr').style.left=sc+'%';
  $('#tres').innerHTML=`<div class="small">情绪温度 ${sc} / 100</div><div class="big" style="color:${scol(i)}">${ST[i].n}</div><div>${ST[i].act}</div><div class="small" style="margin-top:4px">参考仓位 ${ST[i].pos}${i===3&&!up?'。高潮后转差，往往就是分歧的开始。':''}</div>`;
- const o={}; TI.forEach(k=>o[k]=$('#'+k).value); LS.set('yj_thermo',o);
+ const o={from:thermoFrom}; TI.forEach(k=>o[k]=$('#'+k).value); LS.set('yj_thermo',o);
  lastT={sc,i};
 }
 TI.forEach(k=>$('#'+k).addEventListener('input',thermo));
@@ -1227,6 +1235,29 @@ function resText(q,r){
  const ok=r.st==='hit', s=q.show(r.t||{},r.n,p);
  return `<b style="color:var(--${ok?'green':'red'})">${ok?'✓ 对':'✗ 错'}</b> ${md(r.n.date)}${s?'：'+s:''}`;
 }
+function bjNow(){const d=new Date(); return new Date(d.getTime()+d.getTimezoneOffset()*60000+8*3600000)}
+const ymd=b=>`${b.getFullYear()}-${String(b.getMonth()+1).padStart(2,'0')}-${String(b.getDate()).padStart(2,'0')}`;
+function predLock(last){
+ if(!last) return '';
+ const b=bjNow(), wd=b.getDay(), t=b.getHours()*60+b.getMinutes(), td=ymd(b);
+ const prev=new Date(b); do{prev.setDate(prev.getDate()-1)}while(prev.getDay()===0||prev.getDay()===6);
+ if(last.date>=td) return '';
+ if(wd===0||wd===6) return last.date>=ymd(prev)?'':'最新收盘数据还没更新，暂时不能预测。';
+ if(last.date<ymd(prev)) return '最新收盘数据还没更新（每个交易日 18:30 后写入），暂时不能预测；若这几天休市可忽略。';
+ if(t<9*60+15) return '';
+ return t<15*60?'今天已经开盘，这一轮预测截止了。今晚 18:30 后数据更新，自动判分并开放下一轮。':'今天已收盘，等 18:30 后数据更新，自动判分并开放下一轮。';
+}
+function dataChips(last){
+ const list=mkts(), p=list[list.length-2], d=(a,b)=>(a==null||b==null)?'':`（比前日${a-b>0?'+':''}${a-b}）`, c=[];
+ if(last.zt!=null) c.push(`涨停${last.zt}家${d(last.zt,p&&p.zt)}`);
+ if(last.dt!=null) c.push(`跌停${last.dt}家${d(last.dt,p&&p.dt)}`);
+ if(last.lb!=null) c.push(`最高板${last.lb}板${last.lbNames.length?'（'+last.lbNames.join('、')+'）':''}${d(last.lb,p&&p.lb)}`);
+ if(last.zbr!=null) c.push(`炸板率${last.zbr}%`);
+ if(last.prem!=null) c.push(`昨日涨停今日${fmtPct(last.prem)}`);
+ if(last.sh!=null) c.push(`上证${fmtPct(last.sh)}`);
+ return c;
+}
+const draftWhy={};
 function renderV(ch){
  const el=$('#v-'+ch); if(!el) return;
  const q=QV[ch], list=mkts(), last=list[list.length-1], st=chStats(ch,list);
@@ -1235,15 +1266,20 @@ function renderV(ch){
  if(!last) h+=`<p class="small" style="margin:0">还没有大盘数据。每个交易日晚上会自动更新，也可以在页首<a href="#track">验证</a>一节手动录入。</p>`;
  else{
   h+=`<p class="small" style="margin:0">依据 ${md(last.date)}收盘数据（见页首<a href="#track">验证</a>）。${q.hint||''}</p>`;
-  if(q.name){
+  const lock=predLock(last);
+  if(lock) h+=`<p class="vlock">${lock}</p>`;
+  if(!lock&&q.name){
    const opts=q.name==='今日龙头'?[...new Set([...last.lbNames,...last.ztList])]:q.name==='今日涨停股'?last.ztList:[];
    h+=`<label class="f vname">${q.name}<input type="text" list="dl-${ch}" maxlength="12" data-vn="${ch}" value="${esc(draftName[ch]??mine?.name??'')}" placeholder="输入股票名称"></label><datalist id="dl-${ch}">${opts.slice(0,400).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
   }
-  h+=`<div class="vopts">${q.o.map((o,j)=>`<button class="btn" type="button" data-vc="${ch}" data-vo="${j}" aria-pressed="${!!mine&&mine.pick===j}">${o}</button>`).join('')}</div>`;
-  h+=`<p class="small" style="margin:8px 0 0" data-vmsg="${ch}">${mine?`已预测：${q.o[mine.pick]}${mine.name?'（'+esc(mine.name)+'）':''}，收盘前都可以改。`:'选一个答案就会记下来。'}</p>`;
+  if(!lock){
+   h+=`<label class="f vwhy">理由：用 2–3 个数据说话（点下面的数据可直接填入）<textarea data-vr="${ch}" rows="2" maxlength="200" placeholder="例：涨停比前日少 55 家、炸板率 28%，情绪在分歧，所以……">${esc(draftWhy[ch]??mine?.why??'')}</textarea></label><div class="vchips">${dataChips(last).map(t=>`<button type="button" class="vchip" data-vchip="${ch}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+   h+=`<div class="vopts">${q.o.map((o,j)=>`<button class="btn" type="button" data-vc="${ch}" data-vo="${j}" aria-pressed="${!!mine&&mine.pick===j}">${o}</button>`).join('')}</div>`;
+  }
+  h+=`<p class="small" style="margin:8px 0 0" data-vmsg="${ch}">${mine?`已预测：${q.o[mine.pick]}${mine.name?'（'+esc(mine.name)+'）':''}${lock?'，等待判分。':'，收盘前都可以改；改了理由再点一次选项保存。'}`:(lock?'':'写好理由，再选一个答案就会记下来。')}</p>`;
   if(q.rule) h+=`<p class="small" style="margin:4px 0 0">${q.rule}</p>`;
  }
- if(st.recs.length) h+=`<ul>${st.recs.slice(0,6).map(r=>`<li>${md(r.p.base)}预测：${q.o[r.p.pick]}${r.p.name?'（'+esc(r.p.name)+'）':''} → ${resText(q,r)}</li>`).join('')}</ul>`;
+ if(st.recs.length) h+=`<ul>${st.recs.slice(0,6).map(r=>`<li>${md(r.p.base)}预测：${q.o[r.p.pick]}${r.p.name?'（'+esc(r.p.name)+'）':''} → ${resText(q,r)}${r.p.why?`<br><span class="small">理由：${esc(r.p.why)}</span>`:''}</li>`).join('')}</ul>`;
  el.innerHTML=h;
 }
 function renderRows(){
@@ -1265,7 +1301,10 @@ function renderStrip(){
  if(m.stage||m.note){const i=ST.findIndex(s=>s.n===m.stage); j.hidden=false; j.style.borderLeftColor=i>=0?scol(i):'var(--ink)'; j.innerHTML=`Claude 的判断：<b style="color:${i>=0?scol(i):'inherit'}">${esc(m.stage||'—')}</b>${m.theme?`　主线：${esc(m.theme)}`:''}${m.note?`<br><span class="small">${esc(m.note)}</span>`:''}`}
  else j.hidden=true;
 }
-function renderMarket(){renderStrip(); renderAllV(); renderCard()}
+function autoThermo(){const list=mkts(), m=list[list.length-1], p=list[list.length-2]; if(!m||thermoFrom===m.date) return;
+ if(m.zt!=null) $('#tzt').value=m.zt; if(m.dt!=null) $('#tdt').value=m.dt; if(m.lb!=null) $('#tlb').value=m.lb; if(m.zbr!=null) $('#tzb').value=m.zbr; if(m.prem!=null) $('#tpr').value=m.prem;
+ $('#ttr').value=(p&&p.zt!=null&&m.zt!=null&&m.zt<p.zt)?'down':'up'; thermoFrom=m.date; thermo()}
+function renderMarket(){renderStrip(); renderAllV(); renderCard(); autoThermo()}
 let wq=Promise.resolve();
 function putPred(p){
  wq=wq.then(async()=>{
@@ -1275,34 +1314,53 @@ function putPred(p){
  return wq;
 }
 function vmsg(ch,t){const e=document.querySelector(`[data-vmsg="${ch}"]`); if(e) e.textContent=t}
-document.addEventListener('input',e=>{const ch=e.target.dataset&&e.target.dataset.vn; if(ch) draftName[ch]=e.target.value});
+document.addEventListener('input',e=>{const ds=e.target.dataset||{}; if(ds.vn) draftName[ds.vn]=e.target.value; if(ds.vr) draftWhy[ds.vr]=e.target.value});
 document.addEventListener('click',e=>{
+ const chip=e.target.closest('[data-vchip]');
+ if(chip){const ch=chip.dataset.vchip, ta=document.querySelector(`textarea[data-vr="${ch}"]`); if(!ta) return; const v=ta.value.trim(); ta.value=(v?v.replace(/[，；,;]$/,'')+'，':'')+chip.dataset.t; draftWhy[ch]=ta.value; ta.focus(); return}
  const b=e.target.closest('[data-vc]');
  if(b){const ch=b.dataset.vc, pick=+b.dataset.vo, q=QV[ch], last=lastMkt(); if(!last) return;
+  const lk=predLock(last); if(lk){vmsg(ch,lk); return}
   let name='';
   if(q.name){const inp=document.querySelector(`input[data-vn="${ch}"]`); name=(inp?inp.value:'').replace(/\s+/g,'');
    if(!name){vmsg(ch,`先填${q.name}的名字。`); if(inp) inp.focus(); return}
    if(q.name==='今日涨停股'&&last.ztList.length&&!last.ztList.includes(name)){vmsg(ch,`“${name}”不在${md(last.date)}的涨停名单里，从下拉提示里挑一只。`); return}
   }
-  const p={id:`${ch}_${last.date}`,ch,base:last.date,pick,at:Date.now()}; if(name) p.name=name;
-  delete draftName[ch]; putPred(p); syncProgress(); return;
+  const wta=document.querySelector(`textarea[data-vr="${ch}"]`), why=(wta?wta.value:'').trim().slice(0,200);
+  const p={id:`${ch}_${last.date}`,ch,base:last.date,pick,at:Date.now()}; if(name) p.name=name; if(why) p.why=why;
+  delete draftName[ch]; delete draftWhy[ch]; putPred(p); syncProgress();
+  if(!why) setTimeout(()=>vmsg(ch,'已记下。下次先点上面的数据写一句理由：用数据说理由，正是你对练里反复出现的薄弱点。'),60);
+  return;
  }
  const s=e.target.closest('[data-self]');
  if(s){const id=s.dataset.self, p=preds().find(x=>x.id===id); if(!p) return; putPred({...p,self:+s.dataset.sv}); syncProgress();}
 });
 /* 学习站接口：BOOK.id 决定进度行 id（BOOK.id:me / BOOK.id:web）；大盘数据读共享表 study_market */
 const BOOK={id:'yangjia',title:'养家心法'};
-const SUPQ="select date::text as date, data from public.study_market order by date desc limit 90";
+const SUPQ=`(select 'm' as k, date::text as date, data from public.study_market order by date desc limit 90) union all (select 'p' as k, id as date, data from public.study_progress where id = '${BOOK.id}:web')`;
+let CLAUDE_PART=null, webLoaded=false;
+function handleWeb(d){
+ webLoaded=true; if(!d||typeof d!=='object') return;
+ const srcs=[d]; if(d.claude&&typeof d.claude==='object'){ if(STANDALONE) CLAUDE_PART=d.claude; srcs.push(d.claude) }
+ let ch=false;
+ srcs.forEach(x=>{ if(Array.isArray(x.done)) x.done.forEach(k=>{if(typeof k==='string'&&/^(xu|c\d)$/.test(k)&&!done[k]){done[k]=true; ch=true}});
+  if(STANDALONE&&x.coach&&typeof x.coach==='object') Object.entries(x.coach).forEach(([k,v])=>{ if(!QV[k]||!v||typeof v!=='object') return; const lv=['掌握','部分掌握','未掌握'].includes(v.level)?v.level:null; if(!lv) return; const cur=coachRes[k]; const at=String(v.at||'').slice(0,10);
+   if(!cur||(at>(cur.at||''))||(at===cur.at&&(+v.n||0)>(cur.n||0))){coachRes[k]={level:lv,weak:String(v.weak||'').slice(0,40),at,n:+v.n||1}; ch=true}});
+ });
+ if(ch){LS.set('yj_done',done); LS.set('yj_coach',coachRes); renderDone(); renderAllCoach(); renderRows()}
+}
 const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
 const STANDALONE=!(window.claude&&typeof window.claude.use==='function');
 const CLAUDE_URL='https://claude.ai/artifact/Jfpe8zfEa3EkqN4tK8FNMm';
-function applyRows(rows){const o={}; rows.forEach(x=>{const d=x&&x.data; if(d&&typeof d==='object'&&!Array.isArray(d)){const date=typeof x.date==='string'?x.date.slice(0,10):d.date; o[date]={...d,date}}}); msup=o; LS.set('yj_mktsup',o)}
+function applyRows(rows){const o={}; rows.forEach(x=>{if(x&&x.k==='p'){handleWeb(x.data); return} const d=x&&x.data; if(d&&typeof d==='object'&&!Array.isArray(d)){const date=typeof x.date==='string'?x.date.slice(0,10):d.date; o[date]={...d,date}}}); msup=o; LS.set('yj_mktsup',o)}
 async function loadRest(){
  try{supNote='正在刷新…'; setStamp();
   const r=await fetch(SB_URL+'/rest/v1/study_market?select=date,data&order=date.desc&limit=90',{headers:{apikey:SB_KEY}});
   if(!r.ok) throw new Error(String(r.status)); const rows=await r.json(); if(!Array.isArray(rows)) throw new Error('bad');
-  applyRows(rows); supNote=''; renderMarket(); syncProgress();
+  applyRows(rows); supNote=''; renderMarket();
  }catch(e){supNote='大盘数据读取失败，先显示本机缓存'; setStamp()}
+ try{const r=await fetch(`${SB_URL}/rest/v1/study_progress?select=data&id=eq.${BOOK.id}:web`,{headers:{apikey:SB_KEY}}); if(r.ok){const a=await r.json(); handleWeb(Array.isArray(a)&&a[0]?a[0].data:null)}}catch(e){}
+ syncProgress();
 }
 function parseRows(pl){
  let s=pl;
@@ -1360,7 +1418,7 @@ async function initDb(){
 $('#tfill').addEventListener('click',()=>{
  const list=mkts(), m=list[list.length-1], p=list[list.length-2]; if(!m){$('#tres').insertAdjacentHTML('afterbegin','<p class="small">还没有大盘数据。</p>'); return}
  if(m.zt!=null) $('#tzt').value=m.zt; if(m.dt!=null) $('#tdt').value=m.dt; if(m.lb!=null) $('#tlb').value=m.lb; if(m.zbr!=null) $('#tzb').value=m.zbr; if(m.prem!=null) $('#tpr').value=m.prem;
- $('#ttr').value=(p&&p.zt!=null&&m.zt!=null&&m.zt<p.zt)?'down':'up'; thermo();
+ $('#ttr').value=(p&&p.zt!=null&&m.zt!=null&&m.zt<p.zt)?'down':'up'; thermoFrom=m.date; thermo();
 });
 $('#md').value=today;
 $('#manform').addEventListener('submit',e=>{e.preventDefault();
@@ -1375,7 +1433,7 @@ let coachRes=LS.get('yj_coach',{}); if(!coachRes||typeof coachRes!=='object') co
 const coachConv={};
 let sampleFn=null, sampleState='init';
 const CHT={c1:'第一章 心法总纲',c2:'第二章 群体博弈',c3:'第三章 情绪周期',c4:'第四章 热点与龙头',c5:'第五章 买卖：分歧与一致',c6:'第六章 打板与低吸',c7:'第七章 仓位与风控',c8:'第八章 心态与信念',c9:'第九章 时间架构与板块持续性'};
-function chText(ch){const t=document.querySelector('#'+ch+' .txt'); if(!t) return ''; const c=t.cloneNode(true); c.querySelectorAll('.vf,.coach,button,.kfig,.kinfo,.box.do').forEach(x=>x.remove()); return (c.textContent||'').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').slice(0,4000)}
+function chText(ch){const t=document.querySelector('#'+ch+' .txt'); if(!t) return ''; const c=t.cloneNode(true); c.querySelectorAll('.vf,.coach,button,.kfig,.kinfo,.box.do').forEach(x=>x.remove()); return (c.textContent||'').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').slice(0,9000)}
 function mktText(){const m=lastMkt(); if(!m) return '暂无'; return `${m.date}：上证${fmtPct(m.sh)}，涨停${nz(m.zt)}家，跌停${nz(m.dt)}家，炸板率${m.zbr==null?'—':m.zbr+'%'}，最高板${nz(m.lb)}板（${m.lbNames.join('、')}），昨日涨停股今日${fmtPct(m.prem)}，Claude 判断的阶段：${m.stage||'—'}。`}
 function coachPrompt(ch){const prev=coachRes[ch];
  return `你是《养家心法》学习教练，正在检验学生是否掌握了「${CHT[ch]}」。下面是本章讲义（含真实K线案例）和最新一个交易日的收盘数据。
@@ -1386,7 +1444,7 @@ function coachPrompt(ch){const prev=coachRes[ch];
 3. 一共考3题。第3题点评完后给总评：掌握程度（掌握／部分掌握／未掌握）、一句话薄弱点、建议重读的小节；最后单独一行输出 RESULT {"level":"掌握或部分掌握或未掌握","weak":"不超过20字"}，这一行之后不再写任何内容。
 4. 学生说不会、或答非所问时，给一点提示让他再试一次，这次不计题数。
 5. 说人话，简短：每次回复不超过150字，总评不超过200字。不用Markdown符号。不给投资建议，不预测个股明天涨跌。
-${prev?`\n这个学生上次对练（${prev.at}）的结果是「${prev.level}」，薄弱点：${prev.weak}。这次重点考薄弱点，换新题。\n`:''}
+${prev?`\n这个学生上次对练（${prev.at}）的结果是「${prev.level}」，薄弱点：${prev.weak}。这次重点考薄弱点，换新题。\n`:''}${(()=>{const w=Object.entries(coachRes).filter(([k,v])=>k!==ch&&v&&v.weak).map(([k,v])=>`${CHT[k]||k}：${v.weak}`); return w.length?`\n他在其他章对练里的薄弱点：${w.join('；')}。如果其中反复出现“用数据说理由”之类的问题，每题都要求他引用 2–3 个具体指标（数值和比前日的变化）来支撑判断，点评时示范怎样用数据说理由。\n`:''})()}
 【本章讲义】
 ${chText(ch)}
 
@@ -1436,19 +1494,21 @@ let syncTimer=null, lastSync=LS.get('yj_lastsync','');
 function progressObj(){
  const list=mkts(), ver={}; Object.keys(QV).forEach(ch=>{const s=chStats(ch,list); ver[ch]={verified:s.v,hits:s.h,pending:s.wait,status:s.label}});
  return {today,title:BOOK.title,chapters:{xu:'序',...CHT},done:Object.keys(done).filter(k=>done[k]),quiz:{answered:Object.keys(qa).length,correct:QZ.filter((z,i)=>qa[i]===z.a).length,total:QZ.length},verify:ver,coach:coachRes,
-  recent:preds().sort((a,b)=>a.base<b.base?1:-1).slice(0,12).map(p=>({ch:p.ch,base:p.base,pick:QV[p.ch].o[p.pick],name:p.name||'',result:resolve(p,list).st}))};
+  recent:preds().sort((a,b)=>a.base<b.base?1:-1).slice(0,12).map(p=>({ch:p.ch,base:p.base,pick:QV[p.ch].o[p.pick],name:p.name||'',why:(p.why||'').slice(0,120),result:resolve(p,list).st}))};
 }
 function setSyncNote(t){const e=$('#syncnote'); if(e) e.textContent=t}
 function syncProgress(){clearTimeout(syncTimer); syncTimer=setTimeout(doSync,4000)}
 async function doSync(){
  try{const o=progressObj(), body=JSON.stringify(o); if(body===lastSync) return;
   if(STANDALONE){
-   const r=await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:BOOK.id+':web',data:{...o,book:BOOK.id,updated:new Date().toISOString(),via:'web'},updated_at:new Date().toISOString()})});
+   if(!webLoaded) return;
+   const r=await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:BOOK.id+':web',data:{...o,book:BOOK.id,updated:new Date().toISOString(),via:'web',...(CLAUDE_PART?{claude:CLAUDE_PART}:{})},updated_at:new Date().toISOString()})});
    if(!r.ok) throw new Error(String(r.status)); lastSync=body; LS.set('yj_lastsync',body); setSyncNote('学习进度已同步，Claude 会据此跟进。'); return;
   }
   const c=window.claude; const mcp=await c.use('mcp'); if(!mcp) return;
   const js=JSON.stringify({...o,book:BOOK.id,updated:new Date().toISOString(),via:'claude'}); let tag; do{tag='p'+Math.random().toString(36).slice(2,8)}while(js.includes('$'+tag));
-  await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`insert into public.study_progress (id, data) values ('${BOOK.id}:me', $${tag}$${js}$${tag}$::jsonb) on conflict (id) do update set data = excluded.data, updated_at = now();`},{cache:false});
+  const cjs=JSON.stringify({updated:new Date().toISOString(),done:o.done,verify:o.verify,coach:o.coach,recent:o.recent.slice(0,6)});
+  await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`insert into public.study_progress (id, data) values ('${BOOK.id}:me', $${tag}$${js}$${tag}$::jsonb) on conflict (id) do update set data = excluded.data, updated_at = now(); insert into public.study_progress (id, data) values ('${BOOK.id}:web', jsonb_build_object('claude', $${tag}$${cjs}$${tag}$::jsonb)) on conflict (id) do update set data = public.study_progress.data || jsonb_build_object('claude', excluded.data->'claude'), updated_at = now();`},{cache:false});
   lastSync=body; LS.set('yj_lastsync',body); setSyncNote('学习进度已同步，Claude 会据此跟进。');
  }catch(e){setSyncNote('学习进度这次没同步上，下次操作时会再试。')}
 }

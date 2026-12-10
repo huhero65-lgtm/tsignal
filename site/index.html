@@ -57,8 +57,12 @@ const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shelf=document.getElementById('shelf');
 function card(b,p){
- const done=new Set((p&&Array.isArray(p.done))?p.done:[]), ver=(p&&p.verify)||{}, co=(p&&p.coach)||{};
- const passed=ch=>ver[ch]&&ver[ch].status==='学会了'&&co[ch]&&co[ch].level==='掌握';
+ const c=(p&&p.claude&&typeof p.claude==='object')?p.claude:{}; /* claude.ai 版的进度并在 web 行的 claude 字段里 */
+ const done=new Set([...((p&&Array.isArray(p.done))?p.done:[]),...(Array.isArray(c.done)?c.done:[])]);
+ const vw=(p&&p.verify)||{}, vc=c.verify||{}, co={...((p&&p.coach)||{}),...(c.coach||{})};
+ const learned=ch=>(vw[ch]&&vw[ch].status==='学会了')||(vc[ch]&&vc[ch].status==='学会了');
+ const passed=ch=>learned(ch)&&co[ch]&&co[ch].level==='掌握';
+ const upd=[p&&p.updated,c.updated].filter(x=>typeof x==='string').sort().pop()||'';
  const chs=Array.isArray(b.chapters)?b.chapters:[];
  const nd=chs.filter(c=>done.has(c)).length, np=chs.filter(passed).length;
  const cells=chs.map(c=>`<i class="${passed(c)?'p':done.has(c)?'d':''}" title="${esc(c)}"></i>`).join('');
@@ -67,7 +71,7 @@ function card(b,p){
  return `<article class="book"><div class="spine"></div><div class="in">
   <h2>${esc(b.title)}</h2><p class="sub">${esc(b.subtitle)}</p>
   <div class="rib"><div class="cells" style="grid-template-columns:repeat(${Math.max(1,chs.length)},minmax(0,1fr))">${cells}</div>
-  <span class="stat">已读 ${nd} / ${chs.length} 章 · 过关 ${np} 章${p&&p.updated?` · 最近学习 ${esc(String(p.updated).slice(0,10))}`:''}</span></div>
+  <span class="stat">已读 ${nd} / ${chs.length} 章 · 过关 ${np} 章${upd?` · 最近学习 ${esc(upd.slice(0,10))}`:''}</span></div>
   <div class="acts"><a class="btn pri" href="${path}">${nd?'继续学习':'开始学习'}</a>${safe(b.claude)?`<a class="btn" href="${esc(safe(b.claude))}">claude.ai 版（可对练）</a>`:''}</div>
  </div></article>`;
 }
