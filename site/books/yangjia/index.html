@@ -1650,7 +1650,7 @@ function guessStock(t){
  let best=''; names.forEach(n=>{if(n.length>best.length&&t.includes(n)) best=n}); return best;
 }
 async function stockKline(q){
- const j=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+ const j=async u=>{for(let i=0;i<3;i++){try{const r=await fetch(u,{cache:'no-store'}); if(r.ok) return await r.json()}catch(e){} await new Promise(r=>setTimeout(r,400*(i+1)))} return null}; /* 行情接口偶尔断开，重试三次 */
  const s=await j('/_em/suggest?input='+encodeURIComponent(q)+'&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=5');
  const arr=(s&&s.QuotationCodeTable&&Array.isArray(s.QuotationCodeTable.Data))?s.QuotationCodeTable.Data:[];
  const hit=arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')&&/A|创业|科创/.test(x.SecurityTypeName||''))||arr.find(x=>/^[01]\.\d{6}$/.test(x.QuoteID||'')); if(!hit) return null;
@@ -1668,9 +1668,10 @@ async function askData(ch,text){
  let name=q, parts=[], kline=false;
  if(STANDALONE){const k=await stockKline(q); if(k){name=k.name||q; if(k.text){parts.push(k.text); kline=true}}}
  const li=listInfo(name); if(li) parts.push(li);
- if(!parts.length) return {tag:`没找到 ${q} 的行情数据`};
+ if(STANDALONE&&!kline) parts.push('（这次没取到这只股票的日K，行情接口暂时连不上。）');
  if(!STANDALONE) parts.push('（这个页面拿不到个股K线；需要更多数据时，请学生把关键数字写进问题。）');
- return {data:parts.join('\n'),tag:kline?`已附 ${name} 近20日日K`:`已附 ${name} 的涨停池记录`};
+ if(!li&&!kline) return {data:parts.join('\n'),tag:`没取到 ${q} 的行情数据`};
+ return {data:parts.join('\n'),tag:kline?`已附 ${name} 近20日日K`:`已附 ${name} 的涨停池记录${STANDALONE?'（日K这次没取到）':''}`};
 }
 const askRelay=()=>STANDALONE&&sampleState==='none';
 const askWaiting=ch=>askRelay()?!!(askHist[ch]&&askHist[ch].pend):!!askBusy[ch];
