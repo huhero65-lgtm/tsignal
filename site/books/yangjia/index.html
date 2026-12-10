@@ -833,14 +833,18 @@ form .grid2{margin-bottom:12px}
 .o2.ok{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--bg))}
 .o2.no{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
 .qe{margin:10px 0 0;font-size:15px}
+.qsec{grid-column:1/-1;margin:18px 0 0;font-size:18px}
+.qsec:first-child{margin-top:0}
+.qf{display:inline-flex;gap:6px}
+.qf button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .qmore{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--bg);max-width:42em}
 .qhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
 .score{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
 </style>
 <section class="ch band" id="quiz"><div class="wrap">
   <div class="qhead">
-    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：十二道题检验学得怎么样</h2>
-    <div style="display:flex;align-items:center;gap:14px"><span class="score" id="qscore" aria-live="polite"></span><button class="btn" id="qreset" type="button">重做</button></div>
+    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：六十道题检验学得怎么样</h2>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="qf" role="group" aria-label="筛选"><button class="btn sm" type="button" data-qf="all">全部</button><button class="btn sm" type="button" data-qf="todo">未答</button><button class="btn sm" type="button" data-qf="wrong">答错</button></span><span class="score" id="qscore" aria-live="polite"></span><button class="btn" id="qreset" type="button">重做</button></div>
   </div>
   <div class="qgrid" id="qgrid"></div>
   <div id="qmore" style="margin-top:22px"></div>
@@ -1102,106 +1106,181 @@ $('#cklist').addEventListener('change',e=>{const i=+e.target.dataset.i; ck=e.tar
 
 /* quiz */
 const QZ=[
- {q:'养家给自己体系下的定义，核心是什么？',o:['研究公司财报，找低估值','揣摩市场情绪，比较风险与收益','画均线找突破','打听消息跟庄'],a:1,e:'他把核心概括为揣摩市场情绪，再据此判断风险收益、指导操作，所以叫“心法”。'},
- {q:'情绪周期里，哪个阶段买入风险最大？',o:['冰点','启动','高潮','退潮'],a:2,e:'高潮时人人看多、涨停爆表，场外的钱基本进完了，这时买入下跌空间最大。'},
- {q:'“买在分歧，卖在一致”里，“一致”通常长什么样？',o:['放量换手、炸板','缩量加速、一字或秒板','跌停成片','成交萎缩、无人问津'],a:1,e:'一致是大家看法相同，表现为缩量加速；放量换手、炸板是分歧。'},
- {q:'场外资金想买的力量明显小于场内筹码想卖的力量，应该？',o:['加仓','离场或观望','满仓抄底','换一只继续买'],a:1,e:'卖方占优时价格倾向下跌，这是群体博弈最基本的判断。'},
- {q:'按养家的说法，有恐慌效应时主要做什么？',o:['追高位龙头','做超跌反弹','满仓持有','打板'],a:1,e:'有赚钱效应做热点，有恐慌效应做超跌。'},
- {q:'识别真龙头，最可靠的时刻是？',o:['第一天涨停时','板块分歧时，看谁最抗跌、最先回封','看谁市值最大','看谁消息最多'],a:1,e:'分歧是试金石：跟风倒下时还能站住、最先回封的，才是资金真正认可的龙头。'},
- {q:'仓位高低应该跟什么同向变化？',o:['自己的心情','上一笔的盈亏','市场的机会和成交活跃度','指数点位，越低越重'],a:2,e:'机会多多做、机会少少做；仓位看情绪和赚钱效应，不看指数点位。'},
- {q:'手里的票被套了，最该问自己什么？',o:['成本价是多少','假如空仓，今天还会买它吗','还要多久能回本','要不要补仓摊低成本'],a:1,e:'空仓测试帮你摆脱成本价的干扰：不会买，就该卖。'},
- {q:'养家在原帖里对止损止盈的看法更接近哪种？',o:['严格设 5% 止损','只设止盈不设止损','不谈止损止盈，只有进场和出局','永远不卖'],a:2,e:'买入理由在就拿，理由没了就出局，不管此刻赚还是亏。'},
- {q:'按清华演讲里的空方循环，底部通常出现在什么时候？',o:['刚开始下跌、大家还在幻想时','大家犹豫、抵抗时','麻木很久的人终于割肉求解脱时','第一次反弹时'],a:2,e:'恐惧一路释放：幻想、犹豫、抵抗、崩溃、麻木，最后为了解脱卖掉，那一刻往往就是底部。'},
- {q:'演讲里，养家为什么盯着茅台、格力这类领先周期的品种？',o:['它们是价值股，可以长期拿','它们比大盘早启动，没见顶说明行情多半没见顶','它们成交量最大','它们每次都涨得最多'],a:1,e:'领先品种比大部分股票早一个周期启动，是判断这一轮走到哪一步的温度计；但周期没结束不等于价格一定新高。'},
- {q:'清华演讲里，养家认为想在 A 股拿超额收益，更该研究什么？',o:['美联储政策','散户情绪的变化','公司长期价值','技术指标参数'],a:1,e:'A 股散户占比高，懂得散户情绪变化的人更有机会拿到超额收益。'}
+ {ch:"c1",q:'养家给自己体系下的定义，核心是什么？',o:['研究公司财报，找低估值','揣摩市场情绪，比较风险与收益','画均线找突破','打听消息跟庄'],a:1,e:'他把核心概括为揣摩市场情绪，再据此判断风险收益、指导操作，所以叫“心法”。'},
+ {ch:"c1",q:"按心法的三步链条，正确的顺序是？",o:["先看中一只票，再找理由", "先定目标价，再找买点", "先看情绪，再比风险收益，最后操作", "先看K线形态，再看消息"],a:2,e:"情绪→风险收益→操作。多数人顺序是反的：先看中一只票，再找理由说服自己。"},
+ {ch:"c1",q:"为什么短线要盯情绪，而不是盯公司基本面？",o:["短线价格由此刻愿买、愿卖的人决定，人心每天在变", "基本面数据不可信", "基本面只对大盘股有用", "情绪比财报更容易量化"],a:0,e:"基本面一个季度才变一次，人心每天都在变；短线赚的是人心变化的钱。"},
+ {ch:"c1",q:"“不预测，只应对”最接近哪种做法？",o:["提前算好顶部点位，到了就卖", "看错了也坚持，等市场证明自己", "只在底部买、只在顶部卖", "心里不预设顶底，市场给什么信号做什么动作"],a:3,e:"做市场的跟随者：看到什么做什么，看错就出局，不需要证明自己是对的。"},
+ {ch:"c1",q:"同一只票，在大家最狂热时买入，风险收益比通常是？",o:["下方空间小、上方空间大", "下方空间大、上方空间小", "和恐慌时买入差不多", "只取决于公司业绩"],a:1,e:"判断情绪就是判断赔率：恐慌时下面空间小、上面大；狂热时正好相反。"},
+ {ch:"c1",q:"按第一章的练习，收盘后应该先写下什么？",o:["明天要买的三只股票", "大盘明天的目标点位", "今天市场是贪、怕还是犹豫，以及依据", "今天哪只股票涨得最多"],a:2,e:"先判断情绪和依据，再想“现在买最坏亏多少、最好赚多少”。"},
+ {ch:"c2",q:'场外资金想买的力量明显小于场内筹码想卖的力量，应该？',o:['加仓','离场或观望','满仓抄底','换一只继续买'],a:1,e:'卖方占优时价格倾向下跌，这是群体博弈最基本的判断。'},
+ {ch:"c2",q:'清华演讲里，养家认为想在 A 股拿超额收益，更该研究什么？',o:['美联储政策','散户情绪的变化','公司长期价值','技术指标参数'],a:1,e:'A 股散户占比高，懂得散户情绪变化的人更有机会拿到超额收益。'},
+ {ch:"c2",q:"场外资金想买的冲动，主要来自哪里？",o:["亏钱效应", "公司公告", "技术指标金叉", "赚钱效应"],a:3,e:"看到别人赚钱，场外的钱就坐不住；想卖的冲动主要来自亏钱效应。"},
+ {ch:"c2",q:"11 月 27 日涨停 417 家、上证涨 3.7%。按多空天平，这天更可能意味着？",o:["场外能进的钱基本进完，抛压在积累", "场外资金刚开始进场，应追进去", "市场冰点，应该抄底", "和情绪无关，只看个股"],a:0,e:"最热的那天往往是场外资金用尽的那天，之后两个交易日就转入分歧。"},
+ {ch:"c2",q:"上涨过程中，为什么最好看到成交在放大？",o:["说明主力在出货", "说明除了场内资金进出，还有新钱在进来", "成交越大越容易涨停", "成交大小和上涨无关"],a:1,e:"成交跟不上，说明能进来的人已经不多了。"},
+ {ch:"c2",q:"清华演讲里说的“羡慕嫉妒恨的筹码”指的是？",o:["长期持有的价值投资者", "被套多年不肯卖的筹码", "因为看到别人赚钱才进场的资金", "机构的底仓"],a:2,e:"他们进来是因为别人赚钱，不是因为看懂了故事；这类钱进完了，行情才见顶。"},
+ {ch:"c3",q:'情绪周期里，哪个阶段买入风险最大？',o:['冰点','启动','高潮','退潮'],a:2,e:'高潮时人人看多、涨停爆表，场外的钱基本进完了，这时买入下跌空间最大。'},
+ {ch:"c3",q:'按养家的说法，有恐慌效应时主要做什么？',o:['追高位龙头','做超跌反弹','满仓持有','打板'],a:1,e:'有赚钱效应做热点，有恐慌效应做超跌。'},
+ {ch:"c3",q:'按清华演讲里的空方循环，底部通常出现在什么时候？',o:['刚开始下跌、大家还在幻想时','大家犹豫、抵抗时','麻木很久的人终于割肉求解脱时','第一次反弹时'],a:2,e:'恐惧一路释放：幻想、犹豫、抵抗、崩溃、麻木，最后为了解脱卖掉，那一刻往往就是底部。'},
+ {ch:"c3",q:"下面哪项最能直接说明“昨天打板的人今天在赚钱”？",o:["两市成交额放大", "跌停家数减少", "最高连板数不变", "昨日涨停股今日平均涨幅为正"],a:3,e:"“昨日涨停今日表现”是最直接的赚钱效应：昨天打板的人赚钱，明天才有人接着打。"},
+ {ch:"c3",q:"11 月 25 日跌停回到 43 家，但最高板仍有 5 板。按本章，这说明？",o:["高度没塌，短线资金还在，更像二次冰点", "已经进入真正的退潮", "市场到了高潮，应全部卖出", "指标互相矛盾，没有参考价值"],a:0,e:"第二天就重新启动，两天后迎来高潮；12 月 4 日最高板被打回 3 板，才是真正的退潮。"},
+ {ch:"c3",q:"按“冰点试错，发酵主攻，高潮只卖，退潮空仓”，发酵阶段该怎么做？",o:["空仓等待", "只卖不买", "仓位集中到龙头和中军，分歧回落时加仓", "轻仓试错，只盯首板"],a:2,e:"发酵期梯队完整、龙头连板，参考仓位 5–8 成，不碰后排。"},
+ {ch:"c3",q:"看情绪指标时，本章强调更重要的是？",o:["指标的绝对数", "和昨天比是变好还是变差", "只看涨停家数", "只看指数涨跌"],a:1,e:"指标看变化：比昨天好还是差，比绝对数更重要。"},
+ {ch:"c3",q:"按清华演讲判断顶部：指数回调后若再涨上去，哪种反应说明期待还在？",o:["大家等着解套就卖", "没人关心", "融资盘被强平", "先卖的人会买回来，场外还有钱想进"],a:3,e:"期待还在就不是真顶；大家只想反弹出局，说明期待在消亡。"},
+ {ch:"c4",q:'识别真龙头，最可靠的时刻是？',o:['第一天涨停时','板块分歧时，看谁最抗跌、最先回封','看谁市值最大','看谁消息最多'],a:1,e:'分歧是试金石：跟风倒下时还能站住、最先回封的，才是资金真正认可的龙头。'},
+ {ch:"c4",q:"短线找机会的第一步应该是？",o:["找主线：今天涨停最多、最有持续性的题材", "找市盈率最低的股票", "找跌得最多的股票", "找机构评级最高的股票"],a:0,e:"先找主线，再在题材里找龙头。"},
+ {ch:"c4",q:"下面哪一条不是本章列出的龙头特征？",o:["最先涨停，带头冲锋", "连板高度最高", "市值最大、业绩最好", "板块分歧时最抗跌、最先回封"],a:2,e:"龙头看人气和带动性；市值大、走势稳更像中军。"},
+ {ch:"c4",q:"为什么说卖龙头比买龙头更难？",o:["龙头流动性差", "卖出手续费更高", "龙头不会下跌", "龙头往往在最一致、人人喊目标价那天见顶，那天最难下手卖"],a:3,e:"买龙头靠胆量，卖龙头靠对情绪的判断。"},
+ {ch:"c4",q:"龙头断板后，板块里还有新的涨停在接力，更可能是？",o:["退潮，赶紧清仓", "分歧，龙头有可能走出弱转强", "高潮，应该追后排", "和龙头无关"],a:1,e:"先分清分歧还是退潮：有接力是分歧；跟风股成片跌停才是退潮。"},
+ {ch:"c4",q:"板块梯队从下往上塌（补涨、跟风先跌），通常是什么信号？",o:["新一轮启动", "龙头要加速", "中军要接力", "退潮信号"],a:3,e:"梯队越完整题材越健康；从后排开始塌，往往是退潮的前兆。"},
+ {ch:"c4",q:"清华演讲里说的“股性好”是指？",o:["公司治理好", "股价波动小", "某只票打板老赚钱，大家形成一启动就去打的惯性", "分红多"],a:2,e:"赚过钱的人会重复同样的动作，这种惯性本身就是可利用的预期差。"},
+ {ch:"c5",q:'“买在分歧，卖在一致”里，“一致”通常长什么样？',o:['放量换手、炸板','缩量加速、一字或秒板','跌停成片','成交萎缩、无人问津'],a:1,e:'一致是大家看法相同，表现为缩量加速；放量换手、炸板是分歧。'},
+ {ch:"c5",q:'养家在原帖里对止损止盈的看法更接近哪种？',o:['严格设 5% 止损','只设止盈不设止损','不谈止损止盈，只有进场和出局','永远不卖'],a:2,e:'买入理由在就拿，理由没了就出局，不管此刻赚还是亏。'},
+ {ch:"c5",q:"下面哪种盘面属于“分歧”？",o:["放量换手、炸板、盘中大幅震荡", "缩量一字板", "开盘秒板", "连续缩量加速"],a:0,e:"分歧是多空在吵架；一致是大家看法相同，表现为缩量加速、一字或秒板。"},
+ {ch:"c5",q:"为什么一般不在“一致”的时候买？",o:["一致时成交太大", "一致说明马上要跌", "一致时往往买不到；真买到了，经常就是最高点", "一致时不能挂单"],a:2,e:"一字板阶段想买买不到；能买到的时候，多半已经在一致转分歧。"},
+ {ch:"c5",q:"克来机电 11 月 26 日换手 24.8%，盘中打开又封回。按本章这是？",o:["一致转分歧的卖点", "退潮信号", "没有信息量", "分歧当天回封，分歧转一致的买点"],a:3,e:"放量分歧后回封，说明买方吵赢了；11 月 30 日冲高没封住、换手 28% 才是卖点。"},
+ {ch:"c5",q:"“弱转强”买点指的是？",o:["连续三天缩量下跌", "前一天走弱，今天高开强势、超出预期", "跌停打开", "开盘就跌停"],a:1,e:"四种常见买点：分歧低吸、回封、弱转强、首板确认。"},
+ {ch:"c5",q:"按本章，空仓或小仓位试错的意义是？",o:["让自己跳出来，更客观地感受市场", "这样做会错过机会，不值得", "等别人告诉你买什么", "只是为了省手续费"],a:0,e:"短线从不缺机会，缺的是精准出手的能力。"},
+ {ch:"c6",q:"养家为什么劝一般人别随便打板？",o:["打板违反交易规则", "打板永远亏钱", "打板只适合大资金", "板块情绪只有盘中才看得出来，没章法地打容易追在最高点"],a:3,e:"打板人人都该学，但不该人人都去打。"},
+ {ch:"c6",q:"学打板，最主要学的是什么能力？",o:["挂单速度", "读盘中情绪：哪个板封得住、封单在加还是在撤、谁在带头", "背涨停股名单", "画趋势线"],a:1,e:"这些能力做低吸时一样用得上。"},
+ {ch:"c6",q:"低吸买到的通常是什么筹码？",o:["机构锁仓的筹码", "涨停板上的筹码", "别人恐慌时卖出的筹码", "新股的筹码"],a:2,e:"在分歧或情绪低点买，买的是别人恐慌时卖出的筹码。"},
+ {ch:"c6",q:"弱势市场里做超跌反弹，卖出纪律是？",o:["第二天冲高就走，不顺也走，不恋战", "拿到解套为止", "跌了就补仓", "一直拿到下一轮牛市"],a:0,e:"大盘超跌时买超跌股，快进快出，不要有太多想法。"},
+ {ch:"c6",q:"证通电子 12 月 2 日放巨量（换手 52%）封板。按本章，这根板本身说明？",o:["一致加速", "冰点", "龙头确立，没有风险", "分歧的信号"],a:3,e:"巨量换手板本身就是分歧信号；次日低开收跌 5.8%，打板的人当天浮亏。"},
+ {ch:"c6",q:"打板和低吸，分别更适合哪些情绪阶段？",o:["打板适合退潮，低吸适合高潮", "打板适合启动、发酵；低吸适合冰点、分歧、弱势超跌", "两者都只适合高潮", "两者都只适合冰点"],a:1,e:"强者恒强时打板次日溢价高；低吸成本低、犯错代价小。"},
+ {ch:"c7",q:'仓位高低应该跟什么同向变化？',o:['自己的心情','上一笔的盈亏','市场的机会和成交活跃度','指数点位，越低越重'],a:2,e:'机会多多做、机会少少做；仓位看情绪和赚钱效应，不看指数点位。'},
+ {ch:"c7",q:"养家说短线好手的仓位，往往和什么同向变化？",o:["指数点位", "个人工资收入", "市场整体成交量", "持仓股的市盈率"],a:2,e:"仓位跟着机会走：成交活跃、机会多就多做。"},
+ {ch:"c7",q:"“敢在大盘低位空仓，敢在大盘高位满仓”的意思是？",o:["仓位取决于情绪和赚钱效应，而不是指数点位", "越跌越要满仓", "高位一定要满仓", "低位一定要空仓"],a:0,e:"低位时情绪可能还在退潮，没修复就不进；高位时赚钱效应还在扩散，照样可以重仓。"},
+ {ch:"c7",q:"本章说满仓要同时满足四个条件，下面哪项不在其中？",o:["主线明确", "龙头已经走出来", "自己近期操作顺手", "指数刚创新低"],a:3,e:"四个条件：主线明确、龙头走出、赚钱效应扩散、操作顺手；缺一条就降一档。"},
+ {ch:"c7",q:"控制回撤的关键是什么？",o:["每天换股", "只买大盘股", "躲开大退潮，退潮时空仓", "多设条件单"],a:2,e:"退潮来时个股逻辑统统失效，空仓就是最好的风控。"},
+ {ch:"c7",q:"连续亏损时，本章建议？",o:["加大仓位尽快扳回", "先减仓休息，等手感和机会一起回来", "换成跌得最多的股票", "借钱补仓"],a:1,e:"急着扳回会一再硬扛风险；机会真来时又被深套的票拖住。"},
+ {ch:"c8",q:'手里的票被套了，最该问自己什么？',o:['成本价是多少','假如空仓，今天还会买它吗','还要多久能回本','要不要补仓摊低成本'],a:1,e:'空仓测试帮你摆脱成本价的干扰：不会买，就该卖。'},
+ {ch:"c8",q:"养家说技巧前人都讲过，他最想反复强调的是？",o:["信念：相信群体博弈背后有规律可循", "选股技巧", "内幕消息", "均线参数"],a:0,e:"有了信念才能熬过亏损期，他转职业后的大幅回撤就是靠它撑过来的。"},
+ {ch:"c8",q:"市场走势和自己判断不一致，越到关键时刻越应该？",o:["赌气加仓", "把软件关掉不看", "换一只继续买", "冷静下来重新审视"],a:3,e:"平稳是短线的根本。"},
+ {ch:"c8",q:"常山北明 12 月 4 日全市场退潮时仍涨 8.2%。做空仓测试，结论更可能是？",o:["不会买，卖掉", "说不清，全部清仓", "会买，继续拿", "和情绪无关"],a:2,e:"测试问的是此刻还值不值得买：逆势走强答案是会；克来机电高潮次日放量断板，答案是不会。"},
+ {ch:"c8",q:"下面哪种不属于本章说的常见心态亏损？",o:["亏了急着扳回", "按计划分批减仓", "被套死扛", "高潮时贪、冰点时怕"],a:1,e:"四种心态问题：急着扳回、被套死扛、高潮时贪、冰点时怕。"},
+ {ch:"c8",q:"“勤奋要花在刀刃上”最接近哪种做法？",o:["每天盯盘到收盘", "每天至少交易三次", "多加几个炒股群", "放弃一些盘中看似机会的操作，把心放空"],a:3,e:"股市不是多劳多得；就像出去旅游一阵，回来对大盘看得最清楚。"},
+ {ch:"c9",q:'演讲里，养家为什么盯着茅台、格力这类领先周期的品种？',o:['它们是价值股，可以长期拿','它们比大盘早启动，没见顶说明行情多半没见顶','它们成交量最大','它们每次都涨得最多'],a:1,e:'领先品种比大部分股票早一个周期启动，是判断这一轮走到哪一步的温度计；但周期没结束不等于价格一定新高。'},
+ {ch:"c9",q:"清华演讲里，“今天买最强板块、明天卖”的老办法为什么越来越不灵？",o:["交易规则改了", "知道的人越来越多，大家都抢着做", "涨停板取消了", "券商不让做了"],a:1,e:"市场在进化，要在别人只看两天时看得更远。"},
+ {ch:"c9",q:"“短线也可以是短线的累积”是指？",o:["每天必须交易", "短线利润要攒到年底再取", "看清更长的周期，一笔短线可以拿成阶段核心持仓", "只做 T+0"],a:2,e:"卖掉后这一波往往没走完，又得买回来；看清周期就可以拿得更久。"},
+ {ch:"c9",q:"选板块时，演讲里说除了强度，还要看什么？",o:["持续性：第二天让追进去的人赚到钱", "市值大小", "分析师覆盖数", "板块名字好不好记"],a:0,e:"今天再猛，第二天让大部分追进去的人亏钱，这个板块就不好做。"},
+ {ch:"c9",q:"12 月 1 日“昨涨停”从 +8.7% 掉到 +0.4%，涨停从 226 家掉到 65 家，说明？",o:["持续性更强了", "新一轮启动", "只是数据误差", "强度和持续性同时转弱，该收手"],a:3,e:"涨停家数看强度，“昨涨停”看持续性；两个同时转弱，就是该收手的时候。"},
+ {ch:"mix",q:"看到某只股票涨停就想追，按本页的“常见误区”应该先做什么？",o:["马上挂涨停价买入", "先看情绪阶段：高潮期只卖不买", "先看公司财报", "先问群友"],a:1,e:"这个涨停可能是最后一棒；先定阶段，再定动作。"},
+ {ch:"mix",q:"下面哪组顺序和养家的思路一致？",o:["个股 → 题材 → 情绪", "题材 → 个股 → 情绪", "情绪 → 题材 → 个股", "个股 → 情绪 → 题材"],a:2,e:"先看情绪，再找主线题材，最后才是具体个股，顺序不能反。"},
+ {ch:"mix",q:"关于“买在分歧，卖在一致”这句口诀，本页的说法是？",o:["出自养家 2010 年主帖原文", "出自他出版的书", "出自清华演讲", "在他主要的淘股吧原帖里找不到原话，更像网友对他买卖思路的概括"],a:3,e:"他没有出过正式的书；这句口诀流传最广，但在主要原帖里找不到原话。"}
 ];
+const QZ_VER=2; if(LS.get('yj_quiz_ver',0)!==QZ_VER){LS.set('yj_quiz',{}); LS.set('yj_quiz_ver',QZ_VER)} /* 题库从 12 题扩到 60 题，旧的作答序号作废 */
 let qa=LS.get('yj_quiz',{}); if(!qa||typeof qa!=='object') qa={};
-/* 多轮自测：第一轮是上面固定的 12 题；做完后可以让 Claude 按讲义再出 12 道不重复的新题（出过的题干记在 yj_qseen，出题时告诉 Claude 别重复，页面再按相似度去重） */
+/* 多轮自测：第一轮是上面 60 道基础题；做完后可以让 Claude 按讲义再出 60 道不重复的新题（分 5 批、每批 12 道、两批并行）。
+   出过的题干以“章|题干”记在 yj_qseen，出题时告诉 Claude 别重复，页面再按相似度去重。 */
 let qcur=LS.get('yj_qcur',null); if(!qcur||!Array.isArray(qcur.items)||!qcur.items.length) qcur=null;
 let qhist=LS.get('yj_qhist',[]); if(!Array.isArray(qhist)) qhist=[];
 let qseen=LS.get('yj_qseen',[]); if(!Array.isArray(qseen)) qseen=[];
-let qgen={busy:false,err:''};
+let qgen={busy:false,err:'',prog:0};
+let qfilter=LS.get('yj_qfilter','all'); if(!['all','todo','wrong'].includes(qfilter)) qfilter='all';
+const qKeep=new Set();
+const QZ_ORDER=['c1','c2','c3','c4','c5','c6','c7','c8','c9','mix'];
+const QZ_BATCH=[['c1','c2'],['c3','c4'],['c5','c6'],['c7','c8'],['c9','mix']];
 const curQZ=()=>qcur?qcur.items:QZ;
+const qzChName=c=>c==='mix'?'综合与常见误区':(typeof CHT!=='undefined'&&CHT[c])||'';
 function renderQuiz(){
- const L=curQZ();
- $('#qgrid').innerHTML=L.map((z,i)=>{const an=qa[i]!=null, tag=an&&typeof CHT!=='undefined'&&CHT[z.ch]?`（出自${esc(CHT[z.ch])}）`:'';
-  return `<div class="qz"><p class="qq">${i+1}. ${esc(z.q)}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${esc(o)}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${esc(z.e)}${tag}</p>`:''}</div>`}).join('');
+ const L=curQZ(), out=[]; let last=null;
+ L.forEach((z,i)=>{const an=qa[i]!=null;
+  if(qfilter==='todo'&&an&&!qKeep.has(i)) return; if(qfilter==='wrong'&&!(an&&qa[i]!==z.a)) return;
+  const c=z.ch||'mix'; if(c!==last){last=c; const nm=qzChName(c); if(nm) out.push(`<h3 class="qsec">${esc(nm)}</h3>`)}
+  const tag=an&&c!=='mix'&&qzChName(c)?`（出自${esc(qzChName(c))}）`:'';
+  out.push(`<div class="qz"><p class="qq">${i+1}. ${esc(z.q)}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${esc(o)}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${esc(z.e)}${tag}</p>`:''}</div>`)});
+ if(!out.length) out.push(`<p class="small qsec">${qfilter==='wrong'?'这一轮还没有答错的题。':'这一轮的题都答完了。'}</p>`);
+ $('#qgrid').innerHTML=out.join('');
  const n=Object.keys(qa).length, ok=L.filter((z,i)=>qa[i]===z.a).length;
  $('#qscore').textContent=n?`${ok} / ${L.length}`:`共 ${L.length} 题`;
+ $$('[data-qf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.qf===qfilter)));
  renderQzMore();
 }
 function renderQzMore(){
  const el=$('#qmore'); if(!el) return; const L=curQZ(), n=Object.keys(qa).length, ok=L.filter((z,i)=>qa[i]===z.a).length, all=n>=L.length;
  const relay=typeof askRelay==='function'&&askRelay(), on=relay&&typeof hostOn==='function'&&hostOn();
  const hist=qhist.length?`已做 ${qhist.length} 轮：${qhist.slice(-6).map(h=>h.ok+'/'+h.n).join('、')}${qhist.length>6?' …':''}。`:'';
- let h=`<div class="qmore"><p class="small" style="margin:0 0 8px"><b>第 ${qhist.length+1} 轮</b>${qcur?'（Claude 新出的题）':'（基础题）'}。${hist}</p>`;
- if(qgen.busy) h+=`<p style="margin:0 0 10px">${relay&&!on?'已发出，等电脑端上线后出题…':'Claude 正在按讲义出 12 道新题，大约需要半分钟到一分钟…'}</p>`;
- else if(all) h+=`<p style="margin:0 0 10px">这一轮答对 <b>${ok} / ${L.length}</b>。${ok<L.length?'答错的题看解析后面标的章节，回去重读那一段。':'全对，换一批新题再试试。'}</p>`;
- else h+=`<p class="small" style="margin:0 0 10px">做完这一轮，可以让 Claude 按讲义再出 12 道不重复的新题，继续检验。${relay?'手机上的新题由开着中转的电脑转给 Claude 出。':''}</p>`;
+ let h=`<div class="qmore"><p class="small" style="margin:0 0 8px"><b>第 ${qhist.length+1} 轮</b>${qcur?'（Claude 新出的题）':'（基础题）'}，已答 ${n} / ${L.length}。${hist}</p>`;
+ if(qgen.busy) h+=`<p style="margin:0 0 10px">${relay&&!on&&!qgen.prog?'已发出，等电脑端上线后出题…':`Claude 正在按讲义分 5 批出 60 道新题，已出 ${qgen.prog||0} 道，全部出完大约要一两分钟…`}</p>`;
+ else if(all) h+=`<p style="margin:0 0 10px">这一轮答对 <b>${ok} / ${L.length}</b>。${ok<L.length?'点上面的“答错”只看错题，解析后面标了出自哪一章，回去重读那一段。':'全对，换一批新题再试试。'}</p>`;
+ else h+=`<p class="small" style="margin:0 0 10px">做完这一轮，可以让 Claude 按讲义再出 60 道不重复的新题，继续检验。${relay?'手机上的新题由开着中转的电脑转给 Claude 出。':''}</p>`;
  if(qgen.err) h+=`<p class="small" style="color:var(--red);margin:0 0 10px">${esc(qgen.err)}</p>`;
- h+=`<button class="btn${all?' pri':''}" type="button" id="qnew" ${qgen.busy?'disabled':''}>${qgen.busy?'正在出题…':'再出 12 道新题'}</button></div>`;
+ h+=`<button class="btn${all?' pri':''}" type="button" id="qnew" ${qgen.busy?'disabled':''}>${qgen.busy?'正在出题…':'再出 60 道新题'}</button></div>`;
  el.innerHTML=h;
 }
-function qzNorm(x){return String(x||'').replace(/[\s，。、？！?,.!“”"'‘’：:；;（）()【】\[\]《》<>…·\-—~～]/g,'')}
+function qzNorm(x){return String(x||'').replace(/^(c[1-9]|mix)\|/,'').replace(/[\s，。、？！?,.!“”"'‘’：:；;（）()【】\[\]《》<>…·\-—~～]/g,'')}
 function qzSim(a,b){const g=t=>{const o=new Set(); for(let i=0;i<t.length-1;i++) o.add(t.slice(i,i+2)); return o}; const A=g(a),B=g(b); if(!A.size||!B.size) return a===b?1:0; let k=0; A.forEach(x=>{if(B.has(x)) k++}); return k/Math.min(A.size,B.size)}
-function qzSeenList(){return [...QZ.map(z=>z.q),...qseen].map(x=>String(x).slice(0,40)).slice(-150)}
-function qzValidate(arr,seen){
+function qzSeenList(){return [...QZ.map(z=>(z.ch||'mix')+'|'+z.q),...qseen].map(x=>String(x).slice(0,46)).slice(-300)}
+function qzValidate(arr,seen,max){
  if(!Array.isArray(arr)) return []; const S=(seen||[]).map(qzNorm), out=[];
  arr.forEach(z=>{
   if(!z||typeof z!=='object'||typeof z.q!=='string'||!Array.isArray(z.o)||z.o.length!==4) return;
-  const q=z.q.trim().slice(0,140), o=z.o.map(x=>String(x==null?'':x).trim().slice(0,70)), a=Number(z.a), e=String(z.e||'').trim().slice(0,180), ch=/^c[1-9]$/.test(String(z.ch))?String(z.ch):'mix';
+  const q=z.q.trim().slice(0,140), o=z.o.map(x=>String(x==null?'':x).trim().slice(0,70)), a=Number(z.a), e=String(z.e||'').trim().slice(0,180), ch=/^(c[1-9]|mix)$/.test(String(z.ch))?String(z.ch):'mix';
   if(q.length<6||o.some(x=>!x)||new Set(o).size!==4||!Number.isInteger(a)||a<0||a>3) return;
   const nq=qzNorm(q); if(S.some(t=>t===nq||qzSim(t,nq)>0.72)||out.some(x=>qzSim(qzNorm(x.q),nq)>0.72)) return;
   const idx=[0,1,2,3]; for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]}
   out.push({q,o:idx.map(k=>o[k]),a:idx.indexOf(a),e,ch});
  });
- return out.slice(0,12);
+ return out.slice(0,max||60);
 }
-function quizPrompt(seen){
- const mats=Object.keys(CHT).map(ch=>`【${CHT[ch]}】\n${chText(ch).slice(0,2600)}`).join('\n\n');
- const mis=(($('#mistakes')&&$('#mistakes').innerText)||'').replace(/\n{2,}/g,'\n').slice(0,1500);
- return `你是《养家心法》学习页的出题人。根据下面的讲义出 12 道新的单选题，检验学生是否真正理解、会不会用。只用讲义里的内容，不要引入讲义外的说法。
+function quizPrompt(seen,chs,n){
+ const per=Math.round(n/chs.length), mix=chs.includes('mix');
+ const spec=chs.map(c=>c==='mix'?`综合题或“常见误区”题 ${per} 道（可以跨章）`:`${CHT[c]} ${per} 道`).join('，');
+ const mats=chs.filter(c=>CHT[c]).map(c=>`【${CHT[c]}】\n${chText(c).slice(0,5000)}`).join('\n\n');
+ const brief=mix?Object.keys(CHT).filter(c=>!chs.includes(c)).map(c=>`【${CHT[c]}（摘要）】\n${chText(c).slice(0,900)}`).join('\n\n'):'';
+ const mis=mix?(($('#mistakes')&&$('#mistakes').innerText)||'').replace(/\n{2,}/g,'\n').slice(0,1500):'';
+ const sn=seen.filter(x=>{const m=String(x).match(/^(c[1-9]|mix)\|/); return !m||chs.includes(m[1])}).map(x=>String(x).replace(/^(c[1-9]|mix)\|/,'')).slice(-120);
+ return `你是《养家心法》学习页的出题人。根据下面的讲义出 ${n} 道新的单选题：${spec}。检验学生是否真正理解、会不会用。只用讲义里的内容，不要引入讲义外的说法。
 
 要求：
-1. 九章每章至少 1 题，另外 3 题出综合题或“常见误区”题。
-2. 多出情景应用题（给一个盘面数据、情绪阶段或持仓情景，问该怎么判断、怎么做），少出背定义的题。
-3. 每题 4 个选项，只有 1 个正确；错误选项要像真的（写成常见误解），不要一眼就能排除。题干不超过 80 字，每个选项不超过 30 字。
-4. 每题一句解析，不超过 60 字，说清对在哪、错的选项错在哪。
-5. 不出预测具体股票涨跌的题，不给买卖建议。
-6. 下面这些题已经出过，不要重复，也不要只是换个说法再问同一个知识点的同一个角度：
-${seen.length?seen.map(x=>'· '+x).join('\n'):'（无）'}
+1. 多出情景应用题（给一个盘面数据、情绪阶段或持仓情景，问该怎么判断、怎么做），少出背定义的题；讲义里的真实案例和日期可以用。
+2. 每题 4 个选项，只有 1 个正确；错误选项要像真的（写成常见误解），不要一眼就能排除。题干不超过 80 字，每个选项不超过 30 字。
+3. 每题一句解析，不超过 60 字，说清对在哪、错的选项错在哪。
+4. 题目之间考不同的知识点；不出预测具体股票涨跌的题，不给买卖建议。
+5. 下面这些题已经出过，不要重复，也不要只是换个说法再问同一个知识点的同一个角度：
+${sn.length?sn.map(x=>'· '+x).join('\n'):'（无）'}
 
-只回复一个 JSON 数组，不要其他文字。每个元素形如 {"ch":"c3","q":"题干","o":["选项","选项","选项","选项"],"a":1,"e":"解析"}，ch 是题目出自的章（c1 到 c9，综合题写 mix），a 是正确选项的序号（0 到 3）。
-
-【常见误区】
-${mis}
-
-${mats}`;
+只回复一个 JSON 数组，不要其他文字。每个元素形如 {"ch":"${chs[0]}","q":"题干","o":["选项","选项","选项","选项"],"a":1,"e":"解析"}，ch 是题目出自的章（${chs.join('、')} 之一），a 是正确选项的序号（0 到 3）。
+${mis?`\n【常见误区】\n${mis}\n`:''}
+${mats}${brief?'\n\n'+brief:''}`;
 }
-async function qzAsk(sm,seen){
- const prompt=quizPrompt(seen);
- if(typeof sm.json==='function'){try{return qzValidate(await sm.json(prompt,{cache:false}),seen)}catch(e){if(!e||(e.code!=='capability_removed'&&e.code!=='invalid_json')) throw e}}
+async function qzAsk(sm,seen,chs,n){
+ const prompt=quizPrompt(seen,chs,n);
+ if(typeof sm.json==='function'){try{return qzValidate(await sm.json(prompt,{cache:false}),seen,n)}catch(e){if(!e||(e.code!=='capability_removed'&&e.code!=='invalid_json')) throw e}}
  const r=await sm(prompt,{cache:false}); const t=String((r&&r.text)||''); const i=t.indexOf('['), j=t.lastIndexOf(']'); if(i<0||j<=i) return [];
- try{return qzValidate(JSON.parse(t.slice(i,j+1)),seen)}catch(e){return []}
+ try{return qzValidate(JSON.parse(t.slice(i,j+1)),seen,n)}catch(e){return []}
+}
+/* 分 5 批出一整轮（两批并行）；某一批失败只少 12 道，凑够 40 道就算出好 */
+async function qzMakeRound(sm,seen,onProg){
+ const got=[], queue=[...QZ_BATCH]; let hard=null;
+ const one=async chs=>{
+  try{const items=await qzAsk(sm,[...seen,...got.map(z=>z.ch+'|'+z.q)],chs,12); items.forEach(z=>{if(!got.some(x=>qzSim(qzNorm(x.q),qzNorm(z.q))>0.72)) got.push(z)})}
+  catch(e){const c=e&&e.code; if(c==='rate_limited'||c==='not_granted'||c==='sampling_disabled') hard=e}
+  if(onProg) try{await onProg(got.length)}catch(e){}
+ };
+ await Promise.all([0,1].map(async()=>{while(queue.length&&!hard) await one(queue.shift())}));
+ if(!hard&&got.length<54){const cnt=c=>got.filter(z=>z.ch===c).length; await one([...QZ_ORDER].sort((x,y)=>cnt(x)-cnt(y)).slice(0,2))} /* 去重后不够就给题最少的两章补一批 */
+ if(hard&&got.length<40) throw hard;
+ got.sort((a,b)=>QZ_ORDER.indexOf(a.ch)-QZ_ORDER.indexOf(b.ch));
+ return got.slice(0,60);
 }
 function qzStartRound(items){
  const L=curQZ(), n=Object.keys(qa).length;
  if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist)}
- qseen=[...qseen,...items.map(z=>z.q.slice(0,40))].slice(-300); LS.set('yj_qseen',qseen);
- qcur={id:Date.now().toString(36),at:today,items}; LS.set('yj_qcur',qcur); qa={}; LS.set('yj_quiz',qa); qgen={busy:false,err:''};
+ qseen=[...qseen,...items.map(z=>z.ch+'|'+z.q.slice(0,40))].slice(-360); LS.set('yj_qseen',qseen);
+ qcur={id:Date.now().toString(36),at:today,items}; LS.set('yj_qcur',qcur); qa={}; LS.set('yj_quiz',qa); qKeep.clear(); qfilter='all'; LS.set('yj_qfilter',qfilter); qgen={busy:false,err:'',prog:0};
  renderQuiz(); if(typeof syncProgress==='function') syncProgress();
  const g=$('#quiz'); if(g&&typeof g.scrollIntoView==='function') g.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function qzGenerate(){
- if(qgen.busy) return; qgen={busy:true,err:''}; renderQzMore(); const seen=qzSeenList();
+ if(qgen.busy) return; qgen={busy:true,err:'',prog:0}; renderQzMore(); const seen=qzSeenList();
  if(typeof askRelay==='function'&&askRelay()) return qzRelaySend(seen);
- try{const sm=await getSample(); if(!sm) throw {code:'not_granted'}; const items=await qzAsk(sm,seen); if(items.length<8) throw {code:'bad'}; qzStartRound(items); return}
- catch(e){const c=e&&e.code; qgen={busy:false,err:c==='bad'?'这次题目没出好（格式不对或和出过的题太像），再点一次。':c==='rate_limited'?'请求太频繁，等一会再点。':c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，再点一次。'}}
+ try{const sm=await getSample(); if(!sm) throw {code:'not_granted'}; const items=await qzMakeRound(sm,seen,n=>{qgen.prog=n; renderQzMore()}); if(items.length<40) throw {code:'bad'}; qzStartRound(items); return}
+ catch(e){const c=e&&e.code; qgen={busy:false,prog:0,err:c==='bad'?'这次题目没出够（格式不对或和出过的题太像），再点一次。':c==='rate_limited'?'请求太频繁，等一会再点。':c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，再点一次。'}}
  renderQzMore();
 }
-$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; qa[+b.dataset.q]=+b.dataset.o; LS.set('yj_quiz',qa); renderQuiz(); if(typeof syncProgress==='function') syncProgress();});
-$('#qreset').addEventListener('click',()=>{qa={}; LS.set('yj_quiz',qa); renderQuiz();});
-document.addEventListener('click',e=>{if(e.target.closest('#qnew')) qzGenerate()});
+$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qKeep.add(i); LS.set('yj_quiz',qa); renderQuiz(); if(typeof syncProgress==='function') syncProgress();});
+$('#qreset').addEventListener('click',()=>{qa={}; qKeep.clear(); LS.set('yj_quiz',qa); renderQuiz();});
+document.addEventListener('click',e=>{if(e.target.closest('#qnew')) qzGenerate(); const f=e.target.closest('[data-qf]'); if(f){qfilter=f.dataset.qf; qKeep.clear(); LS.set('yj_qfilter',qfilter); renderQuiz()}});
 
 /* progress */
 let done=LS.get('yj_done',{}); if(!done||typeof done!=='object') done={};
@@ -1838,16 +1917,16 @@ const QZ_ID=BOOK.id+'-quiz';
 let qRow=null;
 async function qzRelaySend(seen){
  const conv='q-'+Date.now().toString(36); LS.set('yj_qpend',conv);
- const body={conv,ch:null,msgs:[{role:'user',content:JSON.stringify({seen:seen.slice(-150)})}],state:'pending',err:null,result:null,phone_at:new Date().toISOString()};
+ const body={conv,ch:null,msgs:[{role:'user',content:JSON.stringify({seen:seen.slice(-300)})}],state:'pending',err:null,result:null,phone_at:new Date().toISOString()};
  try{let a=await rWrite('PATCH',`?id=eq.${QZ_ID}`,body); if(!a.length) a=await rWrite('POST','',{id:QZ_ID,...body}); qRow=a[0]||{id:QZ_ID,...body}}
  catch(e){LS.set('yj_qpend',''); qgen={busy:false,err:`没发出去（${e.message}），再点一次。`}}
  renderQzMore(); rPlan();
 }
 function qzApply(){
- const pend=LS.get('yj_qpend',''); if(!pend) return; qgen.busy=true;
+ const pend=LS.get('yj_qpend',''); if(!pend) return; qgen.busy=true; if(qRow&&qRow.conv===pend&&qRow.result&&+qRow.result.progress>=0) qgen.prog=+qRow.result.progress;
  if(!qRow||qRow.conv!==pend){ if(qRow&&qRow.conv&&Date.now()-parseInt(pend.split('-').pop(),36)>20000){LS.set('yj_qpend',''); qgen={busy:false,err:'这次出题请求被新的请求顶掉了，再点一次。'}} return }
- if(qRow.state==='answered'){const m=Array.isArray(qRow.msgs)?qRow.msgs:[], last=m[m.length-1]; let items=[]; try{items=qzValidate(JSON.parse(String(last&&last.content||'[]')),qzSeenList())}catch(e){}
-  LS.set('yj_qpend',''); if(items.length>=8) qzStartRound(items); else qgen={busy:false,err:'这次题目没出好，再点一次。'}}
+ if(qRow.state==='answered'){const m=Array.isArray(qRow.msgs)?qRow.msgs:[], last=m[m.length-1]; let items=[]; try{items=qzValidate(JSON.parse(String(last&&last.content||'[]')),qzSeenList(),60)}catch(e){}
+  LS.set('yj_qpend',''); if(items.length>=40){items.sort((x,y)=>QZ_ORDER.indexOf(x.ch)-QZ_ORDER.indexOf(y.ch)); qzStartRound(items)} else qgen={busy:false,prog:0,err:'这次题目没出够，再点一次。'}}
  else if(qRow.state==='error'){LS.set('yj_qpend',''); qgen={busy:false,err:qRow.err||'出错了，再点一次。'}}
  else if(qRow.state==='idle'){LS.set('yj_qpend',''); qgen={busy:false,err:''}}
 }
@@ -1885,12 +1964,12 @@ async function relayJob(r){
  let msgs=(Array.isArray(cl[0].msgs)?cl[0].msgs:[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string');
  if(quiz){
   const last=msgs[msgs.length-1]; if(!last||last.role!=='user') return fail('没有收到出题请求，请再点一次。');
-  let seen=[]; try{const j=JSON.parse(last.content); if(Array.isArray(j.seen)) seen=j.seen.filter(x=>typeof x==='string').map(x=>x.slice(0,40)).slice(-150)}catch(e){}
-  const now=Date.now(); relayCalls=relayCalls.filter(t=>now-t<3600000); if(relayCalls.length>=40) return fail('一小时内请求太多了，过一会再来。'); relayCalls.push(now);
+  let seen=[]; try{const j=JSON.parse(last.content); if(Array.isArray(j.seen)) seen=j.seen.filter(x=>typeof x==='string').map(x=>x.slice(0,46)).slice(-300)}catch(e){}
+  const now=Date.now(); relayCalls=relayCalls.filter(t=>now-t<3600000); if(relayCalls.length>=36) return fail('一小时内请求太多了，过一会再来。'); for(let k=0;k<5;k++) relayCalls.push(now);
   today=ymd(new Date());
   const sm=await getSample(); if(!sm) return fail('电脑端用不了 Claude（没有获得许可），请在电脑上打开 claude.ai 版看看。');
-  let items=[]; try{items=await qzAsk(sm,seen)}catch(e){const c=e&&e.code; return fail(c==='rate_limited'?'Claude 请求太频繁，等一会再点。':'电脑端这次没连上 Claude，再点一次。')}
-  if(items.length<8) return fail('这次题目没出好，再点一次。');
+  let items=[]; try{items=await qzMakeRound(sm,seen,async n=>{await relaySql(`update public.study_relay set result = jsonb_build_object('progress', ${+n||0}), busy_at = now() where ${W} and state = 'busy'`)})}catch(e){const c=e&&e.code; return fail(c==='rate_limited'?'Claude 请求太频繁，等一会再点。':'电脑端这次没连上 Claude，再点一次。')}
+  if(items.length<40) return fail('这次题目没出够，再点一次。');
   await relaySql(`update public.study_relay set msgs = msgs || jsonb_build_array(jsonb_build_object('role', 'assistant', 'content', ${dq(JSON.stringify(items))}::text)), state = 'answered', result = null, busy_at = null where ${W} and state = 'busy'`);
   relayN++; return;
  }
