@@ -703,6 +703,8 @@ def test_sector_mood_stages():
     assert sectors._decide("发酵", "发酵", old)[0] == "分歧" and sectors._decide("分歧", "发酵", old)[0] == "退潮"
     L, old, ld = sectors._lead_step(L, X({"B": ("乙", 2, 93000, 1.0)}, yz={"A": -3.0}), "d4")
     assert old["status"] == "调整" and old["chg"] == -3.0 and ld["name"] == "乙" and ld["new"] and ld["prev"]["name"] == "甲"
+    L, old, ld = sectors._lead_step({"code": "A", "name": "甲", "since": "d1", "top": 3, "off": 1, "held": False}, X(dt=["A"]), "d5")
+    assert not old["fell"] and old["bu"] and sectors._decide("冰点", "启动", old)[0] == "启动"     # 老龙头补跌不压新一波
     held_once = {"name": "乙", "fell": False, "held": True, "held_prev": False, "status": "连板", "chg": None}
     assert sectors._decide("分歧", "退潮", held_once)[0] == "分歧"              # 龙头还封住，先不算退潮
     assert sectors._lim("300001") == 20 and sectors._lim("688001") == 20 and sectors._lim("600001", "*ST某某") == 5 and sectors._lim("830001") == 30

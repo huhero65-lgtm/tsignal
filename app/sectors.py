@@ -662,7 +662,8 @@ def _day_live(mem, prev_p):
 
 # ---------------- 龙头和中军（2026-12-11 起） ----------------
 # 龙头：这一波里连板最高的那只（同样高度先看谁先封板，再看成交额），认定后每天跟着它走，直到别的成分股连板超过它、
-# 或它断板后板块里出现新的 2 板以上，或断板超过 3 天。中军：今天成交额前 5 的成分股里近 20 日涨得最多的那只。
+# 或它断板后板块里出现新的 2 板以上，或断板超过 3 天。龙头前一天还在连板、当天就跌停或大跌，按转弱算；
+# 已经断板的老龙头再跌停是“补跌”，老一波快走完，不压阶段，只写说明。中军：今天成交额前 5 的成分股里近 20 日涨得最多的那只。
 LEAD_DROP = -5.0        # 龙头当天跌这么多算“大跌”
 
 
@@ -729,7 +730,9 @@ def _lead_step(L, x, d):
             L["off"] += 1
         L["held"] = st == "连板"
         old = {"code": c, "name": L["name"], "status": st, "chg": chg, "lb": lb, "top": L["top"], "since": L["since"],
-               "fell": st == "跌停" or (chg is not None and chg <= LEAD_DROP), "held": st == "连板", "held_prev": held_prev}
+               "fell": held_prev and (st == "跌停" or (chg is not None and chg <= LEAD_DROP)),    # 还在连板的龙头当天就倒了
+               "bu": not held_prev and (st == "跌停" or (chg is not None and chg <= LEAD_DROP)),     # 已经断板的老龙头补跌
+               "held": st == "连板", "held_prev": held_prev}
     cand = _pick(zts)
     if cand and cand["lb"] >= 2 and (L is None or (cand["code"] != L["code"] and (not old["held"] or cand["lb"] > old["lb"]))):
         L = {"code": cand["code"], "name": cand["name"], "since": d, "top": cand["lb"], "off": 0, "held": True}
@@ -752,6 +755,9 @@ def _decide(prev_st, raw, old):
             st, lead_note = ("高潮" if raw == "高潮" else "发酵"), f"分歧转一致：龙头{old['name']}扛住分歧继续连板"
         elif st == "退潮":
             st, lead_note = "分歧", f"龙头{old['name']}还在连板，先不算退潮"
+    elif old and old.get("bu"):
+        lead_note = f"原龙头{old['name']}补跌（" + ("跌停" if old["status"] == "跌停" else f"{old['chg']}%") + "），老一波快走完了"
+        return st, "；".join(x for x in (lead_note, _NOTE.get((prev_st, st)), f"单看当天数字像{raw}，按顺序记{st}" if st != raw else "") if x)
     note = "；".join(x for x in (lead_note, "" if lead_note else _NOTE.get((prev_st, st)),
                                  f"单看当天数字像{raw}，按顺序记{st}" if st != raw and not lead_note else "") if x)
     return st, note
@@ -856,7 +862,7 @@ def mood(code):
         raw = _stage(sc, prev_sc, m, n)
         L, old, ld = _lead_step(L, m.pop("_x"), d)
         st, note = _decide(prev_st, raw, old)
-        lead = {k: v for k, v in ld.items() if k not in ("fell", "held", "held_prev")} if ld else None
+        lead = {k: v for k, v in ld.items() if k not in ("fell", "bu", "held", "held_prev")} if ld else None
         out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, "lead": lead, **m})
         prev_sc, prev_p, prev_st = sc, p, st
     if not out:
