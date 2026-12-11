@@ -628,18 +628,24 @@ def _day_live(mem, prev_p):
 
 
 def _temp(m, n):
-    """情绪温度 0–100：涨停占比 35、最高连板 25、昨日涨停股今日表现 25、封板质量（炸板率低）15，跌停占比最多扣 30。"""
+    """情绪温度 0–100：涨停占比 30、最高连板 20、昨日涨停股今日表现 20、板块当天涨跌 20、封板质量（炸板率低）10，
+    跌停占比最多扣 30。"""
     n = max(n, 1)
-    sc = (float(np.clip(m["zt"] / n / 0.08, 0, 1)) * 35 + float(np.clip((m["lb"] - 1) / 4, 0, 1)) * 25
-          + (float(np.clip((m["prem"] + 2) / 8, 0, 1)) * 25 if m["prem"] is not None else 0)
-          + (float(np.clip((60 - m["zbr"]) / 50, 0, 1)) * 15 if m["zbr"] is not None else (7 if m["zt"] else 0))
+    chg = m.get("chg")
+    sc = (float(np.clip(m["zt"] / n / 0.08, 0, 1)) * 30 + float(np.clip((m["lb"] - 1) / 4, 0, 1)) * 20
+          + (float(np.clip((m["prem"] + 2) / 8, 0, 1)) * 20 if m["prem"] is not None else 0)
+          + (float(np.clip((chg + 2.5) / 5, 0, 1)) * 20 if chg is not None else 10)
+          + (float(np.clip((60 - m["zbr"]) / 50, 0, 1)) * 10 if m["zbr"] is not None else (5 if m["zt"] else 0))
           - float(np.clip(m["dt"] / n / 0.05, 0, 1)) * 30)
     return int(round(float(np.clip(sc, 0, 100))))
 
 
 def _stage(sc, prev, m, n):
     """温度 + 比前一天升还是降 → 六个阶段之一。"""
-    up = prev is None or sc >= prev - 3
+    chg = m.get("chg")
+    up = (prev is None or sc >= prev - 3) and not (chg is not None and chg <= -2)    # 板块当天跌 2% 以上不算升温
+    if chg is not None and chg >= 3 and prev is not None:
+        up = True
     if m["dt"] >= 3 and m["dt"] > m["zt"] and m["dt"] / max(n, 1) >= 0.03:
         return "退潮"
     if sc < 15:
@@ -675,6 +681,15 @@ def mood(code):
     if not n:
         raise SectorError("没有成分股")
     today = str(market.today())
+    rows = db.q("SELECT date, close FROM board_bar WHERE code=? ORDER BY date DESC LIMIT ?", (code, MOOD_DAYS + 3))[::-1]
+    chg = {r["date"]: round((r["close"] / p["close"] - 1) * 100, 2) for p, r in zip(rows, rows[1:]) if p["close"]}
+    if today not in chg:
+        try:
+            q = quotes([code]).get(code) or {}
+            if q.get("chg") is not None:
+                chg[today] = q["chg"]
+        except SectorError:
+            pass
     out, prev_sc, prev_p = [], None, None
     for d in _mood_dates(code):
         p = pools.get(d)
@@ -687,6 +702,7 @@ def mood(code):
             continue
         else:
             m = _day(codes, names, p)
+        m["chg"] = chg.get(d)
         sc = _temp(m, n)
         st = _stage(sc, prev_sc, m, n)
         out.append({"date": d, "stage": st, "temp": sc, **m})
@@ -697,7 +713,7 @@ def mood(code):
     cur = hist[-1]
     return {"stage": cur["stage"], "temp": cur["temp"], "date": cur["date"], "live": cur["date"] == today and not _final_today(),
             "est": bool(cur.get("est")), "n": n, "today": cur, "prev": hist[-2] if len(hist) > 1 else None,
-            "advice": ADVICE[cur["stage"]], "hist": [{k: x.get(k) for k in ("date", "stage", "temp", "zt", "dt", "lb", "zbr", "prem")} for x in hist]}
+            "advice": ADVICE[cur["stage"]], "hist": [{k: x.get(k) for k in ("date", "stage", "temp", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist]}
 
 
 def _final_today():
