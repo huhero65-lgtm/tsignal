@@ -884,7 +884,14 @@ def sector_detail(code: str, u=Depends(current_user)):
     sec = None
     if note:
         sec = next((v for k, v in note["sections"].items() if a["name"] in k), None)
-    return {"analysis": a,
+    try:
+        md = sectors.mood(code)
+    except sectors.SectorError as e:
+        md = {"error": str(e)[:80]}
+    except Exception as e:      # noqa: BLE001
+        log.exception("板块情绪周期失败 %s", code)
+        md = {"error": type(e).__name__}
+    return {"analysis": a, "mood": md,
             "bars": [[str(r.date), r.open, r.high, r.low, r.close, None if r.amount != r.amount else round(r.amount / 1e8, 2)] for r in g.itertuples()],
             "gainers": mem[:10], "losers": sorted([m for m in mem if m["chg"] is not None], key=lambda m: m["chg"])[:5],
             "active": sorted(mem, key=lambda m: -(m["amount"] or 0))[:10], "n_members": len(mem),

@@ -447,8 +447,13 @@ def _fake_em(monkeypatch):
             return {"diff": [{"f12": f"60000{i}", "f13": 1, "f14": f"成分{i}", "f2": 10 + i, "f3": 9 - i, "f6": 1e8 * (i + 1)} for i in range(8)]}
         raise AssertionError(path)
     monkeypatch.setattr(sectors, "_get", get)
-    from app import quotes
+    from app import pools, quotes
     monkeypatch.setattr(quotes, "get", lambda syms: {})        # 不连真实的腾讯行情（沪深300 盘中点位）
+    # 涨停 / 跌停 / 炸板 / 昨日涨停明细：成分股 600000–600007 里两只涨停（最高 3 板）、一只跌停、一只炸板
+    monkeypatch.setattr(pools, "_from_em", lambda d: {"zt": [["600000", "成分0", 3], ["600001", "成分1", 1], ["300999", "别的板块", 6]],
+                                                       "dt": ["600007"], "zb": ["600002"], "yz": [["600000", 5.0], ["600003", -2.0]]})
+    monkeypatch.setattr(pools, "_from_supabase", lambda d: None)
+    pools._mem.clear()
     sectors._cache.clear()
     return sectors
 
@@ -473,7 +478,11 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     assert next(x for x in a.get("/api/sectors").json()["items"] if x["code"] == "BK1100")["tier"] == 2
     hot = next(x for x in r["items"] if x["code"] == "BK1007")
     assert hot["name"] == "半导体概念" and hot["stage"] and hot["lines"] and hot["up"] == 40 and hot["lead"]["name"] == "龙头股"
+    assert hot["mood"]["stage"] in sectors.STAGES and 0 <= hot["mood"]["temp"] <= 100 and hot["mood"]["zt"] == 2 and hot["mood"]["lb"] == 3
+    assert len(hot["mood"]["trail"]) == sectors.MOOD_DAYS
     d = a.get("/api/sectors/BK1007").json()
+    m = d["mood"]["today"]
+    assert (m["zt"], m["dt"], m["lb"], m["zbr"], m["prem"], m["lb_names"]) == (2, 1, 3, 33.3, 1.5, ["成分0"]) and d["mood"]["advice"]
     assert len(d["bars"]) == 120 and d["gainers"][0]["chg"] == 9 and d["active"][0]["amount"] == 8e8 and d["n_members"] == 8
     # 别的用户看不到我的板块
     b = client(app_env, "lisi", "Lisi12345")
@@ -653,3 +662,18 @@ def test_review_push_full_text(app_env, monkeypatch):
     assert "**昨天对账**" in text and '<font color="warning">【观望，把握中。】</font>' in text and "第11条理由" in text
     assert msgs[-1]["markdown"]["content"].endswith("(https://x.test/review.html?date=2026-12-07)")
     assert "（续）" in msgs[1]["markdown"]["content"]
+
+
+def test_sector_mood_stages():
+    """板块情绪周期：温度和阶段的边界。"""
+    from app import sectors
+    m = lambda zt=0, dt=0, lb=0, zbr=None, prem=None: {"zt": zt, "dt": dt, "lb": lb, "zbr": zbr, "prem": prem}
+    cold = sectors._temp(m(), 50)
+    assert cold == 0 and sectors._stage(cold, None, m(), 50) == "冰点"
+    hot = sectors._temp(m(zt=6, lb=5, zbr=10, prem=6), 50)
+    assert hot >= 90 and sectors._stage(hot, 60, m(zt=6, lb=5, zbr=10, prem=6), 50) == "高潮"
+    assert sectors._stage(hot - 20, hot, m(zt=3, lb=5, zbr=45, prem=1), 50) == "分歧"
+    mid = sectors._temp(m(zt=2, lb=2, zbr=20, prem=3), 50)
+    assert sectors._stage(mid, 10, m(zt=2, lb=2, zbr=20, prem=3), 50) in ("启动", "发酵")
+    assert sectors._stage(30, 60, m(zt=1, dt=4, lb=1, prem=-4), 50) == "退潮"
+    assert sectors._lim("300001") == 20 and sectors._lim("688001") == 20 and sectors._lim("600001", "*ST某某") == 5 and sectors._lim("830001") == 30

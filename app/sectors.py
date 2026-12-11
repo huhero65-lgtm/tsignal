@@ -555,6 +555,156 @@ def analyze(code, q=None, hs=None):
             "est_quote": bool(q and q.get("est"))}
 
 
+
+# ---------------- 情绪周期（2026-12-11 起） ----------------
+# 按炒股养家的六个阶段，用板块成分股里的涨停、跌停、最高连板、炸板率、昨日涨停股今日表现给每天打一个情绪温度（0–100），
+# 再看温度比前一天升还是降，定阶段。阈值是经验值，不是养家原话；成分股用当前名单（历史上的调入调出不追溯）。
+STAGES = ("冰点", "启动", "发酵", "高潮", "分歧", "退潮")
+ADVICE = {"冰点": "涨停寥寥、亏钱效应还在；不急着重仓，用一两成仓位试错，盯有没有新的首板冒头。",
+          "启动": "冰点后第一次修复：有人开始赚钱；盯最先涨停、最硬的那只，小仓位试错，确认后加仓。",
+          "发酵": "梯队完整、龙头连板、赚钱效应扩散；主攻龙头和中军，分歧回落时加仓，不碰后排。",
+          "高潮": "涨停爆表、人人看多，场外的钱基本进完；只卖不买，把仓位降下来。",
+          "分歧": "高位开始炸板、昨日涨停股表现转弱；砍掉弱的，只留最强的一只，新开仓只做分歧转一致。",
+          "退潮": "跌停增多、高度被打下来、追进去的人亏钱；空仓或极轻仓，别抄底，等下一个冰点。"}
+MOOD_DAYS = 10
+
+
+def _lim(code, name=""):
+    """涨跌停幅度（%）：ST 5%，创业板 / 科创板 20%，北交所 30%，其余 10%。"""
+    if "ST" in (name or "").upper():
+        return 5.0
+    if code.startswith(("30", "68")):
+        return 20.0
+    if code.startswith(("4", "8", "92")):
+        return 30.0
+    return 10.0
+
+
+def member_list(code):
+    """当前成分股 [(6 位代码, 名称)]：一天取一次，存进 cache 表（服务重启也不用重取）。"""
+    key, today = f"members:{code}", str(market.today())
+    hit = db.get_cache(key)
+    if hit and hit.get("date") == today and hit.get("m"):
+        return [tuple(x) for x in hit["m"]]
+    try:
+        m = [(x["symbol"][:6], x["name"]) for x in members(code)]
+    except SectorError:
+        if hit and hit.get("m"):
+            return [tuple(x) for x in hit["m"]]
+        raise
+    if m:
+        db.put_cache(key, {"date": today, "m": m})
+    return m
+
+
+def _day(codes, names, p):
+    """一天的板块情绪数字（p 是那天的涨停 / 跌停 / 炸板 / 昨日涨停明细）。"""
+    zt = [(c, n, lb) for c, n, lb in p.get("zt") or [] if c in codes]
+    dt_ = [c for c in p.get("dt") or [] if c in codes]
+    zb = [c for c in p.get("zb") or [] if c in codes] if p.get("zb") is not None else None
+    yz = [v for c, v in p.get("yz") or [] if c in codes]
+    lb = max((x[2] for x in zt), default=0)
+    return {"zt": len(zt), "dt": len(dt_), "lb": lb, "lb_names": [names.get(c) or n for c, n, x in zt if x == lb][:3] if lb else [],
+            "zb": None if zb is None else len(zb),
+            "zbr": None if zb is None or not (len(zt) + len(zb)) else round(len(zb) * 100 / (len(zt) + len(zb)), 1),
+            "prem": round(float(np.mean(yz)), 2) if yz else None, "n_yz": len(yz)}
+
+
+def _day_live(mem, prev_p):
+    """盘中取不到涨停池时：按成分股实时涨跌数涨停、跌停；连板按昨天的连板数 +1 推；炸板率取不到。"""
+    live = {x["symbol"][:6]: x for x in mem if x.get("chg") is not None}
+    prev_zt = {c: lb for c, n, lb in (prev_p or {}).get("zt") or []}
+    zt, dt_ = [], 0
+    for c, x in live.items():
+        lim = _lim(c, x.get("name"))
+        if x["chg"] >= lim - 0.15:
+            zt.append((c, x.get("name") or "", prev_zt.get(c, 0) + 1))
+        elif x["chg"] <= -lim + 0.15:
+            dt_ += 1
+    yz = [live[c]["chg"] for c in prev_zt if c in live]
+    lb = max((x[2] for x in zt), default=0)
+    return {"zt": len(zt), "dt": dt_, "lb": lb, "lb_names": [n for c, n, x in zt if x == lb][:3] if lb else [],
+            "zb": None, "zbr": None, "prem": round(float(np.mean(yz)), 2) if yz else None, "n_yz": len(yz), "est": True}
+
+
+def _temp(m, n):
+    """情绪温度 0–100：涨停占比 35、最高连板 25、昨日涨停股今日表现 25、封板质量（炸板率低）15，跌停占比最多扣 30。"""
+    n = max(n, 1)
+    sc = (float(np.clip(m["zt"] / n / 0.08, 0, 1)) * 35 + float(np.clip((m["lb"] - 1) / 4, 0, 1)) * 25
+          + (float(np.clip((m["prem"] + 2) / 8, 0, 1)) * 25 if m["prem"] is not None else 0)
+          + (float(np.clip((60 - m["zbr"]) / 50, 0, 1)) * 15 if m["zbr"] is not None else (7 if m["zt"] else 0))
+          - float(np.clip(m["dt"] / n / 0.05, 0, 1)) * 30)
+    return int(round(float(np.clip(sc, 0, 100))))
+
+
+def _stage(sc, prev, m, n):
+    """温度 + 比前一天升还是降 → 六个阶段之一。"""
+    up = prev is None or sc >= prev - 3
+    if m["dt"] >= 3 and m["dt"] > m["zt"] and m["dt"] / max(n, 1) >= 0.03:
+        return "退潮"
+    if sc < 15:
+        return "冰点"
+    if sc < 40:
+        return "启动" if up else "退潮"
+    if sc < 70:
+        return "发酵" if up else "分歧"
+    if m["lb"] < 3:
+        return "发酵" if up else "分歧"
+    return "高潮" if up else "分歧"
+
+
+def _mood_dates(code):
+    """最近 MOOD_DAYS 个交易日（多取一天做比较）；盘中再加上今天。"""
+    exp = _expected_date()
+    rows = db.q("SELECT date FROM board_bar WHERE code IN (?, ?) AND date<=? GROUP BY date ORDER BY date DESC LIMIT ?",
+                (code, HS300, exp, MOOD_DAYS + 1))
+    ds = sorted(r["date"] for r in rows)
+    today = str(market.today())
+    n = market.now()
+    if market.is_trading_day(market.today()) and (not ds or ds[-1] < today) and n.hour * 60 + n.minute >= 9 * 60 + 30:
+        ds.append(today)
+    return ds[-(MOOD_DAYS + 1):]
+
+
+def mood(code):
+    """板块情绪周期：今天（盘中是实时）和最近 10 个交易日的阶段、温度和数字。"""
+    from . import pools
+    mem_list = member_list(code)
+    codes, names = {c for c, _ in mem_list}, dict(mem_list)
+    n = len(codes)
+    if not n:
+        raise SectorError("没有成分股")
+    today = str(market.today())
+    out, prev_sc, prev_p = [], None, None
+    for d in _mood_dates(code):
+        p = pools.get(d)
+        if p is None and d == today:
+            try:
+                m = _day_live(members(code), prev_p)
+            except SectorError:
+                continue
+        elif p is None:
+            continue
+        else:
+            m = _day(codes, names, p)
+        sc = _temp(m, n)
+        st = _stage(sc, prev_sc, m, n)
+        out.append({"date": d, "stage": st, "temp": sc, **m})
+        prev_sc, prev_p = sc, p
+    if not out:
+        raise SectorError("涨停池数据取不到")
+    hist = out[-MOOD_DAYS:]
+    cur = hist[-1]
+    return {"stage": cur["stage"], "temp": cur["temp"], "date": cur["date"], "live": cur["date"] == today and not _final_today(),
+            "est": bool(cur.get("est")), "n": n, "today": cur, "prev": hist[-2] if len(hist) > 1 else None,
+            "advice": ADVICE[cur["stage"]], "hist": [{k: x.get(k) for k in ("date", "stage", "temp", "zt", "dt", "lb", "zbr", "prem")} for x in hist]}
+
+
+def _final_today():
+    n = market.now()
+    return n.hour * 60 + n.minute >= 15 * 60
+
+
 def hs300(live=True):
     """沪深300 日K。盘中（live）把腾讯实时点位拼成今天一行，板块的“今日强弱”“5 日强弱”才是和今天的沪深300比。"""
     try:
@@ -607,6 +757,17 @@ def overview(codes, tiers=None):
             out.append({"code": code, "name": n, "kind": k, "error": str(e)})
     for x in out:
         x["tier"] = (tiers or {}).get(x["code"], x.get("heat_tier") or 3)
+        if x.get("error"):
+            continue
+        try:
+            md = mood(x["code"])
+            x["mood"] = {k: md[k] for k in ("stage", "temp", "date", "live", "est")} | {
+                "zt": md["today"]["zt"], "lb": md["today"]["lb"], "trail": [[h["date"], h["stage"]] for h in md["hist"]]}
+        except SectorError as e:
+            x["mood"] = {"error": str(e)[:60]}
+        except Exception as e:      # noqa: BLE001  情绪周期出错不影响板块列表
+            log.exception("板块情绪周期失败 %s", x["code"])
+            x["mood"] = {"error": type(e).__name__}
     out.sort(key=lambda x: (x.get("tier", 9), -(x.get("heat") or 0)))
     return out
 
@@ -623,6 +784,11 @@ def snapshot():
             log.warning("板块日K失败 %s：%s", code, e)
             if code != HS300 and not estimate_today(code, str(e)[:60]):
                 health.mark("board_bar", "missing", f"{code}：{str(e)[:80]}")
+    for code in codes:              # 顺手把情绪周期要用的成分股名单和涨停池缓存好，打开页面时不用等
+        try:
+            mood(code)
+        except Exception as e:      # noqa: BLE001
+            log.warning("板块情绪周期没算出来 %s：%s", code, e)
     return ok, len(codes)
 
 
