@@ -664,12 +664,16 @@ class SectorTierIn(BaseModel):
     tier: int
 
 
+class SectorLeaderIn(BaseModel):
+    leader: str
+
+
 @r.get("/sectors")
 def get_sectors(u=Depends(current_user)):
     from . import sectors
     codes = sectors.watched(u["id"])
     try:
-        items = sectors.overview(codes, sectors.tiers_of(u["id"]))
+        items = sectors.overview(codes, sectors.tiers_of(u["id"]), sectors.leaders_of(u["id"]))
     except sectors.SectorError as e:
         raise HTTPException(502, str(e))
     note = sectors.load_note()
@@ -720,6 +724,29 @@ def set_sector_tier(code: str, body: SectorTierIn, u=Depends(current_user)):
     if body.tier not in (1, 2, 3):
         raise HTTPException(400, "分类只能是一类、二类或三类")
     db.ex("UPDATE sector_watch SET tier=? WHERE user_id=? AND code=?", (body.tier, u["id"], code))
+    return {"ok": True}
+
+
+@r.put("/sectors/{code}/leader")
+def set_sector_leader(code: str, body: SectorLeaderIn, u=Depends(current_user)):
+    """手动指定这个板块的龙头（成分股代码或名称）。"""
+    from . import sectors
+    if not db.q1("SELECT 1 FROM sector_watch WHERE user_id=? AND code=?", (u["id"], code)):
+        raise HTTPException(404, "你没有跟踪这个板块")
+    try:
+        hit = sectors.find_member(code, body.leader)
+    except sectors.SectorError as e:
+        raise HTTPException(502, f"成分股取不到：{e}")
+    if not hit:
+        raise HTTPException(400, f"“{body.leader.strip()}”不是这个板块的成分股，或者名称对不上多只，请输入 6 位代码")
+    db.ex("UPDATE sector_watch SET leader=?, leader_at=? WHERE user_id=? AND code=?", (hit[0], str(market.today()), u["id"], code))
+    return {"ok": True, "code": hit[0], "name": hit[1]}
+
+
+@r.delete("/sectors/{code}/leader")
+def clear_sector_leader(code: str, u=Depends(current_user)):
+    """改回系统自动认定龙头。"""
+    db.ex("UPDATE sector_watch SET leader=NULL, leader_at=NULL WHERE user_id=? AND code=?", (u["id"], code))
     return {"ok": True}
 
 
@@ -885,7 +912,7 @@ def sector_detail(code: str, u=Depends(current_user)):
     if note:
         sec = next((v for k, v in note["sections"].items() if a["name"] in k), None)
     try:
-        md = sectors.mood(code)
+        md = sectors.mood(code, sectors.leaders_of(u["id"]).get(code))
     except sectors.SectorError as e:
         md = {"error": str(e)[:80]}
     except Exception as e:      # noqa: BLE001

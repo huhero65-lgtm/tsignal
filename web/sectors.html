@@ -73,7 +73,7 @@
     </p>
     <p class="small mute">情绪周期按炒股养家的六个阶段
       <span class="mood-legend" id="mlg"></span>：用板块成分股里的涨停家数、跌停家数、最高连板、炸板率、昨日涨停股今天的表现，加上板块当天涨跌，给每天算一个情绪温度（0–100），
-      再看温度比前一天升还是降来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。龙头是板块里这一波连板最高的那只，每天跟着它：龙头连板中途直接跌停或大跌就按转弱算（已断板的老龙头补跌不算），分歧里龙头还封得住就先不算退潮，第二天继续连板算分歧转一致。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
+      再看温度比前一天升还是降来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。龙头是板块里这一波连板最高的那只（也可以在板块详情里自己指定），每天跟着它：龙头连板中途直接跌停或大跌就按转弱算（已断板的老龙头补跌不算），分歧里龙头还封得住就先不算退潮，第二天继续连板算分歧转一致。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -99,7 +99,8 @@ function leadTxt(l, short) {
     : l.status === "跌停" ? `<b style="color:var(--down)">跌停</b>`
     : `${l.status} ${pc(l.chg, 1)}`;
   const prev = l.prev ? `原龙头 ${l.prev.name}（最高 ${l.prev.top} 板）${l.prev.status}${l.prev.chg == null ? "" : " " + l.prev.chg + "%"}` : "";
-  return `<span title="${T.esc(`龙头 ${l.name}，最高 ${l.top} 板，${l.since.slice(5)} 起${prev ? "；" + prev : ""}`)}"><b>${T.esc(l.name)}</b>${short ? "" : ` <span class="mute">最高 ${l.top} 板</span>`} · ${st}</span>`;
+  const mine = l.manual ? `<span class="small" style="color:#1A73E8" title="你手动指定的龙头">（指定）</span>` : "";
+  return `<span title="${T.esc(`龙头 ${l.name}${l.manual ? "（你指定）" : ""}，最高 ${l.top} 板，${l.since.slice(5)} 起${prev ? "；" + prev : ""}`)}"><b>${T.esc(l.name)}</b>${mine}${short || !l.top ? "" : ` <span class="mute">最高 ${l.top} 板</span>`} · ${st}</span>`;
 }
 function leadCell(m) {
   if (!m || m.error) return "—";
@@ -248,7 +249,8 @@ async function openSector(code) {
       document.getElementById("si").textContent = `${i + 1} / ${ORDER.length}`;
       const box = document.getElementById("sb");
       box.innerHTML = `<div class="empty">加载中…</div>`;
-      try { box.innerHTML = detail(await T.api("/api/sectors/" + ORDER[i])); drawChart(box.__d); } catch (e) { box.innerHTML = `<div class="empty">${T.esc(e.message)}</div>`; }
+      try { box.innerHTML = detail(await T.api("/api/sectors/" + ORDER[i])); drawChart(box.__d); bindLead(box, ORDER[i], () => { show(i); load().catch(() => {}); }); }
+      catch (e) { box.innerHTML = `<div class="empty">${T.esc(e.message)}</div>`; }
       dlg.scrollTop = 0;
     };
     document.getElementById("sp").onclick = () => show(i - 1);
@@ -258,6 +260,26 @@ async function openSector(code) {
     document.addEventListener("keydown", key);
     show(i);
   });
+}
+function bindLead(box, code, reload) {
+  const q = sel => box.querySelector(sel);
+  const ctl = q(".ld-ctl"), form = q(".ld-form"), inp = q("[data-lead-in]");
+  if (!ctl) return;
+  q("[data-lead-set]").onclick = () => { ctl.hidden = true; form.hidden = false; inp.focus(); };
+  q("[data-lead-no]").onclick = () => { form.hidden = true; ctl.hidden = false; };
+  const ok = async () => {
+    const v = inp.value.trim();
+    if (!v) return inp.focus();
+    try { const r = await T.api(`/api/sectors/${code}/leader`, { method: "PUT", body: { leader: v } }); T.toast(`龙头指定为 ${r.name}`); reload(); }
+    catch (e) { T.toast(e.message, true); }
+  };
+  q("[data-lead-ok]").onclick = ok;
+  inp.onkeydown = e => { if (e.key === "Enter") ok(); };
+  const clr = q("[data-lead-clear]");
+  if (clr) clr.onclick = async () => {
+    try { await T.api(`/api/sectors/${code}/leader`, { method: "DELETE" }); T.toast("已改回系统自动认定"); reload(); }
+    catch (e) { T.toast(e.message, true); }
+  };
 }
 function detail(d) {
   document.getElementById("sb").__d = d;
@@ -296,7 +318,11 @@ function moodSec(m) {
     <div class="sc-line">涨停 <b>${t.zt}</b> 家${cmp(t.zt, p && p.zt)}，跌停 <b>${t.dt}</b> 家${cmp(t.dt, p && p.dt)}，最高连板 <b>${num(t.lb || null, " 板")}</b>${t.lb_names && t.lb_names.length ? `（${T.esc(t.lb_names.join("、"))}）` : ""}${cmp(t.lb, p && p.lb, " 板")}，
       炸板率 <b>${num(t.zbr, "%")}</b>，昨日涨停股今天 ${t.prem == null ? "<b>—</b>" : pc(t.prem, 2)}${t.n_yz ? `<span class="small mute">（${t.n_yz} 只）</span>` : ""}。</div>
     ${m.note ? `<div class="sc-line small" style="margin-top:4px">${T.esc(m.note)}</div>` : ""}
-    <div class="sc-line" style="margin-top:4px"><b>龙头：</b>${leadTxt(m.lead)}${m.lead ? `<span class="small mute">（${m.lead.since.slice(5)} 起）</span>` : ""}${m.lead && m.lead.prev ? `<span class="small mute">；原龙头 ${T.esc(m.lead.prev.name)}（最高 ${m.lead.prev.top} 板）${T.esc(m.lead.prev.status)}${m.lead.prev.chg == null ? "" : " " + m.lead.prev.chg + "%"}</span>` : ""}</div>
+    <div class="sc-line" style="margin-top:4px"><b>龙头：</b>${leadTxt(m.lead)}${m.lead ? `<span class="small mute">（${m.lead.since.slice(5)} 起）</span>` : ""}${m.lead && m.lead.prev ? `<span class="small mute">；原龙头 ${T.esc(m.lead.prev.name)}（最高 ${m.lead.prev.top} 板）${T.esc(m.lead.prev.status)}${m.lead.prev.chg == null ? "" : " " + m.lead.prev.chg + "%"}</span>` : ""}
+      ${m.manual && !m.manual.ok ? `<span class="small" style="color:var(--down)">你指定的 ${T.esc(m.manual.name)} 已不在成分股里，暂按系统自动认定</span>` : ""}
+      <span class="ld-ctl" style="margin-left:6px"><button class="btn" data-lead-set style="padding:1px 8px;font-size:12px">${m.manual ? "换一只" : "指定龙头"}</button>${m.manual ? ` <button class="btn" data-lead-clear style="padding:1px 8px;font-size:12px">改回自动</button>` : ""}</span>
+      <span class="ld-form" hidden style="margin-left:6px"><input class="input" data-lead-in placeholder="代码或名称，如 600797 或 浙大网新" style="width:210px;padding:2px 6px;font-size:12px">
+        <button class="btn" data-lead-ok style="padding:1px 8px;font-size:12px">确定</button> <button class="btn" data-lead-no style="padding:1px 8px;font-size:12px">取消</button></span></div>
     <div class="sc-line"><b>中军：</b>${m.zj ? `<b>${T.esc(m.zj.name)}</b> 今天 ${pc(m.zj.chg, 2)}，近 20 日 ${pc(m.zj.r20)}，成交 ${m.zj.amount} 亿` : `<span class="mute">暂时取不到</span>`}</div>
     <div class="sc-line" style="margin-top:4px"><b>怎么做：</b>${T.esc(m.advice)}</div>
     <div style="overflow-x:auto;margin-top:8px"><table class="mtbl"><thead><tr><th>日期</th><th>阶段</th><th class="r">温度</th><th class="r">板块涨跌</th><th class="r">涨停</th><th class="r">跌停</th><th class="r">最高板</th><th class="r">炸板率</th><th class="r">昨涨停今日</th><th>龙头</th><th>说明</th></tr></thead><tbody>${rows}</tbody></table></div>

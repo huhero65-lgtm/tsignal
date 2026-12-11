@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS market_pool (       -- 每天的涨停 / 跌停 / 炸
 CREATE TABLE IF NOT EXISTS sector_watch (      -- 每个用户自己跟踪的热点板块，tier 是用户手动定的分类（1 最热）
   user_id INTEGER NOT NULL, code TEXT NOT NULL, added_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   tier INTEGER NOT NULL DEFAULT 2,
+  leader TEXT, leader_at TEXT,                  -- 用户手动指定的龙头（6 位代码）和指定的日期；空 = 系统自动认定
   PRIMARY KEY (user_id, code)
 );
 CREATE TABLE IF NOT EXISTS q_account (         -- 量化交易（热点主线做T版，app/quant.py）：模拟账户
@@ -209,7 +210,8 @@ def _connect(path):
 
 MIGRATIONS = [("signal", "direction", "TEXT NOT NULL DEFAULT 'short'"), ("signal", "role", "TEXT NOT NULL DEFAULT 'open'"),
               ("track", "direction", "TEXT"), ("stocks", "float_shares", "REAL"),
-              ("sector_watch", "tier", "INTEGER NOT NULL DEFAULT 2"), ("q_pos", "armed", "INTEGER NOT NULL DEFAULT 0"),
+              ("sector_watch", "tier", "INTEGER NOT NULL DEFAULT 2"),
+              ("sector_watch", "leader", "TEXT"), ("sector_watch", "leader_at", "TEXT"), ("q_pos", "armed", "INTEGER NOT NULL DEFAULT 0"),
               ("board_bar", "est", "INTEGER NOT NULL DEFAULT 0")]
 
 

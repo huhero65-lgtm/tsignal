@@ -484,6 +484,16 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     m = d["mood"]["today"]
     assert (m["zt"], m["dt"], m["lb"], m["zbr"], m["prem"], m["lb_names"]) == (2, 1, 3, 33.3, 1.5, ["成分0"]) and d["mood"]["advice"]
     assert len(d["bars"]) == 120 and d["gainers"][0]["chg"] == 9 and d["active"][0]["amount"] == 8e8 and d["n_members"] == 8
+    # 手动指定龙头：只能是成分股；指定后跟着它，改回自动后恢复
+    assert a.put("/api/sectors/BK1007/leader", json={"leader": "999999"}).status_code == 400
+    assert a.put("/api/sectors/BK9999/leader", json={"leader": "成分1"}).status_code == 404
+    assert a.put("/api/sectors/BK1007/leader", json={"leader": "成分1"}).json()["code"] == "600001"
+    md = a.get("/api/sectors/BK1007").json()["mood"]
+    assert md["lead"]["name"] == "成分1" and md["lead"]["manual"] and md["manual"]["ok"]
+    assert next(x for x in a.get("/api/sectors").json()["items"] if x["code"] == "BK1007")["mood"]["lead"]["manual"]
+    assert a.delete("/api/sectors/BK1007/leader").json()["ok"]
+    md = a.get("/api/sectors/BK1007").json()["mood"]
+    assert md["lead"]["name"] == "成分0" and not md["lead"].get("manual") and md["manual"] is None
     # 别的用户看不到我的板块
     b = client(app_env, "lisi", "Lisi12345")
     assert b.get("/api/sectors").json()["items"] == []
@@ -705,6 +715,9 @@ def test_sector_mood_stages():
     assert old["status"] == "调整" and old["chg"] == -3.0 and ld["name"] == "乙" and ld["new"] and ld["prev"]["name"] == "甲"
     L, old, ld = sectors._lead_step({"code": "A", "name": "甲", "since": "d1", "top": 3, "off": 1, "held": False}, X(dt=["A"]), "d5")
     assert not old["fell"] and old["bu"] and sectors._decide("冰点", "启动", old)[0] == "启动"     # 老龙头补跌不压新一波
+    # 手动指定：从它这一轮连板的第一天起；没涨停过就从指定那天起
+    dd = [(f"d{i}", {"_x": {"zt": z}}) for i, z in enumerate([{}, {"A": ("甲", 1, 0, 0)}, {"A": ("甲", 2, 0, 0)}, {}, {}])]
+    assert sectors._manual_start(("A", "d4"), dd) == 1 and sectors._manual_start(("B", "d3"), dd) == 3
     held_once = {"name": "乙", "fell": False, "held": True, "held_prev": False, "status": "连板", "chg": None}
     assert sectors._decide("分歧", "退潮", held_once)[0] == "分歧"              # 龙头还封住，先不算退潮
     assert sectors._lim("300001") == 20 and sectors._lim("688001") == 20 and sectors._lim("600001", "*ST某某") == 5 and sectors._lim("830001") == 30

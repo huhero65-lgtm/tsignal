@@ -701,6 +701,19 @@ def _stock_chg(code, d):
     return round((c[d] / p - 1) * 100, 2) if p else None
 
 
+def _manual_start(manual, days):
+    """手动指定的龙头从哪一天（days 的下标）开始算：指定那天之前它最近一轮连板的第一天；之前没涨停过就从指定那天起。"""
+    c, at = manual
+    at = at or days[-1][0]
+    idx = [i for i, (d, m) in enumerate(days) if d <= at] or [len(days) - 1]
+    for i in reversed(range(idx[-1] + 1)):
+        z = days[i][1]["_x"]["zt"].get(c)
+        if z:
+            return max(0, i - (z[1] - 1))
+    nxt = [i for i, (d, m) in enumerate(days) if d >= at]
+    return nxt[0] if nxt else len(days) - 1
+
+
 def _pick(zts):
     """当天成分股里连板最高的一只：同样高度先看谁先封板，再看成交额。"""
     if not zts:
@@ -726,13 +739,15 @@ def _lead_step(L, x, d):
                 chg = x["zbx"].get(c, x["chg"].get(c, x["yz"].get(c)))
                 if chg is None:
                     chg = _stock_chg(c, d)
-                st = "炸板" if c in x["zbx"] else ("断板" if L["off"] == 0 else ("大跌" if chg is not None and chg <= LEAD_DROP else "调整"))
+                st = "炸板" if c in x["zbx"] else ("未涨停" if not L["top"] else ("断板" if L["off"] == 0 else ("大跌" if chg is not None and chg <= LEAD_DROP else "调整")))
             L["off"] += 1
         L["held"] = st == "连板"
         old = {"code": c, "name": L["name"], "status": st, "chg": chg, "lb": lb, "top": L["top"], "since": L["since"],
                "fell": held_prev and (st == "跌停" or (chg is not None and chg <= LEAD_DROP)),    # 还在连板的龙头当天就倒了
-               "bu": not held_prev and (st == "跌停" or (chg is not None and chg <= LEAD_DROP)),     # 已经断板的老龙头补跌
-               "held": st == "连板", "held_prev": held_prev}
+               "bu": not held_prev and L["top"] > 0 and (st == "跌停" or (chg is not None and chg <= LEAD_DROP)),     # 已经断板的老龙头补跌
+               "held": st == "连板", "held_prev": held_prev, "manual": bool(L.get("manual"))}
+        if L.get("manual"):             # 你指定的龙头：一直跟着它，不自动换
+            return L, old, old
     cand = _pick(zts)
     if cand and cand["lb"] >= 2 and (L is None or (cand["code"] != L["code"] and (not old["held"] or cand["lb"] > old["lb"]))):
         L = {"code": cand["code"], "name": cand["name"], "since": d, "top": cand["lb"], "off": 0, "held": True}
@@ -827,8 +842,9 @@ def _mood_dates(code):
     return ds[-(MOOD_DAYS + MOOD_WARM):]
 
 
-def mood(code):
-    """板块情绪周期：今天（盘中是实时）和最近 10 个交易日的阶段、温度和数字。"""
+def mood(code, manual=None):
+    """板块情绪周期：今天（盘中是实时）和最近 10 个交易日的阶段、温度和数字。
+    manual = (龙头代码, 指定日期)：用户手动指定的龙头，从它这一轮连板的第一天起（没涨停过就从指定那天起）由它当龙头，不再自动换。"""
     from . import pools
     mem_list = member_list(code)
     codes, names = {c for c, _ in mem_list}, dict(mem_list)
@@ -845,7 +861,7 @@ def mood(code):
                 chg[today] = q["chg"]
         except SectorError:
             pass
-    out, prev_sc, prev_p, prev_st, L = [], None, None, None, None
+    days, prev_p = [], None
     for d in _mood_dates(code):
         p = pools.get(d)
         if p is None and d == today:
@@ -858,20 +874,28 @@ def mood(code):
         else:
             m = _day(codes, names, p)
         m["chg"] = chg.get(d)
+        days.append((d, m))
+        prev_p = p
+    start = _manual_start(manual, days) if manual and manual[0] in codes else None
+    out, prev_sc, prev_st, L = [], None, None, None
+    for i, (d, m) in enumerate(days):
         sc = _temp(m, n)
         raw = _stage(sc, prev_sc, m, n)
+        if start is not None and i == start and (L is None or L["code"] != manual[0]):
+            L = {"code": manual[0], "name": names.get(manual[0]) or manual[0], "since": d, "top": 0, "off": 0, "held": False, "manual": True}
         L, old, ld = _lead_step(L, m.pop("_x"), d)
         st, note = _decide(prev_st, raw, old)
         lead = {k: v for k, v in ld.items() if k not in ("fell", "bu", "held", "held_prev")} if ld else None
         out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, "lead": lead, **m})
-        prev_sc, prev_p, prev_st = sc, p, st
+        prev_sc, prev_st = sc, st
     if not out:
         raise SectorError("涨停池数据取不到")
     hist = out[-MOOD_DAYS:]
     cur = hist[-1]
     return {"stage": cur["stage"], "temp": cur["temp"], "date": cur["date"], "live": cur["date"] == today and not _final_today(),
             "est": bool(cur.get("est")), "n": n, "today": cur, "prev": hist[-2] if len(hist) > 1 else None,
-            "advice": ADVICE[cur["stage"]], "note": cur.get("note") or "", "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "lead", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist],
+            "advice": ADVICE[cur["stage"]], "note": cur.get("note") or "",
+            "manual": {"code": manual[0], "name": names.get(manual[0]) or manual[0], "at": manual[1], "ok": start is not None} if manual else None, "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "lead", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist],
             "lead": cur.get("lead")}
 
 
@@ -911,11 +935,31 @@ def tiers_of(user_id=None):
     return {r["code"]: r["tier"] for r in db.q("SELECT code, tier FROM sector_watch WHERE user_id=?", (user_id,))}
 
 
+def leaders_of(user_id=None):
+    """{板块代码: (龙头代码, 指定日期)}：用户手动指定的龙头。不指定用户时取最近指定的那个（导出给 Claude 用）。"""
+    rows = db.q("SELECT code, leader, leader_at FROM sector_watch WHERE leader IS NOT NULL" + (" AND user_id=?" if user_id else "")
+                + " ORDER BY leader_at", (user_id,) if user_id else ())
+    return {r["code"]: (r["leader"], r["leader_at"]) for r in rows}
+
+
+def find_member(code, q):
+    """在板块成分股里按 6 位代码、完整名称或名称里的几个字找一只：(代码, 名称)；找不到或对上多只返回 None。"""
+    q = (q or "").strip().upper()
+    if not q:
+        return None
+    mem = member_list(code)
+    if q[-6:].isdigit():
+        hit = [x for x in mem if x[0] == q[-6:]]
+    else:
+        hit = [x for x in mem if x[1].upper() == q] or [x for x in mem if q in x[1].upper()]
+    return hit[0] if len(hit) == 1 else None
+
+
 def all_watched():
     return [r["code"] for r in db.q("SELECT DISTINCT code FROM sector_watch")]
 
 
-def overview(codes, tiers=None):
+def overview(codes, tiers=None, leaders=None):
     """多个板块的分析。tiers：用户手动定的分类；按分类、再按热度从高到低。"""
     q = {}
     try:
@@ -935,7 +979,7 @@ def overview(codes, tiers=None):
         if x.get("error"):
             continue
         try:
-            md = mood(x["code"])
+            md = mood(x["code"], (leaders or {}).get(x["code"]))
             x["mood"] = {k: md[k] for k in ("stage", "temp", "date", "live", "est")} | {
                 "zt": md["today"]["zt"], "lb": md["today"]["lb"], "lead": md["lead"],
                 "trail": [[h["date"], h["stage"], h["note"]] for h in md["hist"]]}
@@ -1008,7 +1052,7 @@ def load_note(date=None):
 def export(path=None):
     """导出给 Claude 写点评用的数据（所有人跟踪的板块）：GitHub 工作流取走后放到 reviews 分支 sectors/watch.json。"""
     codes = all_watched()
-    items = overview(codes, tiers_of())
+    items = overview(codes, tiers_of(), leaders_of())
     for it in items:
         try:
             it["top"] = [{"name": m["name"], "chg": m["chg"], "amount_yi": _r((m["amount"] or 0) / 1e8, 2)}
