@@ -567,6 +567,30 @@ ADVICE = {"冰点": "涨停寥寥、亏钱效应还在；不急着重仓，用�
           "分歧": "高位开始炸板、昨日涨停股表现转弱；砍掉弱的，只留最强的一只，新开仓只做分歧转一致。",
           "退潮": "跌停增多、高度被打下来、追进去的人亏钱；空仓或极轻仓，别抄底，等下一个冰点。"}
 MOOD_DAYS = 10
+MOOD_WARM = 6       # 多往前算几天，让“按顺序走”的阶段从一个稳定的起点开始
+
+
+# 阶段按顺序走：冰点 → 启动 → 发酵 → 高潮 → 分歧 → 退潮 → 冰点。每天只能留在原阶段或走到相邻阶段。
+# 高潮、冰点是两头的极端，不是每一波都到得了：发酵后直接转弱记“分歧”，退潮后直接回暖记“启动”。
+# 往回走只有两种：启动失败回到冰点；分歧后资金回流、分歧转一致，回到发酵 / 高潮。
+# 键是（前一天的阶段, 当天数据单看像哪个阶段）→ 当天记的阶段和说明。
+_FLOW = {
+    "冰点": {"启动": "启动", "发酵": "启动", "高潮": "启动", "分歧": "冰点", "退潮": "冰点"},
+    "启动": {"发酵": "发酵", "高潮": "发酵", "分歧": "启动", "冰点": "冰点", "退潮": "冰点"},
+    "发酵": {"启动": "发酵", "冰点": "分歧", "退潮": "分歧"},
+    "高潮": {"启动": "分歧", "发酵": "分歧", "冰点": "分歧", "退潮": "分歧"},
+    "分歧": {"启动": "退潮", "冰点": "退潮"},
+    "退潮": {"发酵": "启动", "高潮": "启动", "分歧": "退潮"},
+}
+_NOTE = {("启动", "冰点"): "启动失败，回到冰点", ("分歧", "发酵"): "分歧后回流", ("分歧", "高潮"): "分歧转一致",
+         ("发酵", "分歧"): "没到高潮就转弱", ("退潮", "启动"): "退潮后直接回暖"}
+
+
+def _next(prev, raw):
+    """前一天的阶段 + 当天数据单看像的阶段 → 当天记的阶段（按顺序走，不跳）。"""
+    if prev is None:
+        return raw
+    return _FLOW[prev].get(raw, raw)
 
 
 def _lim(code, name=""):
@@ -663,13 +687,13 @@ def _mood_dates(code):
     """最近 MOOD_DAYS 个交易日（多取一天做比较）；盘中再加上今天。"""
     exp = _expected_date()
     rows = db.q("SELECT date FROM board_bar WHERE code IN (?, ?) AND date<=? GROUP BY date ORDER BY date DESC LIMIT ?",
-                (code, HS300, exp, MOOD_DAYS + 1))
+                (code, HS300, exp, MOOD_DAYS + MOOD_WARM))
     ds = sorted(r["date"] for r in rows)
     today = str(market.today())
     n = market.now()
     if market.is_trading_day(market.today()) and (not ds or ds[-1] < today) and n.hour * 60 + n.minute >= 9 * 60 + 30:
         ds.append(today)
-    return ds[-(MOOD_DAYS + 1):]
+    return ds[-(MOOD_DAYS + MOOD_WARM):]
 
 
 def mood(code):
@@ -681,7 +705,7 @@ def mood(code):
     if not n:
         raise SectorError("没有成分股")
     today = str(market.today())
-    rows = db.q("SELECT date, close FROM board_bar WHERE code=? ORDER BY date DESC LIMIT ?", (code, MOOD_DAYS + 3))[::-1]
+    rows = db.q("SELECT date, close FROM board_bar WHERE code=? ORDER BY date DESC LIMIT ?", (code, MOOD_DAYS + MOOD_WARM + 2))[::-1]
     chg = {r["date"]: round((r["close"] / p["close"] - 1) * 100, 2) for p, r in zip(rows, rows[1:]) if p["close"]}
     if today not in chg:
         try:
@@ -690,7 +714,7 @@ def mood(code):
                 chg[today] = q["chg"]
         except SectorError:
             pass
-    out, prev_sc, prev_p = [], None, None
+    out, prev_sc, prev_p, prev_st = [], None, None, None
     for d in _mood_dates(code):
         p = pools.get(d)
         if p is None and d == today:
@@ -704,16 +728,18 @@ def mood(code):
             m = _day(codes, names, p)
         m["chg"] = chg.get(d)
         sc = _temp(m, n)
-        st = _stage(sc, prev_sc, m, n)
-        out.append({"date": d, "stage": st, "temp": sc, **m})
-        prev_sc, prev_p = sc, p
+        raw = _stage(sc, prev_sc, m, n)
+        st = _next(prev_st, raw)
+        note = "；".join(x for x in (_NOTE.get((prev_st, st)), f"单看当天数字像{raw}，按顺序记{st}" if st != raw else "") if x)
+        out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, **m})
+        prev_sc, prev_p, prev_st = sc, p, st
     if not out:
         raise SectorError("涨停池数据取不到")
     hist = out[-MOOD_DAYS:]
     cur = hist[-1]
     return {"stage": cur["stage"], "temp": cur["temp"], "date": cur["date"], "live": cur["date"] == today and not _final_today(),
             "est": bool(cur.get("est")), "n": n, "today": cur, "prev": hist[-2] if len(hist) > 1 else None,
-            "advice": ADVICE[cur["stage"]], "hist": [{k: x.get(k) for k in ("date", "stage", "temp", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist]}
+            "advice": ADVICE[cur["stage"]], "note": cur.get("note") or "", "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist]}
 
 
 def _final_today():
@@ -778,7 +804,7 @@ def overview(codes, tiers=None):
         try:
             md = mood(x["code"])
             x["mood"] = {k: md[k] for k in ("stage", "temp", "date", "live", "est")} | {
-                "zt": md["today"]["zt"], "lb": md["today"]["lb"], "trail": [[h["date"], h["stage"]] for h in md["hist"]]}
+                "zt": md["today"]["zt"], "lb": md["today"]["lb"], "trail": [[h["date"], h["stage"], h["note"]] for h in md["hist"]]}
         except SectorError as e:
             x["mood"] = {"error": str(e)[:60]}
         except Exception as e:      # noqa: BLE001  情绪周期出错不影响板块列表

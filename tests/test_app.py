@@ -678,4 +678,17 @@ def test_sector_mood_stages():
     assert sectors._stage(30, 60, m(zt=1, dt=4, lb=1, prem=-4), 50) == "退潮"
     big_drop = dict(m(zt=2, dt=1, lb=2, zbr=0, prem=2.4), chg=-4.0)
     assert sectors._stage(sectors._temp(big_drop, 77), 24, big_drop, 77) == "退潮"     # 涨了两个板但板块大跌，不算启动
+    # 按顺序走，不跳
+    seq = lambda raws: [st := None] and [st := sectors._next(st, r) for r in raws]
+    assert seq(["冰点", "启动", "发酵", "退潮", "退潮"]) == ["冰点", "启动", "发酵", "分歧", "退潮"]
+    assert seq(["高潮", "退潮", "高潮", "分歧", "退潮", "分歧", "冰点", "冰点", "启动", "退潮"]) == \
+        ["高潮", "分歧", "高潮", "分歧", "退潮", "退潮", "冰点", "冰点", "启动", "冰点"]
+    assert seq(["冰点", "高潮", "高潮", "高潮"]) == ["冰点", "启动", "发酵", "高潮"]
+    order = sectors.STAGES
+    ok_back = {("启动", "冰点"), ("分歧", "发酵"), ("分歧", "高潮")}
+    for a in order:
+        for raw in order:
+            b = sectors._next(a, raw)
+            step = (order.index(b) - order.index(a)) % 6
+            assert step in (0, 1) or (a, b) in ok_back | {("发酵", "分歧"), ("退潮", "启动")}, (a, raw, b)
     assert sectors._lim("300001") == 20 and sectors._lim("688001") == 20 and sectors._lim("600001", "*ST某某") == 5 and sectors._lim("830001") == 30

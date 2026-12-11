@@ -73,7 +73,7 @@
     </p>
     <p class="small mute">情绪周期按炒股养家的六个阶段
       <span class="mood-legend" id="mlg"></span>：用板块成分股里的涨停家数、跌停家数、最高连板、炸板率、昨日涨停股今天的表现，加上板块当天涨跌，给每天算一个情绪温度（0–100），
-      再看温度比前一天升还是降来定阶段。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
+      再看温度比前一天升还是降来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -89,7 +89,7 @@ function moodCell(m) {
   if (!m) return "—";
   if (m.error) return `<span class="small mute" title="${T.esc(m.error)}">暂无</span>`;
   const last5 = (m.trail || []).slice(-5);
-  const trail = last5.map(([d, st], i) => `<span class="${i === last5.length - 1 ? "now" : ""}" style="background:${MOOD_C[st] || "#BBB"}" title="${d} ${st}"><em>${d.slice(5)}</em>${st}</span>`).join("");
+  const trail = last5.map(([d, st, note], i) => `<span class="${i === last5.length - 1 ? "now" : ""}" style="background:${MOOD_C[st] || "#BBB"}" title="${d} ${st}${note ? "：" + T.esc(note) : ""}"><em>${d.slice(5)}</em>${st}</span>`).join("");
   return `<span class="mood"><span class="trail5" title="最近 5 个交易日的情绪阶段，最右（加框）是${m.live ? "今天，盘中实时" : "最新一天"}">${trail}</span>`
     + `<b class="num small" title="最新一天的情绪温度 0–100">${m.temp}°</b>${m.est ? `<span class="small mute" title="盘中取不到涨停池，按成分股实时涨跌估算">估</span>` : ""}</span>`;
 }
@@ -277,14 +277,15 @@ function moodSec(m) {
   const num = (v, unit = "") => v == null ? "—" : `${v}${unit}`;
   const rows = m.hist.slice().reverse().map(h => `<tr><td>${h.date.slice(5)}</td><td><span class="mood-b" style="background:${MOOD_C[h.stage]}">${h.stage}</span></td>
       <td class="r num">${h.temp}</td><td class="r num">${h.chg == null ? "—" : pc(h.chg, 2)}</td><td class="r num">${h.zt}</td><td class="r num">${h.dt}</td><td class="r num">${h.lb || "—"}</td>
-      <td class="r num">${h.zbr == null ? "—" : h.zbr + "%"}</td><td class="r num">${h.prem == null ? "—" : pc(h.prem, 2)}</td></tr>`).join("");
+      <td class="r num">${h.zbr == null ? "—" : h.zbr + "%"}</td><td class="r num">${h.prem == null ? "—" : pc(h.prem, 2)}</td><td class="small mute">${T.esc(h.note || "")}</td></tr>`).join("");
   return `<div class="sc-sec" style="margin-top:12px"><h3>情绪周期 · <span class="mood-b" style="background:${MOOD_C[m.stage]}">${m.stage}</span> 温度 ${m.temp}
       <span class="small mute">${m.live ? "盘中实时" : m.date.slice(5) + " 收盘"}${m.est ? "，按成分股实时涨跌估算" : ""} · 成分股 ${m.n} 只</span></h3>
     <div class="sc-line">涨停 <b>${t.zt}</b> 家${cmp(t.zt, p && p.zt)}，跌停 <b>${t.dt}</b> 家${cmp(t.dt, p && p.dt)}，最高连板 <b>${num(t.lb || null, " 板")}</b>${t.lb_names && t.lb_names.length ? `（${T.esc(t.lb_names.join("、"))}）` : ""}${cmp(t.lb, p && p.lb, " 板")}，
       炸板率 <b>${num(t.zbr, "%")}</b>，昨日涨停股今天 ${t.prem == null ? "<b>—</b>" : pc(t.prem, 2)}${t.n_yz ? `<span class="small mute">（${t.n_yz} 只）</span>` : ""}。</div>
+    ${m.note ? `<div class="sc-line small" style="margin-top:4px">${T.esc(m.note)}</div>` : ""}
     <div class="sc-line" style="margin-top:4px"><b>怎么做：</b>${T.esc(m.advice)}</div>
-    <table class="mtbl" style="margin-top:8px"><thead><tr><th>日期</th><th>阶段</th><th class="r">温度</th><th class="r">板块涨跌</th><th class="r">涨停</th><th class="r">跌停</th><th class="r">最高板</th><th class="r">炸板率</th><th class="r">昨涨停今日</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="sc-line small mute" style="margin-top:4px">温度：涨停占比 30、最高连板 20、昨日涨停股今日表现 20、板块当天涨跌 20、炸板率低 10，跌停占比最多扣 30；再看比前一天升还是降定阶段（板块当天跌 2% 以上不算升温）。经验阈值，仅供参考。</div></div>`;
+    <table class="mtbl" style="margin-top:8px"><thead><tr><th>日期</th><th>阶段</th><th class="r">温度</th><th class="r">板块涨跌</th><th class="r">涨停</th><th class="r">跌停</th><th class="r">最高板</th><th class="r">炸板率</th><th class="r">昨涨停今日</th><th>说明</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="sc-line small mute" style="margin-top:4px">温度：涨停占比 30、最高连板 20、昨日涨停股今日表现 20、板块当天涨跌 20、炸板率低 10，跌停占比最多扣 30；再看比前一天升还是降，得出当天数字单看像哪个阶段（板块当天跌 2% 以上不算升温）；最后按冰点→启动→发酵→高潮→分歧→退潮的顺序，只走到相邻阶段，不跳。经验阈值，仅供参考。</div></div>`;
 }
 function drawChart(d) {
   const el = document.getElementById("sc-k");
