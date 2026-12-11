@@ -39,8 +39,10 @@
   .mtbl{width:100%;font-size:12.5px;border-collapse:collapse} .mtbl td{padding:4px 6px;border-bottom:1px solid var(--line2)} .mtbl td.r{text-align:right}
   .mood{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .mood-b{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#FFF}
-  .trail{display:inline-flex;gap:2px;vertical-align:middle}
-  .trail i{display:inline-block;width:7px;height:12px;border-radius:2px}
+  .trail5{display:inline-flex;gap:3px;vertical-align:middle}
+  .trail5 span{display:inline-flex;flex-direction:column;align-items:center;min-width:34px;padding:2px 3px;border-radius:5px;color:#FFF;font-size:11px;line-height:1.25}
+  .trail5 span em{font-style:normal;font-size:10px;opacity:.85}
+  .trail5 span.now{outline:2px solid var(--ink);outline-offset:1px}
   .mtbl th{font-weight:600;color:var(--mute);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line2);font-size:12px}
   .mood-legend{display:inline-flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
   .mood-legend span{display:inline-flex;align-items:center;gap:4px}
@@ -71,7 +73,7 @@
     </p>
     <p class="small mute">情绪周期按炒股养家的六个阶段
       <span class="mood-legend" id="mlg"></span>：用板块成分股里的涨停家数、跌停家数、最高连板、炸板率、昨日涨停股今天的表现，加上板块当天涨跌，给每天算一个情绪温度（0–100），
-      再看温度比前一天升还是降来定阶段。色块是最近 10 个交易日，最右是最新一天（盘中是实时）。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
+      再看温度比前一天升还是降来定阶段。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -86,9 +88,10 @@ const MOOD_C = { "冰点": "#1A73E8", "启动": "#12A4AF", "发酵": "#E37400", 
 function moodCell(m) {
   if (!m) return "—";
   if (m.error) return `<span class="small mute" title="${T.esc(m.error)}">暂无</span>`;
-  const trail = (m.trail || []).map(([d, st]) => `<i style="background:${MOOD_C[st] || "#BBB"}" title="${d.slice(5)} ${st}"></i>`).join("");
-  return `<span class="mood"><span class="mood-b" style="background:${MOOD_C[m.stage] || "#80868B"}">${T.esc(m.stage)}</span><b class="num small" title="情绪温度 0–100">${m.temp}</b>`
-    + `<span class="trail" title="最近 ${(m.trail || []).length} 个交易日的阶段，最右是${m.live ? "今天（盘中）" : "最新一天"}">${trail}</span>${m.est ? `<span class="small mute" title="盘中取不到涨停池，按成分股实时涨跌估算">估</span>` : ""}</span>`;
+  const last5 = (m.trail || []).slice(-5);
+  const trail = last5.map(([d, st], i) => `<span class="${i === last5.length - 1 ? "now" : ""}" style="background:${MOOD_C[st] || "#BBB"}" title="${d} ${st}"><em>${d.slice(5)}</em>${st}</span>`).join("");
+  return `<span class="mood"><span class="trail5" title="最近 5 个交易日的情绪阶段，最右（加框）是${m.live ? "今天，盘中实时" : "最新一天"}">${trail}</span>`
+    + `<b class="num small" title="最新一天的情绪温度 0–100">${m.temp}°</b>${m.est ? `<span class="small mute" title="盘中取不到涨停池，按成分股实时涨跌估算">估</span>` : ""}</span>`;
 }
 function heatBar(h) { return `<span class="heat"><b class="num">${h ?? "—"}</b><i><b style="width:${Math.max(0, Math.min(100, h || 0))}%"></b></i></span>`; }
 
@@ -113,7 +116,7 @@ function render() {
       <td>${T.esc(x.stage)}</td><td class="small">${x.lead ? `${T.esc(x.lead.name)} ${pc(x.lead.chg)}` : "—"}</td>
       <td>${tsel(x)}</td><td><button class="sc-del" data-del="${x.code}" title="不再跟踪">×</button></td></tr>`;
   const card = x => x.error ? "" : `<div class="mcard" data-code="${x.code}"><div class="row"><b>${T.esc(x.name)}</b><span class="spacer"></span>${heatBar(x.heat)}</div>
-      <div class="small">情绪周期 ${moodCell(x.mood)}</div>
+      <div class="small" style="margin:4px 0">近 5 日情绪 ${moodCell(x.mood)}</div>
       <div class="small">今日 ${pc(x.chg, 2)} · 5日 ${pc(x.r5)} · 20日 ${pc(x.r20)} · 走势 ${T.esc(x.stage)}</div>
       <div class="small mute">${x.up == null ? "" : `涨 ${x.up} / 跌 ${x.down} · `}${x.lead ? `领涨 ${T.esc(x.lead.name)} ${pc(x.lead.chg)}` : ""}</div>
       <div class="row small">分类 ${tsel(x)}<span class="spacer"></span><button class="sc-del" data-del="${x.code}" title="不再跟踪">删除</button></div></div>`;
@@ -121,7 +124,7 @@ function render() {
     const xs = items.filter(x => (x.tier || 3) === t);
     if (!xs.length) return `<section class="card t${t}" style="margin-bottom:14px"><h2 class="tier-h"><span class="tier-b">${TIER[t]}</span><span class="small mute">暂无，添加时选“加入${["", "一类", "二类", "三类"][t]}”，或在表格里调整分类</span></h2></section>`;
     return `<section class="card t${t}" style="margin-bottom:14px"><h2 class="tier-h"><span class="tier-b">${TIER[t]}</span><span class="small mute">${xs.length} 个</span></h2>
-      <div class="scroll desk"><table class="sc-tbl"><thead><tr><th>板块</th><th>热度</th><th title="按养家情绪周期：冰点 → 启动 → 发酵 → 高潮 → 分歧 → 退潮">情绪周期</th><th class="r">今日</th><th class="r">5日</th><th class="r">20日</th>
+      <div class="scroll desk"><table class="sc-tbl"><thead><tr><th>板块</th><th>热度</th><th title="按养家情绪周期：冰点 → 启动 → 发酵 → 高潮 → 分歧 → 退潮">情绪周期（近 5 个交易日）</th><th class="r">今日</th><th class="r">5日</th><th class="r">20日</th>
       <th class="r" title="近 5 日涨幅减沪深300">5日强弱</th><th class="r" title="今天成交额 / 近 20 日平均">成交放大</th><th class="r">涨/跌家数</th><th title="均线和K线看出来的走势">走势</th><th>领涨</th><th>分类</th><th></th></tr></thead>
       <tbody>${xs.map(row).join("")}</tbody></table></div><div class="mcards pad">${xs.map(card).join("")}</div></section>`;
   }).join("");
