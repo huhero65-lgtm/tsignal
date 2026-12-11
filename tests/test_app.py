@@ -479,7 +479,7 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     hot = next(x for x in r["items"] if x["code"] == "BK1007")
     assert hot["name"] == "半导体概念" and hot["stage"] and hot["lines"] and hot["up"] == 40 and hot["lead"]["name"] == "龙头股"
     assert hot["mood"]["stage"] in sectors.STAGES and 0 <= hot["mood"]["temp"] <= 100 and hot["mood"]["zt"] == 2 and hot["mood"]["lb"] == 3
-    assert len(hot["mood"]["trail"]) == sectors.MOOD_DAYS
+    assert len(hot["mood"]["trail"]) == sectors.MOOD_DAYS and hot["mood"]["lead"]["name"] == "成分0"
     d = a.get("/api/sectors/BK1007").json()
     m = d["mood"]["today"]
     assert (m["zt"], m["dt"], m["lb"], m["zbr"], m["prem"], m["lb_names"]) == (2, 1, 3, 33.3, 1.5, ["成分0"]) and d["mood"]["advice"]
@@ -691,4 +691,18 @@ def test_sector_mood_stages():
             b = sectors._next(a, raw)
             step = (order.index(b) - order.index(a)) % 6
             assert step in (0, 1) or (a, b) in ok_back | {("发酵", "分歧"), ("退潮", "启动")}, (a, raw, b)
+    # 龙头：认定、连板、跌停、换新龙头
+    X = lambda zt=None, dt=(), zbx=None, yz=None: {"zt": zt or {}, "dt": set(dt), "zbx": zbx or {}, "yz": yz or {}, "chg": {}}
+    L, old, ld = sectors._lead_step(None, X({"A": ("甲", 2, 93000, 1.0), "B": ("乙", 1, 92500, 2.0), "C": ("丙", 2, 94000, 3.0)}), "d1")
+    assert old is None and ld["name"] == "甲" and ld["new"]                     # 同样 2 板，先封板的甲
+    L, old, ld = sectors._lead_step(L, X({"A": ("甲", 3, 93000, 1.0)}), "d2")
+    assert old["held"] and old["held_prev"] and ld["lb"] == 3 and L["top"] == 3
+    assert sectors._decide("分歧", "分歧", old)[0] == "发酵"                    # 分歧里龙头连着两天封住 → 转一致
+    L, old, ld = sectors._lead_step(L, X(dt=["A"]), "d3")
+    assert old["fell"] and old["status"] == "跌停"
+    assert sectors._decide("发酵", "发酵", old)[0] == "分歧" and sectors._decide("分歧", "发酵", old)[0] == "退潮"
+    L, old, ld = sectors._lead_step(L, X({"B": ("乙", 2, 93000, 1.0)}, yz={"A": -3.0}), "d4")
+    assert old["status"] == "调整" and old["chg"] == -3.0 and ld["name"] == "乙" and ld["new"] and ld["prev"]["name"] == "甲"
+    held_once = {"name": "乙", "fell": False, "held": True, "held_prev": False, "status": "连板", "chg": None}
+    assert sectors._decide("分歧", "退潮", held_once)[0] == "分歧"              # 龙头还封住，先不算退潮
     assert sectors._lim("300001") == 20 and sectors._lim("688001") == 20 and sectors._lim("600001", "*ST某某") == 5 and sectors._lim("830001") == 30

@@ -891,6 +891,13 @@ def sector_detail(code: str, u=Depends(current_user)):
     except Exception as e:      # noqa: BLE001
         log.exception("板块情绪周期失败 %s", code)
         md = {"error": type(e).__name__}
+    try:
+        zj = sectors.zhongjun(code)
+    except Exception as e:      # noqa: BLE001  中军取不到不影响详情
+        log.warning("中军取不到 %s：%s", code, e)
+        zj = None
+    if not md.get("error"):
+        md["zj"] = zj
     return {"analysis": a, "mood": md,
             "bars": [[str(r.date), r.open, r.high, r.low, r.close, None if r.amount != r.amount else round(r.amount / 1e8, 2)] for r in g.itertuples()],
             "gainers": mem[:10], "losers": sorted([m for m in mem if m["chg"] is not None], key=lambda m: m["chg"])[:5],

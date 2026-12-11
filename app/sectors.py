@@ -621,34 +621,159 @@ def member_list(code):
     return m
 
 
+def _zt(x):
+    """涨停池一行 → (代码, 名称, 连板数, 首次封板时间, 成交额亿)；兼容 v1（只有前三项）。"""
+    return (x[0], x[1], int(x[2] or 1), int(x[3] or 0) if len(x) > 3 else 0, x[4] if len(x) > 4 else None)
+
+
 def _day(codes, names, p):
-    """一天的板块情绪数字（p 是那天的涨停 / 跌停 / 炸板 / 昨日涨停明细）。"""
-    zt = [(c, n, lb) for c, n, lb in p.get("zt") or [] if c in codes]
+    """一天的板块情绪数字（p 是那天的涨停 / 跌停 / 炸板 / 昨日涨停明细）。"_x" 是给认定龙头用的明细，不输出。"""
+    zt = [_zt(x) for x in p.get("zt") or [] if x[0] in codes]
     dt_ = [c for c in p.get("dt") or [] if c in codes]
     zb = [c for c in p.get("zb") or [] if c in codes] if p.get("zb") is not None else None
-    yz = [v for c, v in p.get("yz") or [] if c in codes]
+    yz = {c: v for c, v in p.get("yz") or [] if c in codes}
     lb = max((x[2] for x in zt), default=0)
-    return {"zt": len(zt), "dt": len(dt_), "lb": lb, "lb_names": [names.get(c) or n for c, n, x in zt if x == lb][:3] if lb else [],
+    return {"zt": len(zt), "dt": len(dt_), "lb": lb, "lb_names": [names.get(x[0]) or x[1] for x in zt if x[2] == lb][:3] if lb else [],
             "zb": None if zb is None else len(zb),
             "zbr": None if zb is None or not (len(zt) + len(zb)) else round(len(zb) * 100 / (len(zt) + len(zb)), 1),
-            "prem": round(float(np.mean(yz)), 2) if yz else None, "n_yz": len(yz)}
+            "prem": round(float(np.mean(list(yz.values()))), 2) if yz else None, "n_yz": len(yz),
+            "_x": {"zt": {x[0]: (names.get(x[0]) or x[1], x[2], x[3], x[4]) for x in zt}, "dt": set(dt_),
+                   "zbx": {c: v for c, v in p.get("zbx") or [] if c in codes}, "yz": yz, "chg": {}}}
 
 
 def _day_live(mem, prev_p):
     """盘中取不到涨停池时：按成分股实时涨跌数涨停、跌停；连板按昨天的连板数 +1 推；炸板率取不到。"""
     live = {x["symbol"][:6]: x for x in mem if x.get("chg") is not None}
-    prev_zt = {c: lb for c, n, lb in (prev_p or {}).get("zt") or []}
-    zt, dt_ = [], 0
+    prev_zt = {x[0]: x[2] for x in ((prev_p or {}).get("zt") or [])}
+    zt, dt_ = [], set()
     for c, x in live.items():
         lim = _lim(c, x.get("name"))
         if x["chg"] >= lim - 0.15:
-            zt.append((c, x.get("name") or "", prev_zt.get(c, 0) + 1))
+            zt.append((c, x.get("name") or "", prev_zt.get(c, 0) + 1, 0, round((x.get("amount") or 0) / 1e8, 2)))
         elif x["chg"] <= -lim + 0.15:
-            dt_ += 1
-    yz = [live[c]["chg"] for c in prev_zt if c in live]
+            dt_.add(c)
+    yz = {c: live[c]["chg"] for c in prev_zt if c in live}
     lb = max((x[2] for x in zt), default=0)
-    return {"zt": len(zt), "dt": dt_, "lb": lb, "lb_names": [n for c, n, x in zt if x == lb][:3] if lb else [],
-            "zb": None, "zbr": None, "prem": round(float(np.mean(yz)), 2) if yz else None, "n_yz": len(yz), "est": True}
+    return {"zt": len(zt), "dt": len(dt_), "lb": lb, "lb_names": [x[1] for x in zt if x[2] == lb][:3] if lb else [],
+            "zb": None, "zbr": None, "prem": round(float(np.mean(list(yz.values()))), 2) if yz else None, "n_yz": len(yz), "est": True,
+            "_x": {"zt": {x[0]: (x[1], x[2], x[3], x[4]) for x in zt}, "dt": dt_, "zbx": {}, "yz": yz,
+                   "chg": {c: x["chg"] for c, x in live.items()}}}
+
+
+# ---------------- 龙头和中军（2026-12-11 起） ----------------
+# 龙头：这一波里连板最高的那只（同样高度先看谁先封板，再看成交额），认定后每天跟着它走，直到别的成分股连板超过它、
+# 或它断板后板块里出现新的 2 板以上，或断板超过 3 天。中军：今天成交额前 5 的成分股里近 20 日涨得最多的那只。
+LEAD_DROP = -5.0        # 龙头当天跌这么多算“大跌”
+
+
+def _sbars(code):
+    """个股最近约 30 个交易日收盘价 {日期: 收盘}。过去的日子存 cache 表；盘中 2 分钟内复用。"""
+    sym = market.to_symbol(code)
+    if not sym:
+        return {}
+    key, today = f"sbar:{code}", str(market.today())
+    hit = db.get_cache(key)
+    if hit and hit.get("day") == today and hit.get("final"):
+        return hit["c"]
+
+    def go():
+        from . import datasource
+        df, _ = datasource.get().daily(sym, str(market.trading_days_back(market.today(), 30)))
+        return {str(r.date)[:10]: float(r.close) for r in df.itertuples() if r.close}
+    c = _cached("sb:" + code, 120, go)
+    db.put_cache(key, {"day": today, "final": _final_today() or not market.is_trading_day(market.today()), "c": c})
+    return c
+
+
+def _stock_chg(code, d):
+    """个股某天涨跌（%），取不到返回 None。"""
+    try:
+        hit = db.get_cache(f"sbar:{code}")
+        c = hit["c"] if hit and d in hit.get("c", {}) and d < str(market.today()) else _sbars(code)
+    except Exception as e:      # noqa: BLE001  个股日K取不到不影响板块情绪
+        log.warning("个股日K取不到 %s：%s", code, e)
+        return None
+    ds = sorted(c)
+    if d not in c or ds.index(d) == 0:
+        return None
+    p = c[ds[ds.index(d) - 1]]
+    return round((c[d] / p - 1) * 100, 2) if p else None
+
+
+def _pick(zts):
+    """当天成分股里连板最高的一只：同样高度先看谁先封板，再看成交额。"""
+    if not zts:
+        return None
+    c, (n, lb, fbt, amt) = min(zts.items(), key=lambda kv: (-kv[1][1], kv[1][2] or 999999, -(kv[1][3] or 0)))
+    return {"code": c, "name": n, "lb": lb}
+
+
+def _lead_step(L, x, d):
+    """龙头往前走一天。返回 (新的 L, 当天原龙头的状态 old, 当天显示的龙头 ld)。"""
+    zts, old = x["zt"], None
+    if L:
+        c = L["code"]
+        held_prev = L["held"]
+        if c in zts:
+            st, chg, lb = "连板", None, zts[c][1]
+            L["top"], L["off"] = max(L["top"], lb), 0
+        else:
+            lb = None
+            if c in x["dt"]:
+                st, chg = "跌停", -_lim(c, L["name"])
+            else:
+                chg = x["zbx"].get(c, x["chg"].get(c, x["yz"].get(c)))
+                if chg is None:
+                    chg = _stock_chg(c, d)
+                st = "炸板" if c in x["zbx"] else ("断板" if L["off"] == 0 else ("大跌" if chg is not None and chg <= LEAD_DROP else "调整"))
+            L["off"] += 1
+        L["held"] = st == "连板"
+        old = {"code": c, "name": L["name"], "status": st, "chg": chg, "lb": lb, "top": L["top"], "since": L["since"],
+               "fell": st == "跌停" or (chg is not None and chg <= LEAD_DROP), "held": st == "连板", "held_prev": held_prev}
+    cand = _pick(zts)
+    if cand and cand["lb"] >= 2 and (L is None or (cand["code"] != L["code"] and (not old["held"] or cand["lb"] > old["lb"]))):
+        L = {"code": cand["code"], "name": cand["name"], "since": d, "top": cand["lb"], "off": 0, "held": True}
+        ld = {"code": L["code"], "name": L["name"], "status": "连板", "chg": None, "lb": cand["lb"], "top": cand["lb"], "since": d,
+              "new": True, "prev": {k: old[k] for k in ("name", "status", "chg", "top")} if old else None}
+        return L, old, ld
+    if L and L["off"] > 3:
+        return None, old, old
+    return L, old, old
+
+
+def _decide(prev_st, raw, old):
+    """前一天的阶段 + 当天数字单看像的阶段 + 龙头当天的状态 → (当天记的阶段, 说明)。"""
+    st = _next(prev_st, "退潮" if old and old["fell"] else raw)
+    lead_note = ""
+    if old and old["fell"]:
+        lead_note = f"龙头{old['name']}" + ("跌停" if old["status"] == "跌停" else f"大跌 {old['chg']}%")
+    elif old and old["held"] and prev_st == "分歧":
+        if old["held_prev"]:
+            st, lead_note = ("高潮" if raw == "高潮" else "发酵"), f"分歧转一致：龙头{old['name']}扛住分歧继续连板"
+        elif st == "退潮":
+            st, lead_note = "分歧", f"龙头{old['name']}还在连板，先不算退潮"
+    note = "；".join(x for x in (lead_note, "" if lead_note else _NOTE.get((prev_st, st)),
+                                 f"单看当天数字像{raw}，按顺序记{st}" if st != raw and not lead_note else "") if x)
+    return st, note
+
+
+def zhongjun(code):
+    """中军：今天成交额前 5 的成分股里，近 20 日涨得最多的那只。"""
+    def go():
+        top = sorted([x for x in members(code) if x.get("amount")], key=lambda x: -x["amount"])[:5]
+        best = None
+        for x in top:
+            try:
+                c = _sbars(x["symbol"][:6])
+            except Exception as e:      # noqa: BLE001
+                log.warning("中军日K取不到 %s：%s", x["symbol"], e)
+                continue
+            cl = [c[k] for k in sorted(c)]
+            r20 = round((cl[-1] / cl[-21] - 1) * 100, 1) if len(cl) > 20 and cl[-21] else None
+            if r20 is not None and (best is None or r20 > best["r20"]):
+                best = {"code": x["symbol"][:6], "name": x["name"], "chg": x.get("chg"), "amount": round(x["amount"] / 1e8, 1), "r20": r20}
+        return best
+    return _cached("zj:" + code, 300, go)
 
 
 def _temp(m, n):
@@ -714,7 +839,7 @@ def mood(code):
                 chg[today] = q["chg"]
         except SectorError:
             pass
-    out, prev_sc, prev_p, prev_st = [], None, None, None
+    out, prev_sc, prev_p, prev_st, L = [], None, None, None, None
     for d in _mood_dates(code):
         p = pools.get(d)
         if p is None and d == today:
@@ -729,9 +854,10 @@ def mood(code):
         m["chg"] = chg.get(d)
         sc = _temp(m, n)
         raw = _stage(sc, prev_sc, m, n)
-        st = _next(prev_st, raw)
-        note = "；".join(x for x in (_NOTE.get((prev_st, st)), f"单看当天数字像{raw}，按顺序记{st}" if st != raw else "") if x)
-        out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, **m})
+        L, old, ld = _lead_step(L, m.pop("_x"), d)
+        st, note = _decide(prev_st, raw, old)
+        lead = {k: v for k, v in ld.items() if k not in ("fell", "held", "held_prev")} if ld else None
+        out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, "lead": lead, **m})
         prev_sc, prev_p, prev_st = sc, p, st
     if not out:
         raise SectorError("涨停池数据取不到")
@@ -739,7 +865,8 @@ def mood(code):
     cur = hist[-1]
     return {"stage": cur["stage"], "temp": cur["temp"], "date": cur["date"], "live": cur["date"] == today and not _final_today(),
             "est": bool(cur.get("est")), "n": n, "today": cur, "prev": hist[-2] if len(hist) > 1 else None,
-            "advice": ADVICE[cur["stage"]], "note": cur.get("note") or "", "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist]}
+            "advice": ADVICE[cur["stage"]], "note": cur.get("note") or "", "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "lead", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist],
+            "lead": cur.get("lead")}
 
 
 def _final_today():
@@ -804,7 +931,8 @@ def overview(codes, tiers=None):
         try:
             md = mood(x["code"])
             x["mood"] = {k: md[k] for k in ("stage", "temp", "date", "live", "est")} | {
-                "zt": md["today"]["zt"], "lb": md["today"]["lb"], "trail": [[h["date"], h["stage"], h["note"]] for h in md["hist"]]}
+                "zt": md["today"]["zt"], "lb": md["today"]["lb"], "lead": md["lead"],
+                "trail": [[h["date"], h["stage"], h["note"]] for h in md["hist"]]}
         except SectorError as e:
             x["mood"] = {"error": str(e)[:60]}
         except Exception as e:      # noqa: BLE001  情绪周期出错不影响板块列表

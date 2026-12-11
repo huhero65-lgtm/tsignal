@@ -73,7 +73,7 @@
     </p>
     <p class="small mute">情绪周期按炒股养家的六个阶段
       <span class="mood-legend" id="mlg"></span>：用板块成分股里的涨停家数、跌停家数、最高连板、炸板率、昨日涨停股今天的表现，加上板块当天涨跌，给每天算一个情绪温度（0–100），
-      再看温度比前一天升还是降来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
+      再看温度比前一天升还是降来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。龙头是板块里这一波连板最高的那只，每天跟着它：龙头跌停或大跌就按转弱算，分歧里龙头还封得住就先不算退潮，第二天继续连板算分歧转一致。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -92,6 +92,19 @@ function moodCell(m) {
   const trail = last5.map(([d, st, note], i) => `<span class="${i === last5.length - 1 ? "now" : ""}" style="background:${MOOD_C[st] || "#BBB"}" title="${d} ${st}${note ? "：" + T.esc(note) : ""}"><em>${d.slice(5)}</em>${st}</span>`).join("");
   return `<span class="mood"><span class="trail5" title="最近 5 个交易日的情绪阶段，最右（加框）是${m.live ? "今天，盘中实时" : "最新一天"}">${trail}</span>`
     + `<b class="num small" title="最新一天的情绪温度 0–100">${m.temp}°</b>${m.est ? `<span class="small mute" title="盘中取不到涨停池，按成分股实时涨跌估算">估</span>` : ""}</span>`;
+}
+function leadTxt(l, short) {
+  if (!l) return `<span class="mute">暂无连板股</span>`;
+  const st = l.status === "连板" ? `<span style="color:var(--up)">${l.lb} 板${l.new ? (short ? "" : "，新龙头") : ""}</span>`
+    : l.status === "跌停" ? `<b style="color:var(--down)">跌停</b>`
+    : `${l.status} ${pc(l.chg, 1)}`;
+  const prev = l.prev ? `原龙头 ${l.prev.name}（最高 ${l.prev.top} 板）${l.prev.status}${l.prev.chg == null ? "" : " " + l.prev.chg + "%"}` : "";
+  return `<span title="${T.esc(`龙头 ${l.name}，最高 ${l.top} 板，${l.since.slice(5)} 起${prev ? "；" + prev : ""}`)}"><b>${T.esc(l.name)}</b>${short ? "" : ` <span class="mute">最高 ${l.top} 板</span>`} · ${st}</span>`;
+}
+function leadCell(m) {
+  if (!m || m.error) return "—";
+  const l = m.lead;
+  return leadTxt(l, true) + (l && l.prev ? `<div class="small mute">原 ${T.esc(l.prev.name)} ${T.esc(l.prev.status)}</div>` : "");
 }
 function heatBar(h) { return `<span class="heat"><b class="num">${h ?? "—"}</b><i><b style="width:${Math.max(0, Math.min(100, h || 0))}%"></b></i></span>`; }
 
@@ -113,19 +126,19 @@ function render() {
       <td class="r num">${pc(x.chg, 2)}</td><td class="r num">${pc(x.r5)}</td><td class="r num">${pc(x.r20)}</td><td class="r num">${pc(x.rs5)}</td>
       <td class="r num">${x.vr20 == null ? "—" : x.vr20.toFixed(2) + " 倍"}</td>
       <td class="r num small">${x.up == null ? "—" : `<span style="color:var(--up)">${x.up}</span> / <span style="color:var(--down)">${x.down}</span>`}</td>
-      <td>${T.esc(x.stage)}</td><td class="small">${x.lead ? `${T.esc(x.lead.name)} ${pc(x.lead.chg)}` : "—"}</td>
+      <td>${T.esc(x.stage)}</td><td class="small">${leadCell(x.mood)}</td>
       <td>${tsel(x)}</td><td><button class="sc-del" data-del="${x.code}" title="不再跟踪">×</button></td></tr>`;
   const card = x => x.error ? "" : `<div class="mcard" data-code="${x.code}"><div class="row"><b>${T.esc(x.name)}</b><span class="spacer"></span>${heatBar(x.heat)}</div>
       <div class="small" style="margin:4px 0">近 5 日情绪 ${moodCell(x.mood)}</div>
       <div class="small">今日 ${pc(x.chg, 2)} · 5日 ${pc(x.r5)} · 20日 ${pc(x.r20)} · 走势 ${T.esc(x.stage)}</div>
-      <div class="small mute">${x.up == null ? "" : `涨 ${x.up} / 跌 ${x.down} · `}${x.lead ? `领涨 ${T.esc(x.lead.name)} ${pc(x.lead.chg)}` : ""}</div>
+      <div class="small mute">${x.up == null ? "" : `涨 ${x.up} / 跌 ${x.down} · `}龙头 ${leadCell(x.mood)}</div>
       <div class="row small">分类 ${tsel(x)}<span class="spacer"></span><button class="sc-del" data-del="${x.code}" title="不再跟踪">删除</button></div></div>`;
   box.innerHTML = [1, 2, 3].map(t => {
     const xs = items.filter(x => (x.tier || 3) === t);
     if (!xs.length) return `<section class="card t${t}" style="margin-bottom:14px"><h2 class="tier-h"><span class="tier-b">${TIER[t]}</span><span class="small mute">暂无，添加时选“加入${["", "一类", "二类", "三类"][t]}”，或在表格里调整分类</span></h2></section>`;
     return `<section class="card t${t}" style="margin-bottom:14px"><h2 class="tier-h"><span class="tier-b">${TIER[t]}</span><span class="small mute">${xs.length} 个</span></h2>
       <div class="scroll desk"><table class="sc-tbl"><thead><tr><th>板块</th><th>热度</th><th title="按养家情绪周期：冰点 → 启动 → 发酵 → 高潮 → 分歧 → 退潮">情绪周期（近 5 个交易日）</th><th class="r">今日</th><th class="r">5日</th><th class="r">20日</th>
-      <th class="r" title="近 5 日涨幅减沪深300">5日强弱</th><th class="r" title="今天成交额 / 近 20 日平均">成交放大</th><th class="r">涨/跌家数</th><th title="均线和K线看出来的走势">走势</th><th>领涨</th><th>分类</th><th></th></tr></thead>
+      <th class="r" title="近 5 日涨幅减沪深300">5日强弱</th><th class="r" title="今天成交额 / 近 20 日平均">成交放大</th><th class="r">涨/跌家数</th><th title="均线和K线看出来的走势">走势</th><th title="板块里这一波连板最高的那只，认定后每天跟着它：今天几板，或断板 / 炸板 / 跌停和涨跌">龙头</th><th>分类</th><th></th></tr></thead>
       <tbody>${xs.map(row).join("")}</tbody></table></div><div class="mcards pad">${xs.map(card).join("")}</div></section>`;
   }).join("");
   box.querySelectorAll("[data-code]").forEach(el => el.onclick = e => { if (!e.target.closest("[data-del],select")) openSector(el.dataset.code); });
@@ -277,15 +290,17 @@ function moodSec(m) {
   const num = (v, unit = "") => v == null ? "—" : `${v}${unit}`;
   const rows = m.hist.slice().reverse().map(h => `<tr><td>${h.date.slice(5)}</td><td><span class="mood-b" style="background:${MOOD_C[h.stage]}">${h.stage}</span></td>
       <td class="r num">${h.temp}</td><td class="r num">${h.chg == null ? "—" : pc(h.chg, 2)}</td><td class="r num">${h.zt}</td><td class="r num">${h.dt}</td><td class="r num">${h.lb || "—"}</td>
-      <td class="r num">${h.zbr == null ? "—" : h.zbr + "%"}</td><td class="r num">${h.prem == null ? "—" : pc(h.prem, 2)}</td><td class="small mute">${T.esc(h.note || "")}</td></tr>`).join("");
+      <td class="r num">${h.zbr == null ? "—" : h.zbr + "%"}</td><td class="r num">${h.prem == null ? "—" : pc(h.prem, 2)}</td><td class="small">${h.lead ? leadTxt(h.lead, true) : "—"}</td><td class="small mute">${T.esc(h.note || "")}</td></tr>`).join("");
   return `<div class="sc-sec" style="margin-top:12px"><h3>情绪周期 · <span class="mood-b" style="background:${MOOD_C[m.stage]}">${m.stage}</span> 温度 ${m.temp}
       <span class="small mute">${m.live ? "盘中实时" : m.date.slice(5) + " 收盘"}${m.est ? "，按成分股实时涨跌估算" : ""} · 成分股 ${m.n} 只</span></h3>
     <div class="sc-line">涨停 <b>${t.zt}</b> 家${cmp(t.zt, p && p.zt)}，跌停 <b>${t.dt}</b> 家${cmp(t.dt, p && p.dt)}，最高连板 <b>${num(t.lb || null, " 板")}</b>${t.lb_names && t.lb_names.length ? `（${T.esc(t.lb_names.join("、"))}）` : ""}${cmp(t.lb, p && p.lb, " 板")}，
       炸板率 <b>${num(t.zbr, "%")}</b>，昨日涨停股今天 ${t.prem == null ? "<b>—</b>" : pc(t.prem, 2)}${t.n_yz ? `<span class="small mute">（${t.n_yz} 只）</span>` : ""}。</div>
     ${m.note ? `<div class="sc-line small" style="margin-top:4px">${T.esc(m.note)}</div>` : ""}
+    <div class="sc-line" style="margin-top:4px"><b>龙头：</b>${leadTxt(m.lead)}${m.lead ? `<span class="small mute">（${m.lead.since.slice(5)} 起）</span>` : ""}${m.lead && m.lead.prev ? `<span class="small mute">；原龙头 ${T.esc(m.lead.prev.name)}（最高 ${m.lead.prev.top} 板）${T.esc(m.lead.prev.status)}${m.lead.prev.chg == null ? "" : " " + m.lead.prev.chg + "%"}</span>` : ""}</div>
+    <div class="sc-line"><b>中军：</b>${m.zj ? `<b>${T.esc(m.zj.name)}</b> 今天 ${pc(m.zj.chg, 2)}，近 20 日 ${pc(m.zj.r20)}，成交 ${m.zj.amount} 亿` : `<span class="mute">暂时取不到</span>`}</div>
     <div class="sc-line" style="margin-top:4px"><b>怎么做：</b>${T.esc(m.advice)}</div>
-    <table class="mtbl" style="margin-top:8px"><thead><tr><th>日期</th><th>阶段</th><th class="r">温度</th><th class="r">板块涨跌</th><th class="r">涨停</th><th class="r">跌停</th><th class="r">最高板</th><th class="r">炸板率</th><th class="r">昨涨停今日</th><th>说明</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="sc-line small mute" style="margin-top:4px">温度：涨停占比 30、最高连板 20、昨日涨停股今日表现 20、板块当天涨跌 20、炸板率低 10，跌停占比最多扣 30；再看比前一天升还是降，得出当天数字单看像哪个阶段（板块当天跌 2% 以上不算升温）；最后按冰点→启动→发酵→高潮→分歧→退潮的顺序，只走到相邻阶段，不跳。经验阈值，仅供参考。</div></div>`;
+    <table class="mtbl" style="margin-top:8px"><thead><tr><th>日期</th><th>阶段</th><th class="r">温度</th><th class="r">板块涨跌</th><th class="r">涨停</th><th class="r">跌停</th><th class="r">最高板</th><th class="r">炸板率</th><th class="r">昨涨停今日</th><th>龙头</th><th>说明</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="sc-line small mute" style="margin-top:4px">温度：涨停占比 30、最高连板 20、昨日涨停股今日表现 20、板块当天涨跌 20、炸板率低 10，跌停占比最多扣 30；再看比前一天升还是降，得出当天数字单看像哪个阶段（板块当天跌 2% 以上不算升温）；最后按冰点→启动→发酵→高潮→分歧→退潮的顺序，只走到相邻阶段，不跳。龙头跌停或大跌 5% 以上，当天按转弱算（发酵 / 高潮转分歧，分歧转退潮）；分歧里龙头还封住，不往退潮走，第二天龙头继续连板算分歧转一致。中军是今天成交额前 5 里近 20 日涨得最多的那只，只显示不打分。经验阈值，仅供参考。</div></div>`;
 }
 function drawChart(d) {
   const el = document.getElementById("sc-k");

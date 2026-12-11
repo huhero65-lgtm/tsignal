@@ -1,7 +1,9 @@
 """每日涨停池 / 跌停池 / 炸板池 / 昨日涨停股今日表现（东方财富 push2ex），板块情绪周期用（2026-12-11 起）。
 
-每天一份：{"zt": [[代码, 名称, 连板数], ...], "dt": [代码...], "zb": [代码...], "yz": [[代码, 今日涨跌%], ...]}
-代码是 6 位数字。“yz”是前一个交易日涨停的股票今天的涨跌。
+每天一份：{"v": 2, "zt": [[代码, 名称, 连板数, 首次封板时间 HHMMSS, 成交额(亿)], ...], "dt": [代码...], "zb": [代码...],
+"zbx": [[代码, 今日涨跌%], ...], "yz": [[代码, 今日涨跌%], ...]}
+代码是 6 位数字。“yz”是前一个交易日涨停的股票今天的涨跌，“zbx”是炸板股今天的涨跌。
+2026-12-11 之前存的是 v1（zt 只有前三项，没有 zbx），读到 v1 的定稿会再取一次升级。
 
 来源：先直连东方财富；连不上时读 Supabase 表 market_pool（Supabase 自己在工作日 15:05 / 15:35 / 17:00 各取一份，
 历史从 2026-11-23 起），用公开密钥只读。
@@ -52,10 +54,13 @@ def _from_em(date):
         zt = _one(*EPS["zt"], ds)
         if not zt or not zt.get("tc"):
             return None
-        out = {"zt": [[str(x.get("c", "")), x.get("n") or "", int(x.get("lbc") or 1)] for x in zt.get("pool") or []]}
+        out = {"v": 2, "zt": [[str(x.get("c", "")), x.get("n") or "", int(x.get("lbc") or 1), int(x.get("fbt") or 0),
+                               round(float(x.get("amount") or 0) / 1e8, 2)] for x in zt.get("pool") or []]}
         for k in ("dt", "zb"):
             d = _one(*EPS[k], ds)
             out[k] = [str(x.get("c", "")) for x in (d or {}).get("pool") or []]
+            if k == "zb":
+                out["zbx"] = [[str(x.get("c", "")), round(float(x.get("zdp") or 0), 2)] for x in (d or {}).get("pool") or []]
         d = _one(*EPS["yz"], ds)
         out["yz"] = [[str(x.get("c", "")), round(float(x.get("zdp") or 0), 2)] for x in (d or {}).get("pool") or []]
         return out
@@ -92,7 +97,9 @@ def get(date):
     date = str(date)
     row = db.q1("SELECT data, final FROM market_pool WHERE date=?", (date,))
     if row and row["final"]:
-        return json.loads(row["data"])
+        old = json.loads(row["data"])
+        if old.get("v", 1) >= 2:
+            return old
     hit = _mem.get(date)
     if hit and time.time() - hit[0] < 60:
         return hit[1]
