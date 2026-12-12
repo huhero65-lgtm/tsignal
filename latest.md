@@ -1,6 +1,6 @@
-# 部署 edb7178a · 2026-12-12 10:38:43 · success
+# 部署 eb98ce91 · 2026-12-12 10:54:48 · success
 
-提交：板块龙头分龙一、龙二、龙三：系统依次认定并逐日跟踪（空位往前补），可手动指定最多 3 只；温度里龙头 25 分按 17/5/3 分，倒下扣 10/3/2，方向权重 15/6/4
+提交：每日大盘复盘开头加大盘情绪（温度、情绪周期、七项和前一天比）和当日热点主线，从板块热点页搬过来；企业微信复盘推送开头也带上
 
 ## 部署输出
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-58 passed, 77 warnings in 96.50s (0:01:36)
+58 passed, 77 warnings in 156.05s (0:02:36)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -48,20 +48,20 @@ tests/test_sources.py: 1 warning
 磁盘剩余 7.3G（已用 81%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-58 passed, 77 warnings in 91.66s (0:01:31)
+58 passed, 77 warnings in 93.81s (0:01:33)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 edb7178a5f670f5141c58b6fe56c558e48472a1a
+✓ 已启用版本 eb98ce914667467b2bbb1733959cb0eb5b2b0766
 ```
 
 ## 服务器状态
 
 ```
-版本：edb7178a5f670f5141c58b6fe56c558e48472a1a
+版本：eb98ce914667467b2bbb1733959cb0eb5b2b0766
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -80,10 +80,10 @@ Mon 2026-12-14 15:30:00 CST    2 days Fri 2026-12-11 15:30:00 CST 19h ago tsigna
 Mon 2026-12-14 18:00:30 CST    2 days Fri 2026-12-11 21:55:30 CST 12h ago tsignal-feed.timer       tsignal-feed.service
 
 最近任务日志：
-证券列表已更新：7328 条
-[close] 证券列表 ok 7328 条
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
-/srv/tsignal/backup/tsignal-20261211.db
 板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -97,5 +97,5 @@ ok
 ok 
 
 /dev/vda2        40G   31G  7.3G  81% /
-Mem:            3723        1146         900           3        1969        2576
+Mem:            3723        1167         872           3        1976        2555
 ```
