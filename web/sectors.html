@@ -220,7 +220,7 @@ function renderMarket() {
   const relay = x => x.n_yz ? `平均 ${pc(x.prem, 2)}，晋级率 ${x.promo}%，大面 ${x.big} 只` : "—";
   const vol = x => x.vr == null ? "—" : `${x.vr} 倍<span class="small mute">（比 20 日均量）</span>`;
   const brd = x => x.up == null ? `<span class="mute">暂无（12-11 起每天存）</span>` : `涨 ${x.n_up} / 跌 ${x.n_down}<span class="small mute">（上涨 ${x.up}%）</span>`;
-  const row = (name, a, b, k, k2, sk) => `<tr><td>${name}</td><td>${a}</td><td class="mute">${b}</td><td>${arrow(k)}${k2 ? " " + arrow(k2).replace("变好", "晋级").replace("变差", "晋级") : ""}</td><td class="r">${sc(sk || k)}</td></tr>`;
+  const row = (name, a, b, k, k2, sk) => `<tr><td>${name}</td><td>${a}</td><td class="mute">${b}</td><td>${k2 ? `<span class="small mute">平均 </span>` : ""}${arrow(k)}${k2 ? `<span class="small mute">　晋级率 </span>${arrow(k2)}` : ""}</td><td class="r">${sc(sk || k)}</td></tr>`;
   const trail = (m.trail || []).slice(-5).map(([d, st, note], i, a) => `<span class="${i === a.length - 1 ? "now" : ""}" style="background:${MOOD_C[st] || "#BBB"}" title="${d} ${st}${note ? "：" + T.esc(note) : ""}"><em>${d.slice(5)}</em>${st}</span>`).join("");
   const dirc = m.dir == null ? "" : m.dir > 15 ? "ch-up" : m.dir < -15 ? "ch-dn" : "mute";
   const hist = m.hist.slice().reverse().map(h => `<tr><td>${h.date.slice(5)}</td><td><span class="mood-b" style="background:${MOOD_C[h.stage]}">${h.stage}</span></td>
