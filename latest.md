@@ -1,6 +1,6 @@
-# 部署 1fba9c5f · 2026-12-12 09:17:46 · success
+# 部署 0b4a1fa9 · 2026-12-12 09:21:59 · success
 
-提交：板块热点：Claude 识别的主线挪到页面最后
+提交：板块热点：主线分两大类——1 手动设置主线、2 Claude 自动识别的主线
 
 ## 部署输出
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-57 passed, 75 warnings in 71.67s (0:01:11)
+57 passed, 75 warnings in 64.30s (0:01:04)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -48,20 +48,20 @@ tests/test_sources.py: 1 warning
 磁盘剩余 7.0G（已用 82%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-57 passed, 75 warnings in 92.83s (0:01:32)
+57 passed, 75 warnings in 91.68s (0:01:31)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 1fba9c5f42cc3a989e07fa879db04d48f4227bcc
+✓ 已启用版本 0b4a1fa91e53127fb36b432110e43dc5daac2910
 ```
 
 ## 服务器状态
 
 ```
-版本：1fba9c5f42cc3a989e07fa879db04d48f4227bcc
+版本：0b4a1fa91e53127fb36b432110e43dc5daac2910
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -97,5 +97,5 @@ ok
 /srv/tsignal/backup/tsignal-20261211.db
 
 /dev/vda2        40G   31G  7.0G  82% /
-Mem:            3723        1280         730           3        2005        2442
+Mem:            3723        1179         828           3        2008        2543
 ```
