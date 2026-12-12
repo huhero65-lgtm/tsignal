@@ -748,3 +748,36 @@ def test_sector_mood_stages():
     held_once = {"name": "乙", "fell": False, "held": True, "held_prev": False, "status": "连板", "chg": None}
     assert sectors._decide("分歧", "退潮", held_once)[0] == "分歧"              # 龙头还封住，先不算退潮
     assert sectors._lim("300001") == 20 and sectors._lim("688001") == 20 and sectors._lim("600001", "*ST某某") == 5 and sectors._lim("830001") == 30
+
+
+def test_market_mood(app_env, monkeypatch):
+    """大盘情绪：七项温度、和前一天比的方向、按顺序走的阶段。"""
+    import datetime as dt
+    from app import marketmood as mm, pools
+    days = [str(dt.date(2026, 11, 2) + dt.timedelta(days=i)) for i in range(60)]
+    days = [d for d in days if dt.date.fromisoformat(d).weekday() < 5][:30]
+    vols = {d: (1000.0, 3000.0 + i) for i, d in enumerate(days)}
+    monkeypatch.setattr(mm, "_vols", lambda: vols)
+    monkeypatch.setattr(mm, "_breadth", lambda d, p: p.get("mk"))
+    mm._mem.clear()
+
+    def pool(zt, dt_, zb, lb, yz_prem, promo, big=0, up=None):
+        z = [[f"6{i:05d}", f"股{i}", lb if i == 0 else 1, 93000, 1.0] for i in range(zt)]
+        yz = [[f"6{i:05d}" if i < promo else f"7{i:05d}", -6.0 if i < big else yz_prem] for i in range(40)]
+        out = {"v": 2, "zt": z, "dt": [f"8{i:05d}" for i in range(dt_)], "zb": [f"9{i:05d}" for i in range(zb)], "yz": yz}
+        if up is not None:
+            out["mk"] = {"up": up, "flat": 100, "down": 5000 - up}
+        return out
+    seq = [pool(30, 30, 30, 2, -3, 2, 15), pool(25, 40, 25, 2, -4, 1, 20), pool(60, 5, 15, 3, 2, 10, up=3500),
+           pool(110, 2, 15, 5, 4, 14, up=4000), pool(160, 0, 10, 7, 6, 16, up=4200), pool(70, 15, 40, 4, 0, 4, 10, up=2000)]
+    use = {d: p for d, p in zip([d for d in days if d >= "2026-11-23"][:len(seq)], seq)}
+    monkeypatch.setattr(pools, "get", lambda d: use.get(d))
+    r = mm.mood()
+    st = [h["stage"] for h in r["hist"]]
+    assert st[0] in ("冰点", "退潮") and st[2] == "启动" and st[-1] == "分歧", st
+    assert "高潮" in st or "发酵" in st
+    h = r["hist"]
+    assert h[2]["dir"] > 15 and h[-1]["dir"] < -15 and h[-1]["ch"]["涨停"] == -1 and h[2]["ch"]["跌停"] == 1
+    assert set(h[3]["parts"]) == {"涨停", "高度", "接力", "炸板", "成交", "涨跌", "跌停"} and h[0]["parts"]["跌停"] < 0
+    assert h[1]["up"] is None and h[1]["parts"]["涨跌"] == 7.5 and h[3]["up"] == 78.4
+    assert r["advice"] and r["trail"][-1][1] == r["stage"]

@@ -685,11 +685,17 @@ def get_sectors(u=Depends(current_user)):
     except Exception as e:      # noqa: BLE001  Claude 主线出错不影响板块列表
         log.warning("Claude 主线读取失败：%s", e)
         claude = []
+    from . import marketmood
+    try:
+        mkt = marketmood.mood()
+    except Exception as e:      # noqa: BLE001  大盘情绪出错不影响板块列表
+        log.exception("大盘情绪失败")
+        mkt = {"error": type(e).__name__}
     watched = set(codes)
     for x in claude:
         for m in x.get("mainlines") or []:
             m["watched"] = m.get("code") in watched
-    return {"items": items, "max": sectors.MAX_WATCH, "claude": claude, "tiers": {"1": "一类（最热）", "2": "二类", "3": "三类"},
+    return {"items": items, "max": sectors.MAX_WATCH, "claude": claude, "market": mkt, "tiers": {"1": "一类（最热）", "2": "二类", "3": "三类"},
             "note": {"date": note["date"], "title": note["title"], "html": note["html"]} if note else None,
             "now": f"{market.now():%Y-%m-%d %H:%M}"}
 

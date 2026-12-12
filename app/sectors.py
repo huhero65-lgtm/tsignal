@@ -1098,6 +1098,16 @@ def export(path=None):
         except SectorError:
             it["top"] = []
     data = {"date": str(market.today()), "generated_at": f"{market.now():%Y-%m-%d %H:%M}", "sectors": items}
+    try:
+        from . import marketmood
+        mk = marketmood.mood()
+        if not mk.get("error"):
+            t = mk["today"]
+            data["market"] = {"stage": mk["stage"], "temp": mk["temp"], "dir": mk["dir"], "dir_txt": mk["dir_txt"], "date": mk["date"],
+                              "trail": mk["trail"], "parts": t["parts"], "changes": t["ch"],
+                              **{k: t.get(k) for k in ("zt", "dt", "zbr", "lb", "lb_names", "prem", "promo", "big", "vr", "up")}}
+    except Exception as e:      # noqa: BLE001  大盘情绪出错不影响导出
+        log.warning("大盘情绪没导出：%s", e)
     path = Path(path or notes_dir() / "watch.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
