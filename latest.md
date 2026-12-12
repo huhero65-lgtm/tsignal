@@ -1,6 +1,6 @@
-# 部署 2f0c01b2 · 2026-12-12 10:16:37 · success
+# 部署 edb7178a · 2026-12-12 10:38:43 · success
 
-提交：板块情绪温度第三版：和大盘同一套结构（涨停、梯队、接力、炸板、成交、涨跌、跌停）加上权重最大的龙头（连板高度、全市场最高板、反包 / 断板 / 大跌），龙头连板中途倒下另扣分；升降逐项和前一天比，龙头权重最大
+提交：板块龙头分龙一、龙二、龙三：系统依次认定并逐日跟踪（空位往前补），可手动指定最多 3 只；温度里龙头 25 分按 17/5/3 分，倒下扣 10/3/2，方向权重 15/6/4
 
 ## 部署输出
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-58 passed, 77 warnings in 82.60s (0:01:22)
+58 passed, 77 warnings in 96.50s (0:01:36)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -45,23 +45,23 @@ tests/test_sources.py: 1 warning
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 7.0G（已用 82%）
+磁盘剩余 7.3G（已用 81%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-58 passed, 77 warnings in 93.59s (0:01:33)
+58 passed, 77 warnings in 91.66s (0:01:31)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 2f0c01b24b03b2f7e5d7c5851c2b92eaaec57130
+✓ 已启用版本 edb7178a5f670f5141c58b6fe56c558e48472a1a
 ```
 
 ## 服务器状态
 
 ```
-版本：2f0c01b24b03b2f7e5d7c5851c2b92eaaec57130
+版本：edb7178a5f670f5141c58b6fe56c558e48472a1a
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -73,29 +73,29 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                             LEFT LAST                         PASSED UNIT                     ACTIVATES
-Sat 2026-12-12 20:30:00 CST       10h Fri 2026-12-11 20:30:00 CST 13h ago tsignal-backup.timer     tsignal-backup.service
+Sat 2026-12-12 20:30:00 CST        9h Fri 2026-12-11 20:30:00 CST 14h ago tsignal-backup.timer     tsignal-backup.service
 Mon 2026-12-14 09:00:05 CST 1 day 22h Fri 2026-12-11 14:59:05 CST 19h ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Mon 2026-12-14 14:30:00 CST    2 days Fri 2026-12-11 14:30:00 CST 19h ago tsignal-intraday.timer   tsignal-intraday.service
-Mon 2026-12-14 15:30:00 CST    2 days Fri 2026-12-11 15:30:00 CST 18h ago tsignal-close.timer      tsignal-close.service
+Mon 2026-12-14 14:30:00 CST    2 days Fri 2026-12-11 14:30:00 CST 20h ago tsignal-intraday.timer   tsignal-intraday.service
+Mon 2026-12-14 15:30:00 CST    2 days Fri 2026-12-11 15:30:00 CST 19h ago tsignal-close.timer      tsignal-close.service
 Mon 2026-12-14 18:00:30 CST    2 days Fri 2026-12-11 21:55:30 CST 12h ago tsignal-feed.timer       tsignal-feed.service
 
 最近任务日志：
-板块日K BK0995 当天按成分股估算：-2.55%
-[close] 板块 warn 0/2 个，2 个按成分股估算
-东方财富日K断连，10 分钟内改用新浪 / 腾讯日K
-[close] 量化交易 ok 净值 2,010 万，成交 0 笔，明日计划 0 条
-[close] 双涨停 ok 净值 2,003 万，持仓 3 只；今天涨停 53 只，新连板 11，进入观察 3，买 1 笔、卖 0 笔
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[close] 板块数据导出 ok 2 个板块，已写进 Supabase
 证券列表已更新：7328 条
 [close] 证券列表 ok 7328 条
 ok 
 /srv/tsignal/backup/tsignal-20261211.db
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
+ok 
 
-/dev/vda2        40G   31G  7.0G  82% /
-Mem:            3723        1149         908           3        1958        2573
+/dev/vda2        40G   31G  7.3G  81% /
+Mem:            3723        1146         900           3        1969        2576
 ```
