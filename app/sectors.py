@@ -9,6 +9,7 @@
 """
 import json
 import logging
+import math
 import threading
 import time
 from pathlib import Path
@@ -637,6 +638,7 @@ def _day(codes, names, p):
             "zb": None if zb is None else len(zb),
             "zbr": None if zb is None or not (len(zt) + len(zb)) else round(len(zb) * 100 / (len(zt) + len(zb)), 1),
             "prem": round(float(np.mean(list(yz.values()))), 2) if yz else None, "n_yz": len(yz),
+            "mkt_lb": max((int(z[2] or 1) for z in p.get("zt") or []), default=0),
             "_x": {"zt": {x[0]: (names.get(x[0]) or x[1], x[2], x[3], x[4]) for x in zt}, "dt": set(dt_),
                    "zbx": {c: v for c, v in p.get("zbx") or [] if c in codes}, "yz": yz, "chg": {}}}
 
@@ -656,6 +658,7 @@ def _day_live(mem, prev_p):
     lb = max((x[2] for x in zt), default=0)
     return {"zt": len(zt), "dt": len(dt_), "lb": lb, "lb_names": [x[1] for x in zt if x[2] == lb][:3] if lb else [],
             "zb": None, "zbr": None, "prem": round(float(np.mean(list(yz.values()))), 2) if yz else None, "n_yz": len(yz), "est": True,
+            "mkt_lb": max((int(z[2] or 1) for z in (prev_p or {}).get("zt") or []), default=0) or None,   # 盘中不知道全市场最高板，按昨天的
             "_x": {"zt": {x[0]: (x[1], x[2], x[3], x[4]) for x in zt}, "dt": dt_, "zbx": {}, "yz": yz,
                    "chg": {c: x["chg"] for c, x in live.items()}}}
 
@@ -797,17 +800,52 @@ def zhongjun(code):
     return _cached("zj:" + code, 300, go)
 
 
+TEMP_PARTS = ("涨停", "高度", "梯队", "接力", "涨跌", "封板", "跌停", "大面")
+
+
 def _temp(m, n):
-    """情绪温度 0–100：涨停占比 30、最高连板 20、昨日涨停股今日表现 20、板块当天涨跌 20、封板质量（炸板率低）10，
-    跌停占比最多扣 30。"""
+    """情绪温度 0–100（2026-12-12 第二版）。加分满分 100，扣分最多 35；分项存进 m["parts"]（详情里显示）：
+    涨停 25：涨停家数 ÷ √成分股数，0.8 拿满（77 只的板块约 7 家，565 只约 19 家）；20cm / 30cm 涨停算 1.5 家。
+    高度 20：自身最高板 15（按对数，2 板 4.5、3 板 7、5 板 10.5、10 板拿满）+ 是全市场最高板 5（差一板 2.5）。
+    梯队 10：2 板以上的只数 5（4 只拿满）+ 2 板以上有几层不同高度 5（3 层拿满）。
+    接力 20：晋级率 10（昨天涨停的今天又涨停，40% 拿满）+ 昨日涨停股今天平均涨跌 10（-3% 0 分，+5% 满）；
+             昨日涨停股少时往中性收（按 k/(k+2) 打折），一两只说明不了太多。
+    涨跌 15：板块指数当天 -3% 0 分，+3% 满；取不到给 7.5。
+    封板 10：炸板率 6（10% 以下满，60% 以上 0；取不到给 3）+ 10 点前封板的占比 4（取不到给 2）。
+    跌停 扣 20：跌停占成分股 4% 扣满。大面 扣 15：昨日涨停股今天跌 5% 以上的占比，40% 扣满（至少 2 只才算）。"""
     n = max(n, 1)
-    chg = m.get("chg")
-    sc = (float(np.clip(m["zt"] / n / 0.08, 0, 1)) * 30 + float(np.clip((m["lb"] - 1) / 4, 0, 1)) * 20
-          + (float(np.clip((m["prem"] + 2) / 8, 0, 1)) * 20 if m["prem"] is not None else 0)
-          + (float(np.clip((chg + 2.5) / 5, 0, 1)) * 20 if chg is not None else 10)
-          + (float(np.clip((60 - m["zbr"]) / 50, 0, 1)) * 10 if m["zbr"] is not None else (5 if m["zt"] else 0))
-          - float(np.clip(m["dt"] / n / 0.05, 0, 1)) * 30)
-    return int(round(float(np.clip(sc, 0, 100))))
+    x = m.get("_x") or {}
+    zts = list((x.get("zt") or {}).items())                 # [(代码, (名称, 连板, 首封时间, 成交额))]
+    yz = x.get("yz") or {}
+    h, M, chg = m.get("lb") or 0, m.get("mkt_lb"), m.get("chg")
+    c01 = lambda v: float(np.clip(v, 0, 1))
+    p = {}
+    w = sum(1.5 if _lim(c, v[0]) > 10 else 1.0 for c, v in zts)
+    p["涨停"] = 25 * c01(w / math.sqrt(n) / 0.8)
+    own = 15 * c01(math.log2(h) / math.log2(10)) if h >= 2 else 0.0
+    rel = (5.0 if h >= M else 2.5 if h == M - 1 else 0.0) if h >= 2 and M else 0.0
+    p["高度"] = own + rel
+    lbs = [v[1] for c, v in zts if v[1] >= 2]
+    p["梯队"] = 5 * c01(len(lbs) / 4) + 5 * c01(len(set(lbs)) / 3)
+    if yz:
+        k, today = len(yz), {c for c, v in zts}
+        r = sum(1 for c in yz if c in today) / (k + 2)
+        pm = float(np.mean(list(yz.values()))) * k / (k + 2)
+        p["接力"] = 10 * c01(r / 0.4) + 10 * c01((pm + 3) / 8)
+    else:
+        p["接力"] = 0.0
+    p["涨跌"] = 15 * c01((chg + 3) / 6) if chg is not None else 7.5
+    if zts:
+        early = [v[2] for c, v in zts if v[2]]
+        p["封板"] = (6 * c01((60 - m["zbr"]) / 50) if m.get("zbr") is not None else 3.0) \
+            + (4 * sum(1 for t in early if t <= 100000) / len(early) if early else 2.0)
+    else:
+        p["封板"] = 0.0
+    p["跌停"] = -20 * c01(m.get("dt", 0) / n / 0.04)
+    big = sum(1 for v in yz.values() if v <= -5)
+    p["大面"] = -15 * c01(big / len(yz) / 0.4) if len(yz) >= 2 else 0.0
+    m["parts"] = {k: round(v, 1) for k, v in p.items()}
+    return int(round(float(np.clip(sum(p.values()), 0, 100))))
 
 
 def _stage(sc, prev, m, n):
@@ -895,7 +933,7 @@ def mood(code, manual=None):
     return {"stage": cur["stage"], "temp": cur["temp"], "date": cur["date"], "live": cur["date"] == today and not _final_today(),
             "est": bool(cur.get("est")), "n": n, "today": cur, "prev": hist[-2] if len(hist) > 1 else None,
             "advice": ADVICE[cur["stage"]], "note": cur.get("note") or "",
-            "manual": {"code": manual[0], "name": names.get(manual[0]) or manual[0], "at": manual[1], "ok": start is not None} if manual else None, "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "lead", "chg", "zt", "dt", "lb", "zbr", "prem")} for x in hist],
+            "manual": {"code": manual[0], "name": names.get(manual[0]) or manual[0], "at": manual[1], "ok": start is not None} if manual else None, "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "parts", "lead", "chg", "zt", "dt", "lb", "mkt_lb", "zbr", "prem")} for x in hist],
             "lead": cur.get("lead")}
 
 
