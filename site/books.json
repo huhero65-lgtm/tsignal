@@ -19,5 +19,52 @@
     ],
     "claude": "https://claude.ai/artifact/Jfpe8zfEa3EkqN4tK8FNMm",
     "added": "2026-12-09"
+  },
+  {
+    "id": "asking",
+    "title": "Asking心法",
+    "subtitle": "初代游资 Asking（邱宝裕）的龙头与超短思路：等大盘转势，只做最强的那只（网传语录整理，序＋六章）",
+    "path": "books/asking/",
+    "chapters": [
+      "xu",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6"
+    ],
+    "added": "2026-12-12"
+  },
+  {
+    "id": "zhiyechaoshou",
+    "title": "职业炒手心法",
+    "subtitle": "淘股吧“校长”职业炒手的隔日超短：弱市不做，看对两天，跟着热点和赚钱效应走（网传整理本，序＋六章）",
+    "path": "books/zhiyechaoshou/",
+    "chapters": [
+      "xu",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6"
+    ],
+    "added": "2026-12-12"
+  },
+  {
+    "id": "zhaolaoge",
+    "title": "赵老哥心法",
+    "subtitle": "“八年一万倍”的赵老哥：只做新题材龙头，做加法容易做减法难；附他实盘赛回帖里的成长教训（序＋五章）",
+    "path": "books/zhaolaoge/",
+    "chapters": [
+      "xu",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5"
+    ],
+    "added": "2026-12-12"
   }
 ]

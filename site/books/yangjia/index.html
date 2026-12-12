@@ -63,7 +63,7 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:ro
       <h1>养家心法 网页学习版</h1>
       <p>整套心法浓缩成一句话：先看清市场情绪走到了哪个阶段，再决定做不做、做多少、做哪只。</p>
     </div>
-    <div class="prog" aria-live="polite">已学完 <b id="pnum">0</b> / 10 章<div class="bar"><i id="pbar"></i></div></div>
+    <div class="prog" aria-live="polite">已学完 <b id="pnum">0</b> / 11 章<div class="bar"><i id="pbar"></i></div></div>
   </div>
 </header>
 
@@ -1357,14 +1357,14 @@ function renderQzMore(){
  h+=`<button class="btn${all?' pri':''}" type="button" id="qnew" ${qgen.busy?'disabled':''}>${qgen.busy?'正在出题…':'再出 60 道新题'}</button></div>`;
  el.innerHTML=h;
 }
-function qzNorm(x){return String(x||'').replace(/^(c[1-9]|mix)\|/,'').replace(/[\s，。、？！?,.!“”"'‘’：:；;（）()【】\[\]《》<>…·\-—~～]/g,'')}
+function qzNorm(x){return String(x||'').replace(/^(c[1-9]|c10|mix)\|/,'').replace(/[\s，。、？！?,.!“”"'‘’：:；;（）()【】\[\]《》<>…·\-—~～]/g,'')}
 function qzSim(a,b){const g=t=>{const o=new Set(); for(let i=0;i<t.length-1;i++) o.add(t.slice(i,i+2)); return o}; const A=g(a),B=g(b); if(!A.size||!B.size) return a===b?1:0; let k=0; A.forEach(x=>{if(B.has(x)) k++}); return k/Math.min(A.size,B.size)}
 function qzSeenList(){return [...QZ.map(z=>(z.ch||'mix')+'|'+z.q),...qseen].map(x=>String(x).slice(0,46)).slice(-300)}
 function qzValidate(arr,seen,max){
  if(!Array.isArray(arr)) return []; const S=(seen||[]).map(qzNorm), out=[];
  arr.forEach(z=>{
   if(!z||typeof z!=='object'||typeof z.q!=='string'||!Array.isArray(z.o)||z.o.length!==4) return;
-  const q=z.q.trim().slice(0,140), o=z.o.map(x=>String(x==null?'':x).trim().slice(0,70)), a=Number(z.a), e=String(z.e||'').trim().slice(0,180), ch=/^(c[1-9]|mix)$/.test(String(z.ch))?String(z.ch):'mix';
+  const q=z.q.trim().slice(0,140), o=z.o.map(x=>String(x==null?'':x).trim().slice(0,70)), a=Number(z.a), e=String(z.e||'').trim().slice(0,180), ch=/^(c[1-9]|c10|mix)$/.test(String(z.ch))?String(z.ch):'mix';
   if(q.length<6||o.some(x=>!x)||new Set(o).size!==4||!Number.isInteger(a)||a<0||a>3) return;
   const nq=qzNorm(q); if(S.some(t=>t===nq||qzSim(t,nq)>0.72)||out.some(x=>qzSim(qzNorm(x.q),nq)>0.72)) return;
   const idx=[0,1,2,3]; for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]}
@@ -1378,7 +1378,7 @@ function quizPrompt(seen,chs,n){
  const mats=chs.filter(c=>CHT[c]).map(c=>`【${CHT[c]}】\n${chText(c).slice(0,5000)}`).join('\n\n');
  const brief=mix?Object.keys(CHT).filter(c=>!chs.includes(c)).map(c=>`【${CHT[c]}（摘要）】\n${chText(c).slice(0,900)}`).join('\n\n'):'';
  const mis=mix?(($('#mistakes')&&$('#mistakes').innerText)||'').replace(/\n{2,}/g,'\n').slice(0,1500):'';
- const sn=seen.filter(x=>{const m=String(x).match(/^(c[1-9]|mix)\|/); return !m||chs.includes(m[1])}).map(x=>String(x).replace(/^(c[1-9]|mix)\|/,'')).slice(-120);
+ const sn=seen.filter(x=>{const m=String(x).match(/^(c[1-9]|c10|mix)\|/); return !m||chs.includes(m[1])}).map(x=>String(x).replace(/^(c[1-9]|c10|mix)\|/,'')).slice(-120);
  return `你是《养家心法》学习页的出题人。根据下面的讲义出 ${n} 道新的单选题：${spec}。检验学生是否真正理解、会不会用。只用讲义里的内容，不要引入讲义外的说法。
 
 要求：
@@ -1437,7 +1437,7 @@ let done=LS.get('yj_done',{}); if(!done||typeof done!=='object') done={};
 function renderDone(){
  $$('.done').forEach(b=>{const on=!!done[b.dataset.ch]; b.setAttribute('aria-pressed',String(on)); b.textContent=on?'已学完 ✓':'本章学完'});
  const n=['xu','c1','c2','c3','c4','c5','c6','c7','c8','c9','c10'].filter(k=>done[k]).length;
- $('#pnum').textContent=n; $('#pbar').style.width=(n/10*100)+'%';
+ $('#pnum').textContent=n; $("#pbar").style.width=(n/11*100)+"%";
  $$('#navrow a[href^="#"]').forEach(a=>a.classList.toggle('ok',!!done[a.getAttribute('href').slice(1)]));
 }
 $$('.done').forEach(b=>b.addEventListener('click',()=>{done[b.dataset.ch]=!done[b.dataset.ch]; LS.set('yj_done',done); renderDone(); if(typeof syncProgress==='function') syncProgress();}));
@@ -1692,7 +1692,7 @@ function handleWeb(d){
  webLoaded=true; if(!d||typeof d!=='object') return;
  const srcs=[d]; if(d.claude&&typeof d.claude==='object'){ if(STANDALONE) CLAUDE_PART=d.claude; srcs.push(d.claude) }
  let ch=false;
- srcs.forEach(x=>{ if(Array.isArray(x.done)) x.done.forEach(k=>{if(typeof k==='string'&&/^(xu|c\d)$/.test(k)&&!done[k]){done[k]=true; ch=true}});
+ srcs.forEach(x=>{ if(Array.isArray(x.done)) x.done.forEach(k=>{if(typeof k==='string'&&/^(xu|c\d+)$/.test(k)&&!done[k]){done[k]=true; ch=true}});
   if(STANDALONE&&x.coach&&typeof x.coach==='object') Object.entries(x.coach).forEach(([k,v])=>{ if(!QV[k]||!v||typeof v!=='object') return; const lv=['掌握','部分掌握','未掌握'].includes(v.level)?v.level:null; if(!lv) return; const cur=coachRes[k]; const at=String(v.at||'').slice(0,10);
    if(!cur||(at>(cur.at||''))||(at===cur.at&&(+v.n||0)>(cur.n||0))){coachRes[k]={level:lv,weak:String(v.weak||'').slice(0,40),at,n:+v.n||1}; ch=true}});
  });
