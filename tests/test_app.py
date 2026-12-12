@@ -491,6 +491,15 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     md = a.get("/api/sectors/BK1007").json()["mood"]
     assert md["lead"]["name"] == "成分1" and md["lead"]["manual"] and md["manual"]["ok"]
     assert next(x for x in a.get("/api/sectors").json()["items"] if x["code"] == "BK1007")["mood"]["lead"]["manual"]
+    # 最多 3 只：龙一、龙二、龙三；不能重复、不能超过 3 只
+    assert a.put("/api/sectors/BK1007/leader", json={"leaders": ["成分1", "600001"]}).status_code == 400
+    assert a.put("/api/sectors/BK1007/leader", json={"leaders": ["成分1", "成分0", "成分2", "成分3"]}).status_code == 400
+    r = a.put("/api/sectors/BK1007/leader", json={"leaders": ["成分1", "600000", ""]}).json()
+    assert [(x["slot"], x["code"]) for x in r["leaders"]] == [("龙一", "600001"), ("龙二", "600000")]
+    md = a.get("/api/sectors/BK1007").json()["mood"]
+    assert [x["name"] for x in md["leads"][:2]] == ["成分1", "成分0"] and all(x["manual"] for x in md["leads"][:2])
+    assert md["manual"]["codes"] == ["600001", "600000"] and md["manual"]["ok"] == [True, True]
+    assert [x["slot"] for x in md["leads"] if x] == ["龙一", "龙二"][:len([x for x in md["leads"] if x])]
     assert a.delete("/api/sectors/BK1007/leader").json()["ok"]
     md = a.get("/api/sectors/BK1007").json()["mood"]
     assert md["lead"]["name"] == "成分0" and not md["lead"].get("manual") and md["manual"] is None
@@ -697,7 +706,7 @@ def test_sector_mood_stages():
                zbr=10, yz={"600001": 10, "600002": 10, "600003": 10, "600004": 10, "600007": 5}, chg=4,
                lead=(None, {"code": "600001", "status": "连板", "lb": 5, "new": True}))
     hot = sectors._temp(hot_m, 50)
-    assert hot >= 85 and sectors._stage(hot, 60, hot_m, 50) == "高潮" and set(hot_m["parts"]) == set(sectors.TEMP_PARTS)
+    assert hot >= 80 and sectors._stage(hot, 60, hot_m, 50) == "高潮" and set(hot_m["parts"]) == set(sectors.TEMP_PARTS)
     assert sectors._stage(hot - 20, hot, m(zt=3, lb=5, zbr=45, prem=1), 50) == "分歧"
     # 龙头分：连板按高度细分，是全市场最高板加分；反包、断板、大跌依次递减；连板中途倒下另扣 10
     lp = sectors._lead_pts
@@ -758,6 +767,17 @@ def test_sector_mood_stages():
     assert old["status"] == "调整" and old["chg"] == -3.0 and ld["name"] == "乙" and ld["new"] and ld["prev"]["name"] == "甲"
     L, old, ld = sectors._lead_step({"code": "A", "name": "甲", "since": "d1", "top": 3, "off": 1, "held": False}, X(dt=["A"]), "d5")
     assert not old["fell"] and old["bu"] and sectors._decide("冰点", "启动", old)[0] == "启动"     # 老龙头补跌不压新一波
+    # 龙二、龙三：排除排在前面的龙头后认定；被排除的那只（升上去了）这一位重新认定
+    L2, o2, l2 = sectors._lead_step(None, X({"A": ("甲", 3, 93000, 1.0), "B": ("乙", 2, 93000, 1.0)}), "d1", {"A"})
+    assert l2["name"] == "乙"
+    L2, o2, l2 = sectors._lead_step(L2, X({"B": ("乙", 3, 93000, 1.0), "C": ("丙", 2, 93000, 1.0)}), "d2", {"B"})
+    assert l2["name"] == "丙" and o2 is None
+    # 龙头分按龙一 17、龙二 5、龙三 3 分；龙二倒下扣 3
+    three = mk([("600001", 5, 93000), ("600002", 3, 93000), ("600003", 2, 93000)])
+    three["_leads"] = [(None, {"code": "600001", "status": "连板", "lb": 5}), (None, {"code": "600002", "status": "连板", "lb": 3}),
+                       ({"code": "600009", "status": "跌停", "fell": True, "held": False, "held_prev": True}, None)]
+    sectors._temp(three, 50)
+    assert three["parts"]["龙头"] == round(17 * 23 / 25 + 5 * 13.7 / 25, 1) and three["parts"]["龙头倒下"] == -2 and three["parts"]["梯队"] == 2.9     # 600003 不是龙头，算梯队
     # 手动指定：从它这一轮连板的第一天起；没涨停过就从指定那天起
     dd = [(f"d{i}", {"_x": {"zt": z}}) for i, z in enumerate([{}, {"A": ("甲", 1, 0, 0)}, {"A": ("甲", 2, 0, 0)}, {}, {}])]
     assert sectors._manual_start(("A", "d4"), dd) == 1 and sectors._manual_start(("B", "d3"), dd) == 3

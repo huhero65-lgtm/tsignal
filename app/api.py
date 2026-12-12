@@ -665,7 +665,8 @@ class SectorTierIn(BaseModel):
 
 
 class SectorLeaderIn(BaseModel):
-    leader: str
+    leader: str = ""                 # 旧写法：只指定一只
+    leaders: list[str] = []          # 龙一、龙二、龙三（代码或名称，空的跳过）
 
 
 @r.get("/sectors")
@@ -747,18 +748,29 @@ def set_sector_tier(code: str, body: SectorTierIn, u=Depends(current_user)):
 
 @r.put("/sectors/{code}/leader")
 def set_sector_leader(code: str, body: SectorLeaderIn, u=Depends(current_user)):
-    """手动指定这个板块的龙头（成分股代码或名称）。"""
+    """手动指定这个板块的龙头：最多 3 只，按顺序是龙一、龙二、龙三（成分股代码或名称）。"""
     from . import sectors
     if not db.q1("SELECT 1 FROM sector_watch WHERE user_id=? AND code=?", (u["id"], code)):
         raise HTTPException(404, "你没有跟踪这个板块")
-    try:
-        hit = sectors.find_member(code, body.leader)
-    except sectors.SectorError as e:
-        raise HTTPException(502, f"成分股取不到：{e}")
-    if not hit:
-        raise HTTPException(400, f"“{body.leader.strip()}”不是这个板块的成分股，或者名称对不上多只，请输入 6 位代码")
-    db.ex("UPDATE sector_watch SET leader=?, leader_at=? WHERE user_id=? AND code=?", (hit[0], str(market.today()), u["id"], code))
-    return {"ok": True, "code": hit[0], "name": hit[1]}
+    qs = [x.strip() for x in (body.leaders or [body.leader]) if x and x.strip()]
+    if not qs:
+        raise HTTPException(400, "至少输入一只")
+    if len(qs) > 3:
+        raise HTTPException(400, "最多指定 3 只（龙一、龙二、龙三）")
+    got = []
+    for q in qs:
+        try:
+            hit = sectors.find_member(code, q)
+        except sectors.SectorError as e:
+            raise HTTPException(502, f"成分股取不到：{e}")
+        if not hit:
+            raise HTTPException(400, f"“{q}”不是这个板块的成分股，或者名称对上了多只，请输入 6 位代码")
+        if hit[0] in [g[0] for g in got]:
+            raise HTTPException(400, f"{hit[1]} 重复了")
+        got.append(hit)
+    db.ex("UPDATE sector_watch SET leader=?, leader_at=? WHERE user_id=? AND code=?",
+          (",".join(g[0] for g in got), str(market.today()), u["id"], code))
+    return {"ok": True, "code": got[0][0], "name": got[0][1], "leaders": [{"code": c, "name": n, "slot": sectors.SLOTS[i]} for i, (c, n) in enumerate(got)]}
 
 
 @r.delete("/sectors/{code}/leader")

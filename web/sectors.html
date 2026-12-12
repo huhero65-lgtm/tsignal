@@ -79,7 +79,7 @@
     </p>
     <p class="small mute">情绪周期按炒股养家的六个阶段
       <span class="mood-legend" id="mlg"></span>：和大盘同一套指标（涨停、梯队、昨日涨停今日接力、炸板率、成交放大、板块涨跌、跌停），再加上板块独有、权重最大的龙头（连板高度、是否全市场最高板、今天继续连板还是断板大跌），给每天算一个情绪温度（0–100，点板块看分项），
-      再逐项和前一天比是变好还是变差（养家看情绪重在变化），定升温还是降温，两者合起来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。龙头是板块里这一波连板最高的那只（也可以在板块详情里自己指定），每天跟着它：龙头连板中途直接跌停或大跌就按转弱算（已断板的老龙头补跌不算），分歧里龙头还封得住就先不算退潮，第二天继续连板算分歧转一致。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
+      再逐项和前一天比是变好还是变差（养家看情绪重在变化），定升温还是降温，两者合起来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。龙头分龙一、龙二、龙三：系统按这一波连板高度依次认定（也可以在板块详情里自己指定最多 3 只），每天跟着它：龙头连板中途直接跌停或大跌就按转弱算（已断板的老龙头补跌不算），分歧里龙头还封得住就先不算退潮，第二天继续连板算分歧转一致。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
     <h2 class="grp-h" style="margin-top:22px"><span class="n">2</span>Claude 自动识别的主线<span class="small mute" style="font-weight:400">每个交易日盘后复盘时 Claude 认定的全市场主线，只做参考，不会自动加进上面的手动主线</span></h2>
     <section class="card">
       <div class="scroll" style="max-height:360px"><table class="sc-tbl"><thead><tr><th>日期</th><th>主线</th><th>市场情绪</th><th class="r">最高板</th><th>为什么</th></tr></thead>
@@ -109,14 +109,15 @@ function leadTxt(l, short) {
     : l.status === "跌停" ? `<b style="color:var(--down)">跌停</b>`
     : l.status === "反包" ? `<span style="color:var(--up)">反包涨停</span>`
     : `${l.status} ${pc(l.chg, 1)}`;
-  const prev = l.prev ? `原龙头 ${l.prev.name}（最高 ${l.prev.top} 板）${l.prev.status}${l.prev.chg == null ? "" : " " + l.prev.chg + "%"}` : "";
+  const prev = l.prev ? `原${l.slot || "龙头"} ${l.prev.name}（最高 ${l.prev.top} 板）${l.prev.status}${l.prev.chg == null ? "" : " " + l.prev.chg + "%"}` : "";
   const mine = l.manual ? `<span class="small" style="color:#1A73E8" title="你手动指定的龙头">（指定）</span>` : "";
-  return `<span title="${T.esc(`龙头 ${l.name}${l.manual ? "（你指定）" : ""}，最高 ${l.top} 板，${l.since.slice(5)} 起${prev ? "；" + prev : ""}`)}"><b>${T.esc(l.name)}</b>${mine}${short || !l.top ? "" : ` <span class="mute">最高 ${l.top} 板</span>`} · ${st}</span>`;
+  return `<span title="${T.esc(`${l.slot || "龙头"} ${l.name}${l.manual ? "（你指定）" : ""}，最高 ${l.top} 板，${l.since.slice(5)} 起${prev ? "；" + prev : ""}`)}"><b>${T.esc(l.name)}</b>${mine}${short || !l.top ? "" : ` <span class="mute">最高 ${l.top} 板</span>`} · ${st}</span>`;
 }
 function leadCell(m) {
   if (!m || m.error) return "—";
-  const l = m.lead;
-  return leadTxt(l, true) + (l && l.prev ? `<div class="small mute">原 ${T.esc(l.prev.name)} ${T.esc(l.prev.status)}</div>` : "");
+  const l = m.lead, rest = (m.leads || []).slice(1).filter(Boolean);
+  return leadTxt(l, true) + (l && l.prev ? `<div class="small mute">原 ${T.esc(l.prev.name)} ${T.esc(l.prev.status)}</div>` : "")
+    + (rest.length ? `<div class="small mute">${rest.map(x => `${x.slot} ${T.esc(x.name)}${x.manual ? "（指定）" : ""} ${x.status === "连板" ? x.lb + " 板" : x.status === "反包" ? "反包" : T.esc(x.status)}`).join(" · ")}</div>` : "");
 }
 function vsMarket(m) {
   const k = S && S.market;
@@ -338,18 +339,19 @@ async function openSector(code) {
 }
 function bindLead(box, code, reload) {
   const q = sel => box.querySelector(sel);
-  const ctl = q(".ld-ctl"), form = q(".ld-form"), inp = q("[data-lead-in]");
+  const ctl = q(".ld-ctl"), form = q(".ld-form"), inps = [...box.querySelectorAll("[data-lead-in]")];
   if (!ctl) return;
-  q("[data-lead-set]").onclick = () => { ctl.hidden = true; form.hidden = false; inp.focus(); };
+  q("[data-lead-set]").onclick = () => { ctl.hidden = true; form.hidden = false; inps[0].focus(); };
   q("[data-lead-no]").onclick = () => { form.hidden = true; ctl.hidden = false; };
   const ok = async () => {
-    const v = inp.value.trim();
-    if (!v) return inp.focus();
-    try { const r = await T.api(`/api/sectors/${code}/leader`, { method: "PUT", body: { leader: v } }); T.toast(`龙头指定为 ${r.name}`); reload(); }
+    const vs = inps.map(x => x.value.trim()).filter(Boolean);
+    if (!vs.length) return inps[0].focus();
+    try { const r = await T.api(`/api/sectors/${code}/leader`, { method: "PUT", body: { leaders: vs } });
+      T.toast("已指定 " + r.leaders.map(x => `${x.slot} ${x.name}`).join("、")); reload(); }
     catch (e) { T.toast(e.message, true); }
   };
   q("[data-lead-ok]").onclick = ok;
-  inp.onkeydown = e => { if (e.key === "Enter") ok(); };
+  inps.forEach(x => x.onkeydown = e => { if (e.key === "Enter") ok(); });
   const clr = q("[data-lead-clear]");
   if (clr) clr.onclick = async () => {
     try { await T.api(`/api/sectors/${code}/leader`, { method: "DELETE" }); T.toast("已改回系统自动认定"); reload(); }
@@ -389,7 +391,7 @@ function moodSec(m) {
   const rows = m.hist.slice().reverse().map(h => `<tr><td>${h.date.slice(5)}</td><td><span class="mood-b" style="background:${MOOD_C[h.stage]}">${h.stage}</span></td>
       <td class="r num" title="${T.esc(partTxt(h.parts))}" style="cursor:help;text-decoration:underline dotted">${h.temp}</td>
       <td class="small ${h.dir > 15 ? "ch-up" : h.dir < -15 ? "ch-dn" : "mute"}" title="${T.esc(Object.entries(h.ch || {}).map(([k, v]) => k + (v > 0 ? " 变好" : v < 0 ? " 变差" : " 持平")).join("，"))}">${h.dir == null ? "—" : (h.dir > 15 ? "升温" : h.dir < -15 ? "降温" : "持平")}</td><td class="r num">${h.chg == null ? "—" : pc(h.chg, 2)}</td><td class="r num">${h.zt}</td><td class="r num">${h.dt}</td><td class="r num">${h.lb || "—"}</td>
-      <td class="r num">${h.zbr == null ? "—" : h.zbr + "%"}</td><td class="r num">${h.prem == null ? "—" : pc(h.prem, 2)}</td><td class="small">${h.lead ? leadTxt(h.lead, true) : "—"}</td><td class="small mute" style="white-space:normal;min-width:180px">${T.esc(h.note || "")}</td></tr>`).join("");
+      <td class="r num">${h.zbr == null ? "—" : h.zbr + "%"}</td><td class="r num">${h.prem == null ? "—" : pc(h.prem, 2)}</td><td class="small" title="${T.esc((h.leads || []).filter(Boolean).map(x => `${x.slot} ${x.name} ${x.status}${x.lb ? " " + x.lb + "板" : ""}`).join("；"))}">${h.lead ? leadTxt(h.lead, true) : "—"}${(h.leads || []).slice(1).filter(Boolean).length ? `<span class="mute"> +${(h.leads || []).slice(1).filter(Boolean).length}</span>` : ""}</td><td class="small mute" style="white-space:normal;min-width:180px">${T.esc(h.note || "")}</td></tr>`).join("");
   return `<div class="sc-sec" style="margin-top:12px"><h3>情绪周期 · <span class="mood-b" style="background:${MOOD_C[m.stage]}">${m.stage}</span> 温度 ${m.temp}
       <span class="small mute">${m.live ? "盘中实时" : m.date.slice(5) + " 收盘"}${m.est ? "，按成分股实时涨跌估算" : ""} · 成分股 ${m.n} 只</span></h3>
     <div class="sc-line">涨停 <b>${t.zt}</b> 家${cmp(t.zt, p && p.zt)}，跌停 <b>${t.dt}</b> 家${cmp(t.dt, p && p.dt)}，最高连板 <b>${num(t.lb || null, " 板")}</b>${t.lb_names && t.lb_names.length ? `（${T.esc(t.lb_names.join("、"))}）` : ""}${cmp(t.lb, p && p.lb, " 板")}，
@@ -398,15 +400,17 @@ function moodSec(m) {
     ${t.parts ? `<div class="sc-line small" style="margin-top:4px">温度 ${m.temp} 怎么来的：${Object.entries(t.parts).map(([k, v]) => `${k} <b class="num" style="color:${v < 0 ? "var(--down)" : "inherit"}">${v > 0 ? "+" : ""}${v}</b>`).join("　")}
       <span class="mute">（表格里鼠标停在温度上看每天的分项）</span></div>` : ""}
     ${m.note ? `<div class="sc-line small" style="margin-top:4px">${T.esc(m.note)}</div>` : ""}
-    <div class="sc-line" style="margin-top:4px"><b>龙头：</b>${leadTxt(m.lead)}${m.lead ? `<span class="small mute">（${m.lead.since.slice(5)} 起）</span>` : ""}${m.lead && m.lead.prev ? `<span class="small mute">；原龙头 ${T.esc(m.lead.prev.name)}（最高 ${m.lead.prev.top} 板）${T.esc(m.lead.prev.status)}${m.lead.prev.chg == null ? "" : " " + m.lead.prev.chg + "%"}</span>` : ""}
-      ${m.manual && !m.manual.ok ? `<span class="small" style="color:var(--down)">你指定的 ${T.esc(m.manual.name)} 已不在成分股里，暂按系统自动认定</span>` : ""}
-      <span class="ld-ctl" style="margin-left:6px"><button class="btn" data-lead-set style="padding:1px 8px;font-size:12px">${m.manual ? "换一只" : "指定龙头"}</button>${m.manual ? ` <button class="btn" data-lead-clear style="padding:1px 8px;font-size:12px">改回自动</button>` : ""}</span>
-      <span class="ld-form" hidden style="margin-left:6px"><input class="input" data-lead-in placeholder="代码或名称，如 600797 或 浙大网新" style="width:210px;padding:2px 6px;font-size:12px">
+    ${[0, 1, 2].map(k => { const l = (m.leads || [m.lead])[k]; if (!l && k) return ""; return `<div class="sc-line"${k ? "" : ' style="margin-top:4px"'}><b>${["龙一", "龙二", "龙三"][k]}：</b>${leadTxt(l)}${l ? `<span class="small mute">（${l.since.slice(5)} 起）</span>` : ""}${l && l.prev ? `<span class="small mute">；原${["龙一", "龙二", "龙三"][k]} ${T.esc(l.prev.name)}（最高 ${l.prev.top} 板）${T.esc(l.prev.status)}${l.prev.chg == null ? "" : " " + l.prev.chg + "%"}</span>` : ""}</div>`; }).join("")}
+    <div class="sc-line">
+      ${m.manual ? m.manual.codes.map((c, i) => m.manual.ok[i] ? "" : `<span class="small" style="color:var(--down)">你指定的 ${T.esc(m.manual.names[i])} 已不在成分股里，这一位暂按系统自动认定；</span>`).join("") : ""}
+      <span class="ld-ctl"><button class="btn" data-lead-set style="padding:1px 8px;font-size:12px">${m.manual ? "修改指定的龙头" : "指定龙头（最多 3 只）"}</button>${m.manual ? ` <button class="btn" data-lead-clear style="padding:1px 8px;font-size:12px">改回自动</button>` : ""}
+        <span class="small mute">${m.manual ? `你指定了 ${m.manual.names.map((n, i) => ["龙一", "龙二", "龙三"][i] + " " + T.esc(n)).join("、")}${m.manual.codes.length < 3 ? "，其余位置系统自动认定" : ""}` : "龙一龙二龙三现在由系统自动认定"}</span></span>
+      <span class="ld-form" hidden>${[0, 1, 2].map(i => `<input class="input" data-lead-in="${i}" value="${m.manual && m.manual.codes[i] ? T.esc(m.manual.names[i]) : ""}" placeholder="${["龙一", "龙二", "龙三"][i]}${i ? "（可空）" : ""}：代码或名称" style="width:150px;padding:2px 6px;font-size:12px;margin-right:4px">`).join("")}
         <button class="btn" data-lead-ok style="padding:1px 8px;font-size:12px">确定</button> <button class="btn" data-lead-no style="padding:1px 8px;font-size:12px">取消</button></span></div>
     <div class="sc-line"><b>中军：</b>${m.zj ? `<b>${T.esc(m.zj.name)}</b> 今天 ${pc(m.zj.chg, 2)}，近 20 日 ${pc(m.zj.r20)}，成交 ${m.zj.amount} 亿` : `<span class="mute">暂时取不到</span>`}</div>
     <div class="sc-line" style="margin-top:4px"><b>怎么做：</b>${T.esc(m.advice)}</div>
-    <div style="overflow-x:auto;margin-top:8px"><table class="mtbl"><thead><tr><th>日期</th><th>阶段</th><th class="r">温度</th><th>方向</th><th class="r">板块涨跌</th><th class="r">涨停</th><th class="r">跌停</th><th class="r">最高板</th><th class="r">炸板率</th><th class="r">昨涨停今日</th><th>龙头</th><th>说明</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="sc-line small mute" style="margin-top:4px">温度（满分 100，和大盘同一套结构，多一项板块独有的龙头）：龙头 25（今天连板按高度给分，2 板 8.6、3 板 13.7、5 板 20，再往上每板 +1.5，是全市场最高板 +3；反包涨停 10、断板收红 8、断板收绿 5、炸板 5、调整 3、大跌跌停 0）、涨停 15（涨停家数 ÷ √成分股数，20cm 算 1.5 家）、梯队 10（龙头以外 2 板以上几只、几层）、接力 20（昨日涨停股今天平均涨跌 8、晋级率 7、大面少 5）、炸板 5、成交 10（板块成交额比 20 日均额，0.8 倍 0 分、1.5 倍满）、板块涨跌 15；跌停最多扣 20，龙头连板中途大跌或跌停再扣 10。升降按养家的思路逐项和前一天比：龙头 25（继续连板、反包、换上新龙头算变好，连板中途断板炸板大跌算变差）、涨停 15、梯队 10、接力 10、晋级率 10、炸板 5、成交 10、板块涨跌 10、跌停 5，变好 / 变差加权成 −100～100，高于 15 升温、低于 −15 降温，持平时看温度比前一天高还是低（板块当天跌 2% 以上不算升温），得出当天数字单看像哪个阶段；最后按冰点→启动→发酵→高潮→分歧→退潮的顺序，只走到相邻阶段，不跳。龙头前一天还在连板、当天就跌停或大跌 5% 以上，按转弱算（发酵 / 高潮转分歧，分歧转退潮）；已经断板的老龙头再跌停算补跌，只写说明；分歧里龙头还封住，不往退潮走，第二天龙头继续连板算分歧转一致。中军是今天成交额前 5 里近 20 日涨得最多的那只，只显示不打分。经验阈值，仅供参考。</div></div>`;
+    <div style="overflow-x:auto;margin-top:8px"><table class="mtbl"><thead><tr><th>日期</th><th>阶段</th><th class="r">温度</th><th>方向</th><th class="r">板块涨跌</th><th class="r">涨停</th><th class="r">跌停</th><th class="r">最高板</th><th class="r">炸板率</th><th class="r">昨涨停今日</th><th title="龙一；鼠标停上去看龙二、龙三">龙头</th><th>说明</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="sc-line small mute" style="margin-top:4px">温度（满分 100，和大盘同一套结构，多一项板块独有的龙头）：龙头 25（龙一 17、龙二 5、龙三 3，各自按状态打分：今天连板按高度给分，2 板 8.6、3 板 13.7、5 板 20，再往上每板 +1.5，是全市场最高板 +3；反包涨停 10、断板收红 8、断板收绿 5、炸板 5、调整 3、大跌跌停 0；龙一龙二龙三可以在详情里自己指定）、涨停 15（涨停家数 ÷ √成分股数，20cm 算 1.5 家）、梯队 10（龙头以外 2 板以上几只、几层）、接力 20（昨日涨停股今天平均涨跌 8、晋级率 7、大面少 5）、炸板 5、成交 10（板块成交额比 20 日均额，0.8 倍 0 分、1.5 倍满）、板块涨跌 15；跌停最多扣 20，龙头连板中途大跌或跌停再扣分（龙一 10、龙二 3、龙三 2）。升降按养家的思路逐项和前一天比：龙一 15、龙二 6、龙三 4（继续连板、反包、换上新龙头算变好，连板中途断板炸板大跌算变差）、涨停 15、梯队 10、接力 10、晋级率 10、炸板 5、成交 10、板块涨跌 10、跌停 5，变好 / 变差加权成 −100～100，高于 15 升温、低于 −15 降温，持平时看温度比前一天高还是低（板块当天跌 2% 以上不算升温），得出当天数字单看像哪个阶段；最后按冰点→启动→发酵→高潮→分歧→退潮的顺序，只走到相邻阶段，不跳。龙头前一天还在连板、当天就跌停或大跌 5% 以上，按转弱算（发酵 / 高潮转分歧，分歧转退潮）；已经断板的老龙头再跌停算补跌，只写说明；分歧里龙头还封住，不往退潮走，第二天龙头继续连板算分歧转一致。中军是今天成交额前 5 里近 20 日涨得最多的那只，只显示不打分。经验阈值，仅供参考。</div></div>`;
 }
 function drawChart(d) {
   const el = document.getElementById("sc-k");

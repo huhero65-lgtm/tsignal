@@ -717,17 +717,21 @@ def _manual_start(manual, days):
     return nxt[0] if nxt else len(days) - 1
 
 
-def _pick(zts):
-    """当天成分股里连板最高的一只：同样高度先看谁先封板，再看成交额。"""
+def _pick(zts, exclude=()):
+    """当天成分股里连板最高的一只（排除 exclude）：同样高度先看谁先封板，再看成交额。"""
+    zts = {c: v for c, v in zts.items() if c not in exclude}
     if not zts:
         return None
     c, (n, lb, fbt, amt) = min(zts.items(), key=lambda kv: (-kv[1][1], kv[1][2] or 999999, -(kv[1][3] or 0)))
     return {"code": c, "name": n, "lb": lb}
 
 
-def _lead_step(L, x, d):
-    """龙头往前走一天。返回 (新的 L, 当天原龙头的状态 old, 当天显示的龙头 ld)。"""
+def _lead_step(L, x, d, exclude=()):
+    """龙头往前走一天。返回 (新的 L, 当天原龙头的状态 old, 当天显示的龙头 ld)。
+    exclude：龙二、龙三认定时排除排在前面的龙头（和你手动指定的），被排除的那只已经升到前面去了，这一位重新认定。"""
     zts, old = x["zt"], None
+    if L and not L.get("manual") and L["code"] in exclude:
+        L = None
     if L:
         c = L["code"]
         held_prev = L["held"]
@@ -752,7 +756,7 @@ def _lead_step(L, x, d):
                "held": st in ("连板", "反包"), "held_prev": held_prev, "manual": bool(L.get("manual"))}
         if L.get("manual"):             # 你指定的龙头：一直跟着它，不自动换
             return L, old, old
-    cand = _pick(zts)
+    cand = _pick(zts, exclude)
     if cand and cand["lb"] >= 2 and (L is None or (cand["code"] != L["code"] and (not old["held"] or cand["lb"] > old["lb"]))):
         L = {"code": cand["code"], "name": cand["name"], "since": d, "top": cand["lb"], "off": 0, "held": True}
         ld = {"code": L["code"], "name": L["name"], "status": "连板", "chg": None, "lb": cand["lb"], "top": cand["lb"], "since": d,
@@ -802,6 +806,10 @@ def zhongjun(code):
 
 
 TEMP_PARTS = ("龙头", "涨停", "梯队", "接力", "炸板", "成交", "涨跌", "跌停", "龙头倒下")
+SLOTS = ("龙一", "龙二", "龙三")
+SLOT_W = (17, 5, 3)            # 龙头 25 分怎么分给龙一、龙二、龙三
+SLOT_FALL = (10, 3, 2)         # 连板中途倒下各扣几分
+SLOT_DIR = (15, 6, 4)          # 方向里各占的权重
 LEAD_PTS = {"反包": 10.0, "炸板": 5.0, "断板": None, "调整": 3.0, "大跌": 0.0, "跌停": 0.0, "未涨停": 3.0}
 
 
@@ -838,24 +846,25 @@ def _lead_dir(old, ld):
 
 def _temp(m, n):
     """板块情绪温度 0–100（2026-12-12 第三版，和大盘同一套结构，加上板块独有的龙头）。加分满分 100：
-    龙头 25（见 _lead_pts）；涨停 15（涨停家数 ÷ √成分股数，0.8 拿满，20cm / 30cm 算 1.5 家）；
-    梯队 10（龙头以外 2 板以上的只数 5，4 只满 + 有几层高度 5，3 层满）；
+    龙头 25（龙一 17、龙二 5、龙三 3，各自按 _lead_pts 的状态打分）；涨停 15（涨停家数 ÷ √成分股数，0.8 拿满，20cm / 30cm 算 1.5 家）；
+    梯队 10（龙一龙二龙三以外 2 板以上的只数 5，4 只满 + 有几层高度 5，3 层满）；
     接力 20（昨日涨停股今天平均涨跌 8，-3% 0 分、+5% 满 + 晋级率 7，40% 满 + 大面少 5；只数少时往中性收）；
     炸板 5（10% 以下满，60% 以上 0）；成交 10（板块成交额比近 20 日均额，0.8 倍 0 分、1.5 倍满）；涨跌 15（板块指数 -3% 0 分、+3% 满）。
-    扣分：跌停（占成分股 4% 扣满 20）；龙头倒下（龙头前一天还在连板、今天大跌或跌停，扣 10）。分项存进 m["parts"]。"""
+    扣分：跌停（占成分股 4% 扣满 20）；龙头倒下（前一天还在连板、今天大跌或跌停：龙一扣 10、龙二 3、龙三 2）。分项存进 m["parts"]。"""
     n = max(n, 1)
     x = m.get("_x") or {}
     zts = list((x.get("zt") or {}).items())                 # [(代码, (名称, 连板, 首封时间, 成交额))]
     yz = x.get("yz") or {}
-    old, ld = m.get("_lead") or (None, None)
-    lead_code = (ld or old or {}).get("code")
+    leads = m.get("_leads") or [m.get("_lead") or (None, None)]            # [(old, ld)] 龙一、龙二、龙三
+    old, ld = leads[0]
+    lead_codes = {(b or a or {}).get("code") for a, b in leads} - {None}
     chg = m.get("chg")
     c01 = lambda v: float(np.clip(v, 0, 1))
     p = {}
-    p["龙头"] = _lead_pts(old, ld, m.get("mkt_lb"))
+    p["龙头"] = sum(wt * _lead_pts(a, b, m.get("mkt_lb")) / 25 for wt, (a, b) in zip(SLOT_W, leads))
     w = sum(1.5 if _lim(c, v[0]) > 10 else 1.0 for c, v in zts)
     p["涨停"] = 15 * c01(w / math.sqrt(n) / 0.8)
-    lbs = [v[1] for c, v in zts if v[1] >= 2 and c != lead_code]
+    lbs = [v[1] for c, v in zts if v[1] >= 2 and c not in lead_codes]
     p["梯队"] = 5 * c01(len(lbs) / 4) + 5 * c01(len(set(lbs)) / 3)
     k, today = len(yz), {c for c, v in zts}
     if k:
@@ -869,10 +878,11 @@ def _temp(m, n):
     p["成交"] = 10 * c01((m["vr"] - 0.8) / 0.7) if m.get("vr") is not None else 5.0
     p["涨跌"] = 15 * c01((chg + 3) / 6) if chg is not None else 7.5
     p["跌停"] = -20 * c01(m.get("dt", 0) / n / 0.04)
-    p["龙头倒下"] = -10.0 if old and old.get("fell") else 0.0
+    p["龙头倒下"] = -float(sum(f for f, (a, b) in zip(SLOT_FALL, leads) if a and a.get("fell")))
     m["parts"] = {kk: round(v, 1) for kk, v in p.items()}
     zb = m.get("zb")
-    m["_d"] = {"w": w, "c2": len(lbs), "dt": m.get("dt", 0), "chg": chg, "lead": _lead_dir(old, ld), "amt_d": m.get("amt_d"),
+    m["_d"] = {"w": w, "c2": len(lbs), "dt": m.get("dt", 0), "chg": chg, "amt_d": m.get("amt_d"),
+               **{f"lead{i}": _lead_dir(a, b) for i, (a, b) in enumerate(leads)},
                "prem": float(np.mean(list(yz.values()))) if k >= 2 else None,
                "promo": sum(1 for c in yz if c in today) * 100 / k if k >= 2 else None,
                "zbr": m.get("zbr") if zb is not None and len(zts) + zb >= 3 else None}
@@ -882,7 +892,9 @@ def _temp(m, n):
 # 板块的方向：各项和前一天比（养家看情绪重在变化），变好 +1、变差 -1、持平 0、没数据 None；按权重加权成 -100～100。
 # 和大盘同一套，多一项龙头（权重最大）；板块涨停家数少，门槛按“家数差 + 比例”两头卡；板块指数当天涨跌本身就是和前一天比。
 SDIR = (
-    ("龙头", 25, lambda a, b: a["lead"]),
+    ("龙一", SLOT_DIR[0], lambda a, b: a.get("lead0")),
+    ("龙二", SLOT_DIR[1], lambda a, b: a.get("lead1")),
+    ("龙三", SLOT_DIR[2], lambda a, b: a.get("lead2")),
     ("涨停", 15, lambda a, b: 1 if a["w"] - b["w"] >= 2 and a["w"] >= b["w"] * 1.2 else -1 if b["w"] - a["w"] >= 2 and a["w"] <= b["w"] * 0.8 else 0),
     ("梯队", 10, lambda a, b: _sgn(a["c2"] - b["c2"], 1)),
     ("接力", 10, lambda a, b: None if a["prem"] is None or b["prem"] is None else _sgn(a["prem"] - b["prem"], 1.5)),
@@ -952,8 +964,11 @@ def _mood_dates(code):
 
 
 def mood(code, manual=None):
+    if manual and isinstance(manual[0], str):
+        manual = ([c for c in manual[0].split(",") if c][:3], manual[1])
     """板块情绪周期：今天（盘中是实时）和最近 10 个交易日的阶段、温度和数字。
-    manual = (龙头代码, 指定日期)：用户手动指定的龙头，从它这一轮连板的第一天起（没涨停过就从指定那天起）由它当龙头，不再自动换。"""
+    manual = ([龙一, 龙二, 龙三 的代码], 指定日期)：用户手动指定的龙头（最多 3 只），每只从它这一轮连板的第一天起
+    （没涨停过就从指定那天起）占住那一位，不再自动换；没指定的位置系统自动认定（排除指定的那几只）。"""
     from . import pools
     mem_list = member_list(code)
     codes, names = {c for c, _ in mem_list}, dict(mem_list)
@@ -999,21 +1014,38 @@ def mood(code, manual=None):
         m["vr"], m["amt_d"] = amt_ratio(d)
         days.append((d, m))
         prev_p = p
-    start = _manual_start(manual, days) if manual and manual[0] in codes else None
-    out, prev_sc, prev_st, L, prev_m = [], None, None, None, None
+    mcodes = list(manual[0]) if manual else []
+    starts = [_manual_start((c, manual[1]), days) if c in codes else None for c in mcodes]
+    out, prev_sc, prev_st, prev_m = [], None, None, None
+    Ls = [None, None, None]
     for i, (d, m) in enumerate(days):
-        if start is not None and i == start and (L is None or L["code"] != manual[0]):
-            L = {"code": manual[0], "name": names.get(manual[0]) or manual[0], "since": d, "top": 0, "off": 0, "held": False, "manual": True}
-        L, old, ld = _lead_step(L, m["_x"], d)
-        m["_lead"] = (old, ld)
+        leads, taken = [], set()
+        for k in range(3):
+            mine = k < len(mcodes) and starts[k] is not None and i >= starts[k]     # 这一位是你指定的、而且已经开始算
+            if mine and i == starts[k] and (Ls[k] is None or Ls[k]["code"] != mcodes[k]):
+                Ls[k] = {"code": mcodes[k], "name": names.get(mcodes[k]) or mcodes[k], "since": d, "top": 0, "off": 0, "held": False, "manual": True}
+            Ls[k], o, l = _lead_step(Ls[k], m["_x"], d, () if mine else taken | set(mcodes))
+            leads.append((o, l))
+            if Ls[k]:
+                taken.add(Ls[k]["code"])
+        auto = [k for k in range(3) if not (k < len(mcodes) and starts[k] is not None and i >= starts[k])]
+        filled = [k for k in auto if Ls[k] or leads[k] != (None, None)]
+        for dst, src in zip(auto, filled):          # 自动认定的位置有空位时，后面的往前补（龙二升龙一后，龙三补成龙二）
+            if dst != src:
+                Ls[dst], leads[dst] = Ls[src], leads[src]
+        for k in auto[len(filled):]:
+            Ls[k], leads[k] = None, (None, None)
+        old, ld = leads[0]
+        m["_lead"], m["_leads"] = leads[0], leads
         sc = _temp(m, n)
         dirv, ch = _sdir(m, prev_m)
         m["dir"], m["ch"] = dirv, ch
         raw = _stage(sc, prev_sc, m, n, dirv)
         st, note = _decide(prev_st, raw, old)
-        lead = {k: v for k, v in ld.items() if k not in ("fell", "bu", "held", "held_prev")} if ld else None
-        m.pop("_x"), m.pop("_lead")
-        out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, "lead": lead, **m})
+        clean = lambda z, k: ({kk: v for kk, v in z.items() if kk not in ("fell", "bu", "held", "held_prev")} | {"slot": SLOTS[k]}) if z else None
+        lds = [clean(l, k) for k, (o, l) in enumerate(leads)]
+        m.pop("_x"), m.pop("_lead"), m.pop("_leads")
+        out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, "lead": lds[0], "leads": lds, **m})
         prev_sc, prev_st, prev_m = sc, st, m
     for x in out:
         x.pop("_d", None)
@@ -1024,8 +1056,8 @@ def mood(code, manual=None):
     return {"stage": cur["stage"], "temp": cur["temp"], "date": cur["date"], "live": cur["date"] == today and not _final_today(),
             "est": bool(cur.get("est")), "n": n, "today": cur, "prev": hist[-2] if len(hist) > 1 else None,
             "advice": ADVICE[cur["stage"]], "note": cur.get("note") or "",
-            "manual": {"code": manual[0], "name": names.get(manual[0]) or manual[0], "at": manual[1], "ok": start is not None} if manual else None, "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "parts", "dir", "ch", "lead", "chg", "vr", "zt", "dt", "lb", "mkt_lb", "zbr", "prem")} for x in hist],
-            "lead": cur.get("lead")}
+            "manual": {"codes": mcodes, "names": [names.get(c) or c for c in mcodes], "at": manual[1], "ok": [x is not None for x in starts]} if mcodes else None, "hist": [{k: x.get(k) for k in ("date", "stage", "raw", "note", "temp", "parts", "dir", "ch", "lead", "leads", "chg", "vr", "zt", "dt", "lb", "mkt_lb", "zbr", "prem")} for x in hist],
+            "lead": cur.get("lead"), "leads": cur.get("leads")}
 
 
 def _final_today():
@@ -1065,10 +1097,10 @@ def tiers_of(user_id=None):
 
 
 def leaders_of(user_id=None):
-    """{板块代码: (龙头代码, 指定日期)}：用户手动指定的龙头。不指定用户时取最近指定的那个（导出给 Claude 用）。"""
+    """{板块代码: ([龙一, 龙二, 龙三 的代码], 指定日期)}：用户手动指定的龙头（库里存成逗号分隔）。不指定用户时取最近指定的（导出给 Claude 用）。"""
     rows = db.q("SELECT code, leader, leader_at FROM sector_watch WHERE leader IS NOT NULL" + (" AND user_id=?" if user_id else "")
                 + " ORDER BY leader_at", (user_id,) if user_id else ())
-    return {r["code"]: (r["leader"], r["leader_at"]) for r in rows}
+    return {r["code"]: ([c for c in r["leader"].split(",") if c][:3], r["leader_at"]) for r in rows}
 
 
 def find_member(code, q):
@@ -1110,7 +1142,7 @@ def overview(codes, tiers=None, leaders=None):
         try:
             md = mood(x["code"], (leaders or {}).get(x["code"]))
             x["mood"] = {k: md[k] for k in ("stage", "temp", "date", "live", "est")} | {"dir": md["today"].get("dir"),
-                "zt": md["today"]["zt"], "lb": md["today"]["lb"], "lead": md["lead"],
+                "zt": md["today"]["zt"], "lb": md["today"]["lb"], "lead": md["lead"], "leads": md["leads"],
                 "trail": [[h["date"], h["stage"], h["note"]] for h in md["hist"]]}
         except SectorError as e:
             x["mood"] = {"error": str(e)[:60]}
