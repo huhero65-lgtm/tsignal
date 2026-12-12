@@ -1,6 +1,6 @@
-# 部署 0b4a1fa9 · 2026-12-12 09:21:59 · success
+# 部署 bc8636d1 · 2026-12-12 09:35:19 · success
 
-提交：板块热点：主线分两大类——1 手动设置主线、2 Claude 自动识别的主线
+提交：板块情绪温度第二版：涨停面按 √成分股数归一、20cm 算 1.5 家；高度按对数到 10 板并和全市场最高板比；新增梯队、晋级率、早封占比、大面扣分；小样本往中性收；详情显示每天的温度分项
 
 ## 部署输出
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-57 passed, 75 warnings in 64.30s (0:01:04)
+57 passed, 75 warnings in 66.53s (0:01:06)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -48,20 +48,20 @@ tests/test_sources.py: 1 warning
 磁盘剩余 7.0G（已用 82%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-57 passed, 75 warnings in 91.68s (0:01:31)
+57 passed, 75 warnings in 92.31s (0:01:32)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 0b4a1fa91e53127fb36b432110e43dc5daac2910
+✓ 已启用版本 bc8636d1e3ff7438c26e9b6fe8139ee139400a8d
 ```
 
 ## 服务器状态
 
 ```
-版本：0b4a1fa91e53127fb36b432110e43dc5daac2910
+版本：bc8636d1e3ff7438c26e9b6fe8139ee139400a8d
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -73,10 +73,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                             LEFT LAST                         PASSED UNIT                     ACTIVATES
-Sat 2026-12-12 20:30:00 CST       11h Fri 2026-12-11 20:30:00 CST 12h ago tsignal-backup.timer     tsignal-backup.service
+Sat 2026-12-12 20:30:00 CST       10h Fri 2026-12-11 20:30:00 CST 13h ago tsignal-backup.timer     tsignal-backup.service
 Mon 2026-12-14 09:00:05 CST 1 day 23h Fri 2026-12-11 14:59:05 CST 18h ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Mon 2026-12-14 14:30:00 CST    2 days Fri 2026-12-11 14:30:00 CST 18h ago tsignal-intraday.timer   tsignal-intraday.service
-Mon 2026-12-14 15:30:00 CST    2 days Fri 2026-12-11 15:30:00 CST 17h ago tsignal-close.timer      tsignal-close.service
+Mon 2026-12-14 14:30:00 CST    2 days Fri 2026-12-11 14:30:00 CST 19h ago tsignal-intraday.timer   tsignal-intraday.service
+Mon 2026-12-14 15:30:00 CST    2 days Fri 2026-12-11 15:30:00 CST 18h ago tsignal-close.timer      tsignal-close.service
 Mon 2026-12-14 18:00:30 CST    2 days Fri 2026-12-11 21:55:30 CST 11h ago tsignal-feed.timer       tsignal-feed.service
 
 最近任务日志：
@@ -97,5 +97,5 @@ ok
 /srv/tsignal/backup/tsignal-20261211.db
 
 /dev/vda2        40G   31G  7.0G  82% /
-Mem:            3723        1179         828           3        2008        2543
+Mem:            3723        1150         854           3        2011        2572
 ```
