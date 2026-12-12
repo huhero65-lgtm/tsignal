@@ -223,17 +223,35 @@ DIR_TXT = lambda v: "—" if v is None else ("升温" if v > 15 else "降温" if
 
 
 # ---------------- 汇总 ----------------
-def mood():
-    """大盘情绪：今天（有数据时）和最近 10 个交易日。60 秒内复用。"""
+def mood(date=None, days=DAYS):
+    """大盘情绪：截至 date（默认最新一天）的那一天和它之前 days 个交易日。整段 60 秒内复用。"""
+    full = _all()
+    if full.get("error"):
+        return full
+    hist = [h for h in full["hist"] if not date or h["date"] <= date]
+    if not hist:
+        return {"error": "这一天没有大盘情绪数据（2026-11-23 起才有）"}
+    hist = hist[-days:]
+    cur = hist[-1]
+    from .sectors import ADVICE
+    today = str(market.today())
+    return {"stage": cur["stage"], "temp": cur["temp"], "dir": cur["dir"], "dir_txt": cur["dir_txt"], "date": cur["date"],
+            "live": cur["date"] == today and market.now().hour * 60 + market.now().minute < 15 * 60,
+            "today": cur, "prev": hist[-2] if len(hist) > 1 else None, "advice": ADVICE[cur["stage"]], "note": cur["note"],
+            "hist": hist, "trail": [[h["date"], h["stage"], h["note"]] for h in hist]}
+
+
+def _all():
+    """从 2026-11-23 起每天的大盘情绪（按顺序走的阶段要从头算）。60 秒内复用。"""
     m = _mem.get("mood")
     if m and time.time() - m[0] < 60:
         return m[1]
     from . import pools
-    from .sectors import ADVICE, _NOTE, _next
+    from .sectors import _NOTE, _next
     vols = _vols()
     ds_vol = sorted(vols)
     today = str(market.today())
-    cands = [d for d in ds_vol if d >= "2026-11-23"][-(DAYS + WARM):]
+    cands = [d for d in ds_vol if d >= "2026-11-23"]
     if market.is_trading_day(market.today()) and today not in cands and market.now().hour * 60 + market.now().minute >= 9 * 60 + 30:
         cands.append(today)
     out, prev, prev_sc, prev_st = [], None, None, None
@@ -249,14 +267,6 @@ def mood():
         note = "；".join(t for t in (_NOTE.get((prev_st, st)), f"单看当天数字像{raw}，按顺序记{st}" if st != raw else "") if t)
         out.append({"date": d, "stage": st, "raw": raw, "note": note, "temp": sc, "dir": dirv, "dir_txt": DIR_TXT(dirv), "ch": ch, **x})
         prev, prev_sc, prev_st = x, sc, st
-    if not out:
-        res = {"error": "涨停池数据取不到"}
-    else:
-        hist = out[-DAYS:]
-        cur = hist[-1]
-        res = {"stage": cur["stage"], "temp": cur["temp"], "dir": cur["dir"], "dir_txt": cur["dir_txt"], "date": cur["date"],
-               "live": cur["date"] == today and market.now().hour * 60 + market.now().minute < 15 * 60,
-               "today": cur, "prev": hist[-2] if len(hist) > 1 else None, "advice": ADVICE[cur["stage"]], "note": cur["note"],
-               "hist": hist, "trail": [[h["date"], h["stage"], h["note"]] for h in hist]}
+    res = {"error": "涨停池数据取不到"} if not out else {"hist": out}
     _mem["mood"] = (time.time(), res)
     return res

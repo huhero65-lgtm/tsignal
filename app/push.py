@@ -328,6 +328,47 @@ def review_markdown(body_lines):
     return units
 
 
+def review_head(date):
+    """复盘推送开头：当天的大盘温度和情绪周期（app/marketmood.py）+ Claude 认定的当日热点主线。取不到的部分不写。"""
+    from . import feed, marketmood
+    out = []
+    try:
+        m = marketmood.mood(date)
+        if not m.get("error") and m["date"] == date:
+            t = m["today"]
+            dir_s = "" if m["dir"] is None else f" {m['dir']:+d}"
+            out.append(f"\n**大盘情绪：{m['stage']} {m['temp']}°**（比昨天{m['dir_txt']}{dir_s}）")
+            bits = [f"涨停 {t['zt']}", f"跌停 {t['dt']}"]
+            if t.get("zbr") is not None:
+                bits.append(f"炸板率 {t['zbr']}%")
+            bits.append(f"最高 {t['lb']} 板" + (f"（{'、'.join(t['lb_names'][:2])}）" if t.get("lb_names") else ""))
+            out.append("> " + " · ".join(bits))
+            bits = []
+            if t.get("prem") is not None:
+                bits.append(f"昨日涨停今日 {t['prem']:+.2f}%，晋级率 {t['promo']}%")
+            if t.get("vr") is not None:
+                bits.append(f"成交 {t['vr']} 倍均量")
+            if t.get("up") is not None:
+                bits.append(f"上涨占 {t['up']:.0f}%")
+            if bits:
+                out.append("> " + " · ".join(bits))
+    except Exception as e:      # noqa: BLE001  大盘情绪出错不影响推送复盘
+        log.warning("复盘推送没带上大盘情绪：%s", e)
+    try:
+        x = next((r for r in feed.mainlines(10) if r["date"] == date), None)
+        if x:
+            ms = x.get("mainlines")
+            if isinstance(ms, list):
+                lines = [f"> {mm.get('name', '')}" + (f"（龙头 {mm['lead']}）" if mm.get("lead") else "") + (f"：{mm['reason']}" if mm.get("reason") else "")
+                         for mm in ms] or ["> 今天没有明确主线"]
+            else:
+                lines = [f"> {x.get('theme', '')}"]
+            out += ["**今日热点主线**"] + lines
+    except Exception as e:      # noqa: BLE001
+        log.warning("复盘推送没带上主线：%s", e)
+    return ("\n".join(out) + "\n") if out else ""
+
+
 def build_review(date):
     """每日大盘复盘：全文直接发群（按小标题切段，超过单条上限自动分几条），末尾附网页链接。只发群（管理员）。"""
     from . import reviews
@@ -335,7 +376,7 @@ def build_review(date):
     if not p.is_file() or not config.S.wecom_webhook:
         return []
     title, body = reviews.parse(p.read_text(encoding="utf-8", errors="replace"))
-    header = f"**每日大盘复盘 · {date}**\n> {title}\n"
+    header = f"**每日大盘复盘 · {date}**\n> {title}\n" + review_head(date)
     foot = f"\n[网页版]({config.S.public_url}/review.html?date={date})" if config.S.public_url else ""
     msgs = chunk(review_markdown(body), header, "", MAX_BYTES - len(foot.encode()))
     msgs[-1] += foot

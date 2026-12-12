@@ -968,10 +968,24 @@ def sector_detail(code: str, u=Depends(current_user)):
 def get_reviews(date: str = "", u=Depends(current_user)):
     """每日大盘复盘：日期列表（带标题）+ 某天（默认最新一天）的文章。"""
     from . import reviews
+    from . import feed, marketmood
     ds = reviews.dates()
     d = date if date in ds else (ds[0] if ds else None)
+    mk = ml = None
+    if d:
+        try:
+            mk = marketmood.mood(d)
+            if not mk.get("error") and mk["date"] != d:
+                mk = {"error": f"{d} 的涨停池数据没取到"}
+        except Exception as e:      # noqa: BLE001  大盘情绪出错不影响复盘文章
+            log.exception("大盘情绪失败")
+            mk = {"error": type(e).__name__}
+        try:
+            ml = next((x for x in feed.mainlines(60) if x["date"] == d), None)
+        except Exception as e:      # noqa: BLE001
+            log.warning("Claude 主线读取失败：%s", e)
     return {"dates": [{"date": x, "title": reviews.title_of(x)} for x in ds],
-            "date": d, "review": reviews.load(d) if d else None}
+            "date": d, "review": reviews.load(d) if d else None, "market": mk, "mainline": ml}
 
 
 class ReviewIn(BaseModel):

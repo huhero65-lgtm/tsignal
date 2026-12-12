@@ -338,7 +338,7 @@ def test_market_review(app_env):
     from app import reviews
     a = client(app_env, "admin", "Admin1234")
     b = client(app_env, "lisi", "Lisi12345")
-    assert b.get("/api/reviews").json() == {"dates": [], "date": None, "review": None}
+    assert b.get("/api/reviews").json() == {"dates": [], "date": None, "review": None, "market": None, "mainline": None}
     assert b.post("/api/admin/review", json={"date": "2026-12-01", "content": SAMPLE_REVIEW}).status_code == 403
     assert a.post("/api/admin/review", json={"date": "2026/12/01", "content": SAMPLE_REVIEW}).status_code == 400
     assert a.post("/api/admin/review", json={"date": "../../x", "content": SAMPLE_REVIEW}).status_code == 400
@@ -817,3 +817,12 @@ def test_market_mood(app_env, monkeypatch):
     assert set(h[3]["parts"]) == {"涨停", "高度", "接力", "炸板", "成交", "涨跌", "跌停"} and h[0]["parts"]["跌停"] < 0
     assert h[1]["up"] is None and h[1]["parts"]["涨跌"] == 7.5 and h[3]["up"] == 78.4
     assert r["advice"] and r["trail"][-1][1] == r["stage"]
+    # 复盘页按文章日期看那一天的大盘情绪（和它前一天比）
+    d3 = h[3]["date"]
+    r3 = mm.mood(d3)
+    assert r3["date"] == d3 and r3["today"]["temp"] == h[3]["temp"] and r3["prev"]["date"] == h[2]["date"]
+    assert mm.mood("2026-11-01")["error"]
+    # 推送开头带上大盘情绪
+    from app import push
+    head = push.review_head(d3)
+    assert f"大盘情绪：{h[3]['stage']} {h[3]['temp']}°" in head and "涨停 110" in head

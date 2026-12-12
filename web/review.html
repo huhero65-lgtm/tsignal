@@ -55,7 +55,11 @@
         <h2>历史复盘 <span class="small mute" id="cnt"></span></h2>
         <div class="items" id="list"><div class="empty">加载中…</div></div>
       </section>
-      <section class="card rv-art"><div id="art"><div class="empty">加载中…</div></div></section>
+      <div>
+        <section class="card" id="mkt" style="margin-bottom:14px"><div class="empty small">大盘情绪加载中…</div></section>
+        <section class="card" id="ml" style="margin-bottom:14px" hidden></section>
+        <section class="card rv-art"><div id="art"><div class="empty">加载中…</div></div></section>
+      </div>
     </div>
     <p class="small mute" style="margin-top:10px">每个交易日约 18:30，盘后复盘定时任务查完公开数据、写好文章并发到邮箱后，会把同一篇自动同步到这里（通常几分钟内可见）。
       复盘用来判断大盘所处的状态，不预测涨跌，不构成投资建议。</p>
@@ -63,6 +67,7 @@
 </div>
 <nav class="tabbar" id="tabbar"></nav>
 <script src="assets/app.js?v=20261209"></script>
+<script src="assets/market.js?v=20261212"></script>
 <script>
 let R = null;
 const WD = "日一二三四五六";
@@ -81,6 +86,10 @@ function render() {
         <div class="d">${x.date} ${wd(x.date)}</div><div class="t">${T.esc(x.title || "（无标题）")}</div></a>`).join("")
     : `<div class="empty small">暂无</div>`;
   document.querySelectorAll("#list a").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.d); });
+  document.getElementById("mkt").innerHTML = marketCard(R.market);
+  const ml = document.getElementById("ml");
+  ml.innerHTML = mainlineCard(R.mainline);
+  ml.hidden = !R.mainline;
   const art = document.getElementById("art");
   const rv = R.review;
   if (!rv) {
