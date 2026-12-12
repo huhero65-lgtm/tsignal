@@ -86,6 +86,9 @@ CREATE TABLE IF NOT EXISTS price_alert (      -- 盘中到价提醒：每只票�
 CREATE TABLE IF NOT EXISTS market_pool (       -- 每天的涨停 / 跌停 / 炸板 / 昨日涨停明细（app/pools.py，板块情绪周期用）
   date TEXT PRIMARY KEY, data TEXT NOT NULL, final INTEGER NOT NULL DEFAULT 0, src TEXT, updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS claude_mainline (    -- Claude 每天盘后复盘时认定的市场主线（从 Supabase study_market 取回，2026-12-12 起）
+  date TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT
+);
 CREATE TABLE IF NOT EXISTS sector_watch (      -- 每个用户自己跟踪的热点板块，tier 是用户手动定的分类（1 最热）
   user_id INTEGER NOT NULL, code TEXT NOT NULL, added_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   tier INTEGER NOT NULL DEFAULT 2,

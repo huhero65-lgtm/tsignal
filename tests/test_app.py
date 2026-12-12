@@ -494,6 +494,16 @@ def test_sector_hot_tracking(app_env, monkeypatch):
     assert a.delete("/api/sectors/BK1007/leader").json()["ok"]
     md = a.get("/api/sectors/BK1007").json()["mood"]
     assert md["lead"]["name"] == "成分0" and not md["lead"].get("manual") and md["manual"] is None
+    # Claude 识别的主线：从 study_market 取回后按天显示；板块名对得上的带代码，标出是否已跟踪
+    from app import db as _db
+    import json as _j
+    assert a.get("/api/sectors").json()["claude"] == []
+    _db.ex("INSERT INTO claude_mainline(date, data) VALUES(?,?)", ("2026-12-11", _j.dumps({"theme": "大消费", "stage": "发酵", "lb": 5,
+           "mainlines": [{"name": "芯片", "board": "半导体概念", "lead": "电子城", "reason": "涨停多"}, {"name": "旅游", "board": "不存在"}]}, ensure_ascii=False)))
+    _db.ex("INSERT INTO claude_mainline(date, data) VALUES(?,?)", ("2026-12-10", _j.dumps({"theme": "旅游"}, ensure_ascii=False)))
+    c = a.get("/api/sectors").json()["claude"]
+    assert [x["date"] for x in c] == ["2026-12-11", "2026-12-10"] and c[1]["theme"] == "旅游"
+    assert c[0]["mainlines"][0]["code"] == "BK1007" and c[0]["mainlines"][0]["watched"] and "code" not in c[0]["mainlines"][1]
     # 别的用户看不到我的板块
     b = client(app_env, "lisi", "Lisi12345")
     assert b.get("/api/sectors").json()["items"] == []

@@ -78,6 +78,55 @@ def push_watch(data):
         return False
 
 
+ML_KEYS = ("theme", "stage", "note", "lb", "lbNames", "zt", "dt", "mainlines")
+
+
+def pull_mainlines(days=7):
+    """取回 Claude 每天写在 study_market 里的主线（theme、mainlines 等），存进本地 claude_mainline。返回这次新存或变了的日期。
+    本地还没有时取最近 120 天。"""
+    from . import db
+    if not configured():
+        return []
+    if not db.q1("SELECT 1 FROM claude_mainline LIMIT 1"):
+        days = 120
+    since = (market.today() - dt.timedelta(days=days)).isoformat()
+    try:
+        with _client() as c:
+            r = c.get("/study_market", params={"select": "date,data", "date": f"gte.{since}", "order": "date.asc"})
+    except httpx.HTTPError as e:
+        raise FeedError(f"连不上 Supabase：{type(e).__name__}") from e
+    if r.status_code >= 300:
+        raise FeedError(f"Supabase 返回 HTTP {r.status_code}：{r.text[:120]}")
+    got = []
+    for x in r.json():
+        d, data = str(x.get("date") or "")[:10], x.get("data") or {}
+        keep = {k: data[k] for k in ML_KEYS if data.get(k) not in (None, "", [])} | ({"mainlines": []} if data.get("mainlines") == [] else {})
+        if not keep.get("theme") and "mainlines" not in keep:
+            continue                                   # 那天 Claude 没写主线（只有自动取的涨停数据）
+        text = json.dumps(keep, ensure_ascii=False, sort_keys=True)
+        old = db.q1("SELECT data FROM claude_mainline WHERE date=?", (d,))
+        if old and old["data"] == text:
+            continue
+        db.ex("INSERT OR REPLACE INTO claude_mainline(date, data, updated_at) VALUES(?,?,datetime('now','localtime'))", (d, text))
+        got.append(d)
+    return got
+
+
+def mainlines(limit=30):
+    """最近 limit 天 Claude 认定的主线，新的在前。mainlines 里的板块名对得上东方财富概念的，带上板块代码。"""
+    from . import db
+    rows = db.q("SELECT date, data FROM claude_mainline ORDER BY date DESC LIMIT ?", (limit,))
+    names = {r["name"]: r["code"] for r in db.q("SELECT code, name FROM board")}
+    out = []
+    for r in rows:
+        x = json.loads(r["data"])
+        for m in x.get("mainlines") or []:
+            if isinstance(m, dict) and m.get("board") in names:
+                m["code"] = names[m["board"]]
+        out.append({"date": r["date"], **x})
+    return out
+
+
 def pull(days=7):
     """取回最近 days 天的文章，有新的或变了的就存下来。返回 {"review": [日期...], "sector": [日期...]}（这次新存的）。"""
     if not configured():

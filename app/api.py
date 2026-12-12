@@ -677,7 +677,19 @@ def get_sectors(u=Depends(current_user)):
     except sectors.SectorError as e:
         raise HTTPException(502, str(e))
     note = sectors.load_note()
-    return {"items": items, "max": sectors.MAX_WATCH, "tiers": {"1": "一类（最热）", "2": "二类", "3": "三类"},
+    from . import feed
+    try:
+        if not db.q1("SELECT 1 FROM claude_mainline LIMIT 1") and feed.configured():
+            feed.pull_mainlines()                # 第一次打开：先取一次（之后跟着复盘每 5 分钟取）
+        claude = feed.mainlines(20)
+    except Exception as e:      # noqa: BLE001  Claude 主线出错不影响板块列表
+        log.warning("Claude 主线读取失败：%s", e)
+        claude = []
+    watched = set(codes)
+    for x in claude:
+        for m in x.get("mainlines") or []:
+            m["watched"] = m.get("code") in watched
+    return {"items": items, "max": sectors.MAX_WATCH, "claude": claude, "tiers": {"1": "一类（最热）", "2": "二类", "3": "三类"},
             "note": {"date": note["date"], "title": note["title"], "html": note["html"]} if note else None,
             "now": f"{market.now():%Y-%m-%d %H:%M}"}
 
@@ -883,7 +895,9 @@ def feed_pull(u=Depends(admin_user)):
     if not feed.configured():
         raise HTTPException(400, "还没有配置 Supabase 中转")
     try:
-        return {"got": feed.pull()}
+        got = feed.pull()
+        got["mainline"] = feed.pull_mainlines()
+        return {"got": got}
     except feed.FeedError as e:
         raise HTTPException(502, str(e))
 

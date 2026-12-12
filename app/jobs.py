@@ -398,6 +398,10 @@ def run_feed_pull():
     from . import reviews
     try:
         got = feed.pull()
+        try:
+            got["mainline"] = feed.pull_mainlines()
+        except feed.FeedError as e:              # 主线取不到不影响复盘
+            log.warning("Claude 主线没取回：%s", e)
         health.mark("feed", "ok")
         db.put_setting("feed_last", json.dumps({"at": f"{market.now():%Y-%m-%d %H:%M}", "ok": True, "got": got}, ensure_ascii=False))
         if market.is_trading_day(market.today()) and market.now().strftime("%H:%M") >= "19:30" and not reviews._path(today).is_file():
