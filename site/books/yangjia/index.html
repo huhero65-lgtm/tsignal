@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>养家心法学习</title>
-<meta name="claude:search" content="按网上流传的《炒股养家心法》整理本主题编排的网页学习版：序言加九章（第九章是 2019 年清华演讲的进阶内容），讲情绪周期、群体博弈、龙头、分歧与一致、打板与低吸、仓位和心态。每章有讲解、配图、真实日K线案例和练习，章末有跟踪大盘的预测验证题和与 Claude 的三题情景对练，统计每章是否学会。另有情绪温度计、多空天平、仓位计算、空仓测试、情绪日记和自测题，A 股红绿配色，像一本可互动的复盘笔记。">
+<meta name="claude:search" content="按网上流传的《炒股养家心法》整理本主题编排的网页学习版：序言加十章（第九章是 2019 年清华演讲的进阶内容，第十章把前面串成交易体系），讲情绪周期、群体博弈、龙头、分歧与一致、打板与低吸、仓位和心态。每章有讲解、配图、真实日K线案例和练习，章末有跟踪大盘的预测验证题和与 Claude 的三题情景对练，统计每章是否学会。另有情绪温度计、多空天平、仓位计算、空仓测试、情绪日记和自测题，A 股红绿配色，像一本可互动的复盘笔记。">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" href="/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -77,7 +77,7 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:ro
 @media(min-width:900px){.nav{position:sticky;top:0}}
 </style>
 <nav class="nav" aria-label="章节"><div class="wrap" id="navrow">
-  <a href="../../" id="shelf" hidden>‹ 书架</a><a href="#track">验证</a><a href="#xu">序</a><a href="#c1">一 总纲</a><a href="#c2">二 博弈</a><a href="#c3">三 情绪周期</a><a href="#c4">四 龙头</a><a href="#c5">五 买卖</a><a href="#c6">六 打板与低吸</a><a href="#c7">七 仓位</a><a href="#c8">八 心态</a><a href="#c9">九 进阶</a><a href="#mistakes">误区</a><a href="#practice">练习</a><a href="#quiz">自测</a><a href="#reading">原帖</a>
+  <a href="../../" id="shelf" hidden>‹ 书架</a><a href="#track">验证</a><a href="#xu">序</a><a href="#c1">一 总纲</a><a href="#c2">二 博弈</a><a href="#c3">三 情绪周期</a><a href="#c4">四 龙头</a><a href="#c5">五 买卖</a><a href="#c6">六 打板与低吸</a><a href="#c7">七 仓位</a><a href="#c8">八 心态</a><a href="#c9">九 进阶</a><a href="#c10">十 体系</a><a href="#mistakes">误区</a><a href="#practice">练习</a><a href="#quiz">自测</a><a href="#reading">原帖</a>
 </div></nav>
 
 <style>
@@ -135,7 +135,7 @@ details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
   <div class="judge" id="tkjudge" hidden></div>
   <div class="tgrid">
     <div>
-      <h3 style="font-size:22px;margin:0 0 6px">九章验证进度</h3>
+      <h3 style="font-size:22px;margin:0 0 6px">十章验证进度</h3>
       <p class="small" style="margin:0 0 6px">每章末尾有两道关：一是“跟踪大盘”预测题，收盘后用本章方法预测下一个交易日，第二天自动判对错，最近 10 次里验证满 5 次、命中 60% 以上算过关；二是和 Claude 对练，3 道情景题答下来判定“掌握”算过关。两关都过，这一章才算学会。</p>
       <div id="tkrows"></div>
       <p class="small" id="syncnote" style="margin:8px 0 0"></p>
@@ -245,7 +245,7 @@ details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 .tool h3{font-size:22px;margin:0 0 12px}
 .grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
-label.f input,label.f select{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+label.f input,label.f select,label.f textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
 label.f input[type=range]{border:0;padding:0;accent-color:var(--red)}
 label.f output{color:var(--ink);font-weight:700}
 table{border-collapse:collapse;width:100%;font-size:15px}
@@ -273,7 +273,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
       <tr><td>第 1 周</td><td>序、第一、二章</td><td>记下涨停数、跌停数、最高连板，用一句话写今天大家是贪还是怕</td></tr>
       <tr><td>第 2 周</td><td>第三章</td><td>用情绪温度计给当天判一个阶段，第二天验证</td></tr>
       <tr><td>第 3 周</td><td>第四、五、六章</td><td>找出当天龙头和它的梯队，标出它在分歧还是一致</td></tr>
-      <tr><td>第 4 周</td><td>第七、八、九章</td><td>模拟盘按建议仓位执行，每笔写下买入理由和当时的情绪</td></tr>
+      <tr><td>第 4 周</td><td>第七至十章</td><td>模拟盘按建议仓位执行，每笔写下买入理由和当时的情绪</td></tr>
     </tbody></table>
     <p class="small" style="margin:10px 0 0">每天 20 分钟就够。坚持记录比读得快更重要，日记和清单在“实战练习”一节。</p>
   </div></div>
@@ -334,7 +334,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
   <div class="txt">
     <h2><span>第二章</span>群体博弈：场外资金和场内筹码</h2>
     <div class="quote"><b>场外想进来的钱，大过场内想卖的筹码，就买；反过来就卖。</b><div>要点（大意），出自养家 2011-04-13 在《股票交易的最优化模式的个人浅见》帖里的回复，2012 年又在《养家心法论股市》里讲过</div></div>
-    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvSfXXIjm-2?type=Z">《股票交易的最优化模式的个人浅见》第 2 页：2011-04-13 养家回复</a><a href="https://www.tgb.cn/a/1ykwVHqdlf8-16?type=Z">《养家心法论股市》第 16 页：2012-08-27 养家回复</a><a href="https://xueqiu.com/7635386308/258128073">清华演讲实录（网友整理）</a></p>
+    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvSfXXIjm-2?type=Z">《股票交易的最优化模式的个人浅见》第 2 页：2011-04-13 养家回复</a><a href="https://www.tgb.cn/a/1ykwVHqdlf8-16?type=Z">《养家心法论股市》第 16 页：2012-08-27 养家回复</a><a href="https://xueqiu.com/7635386308/258128073">清华演讲实录（网友整理）</a><a href="https://www.tgb.cn/a/1ykvSfXXIjm-3?type=Z">《股票交易的最优化模式的个人浅见》第 3 页：2011-04-13 选强与低吸</a><a href="https://www.tgb.cn/a/1ykvGE8Vqpm-3?type=Z">《我如何在股市赚了600万》第 3、4 页：2011-01-24 大局观与“局”</a></p>
     <p>养家把交易看成一场群体博弈。他随时在比较两股力量：场外还没买的钱有多少、有多想买；场内已经拿着股票的人有多少、有多想卖。</p>
     <h3>两股力量从哪来</h3>
     <p>想买的冲动主要来自赚钱效应，看到别人赚钱，场外的钱就坐不住。想卖的冲动主要来自亏钱效应，看到别人亏钱，拿着股票的人就想跑。再结合大盘和主流热点，才落到具体某一笔操作。</p>
@@ -347,6 +347,12 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <p>2019 年在清华的演讲里，养家把赚钱效应讲得更透：上涨时，怕踏空的心理比落袋为安更强，所以行情一旦起来，往往涨得比预期还快。先赚到钱的人卖了又怕踏空，还会买回来；看着别人赚钱的人坐不住，开户、加仓。直到场外那些只是跟着赚钱效应进来的钱都进完了，行情才会见顶。</p>
     <p>他讲了自己 1997 年读书时的经历：和同学一起开户，正好赶上一波行情，两人天天讨论股票。一开始室友嫌他们不好好学习，后来看他们赚钱，整个寝室的人都去开了户。他把这种因为别人赚钱才进场的资金叫作<q>羡慕嫉妒恨的筹码</q>：进来是因为赚钱，不是因为看懂了故事。</p>
     <p>所以上涨里最好看到成交在放大。放大说明除了场内的钱进进出出，还有新钱在进来；成交跟不上，说明能进来的人已经不多了。</p>
+    <h3>强势为什么选强，弱势为什么低吸</h3>
+    <p>同一套博弈道理，放到不同阶段，买法正好相反。养家在 2011-04-13 的回复里讲过这两种逻辑（大意）：强势时，赚钱效应吸引资金不断进场，最强的那只被后来的钱选中的概率最大，所以选强；弱势时，亏钱效应让恐慌盘一路往外倒，倒得差不多的那只，只要一点买盘就能推上去，所以低吸。</p>
+    <p>记住这个推理，比记住“强势追、弱势吸”的口号有用。阶段判断错了，买法就会反过来：在弱势里追强势股，正好接住它的补跌。</p>
+    <h3>“局”：几股力量站到同一边</h3>
+    <p>养家说自己虽然做短线，看的是更大的局。有人追问局是什么，他回答：<q>政策面、技术面、资金面、基本面的综合</q>（2011-01-24 回复）。真正有持续性的热点，往往是这几样同时站到一边形成合力；只有一样，比如只有消息没有资金，或只有形态没有题材，多半是一日游。</p>
+    <p>怎么练大局观？他在同一天的回复里说：别只盯着自己手里那几只，多看各个周期领涨和领跌的板块；对大盘少猜点位顶底，多看哪些在涨、哪些在跌，先涨的后来又怎么走了。</p>
     <div class="case">
       <h3>案例：11 月下旬的一轮多空循环</h3>
       <p class="small" style="margin:0 0 8px">上证指数日 K 线，下方是每天的涨停家数（红，向上）和跌停家数（绿，向下）。</p>
@@ -390,7 +396,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
   <div class="txt">
     <h2><span>第三章</span>情绪周期：先认清现在在哪一段</h2>
     <div class="quote"><q>有赚钱效应的情况下，做热点为主</q><div>养家 2010-05-29 在《我如何在股市赚了200万》帖里的回复；下半句是有恐慌效应时做超跌</div></div>
-    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvc2AsT6X-4?type=Z">《我如何在股市赚了200万》第 4 页：2010-05-29 养家回复</a><a href="https://www.tgb.cn/a/1ykw1M5al2J">《论反弹》2011-06-14（主帖）</a><a href="https://xueqiu.com/7635386308/258128073">清华演讲实录（网友整理）</a></p>
+    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvc2AsT6X-4?type=Z">《我如何在股市赚了200万》第 4 页：2010-05-29 养家回复</a><a href="https://www.tgb.cn/a/1ykw1M5al2J">《论反弹》2011-06-14（主帖）</a><a href="https://xueqiu.com/7635386308/258128073">清华演讲实录（网友整理）</a><a href="https://www.tgb.cn/a/1ykw1M5al2J-4?type=Z">《论反弹》第 4 页：领跌股不再创新低</a><a href="https://www.tgb.cn/a/1ykvGE8Vqpm-2?type=Z">《我如何在股市赚了600万》第 2 页：下跌趋势的四个阶段</a></p>
     <p>市场情绪像潮水，从冰点涨到高潮，再退回冰点，周而复始，就是页首那条曲线。一轮短则几天，长则几周。认清现在在哪一段，比选哪只票重要得多。</p>
     <h3>六个阶段一览</h3>
     <div class="scroll"><table class="stack" id="sttable"><thead><tr><th>阶段</th><th>盘面长什么样</th><th>怎么做</th><th>参考仓位</th></tr></thead><tbody></tbody></table></div>
@@ -427,6 +433,17 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <h3>三种市场，三种打法</h3>
     <p>整理本里他按市场强弱给过不同的做法（大意）：强势阶段做最强个股的主升浪，可以多拿几天；弱势阶段做超跌反弹，大盘超跌时买超跌股，第二天冲高就走，情况不利也走；多空平衡时，部分持有热点板块观察变盘方向，用试错、加仓的方式顺势而为。</p>
     <p>清华演讲里他补上了“强势做最强”的道理：强势市场每天都有增量资金进来，这些钱不会平均分给三千多只股票，而会更多流向最有人气、最让人赚钱的那几只。所以哪怕看着已经涨了很多，只要后面还能分到更多增量资金，买它反而性价比最高；等它涨到实在太高、里面的人都想卖，增量资金就换到下一只人气股。弱势阶段最好少做，要做就做超跌反弹，第二天就走。平衡阶段追涨和打板的持续性都不好，更适合提前埋伏可能被炒的题材，或者打首板试错，等真正突破了再加仓。</p>
+    <h3>弱势里还要再分三段</h3>
+    <p>“弱势做超跌”只是粗略的说法。养家在《论反弹》（2011-06-14）里把弱势拆成初期、中期、末期，每一段大家的心理不同，做法也不同：</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>阶段</th><th>大家在想什么</th><th>做什么</th></tr></thead><tbody>
+      <tr><td data-l="阶段"><b>初期</b></td><td data-l="大家在想什么">还不承认转弱，觉得还会创新高</td><td data-l="做什么">做前期人气最强的股票的回调反抽，或者新热点</td></tr>
+      <tr><td data-l="阶段"><b>中期</b></td><td data-l="大家在想什么">已经承认弱势，强势股一反弹就有人砸</td><td data-l="做什么">做跌得最惨的超跌股，关键在时机：连续下跌一段后的再度猛跌；没有特别好的机会宁愿放弃</td></tr>
+      <tr><td data-l="阶段"><b>末期</b></td><td data-l="大家在想什么">很多钱在场外观望，一出现赚钱效应就冲进来</td><td data-l="做什么">做符合主流热点、有爆发力的强势股</td></tr>
+    </tbody></table></div>
+    <p>中期最难做，也最伤人：强势股一补跌，一两天就可能回落十个点以上。养家说这对职业选手来说难以容忍，应该回避（同帖回复）。</p>
+    <p>怎么知道末期到了？他给过一个很好用的观察法：盯住领跌的板块。2010 年那轮下跌，领跌的是地产，主流是新兴产业，地产不再创新低时，就围绕新兴产业的强势股操作；2011 年领跌换成创业板，主流换成稀土为主的矿业股，策略就变成创业板不再创新低时，围绕矿业股操作。领跌的会变，主流会变，这个办法一直能用（《论反弹》第 4 页回复）。</p>
+    <p>配套的还有一个信号：超跌的品种稳住了，强势股的机会就大些；超跌的品种继续创新低，强势股补跌就不远了（2010-05-29 回复）。</p>
+    <p>2011 年 1 月他用过另一种分法，把下跌趋势分成四段，最后一段是“谈股色变”的极度恐慌，之后会出来一个有持续性的热点带领市场上涨，这个热点要同时在政策面、技术面、资金面形成共振。他说，由弱转强的这个阶段，是短线最值得全力出击的时候（《我如何在股市赚了600万》第 2 页）。</p>
     <div class="case">
       <h3>案例：用六个指标给每天定阶段（11 月 19 日—12 月 9 日）</h3>
       <p class="small" style="margin:0 0 8px">上证指数日 K 线＋涨跌停家数；“阶段”一行是按本书方法做的标注，“最高板”是当天全市场最高连板数。</p>
@@ -470,7 +487,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
   <div class="txt">
     <h2><span>第四章</span>热点与龙头：人气在哪，牛股就在哪</h2>
     <div class="quote"><q>高手买入龙头，超级高手卖出龙头</q><div>养家语录，见淘股吧原帖《养家心法论股市》（2012-08-18）</div></div>
-    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykwVHqdlf8">《养家心法论股市》2012-08-18（主帖）</a><a href="https://xueqiu.com/7635386308/258128073">清华演讲实录（网友整理）</a></p>
+    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykwVHqdlf8">《养家心法论股市》2012-08-18（主帖）</a><a href="https://xueqiu.com/7635386308/258128073">清华演讲实录（网友整理）</a><a href="https://www.tgb.cn/a/1ykvLJOzEUT-3?type=Z">《关于几个站内信几个问题的回答》第 3 页：2011-03-05 热点性质与仓位</a><a href="https://www.tgb.cn/a/1ykvSfXXIjm-3?type=Z">《股票交易的最优化模式的个人浅见》第 3 页：主流热点怎么买</a></p>
     <p>短线的钱只去最热的地方。所以第一步永远是找主线：今天涨停最多、最有持续性的题材是什么？第二步才是在题材里找龙头。</p>
     <h3>龙头怎么认</h3>
     <ol>
@@ -489,6 +506,11 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <p>买龙头靠胆量，卖龙头靠对情绪的判断。龙头往往在最一致、最疯狂、人人喊目标价的那天见顶，而那天恰恰是最难下手卖的一天。</p>
     <h3>断板之后别急着抄</h3>
     <p>先分清是分歧还是退潮。分歧之后如果板块里还有新的涨停在接力，龙头可能走出弱转强；如果跟风股成片跌停，那是退潮，别去接飞刀。</p>
+    <h3>先判热点的性质：主流、次主流、非主流</h3>
+    <p>养家 2011-03-05 回答站内信时，把参与热点的步骤讲得很具体（大意）：</p>
+    <ol><li>先预判热点的性质：是主流、次主流，还是非主流。</li><li>预判之后，可以先轻仓试错买入，确认了再追涨加仓。</li><li>主流热点，可以直接买相对确定的龙头，也可以买后发品种，仓位稍重也无妨。</li><li>次主流有绝佳机会也可以重仓搏一把；非主流就轻仓参与，隔日卖出。</li></ol>
+    <p>他举的例子是 2011 年 2 月的新三板概念：2 月 23 日确认是阶段主流，当天先买一部分龙头苏州高新，强度超出预期后，午后再加仓天地源；24 日冲高卖出天地源，25 日再加仓苏州高新，之后在冲高中分批卖出。</p>
+    <p>同年 4 月他又补充（大意）：主流热点不必等涨停，可以随时先买，确认强度后再加仓；不是主流的就等，强度够高才去排龙头的板（2011-04-13 回复）。</p>
     <div class="case">
       <h3>案例：拓维信息，分歧时最抗跌</h3>
       <p class="small" style="margin:0 0 8px">2026 年 11 月 19 日—12 月 9 日日 K 线（前复权），下方是成交量。点 K 线可看每天的换手率。</p>
@@ -576,14 +598,25 @@ th{font-size:14px;color:var(--mute);font-weight:600}
   <div class="txt">
     <h2><span>第六章</span>打板与低吸</h2>
     <div class="quote"><b>打板人人都该学，但不该人人都去打。</b><div>要点（大意），整理自养家关于打板的系列帖子</div></div>
-    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykw1M5al2J">《论反弹》2011-06-14（主帖）</a><a href="https://www.tgb.cn/a/1ykvc2AsT6X-4?type=Z">《我如何在股市赚了200万》第 4 页：超跌的把握</a></p>
+    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykw1M5al2J">《论反弹》2011-06-14（主帖）</a><a href="https://www.tgb.cn/a/1ykvc2AsT6X-4?type=Z">《我如何在股市赚了200万》第 4 页：超跌的把握</a><a href="https://www.tgb.cn/a/1ykvSfXXIjm">《股票交易的最优化模式的个人浅见》2011-04-13（主帖和第 19 楼）</a><a href="https://www.tgb.cn/a/1ykw1M5al2J-5?type=Z">《论反弹》第 5 页：左侧和右侧</a><a href="https://www.tgb.cn/a/1ykvwIawn0K-4?type=Z">《我如何在股市赚了400万》第 4 页：宁愿慢三分</a></p>
     <p>养家的体系里打板占很大比重，他带出来的人也多以打板为主。但他反复劝一般人别随便打板，原因很实在：板块情绪只有在盘中才看得出来，没法提前提示；没章法地打板，很容易追在最高点。</p>
+    <h3>先泼冷水：纯技术打板，胜率不到一半</h3>
+    <p>养家在 2011-04-13 的主帖里专门给新手泼过冷水：只看 K 线技术去打板，他统计的胜率大约 45%；简单地“追龙头”，胜率也差不多。他说这和赌场没什么两样，反复做只会把本金耗光。打板赚钱靠的不是板本身，而是先判断情绪、热点和龙头，再出手。</p>
+    <h3>哪些涨停板容易被砸</h3>
+    <p>同一帖里有人问，什么样的涨停板容易被砸。他只答了三条（第 19 楼）：</p>
+    <ol><li>不符合主流热点的；</li><li>不明原因的；</li><li>累计涨幅过大的。</li></ol>
+    <p>打板之前拿这三条过一遍，能挡掉大部分“板上被埋”。</p>
     <h3>为什么还要学</h3>
     <p>学打板，学的是读盘中情绪：哪个板封得住、封单在加还是在撤、板块里谁在带头。这些能力，做低吸时一样用得上。</p>
     <h3>低吸更适合多数人</h3>
     <p>在分歧或情绪低点买，买到的是别人恐慌时卖出的筹码。他也说过，做低吸的人收益大体是正的。</p>
     <h3>弱势市场做超跌</h3>
     <p>大盘超跌时买超跌股，第二天冲高就走，不顺也走，不要恋战，也不要有太多想法。</p>
+    <h3>超跌的出击时机</h3>
+    <p>做超跌，难点在时机，进早了就被套。养家说原则上宁愿慢三分错过，反弹之后快进快出（2010-11-20 回复）。什么时候算到了？他给过具体的观察点（2010-05-29 回复，大意）：大盘连续下跌一段后，再出现大阴线、指数远离 5 日线；超跌的板块在连续下跌一段后，再次出现集体性的大幅杀跌。两样同时出现，才是超跌出击的时刻。</p>
+    <h3>左侧轻仓，右侧重仓</h3>
+    <p>低吸、做超跌属于左侧：还没走出来就先买。打板、追强属于右侧：走出来了再买。养家说，通常右侧的仓位较重，左侧因为把握难度大而轻仓。他还统计过，自己收益的 95% 以上来自右侧交易，左侧模式渐渐成了鸡肋，只在一些特殊阶段用小仓位做，图的不是输赢，而是借此感受市场情绪（《论反弹》第 5 页，2011-06-14 回复）。</p>
+    <p>这和上面“低吸更适合多数人”并不矛盾：低吸的风险收益对新手更友好，适合练手、控制回撤；真正让账户快速增长的，是看准之后的右侧重仓。</p>
     <div class="case">
       <h3>案例：证通电子，同一只票的打板和低吸</h3>
       <p class="small" style="margin:0 0 8px">2026 年 11 月 23 日—12 月 9 日日 K 线（前复权）。</p>
@@ -621,16 +654,32 @@ th{font-size:14px;color:var(--mute);font-weight:600}
   <div class="txt">
     <h2><span>第七章</span>仓位与风控</h2>
     <div class="quote"><b>机会多就多做，机会少就少做。</b><div>要点（大意），整理自养家关于仓位与成交量的论述</div></div>
-    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvynp7m66-5?type=Z">《我如何在股市赚了500万》第 5 页：2010-11-30 养家回复</a><a href="https://www.tgb.cn/a/1ykvc2AsT6X-7?type=Z">《我如何在股市赚了200万》第 7 页：谈仓位</a></p>
+    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvynp7m66-5?type=Z">《我如何在股市赚了500万》第 5 页：2010-11-30 养家回复</a><a href="https://www.tgb.cn/a/1ykvc2AsT6X-7?type=Z">《我如何在股市赚了200万》第 7 页：谈仓位</a><a href="https://www.tgb.cn/a/1ykvJL0dVMF-2?type=Z">《股市人生路》第 2 页：第 70 楼 赢面与仓位</a><a href="https://www.tgb.cn/a/1ykvc2AsT6X-6?type=Z">《我如何在股市赚了200万》第 6 页：刺拳</a><a href="https://www.tgb.cn/a/1ykvwIawn0K-2?type=Z">《我如何在股市赚了400万》第 2 页：预判、试错、确认、加仓</a><a href="https://www.tgb.cn/a/1ykvCowGmNx-1?type=Z">《为什么亏了钱》第 1 页：大盘不好时怎么做</a></p>
     <p>养家说过，短线好手的仓位高低，往往跟市场整体成交量同向变化。仓位跟着机会走，不跟着心情走。</p>
     <h3>仓位看情绪，不看点位</h3>
     <p>他还有个说法：敢在大盘低位空仓，敢在大盘高位满仓。意思是仓位取决于情绪和赚钱效应，而不是指数点位。这和“冰点买风险最小”并不矛盾：指数低位时情绪可能还在退潮，没修复就不进；指数高位时只要赚钱效应还在扩散，照样可以重仓。</p>
     <h3>回避系统性风险</h3>
     <p>控制回撤的关键是躲开大退潮。退潮来时，个股的逻辑统统失效，空仓就是最好的风控。</p>
-    <h3>满仓的四个条件</h3>
-    <p>主线明确，龙头已经走出来，赚钱效应在扩散，自己近期操作顺手。四条同时满足才考虑重仓，缺一条就降一档。</p>
-    <h3>连亏先休息</h3>
-    <p>很多人亏钱后急着扳回，一再硬扛风险；等机会真来了，又被深套的票拖住动弹不得。连续亏损时先减仓，等手感和机会一起回来。</p>
+    <h3>赢面决定仓位</h3>
+    <p>仓位具体怎么定？养家在《股市人生路》第 70 楼给过一张表，按“赢面”分五档：</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>赢面</th><th>仓位</th></tr></thead><tbody>
+      <tr><td data-l="赢面">60% 以下</td><td data-l="仓位">观望</td></tr>
+      <tr><td data-l="赢面">60%—70%</td><td data-l="仓位">小仓</td></tr>
+      <tr><td data-l="赢面">70%—80%</td><td data-l="仓位">中仓</td></tr>
+      <tr><td data-l="赢面">80%—90%</td><td data-l="仓位">大仓</td></tr>
+      <tr><td data-l="赢面">90% 以上</td><td data-l="仓位">满仓</td></tr>
+    </tbody></table></div>
+    <p>这里的赢面不只是胜率，还包括涨跌空间比，也就是上一节说的风险收益比。他同时讲了满仓的门槛（大意）：胜率在九成以上，上涨空间三五成以上，下跌空间控制在 3%—5% 以内。三条都要有，才谈得上满仓（2011-02-20 回复）。</p>
+    <p>这样的机会多吗？有人问他是不是天天交易，他说接近每天都有交易，但重仓一年也就十几次（同帖第 2 页）。大部分日子是小仓位在试、在看，真正下重注的是少数几次赢面极高的时候。</p>
+    <p>落到短线上，赢面高的信号就是：主线明确，龙头已经走出来，赚钱效应在扩散，自己近期操作顺手。四条齐了，赢面才可能到八九成；缺一条就降一档。右边的“赢面 → 仓位”可以帮你过一遍。</p>
+    <h3>机会越大，仓位越高</h3>
+    <p>养家说，仓位跟机会大小走，机会越大仓位越高（2010-12-01 回复）。前面几章的判断在这里汇总：主流热点可以重一点，非主流轻仓隔日走（第四章）；右侧确认了可以重，左侧博反弹要轻（第六章）。</p>
+    <h3>试错仓：先出一记刺拳</h3>
+    <p>看不清的时候不是不做，而是用很小的仓位先试。养家把这种单子比作拳击里的刺拳（2010-07-17 回复）：出拳不求击倒，是为了试探对方的反应，看对了再出重拳。他在 2010-11-17 的回复里把步骤讲得很清楚：<q>预判、试错、确认、加仓</q>。试错对应的是预判，预判错了，小仓试错亏一点就走；确认对了，再加仓。</p>
+    <h3>大盘不好时：不做，或者小仓做</h3>
+    <p>有人问大盘不好时要不要做。他说两种都可以：不做也行，小仓做也行。老手不做，光看也能感受市场；新手可以小仓做，多亏一点钱换经验。他还提醒，操作是操作，情绪是情绪，不要让亏损的情绪带着手乱动（2011-02 回复）。</p>
+    <h3>仓位要让自己舒服</h3>
+    <p>养家说，仓位大小以让自己舒服为准；轻仓的意义之一是练盘感，在不影响心态的情况下感受市场（2010-08-20 回复）。重到睡不着、盯盘手抖的仓位，再好的机会也会做变形。资金小的人也可以练分仓，几只票分开拿，提前适应资金变大以后的操作（2011-04-13 回复）。</p>
     <div class="case">
       <h3>案例：按情绪阶段调仓位</h3>
       <p class="small" style="margin:0 0 8px">同一段上证指数 K 线；下方两行是每天的情绪阶段，和按本章规则得到的参考仓位（成）。</p>
@@ -639,8 +688,8 @@ th{font-size:14px;color:var(--mute);font-weight:600}
       <h4>看图要点</h4><p>按阶段走，这段时间仓位一直在 0—3 成之间来回：满仓要的“发酵期”一次都没出现过。这正是“机会少就少做”。</p><p>最想加仓的日子（指数大涨的 11 月 27 日），恰恰是该减仓的日子。</p>
       <p class="ask"><b>如果是你：</b>拿你这段时间的实际仓位和下面这一行比，差在哪几天？</p>
     </div>
-    <div class="box keys"><h4>记住三句</h4><ol><li>机会多多做，机会少少做。</li><li>仓位看情绪，不看指数点位。</li><li>连亏先休息，别急着扳回。</li></ol></div>
-    <div class="box do"><h4>今天的练习</h4>每天开盘前写下“今日仓位上限”，收盘对照有没有超。</div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>赢面不到六成就观望，九成以上才满仓。</li><li>看不清先出刺拳，确认了再加仓。</li><li>仓位看情绪，不看指数点位；连亏先休息。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>每天开盘前写下“今日仓位上限”，每笔买入前用右边的工具估一次赢面，收盘对照有没有超。</div>
     <div class="vf" id="v-c7" data-ch="c7"></div>
     <div class="coach" id="co-c7" data-ch="c7"></div>
     <div class="qabox" id="ask-c7" data-ch="c7"></div>
@@ -663,6 +712,15 @@ th{font-size:14px;color:var(--mute);font-weight:600}
       <label class="f">看对的目标价<input type="number" id="rt" inputmode="decimal" step="0.01" value="12.00"></label>
     </div>
     <p id="rout" aria-live="polite" style="margin:12px 0 0"></p>
+  <hr class="hr">
+    <h3>赢面 → 仓位</h3>
+    <p class="small" style="margin:0 0 8px">按养家的五档表。数字凭你对这笔交易的估计填，重在逼自己想清楚。</p>
+    <div class="grid2">
+      <label class="f">胜率估计（%）<input type="number" id="wwin" inputmode="numeric" min="0" max="100" value="70"></label>
+      <label class="f">上涨空间（%）<input type="number" id="wup" inputmode="decimal" step="1" value="15"></label>
+      <label class="f">下跌空间（%）<input type="number" id="wdn" inputmode="decimal" step="1" value="5"></label>
+    </div>
+    <p id="wout" aria-live="polite" style="margin:12px 0 0"></p>
   </div></div>
 </div></section>
 
@@ -768,6 +826,66 @@ th{font-size:14px;color:var(--mute);font-weight:600}
   </div></div>
 </div></section>
 
+<section class="ch band" id="c10"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第十章</span>交易体系：把九章串成一套</h2>
+    <div class="quote"><b>冷静理智的心理，良好的大局观，完善的交易系统。</b><div>养家说短线高手要具备的几样东西，2011-04-13《股票交易的最优化模式的个人浅见》主帖</div></div>
+    <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvSfXXIjm-1?type=Z">《股票交易的最优化模式的个人浅见》第 1 页：主帖和第 36、47 楼</a><a href="https://www.tgb.cn/a/1ykvCowGmNx-1?type=Z">《为什么亏了钱》第 1 页：什么是完善的系统</a><a href="https://www.tgb.cn/a/1ykvwIawn0K-2?type=Z">《我如何在股市赚了400万》第 2 页：预判、试错、确认、加仓</a><a href="https://www.tgb.cn/a/1ykvc2AsT6X-5?type=Z">《我如何在股市赚了200万》第 5 页：操作模式决定市值曲线</a><a href="https://www.tgb.cn/a/1ykvc2AsT6X-4?type=Z">《我如何在股市赚了200万》第 4 页：适合自己的模式</a></p>
+    <p>前九章是一块块零件：情绪阶段、博弈、热点龙头、买卖点、打板低吸、仓位、心态、时间架构。零件单独会用还不够，养家反复强调的是把它们装成一套自己的交易系统，每天按同一套流程判断、出手、复盘。</p>
+    <h3>短线拼的是综合素质</h3>
+    <p>在那篇讲最优化模式的主帖里，养家先说了一句扎心的话：只盯 K 线技术去打板，胜率不到一半（见第六章）。真正决定成败的，是他列的三样：冷静理智的心理、良好的大局观、完善的交易系统。心理对应第八章，大局观对应第二、三、九章，交易系统就是本章要做的事。</p>
+    <h3>什么是完善的系统</h3>
+    <p>有人亏了钱来问，养家的回答是：要学会一套完善的系统。他描述的效果（大意）是：大盘涨的时候自己大涨，大盘跌的时候自己不跌或小跌，靠积小胜为大胜；每一笔的盈亏交给概率（《为什么亏了钱》2011-02 回复）。</p>
+    <p>换句话说，好系统不追求每笔都对，而是让对的时候赚得多、错的时候亏得少，并且能一直重复下去。他在同一帖第 47 楼说得更短：<q>只做对的交易，胜负交给概率</q>。</p>
+    <h3>体系的几块拼图</h3>
+    <p>按前面各章，一套短线体系每天要依次回答这几个问题，顺序不能乱：</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>顺序</th><th>回答什么</th><th>对应章节</th></tr></thead><tbody>
+      <tr><td data-l="顺序">1 定阶段</td><td data-l="回答什么">现在是冰点、启动、发酵、高潮、分歧还是退潮？弱势的话在哪一段？</td><td data-l="对应章节">第三章</td></tr>
+      <tr><td data-l="顺序">2 判热点</td><td data-l="回答什么">主线是什么？是主流、次主流还是非主流？龙头是谁？</td><td data-l="对应章节">第四章</td></tr>
+      <tr><td data-l="顺序">3 选模式</td><td data-l="回答什么">这个阶段该选强还是低吸？打板、半路还是低吸？</td><td data-l="对应章节">第二、六章</td></tr>
+      <tr><td data-l="顺序">4 找买点</td><td data-l="回答什么">在分歧里买，还是等确认？</td><td data-l="对应章节">第五章</td></tr>
+      <tr><td data-l="顺序">5 定仓位</td><td data-l="回答什么">赢面几成？先试错还是直接重仓？</td><td data-l="对应章节">第七章</td></tr>
+      <tr><td data-l="顺序">6 想出局</td><td data-l="回答什么">什么情况说明看错了？一致转分歧时走不走？</td><td data-l="对应章节">第五、八章</td></tr>
+      <tr><td data-l="顺序">7 管心态</td><td data-l="回答什么">有没有被成本价、连亏、贪念带着走？</td><td data-l="对应章节">第八章</td></tr>
+    </tbody></table></div>
+    <h3>预判、试错、确认、加仓</h3>
+    <p>体系落到一笔交易上，就是养家说的四步（2010-11-17 回复）：先预判，再用小仓试错，等市场确认，最后加仓。他特别说明，试错对应的是预判：预判是“我认为会这样”，试错是花一点小钱去验证；验证错了认小亏，验证对了才有加仓。</p>
+    <p>第四章新三板的例子就是完整的四步：先预判这是阶段主流，当天买一部分龙头试错；强度超出预期算确认，午后加仓；之后冲高分批卖出。</p>
+    <h3>操作模式决定市值曲线</h3>
+    <p>养家说，操作模式决定了市值曲线的形状（2010-05-31 回复）。天天满仓追涨，曲线就是大起大落；只在赢面高时重仓、平时小仓或空仓，曲线才能稳稳往上。他自己就是这样：说自己大部分时间空仓，是风险极度厌恶型的人，收益绝大部分来自右侧（《论反弹》第 5 页）。</p>
+    <p>所以评价自己的体系，不只看赚了多少，更要看回撤：最大的一次回撤有多深，多久能修复。</p>
+    <h3>适合自己，集百家之长</h3>
+    <p>没有一套模式适合所有人。养家说要找适合自己的模式，在这个基础上吸收别人的长处（2010-05 回复）。性格急的人硬做低吸会难受，性格稳的人硬做打板会手抖。抄别人的买点容易，抄别人的性格做不到。</p>
+    <h3>体系要不断优化</h3>
+    <p>体系不是写好就不动了。有人问养家在研究什么，他说自己一直致力于交易模式的优化：市场是博弈，对手在变，要时刻寻找当下最优的策略（最优化帖第 36 楼，大意）。第九章说的“市场在进化”也是这个意思。每月复盘一次：哪条规则让你少亏了，哪条让你错过了，改一条，再跑一个月。</p>
+    <div class="case">
+      <h3>案例：同一天，有体系和没体系</h3>
+      <p>2026 年 12 月 4 日，跌停 57 家，系统判断大盘情绪进入退潮（见第七章的案例图）。</p>
+      <p><b>没体系的做法：</b>看到某只前几天的强势股跌了一成多，觉得“跌多了”，抄底；第二天继续跌，又觉得不能割，补仓。</p>
+      <p><b>按体系走：</b>第一步定阶段，退潮；第三步选模式，退潮不做左侧；第五步定仓位，赢面不到六成，观望。整套流程走完只要一分钟，结论是今天什么都不做。</p>
+      <p class="ask"><b>如果是你：</b>翻出你最近亏得最多的一笔，按上面七步重走一遍，是哪一步跳过了？</p>
+    </div>
+    <div class="box keys"><h4>记住三句</h4><ol><li>心理、大局观、交易系统，三样缺一不可。</li><li>预判、试错、确认、加仓。</li><li>只做对的交易，胜负交给概率。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>把右边的“我的交易体系卡”填完，打印或截图放在桌上。之后每笔交易前对照一遍，一个月后回来改。</div>
+    <div class="vf" id="v-c10" data-ch="c10"></div>
+    <div class="coach" id="co-c10" data-ch="c10"></div>
+    <div class="qabox" id="ask-c10" data-ch="c10"></div>
+    <button class="btn done" data-ch="c10" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool" id="systool">
+    <h3>我的交易体系卡</h3>
+    <p class="small" style="margin:0 0 8px">每一栏写一两句自己的规则，自动保存在这台设备上。</p>
+    <label class="f">我只在这些阶段出手<textarea id="sy-st" rows="2" placeholder="例：启动、发酵；分歧只做龙头；退潮空仓"></textarea></label>
+    <label class="f">我做什么样的热点<textarea id="sy-hot" rows="2" placeholder="例：只做主流，非主流不碰"></textarea></label>
+    <label class="f">我的模式和买点<textarea id="sy-buy" rows="2" placeholder="例：主流龙头分歧时低吸；确认后的首次回封打板"></textarea></label>
+    <label class="f">仓位规则<textarea id="sy-pos" rows="2" placeholder="例：试错 1 成，确认加到 3—5 成，单票不超过 5 成"></textarea></label>
+    <label class="f">什么时候走<textarea id="sy-out" rows="2" placeholder="例：次日不及预期竞价走；一致转分歧走一半"></textarea></label>
+    <label class="f">我绝不做的事<textarea id="sy-no" rows="2" placeholder="例：不补仓；连亏三笔停一天；高潮日不追"></textarea></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="button" id="sy-show">生成卡片</button><button class="btn" type="button" id="sy-print">打印</button></div>
+    <div id="sy-card" aria-live="polite" style="margin-top:12px"></div>
+  </div></div>
+</div></section>
+
 <section class="ch band" id="mistakes"><div class="wrap">
   <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:18px">常见误区，和养家的解法</h2>
   <div class="scroll"><table class="stack" id="mtable"><thead><tr><th>误区</th><th>正解</th><th>回看</th></tr></thead><tbody></tbody></table></div>
@@ -843,7 +961,7 @@ form .grid2{margin-bottom:12px}
 </style>
 <section class="ch band" id="quiz"><div class="wrap">
   <div class="qhead">
-    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：六十道题检验学得怎么样</h2>
+    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：七十二道题检验学得怎么样</h2>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="qf" role="group" aria-label="筛选"><button class="btn sm" type="button" data-qf="all">全部</button><button class="btn sm" type="button" data-qf="todo">未答</button><button class="btn sm" type="button" data-qf="wrong">答错</button></span><span class="score" id="qscore" aria-live="polite"></span><button class="btn" id="qreset" type="button">重做</button></div>
   </div>
   <div class="qgrid" id="qgrid"></div>
@@ -1063,6 +1181,26 @@ function rrCalc(){
 }
 ['rb','rs','rt'].forEach(k=>$('#'+k).addEventListener('input',rrCalc));
 
+function winCalc(){
+ const w=+$('#wwin').value, u=+$('#wup').value, d=+$('#wdn').value; let h;
+ if(!(w>=0&&w<=100)||!(u>0)||!(d>0)) h='三个数都填上（胜率 0—100）。';
+ else{const k=u/d; let t=w<60?0:w<70?1:w<80?2:w<90?3:4; const why=[];
+  if(k<2&&t>0){t=Math.max(t-2,0);why.push(`涨跌空间比只有 ${k.toFixed(1)} : 1，降两档`)}
+  else if(k<3&&t>1){t-=1;why.push(`涨跌空间比 ${k.toFixed(1)} : 1 不算好，降一档`)}
+  if(t===4&&!(u>=30&&d<=5)){t=3;why.push('满仓还要上涨空间三成以上、下跌在 5% 以内')}
+  const L=[['观望','var(--green)'],['小仓（约 1—2 成）','var(--ink)'],['中仓（约 3—5 成）','var(--ink)'],['大仓（约 6—8 成）','var(--red)'],['满仓','var(--red)']][t];
+  h=`<b style="font-size:22px;color:${L[1]}">${L[0]}</b><br><span class="small">胜率 ${w}% ，涨跌空间比 ${k.toFixed(1)} : 1${why.length?'；'+why.join('；'):''}。</span>${t>=3?'<br><span class="small">一年也就十几次这样的机会，再对照一遍：主线、龙头、赚钱效应、自己手感，四条都齐吗？</span>':''}`;}
+ $('#wout').innerHTML=h;
+}
+['wwin','wup','wdn'].forEach(k=>$('#'+k).addEventListener('input',winCalc));
+
+/* system card (c10) */
+const SYK=[['sy-st','出手阶段'],['sy-hot','热点'],['sy-buy','模式和买点'],['sy-pos','仓位'],['sy-out','出局'],['sy-no','绝不做']];
+const sySaved=LS.get('yj_sys',{}); SYK.forEach(([id])=>{const t=$('#'+id); t.value=sySaved[id]||''; t.addEventListener('input',()=>{sySaved[id]=t.value; LS.set('yj_sys',sySaved)})});
+function syCard(){const rows=SYK.filter(([id])=>(sySaved[id]||'').trim()); $('#sy-card').innerHTML=rows.length?`<div class="box keys" style="margin:0"><h4>我的交易体系</h4><ol>${rows.map(([id,n])=>`<li><b>${n}：</b>${esc(sySaved[id].trim())}</li>`).join('')}</ol><p class="small" style="margin:8px 0 0">七步顺序：定阶段 → 判热点 → 选模式 → 找买点 → 定仓位 → 想出局 → 管心态</p></div>`:'<span class="small">先填几栏再生成。</span>';}
+$('#sy-show').addEventListener('click',syCard);
+$('#sy-print').addEventListener('click',()=>{syCard(); const w=window.open('','_blank'); if(!w) return; w.document.write(`<meta charset="utf-8"><title>我的交易体系</title><body style="font:16px/1.7 sans-serif;padding:24px">${$('#sy-card').innerHTML}</body>`); w.document.close(); w.print();});
+
 /* kongcang test */
 const KC=['那就继续拿，并把“为什么今天还会买”写成一句话。理由一旦消失，就是出局的时候。','那就卖掉。你拿着它只是因为成本价或舍不得，这不是持有的理由。卖掉后若它重新给出买点，可以再买回来。','说不清就等于不会。先减一半，让自己回到能客观看它的位置，明天再做一次测试。'];
 $('#kc').addEventListener('click',e=>{const b=e.target.closest('.opt'); if(!b) return; const k=+b.dataset.k, nm=$('#kcname').value.trim();
@@ -1070,7 +1208,7 @@ $('#kc').addEventListener('click',e=>{const b=e.target.closest('.opt'); if(!b) r
  const o=$('#kcout'); o.className=''; o.innerHTML=(nm?`<b>${esc(nm)}</b>：`:'')+KC[k];});
 
 /* mistakes */
-const MS=[['看到涨停就追','先看阶段：高潮期只卖不买，这个涨停可能是最后一棒','第三章'],['跌多了就抄底','退潮期不抄，等冰点出现、新方向冒头再试错','第三章'],['只看个股，不看大势','情绪、题材、个股，顺序不能反','第一章'],['被套就死扛','做空仓测试：假如空仓今天不会买，就卖','第八章'],['亏了急着扳回','连亏先减仓休息，等手感和机会回来','第七章'],['天天满仓','仓位跟着机会走，满仓要同时满足四个条件','第七章'],['把龙头当价值股长拿','一致转分歧就走，龙头在最疯狂那天最危险','第四、五章'],['没学会就实盘打板','先学会读盘中情绪，从低吸和模拟盘练起','第六章'],['一到高位就不敢拿','看期待还在不在：大家是想买回来，还是等解套卖','第三章'],['以为今天买明天卖的老办法一直管用','市场在进化，要看得比别人更远，留意领先周期的品种','第九章']];
+const MS=[['看到涨停就追','先看阶段：高潮期只卖不买，这个涨停可能是最后一棒','第三章'],['跌多了就抄底','退潮期不抄，等冰点出现、新方向冒头再试错','第三章'],['只看个股，不看大势','情绪、题材、个股，顺序不能反','第一章'],['被套就死扛','做空仓测试：假如空仓今天不会买，就卖','第八章'],['亏了急着扳回','连亏先减仓休息，等手感和机会回来','第七章'],['天天满仓','赢面不到六成就观望，九成以上才满仓；一年重仓也就十几次','第七章'],['把龙头当价值股长拿','一致转分歧就走，龙头在最疯狂那天最危险','第四、五章'],['没学会就实盘打板','先学会读盘中情绪，从低吸和模拟盘练起','第六章'],['一到高位就不敢拿','看期待还在不在：大家是想买回来，还是等解套卖','第三章'],['以为今天买明天卖的老办法一直管用','市场在进化，要看得比别人更远，留意领先周期的品种','第九章']];
 $('#mtable tbody').innerHTML=MS.map(m=>`<tr><td><b>${m[0]}</b></td><td>${m[1]}</td><td style="white-space:nowrap">${m[2]}</td></tr>`).join('');
 
 /* log */
@@ -1126,6 +1264,8 @@ const QZ=[
  {ch:"c3",q:"按“冰点试错，发酵主攻，高潮只卖，退潮空仓”，发酵阶段该怎么做？",o:["空仓等待", "只卖不买", "仓位集中到龙头和中军，分歧回落时加仓", "轻仓试错，只盯首板"],a:2,e:"发酵期梯队完整、龙头连板，参考仓位 5–8 成，不碰后排。"},
  {ch:"c3",q:"看情绪指标时，本章强调更重要的是？",o:["指标的绝对数", "和昨天比是变好还是变差", "只看涨停家数", "只看指数涨跌"],a:1,e:"指标看变化：比昨天好还是差，比绝对数更重要。"},
  {ch:"c3",q:"按清华演讲判断顶部：指数回调后若再涨上去，哪种反应说明期待还在？",o:["大家等着解套就卖", "没人关心", "融资盘被强平", "先卖的人会买回来，场外还有钱想进"],a:3,e:"期待还在就不是真顶；大家只想反弹出局，说明期待在消亡。"},
+ {ch:"c3",q:"养家把弱势分成初期、中期、末期。弱势中期最该回避什么？",o:["跌得最惨的超跌股","强势股的补跌","符合主流的新热点","完全空仓"],a:1,e:"中期大家已承认弱势，强势股一反弹就被砸，一两天就可能回落十个点以上，应该回避；这时做的是超跌股，而且要等好时机。"},
+ {ch:"c3",q:"怎么判断弱势快到末期、可以围绕主流强势股操作了？",o:["指数创出新低","领跌的板块不再创新低","成交量放到天量","利好消息出来"],a:1,e:"2010 年盯地产、2011 年盯创业板：领跌的不再新低，就围绕当时的主流强势股做。"},
  {ch:"c4",q:'识别真龙头，最可靠的时刻是？',o:['第一天涨停时','板块分歧时，看谁最抗跌、最先回封','看谁市值最大','看谁消息最多'],a:1,e:'分歧是试金石：跟风倒下时还能站住、最先回封的，才是资金真正认可的龙头。'},
  {ch:"c4",q:"短线找机会的第一步应该是？",o:["找主线：今天涨停最多、最有持续性的题材", "找市盈率最低的股票", "找跌得最多的股票", "找机构评级最高的股票"],a:0,e:"先找主线，再在题材里找龙头。"},
  {ch:"c4",q:"下面哪一条不是本章列出的龙头特征？",o:["最先涨停，带头冲锋", "连板高度最高", "市值最大、业绩最好", "板块分歧时最抗跌、最先回封"],a:2,e:"龙头看人气和带动性；市值大、走势稳更像中军。"},
@@ -1133,6 +1273,7 @@ const QZ=[
  {ch:"c4",q:"龙头断板后，板块里还有新的涨停在接力，更可能是？",o:["退潮，赶紧清仓", "分歧，龙头有可能走出弱转强", "高潮，应该追后排", "和龙头无关"],a:1,e:"先分清分歧还是退潮：有接力是分歧；跟风股成片跌停才是退潮。"},
  {ch:"c4",q:"板块梯队从下往上塌（补涨、跟风先跌），通常是什么信号？",o:["新一轮启动", "龙头要加速", "中军要接力", "退潮信号"],a:3,e:"梯队越完整题材越健康；从后排开始塌，往往是退潮的前兆。"},
  {ch:"c4",q:"清华演讲里说的“股性好”是指？",o:["公司治理好", "股价波动小", "某只票打板老赚钱，大家形成一启动就去打的惯性", "分红多"],a:2,e:"赚过钱的人会重复同样的动作，这种惯性本身就是可利用的预期差。"},
+ {ch:"c4",q:"对非主流热点，养家建议怎么参与？",o:["重仓长拿","轻仓参与，隔日卖出","等它变成主流再满仓","完全不看"],a:1,e:"主流可以稍重、可以买后发品种；次主流有绝佳机会可搏一把；非主流轻仓、隔日走。"},
  {ch:"c5",q:'“买在分歧，卖在一致”里，“一致”通常长什么样？',o:['放量换手、炸板','缩量加速、一字或秒板','跌停成片','成交萎缩、无人问津'],a:1,e:'一致是大家看法相同，表现为缩量加速；放量换手、炸板是分歧。'},
  {ch:"c5",q:'养家在原帖里对止损止盈的看法更接近哪种？',o:['严格设 5% 止损','只设止盈不设止损','不谈止损止盈，只有进场和出局','永远不卖'],a:2,e:'买入理由在就拿，理由没了就出局，不管此刻赚还是亏。'},
  {ch:"c5",q:"下面哪种盘面属于“分歧”？",o:["放量换手、炸板、盘中大幅震荡", "缩量一字板", "开盘秒板", "连续缩量加速"],a:0,e:"分歧是多空在吵架；一致是大家看法相同，表现为缩量加速、一字或秒板。"},
@@ -1146,12 +1287,17 @@ const QZ=[
  {ch:"c6",q:"弱势市场里做超跌反弹，卖出纪律是？",o:["第二天冲高就走，不顺也走，不恋战", "拿到解套为止", "跌了就补仓", "一直拿到下一轮牛市"],a:0,e:"大盘超跌时买超跌股，快进快出，不要有太多想法。"},
  {ch:"c6",q:"证通电子 12 月 2 日放巨量（换手 52%）封板。按本章，这根板本身说明？",o:["一致加速", "冰点", "龙头确立，没有风险", "分歧的信号"],a:3,e:"巨量换手板本身就是分歧信号；次日低开收跌 5.8%，打板的人当天浮亏。"},
  {ch:"c6",q:"打板和低吸，分别更适合哪些情绪阶段？",o:["打板适合退潮，低吸适合高潮", "打板适合启动、发酵；低吸适合冰点、分歧、弱势超跌", "两者都只适合高潮", "两者都只适合冰点"],a:1,e:"强者恒强时打板次日溢价高；低吸成本低、犯错代价小。"},
+ {ch:"c6",q:"养家说哪类涨停板容易被砸？",o:["主流热点的龙头","不明原因、累计涨幅过大、不符合主流热点的","缩量一字板","板块里第一个涨停的"],a:1,e:"他在第 19 楼只答了三条：不符合主流热点、不明原因、累计涨幅过大。"},
+ {ch:"c6",q:"养家的收益主要来自哪种交易？",o:["左侧低吸","右侧交易","长线价值投资","打新"],a:1,e:"他统计过 95% 以上收益来自右侧；左侧把握难度大，只在特殊阶段小仓做，用来感受情绪。"},
  {ch:"c7",q:'仓位高低应该跟什么同向变化？',o:['自己的心情','上一笔的盈亏','市场的机会和成交活跃度','指数点位，越低越重'],a:2,e:'机会多多做、机会少少做；仓位看情绪和赚钱效应，不看指数点位。'},
  {ch:"c7",q:"养家说短线好手的仓位，往往和什么同向变化？",o:["指数点位", "个人工资收入", "市场整体成交量", "持仓股的市盈率"],a:2,e:"仓位跟着机会走：成交活跃、机会多就多做。"},
  {ch:"c7",q:"“敢在大盘低位空仓，敢在大盘高位满仓”的意思是？",o:["仓位取决于情绪和赚钱效应，而不是指数点位", "越跌越要满仓", "高位一定要满仓", "低位一定要空仓"],a:0,e:"低位时情绪可能还在退潮，没修复就不进；高位时赚钱效应还在扩散，照样可以重仓。"},
  {ch:"c7",q:"本章说满仓要同时满足四个条件，下面哪项不在其中？",o:["主线明确", "龙头已经走出来", "自己近期操作顺手", "指数刚创新低"],a:3,e:"四个条件：主线明确、龙头走出、赚钱效应扩散、操作顺手；缺一条就降一档。"},
  {ch:"c7",q:"控制回撤的关键是什么？",o:["每天换股", "只买大盘股", "躲开大退潮，退潮时空仓", "多设条件单"],a:2,e:"退潮来时个股逻辑统统失效，空仓就是最好的风控。"},
  {ch:"c7",q:"连续亏损时，本章建议？",o:["加大仓位尽快扳回", "先减仓休息，等手感和机会一起回来", "换成跌得最多的股票", "借钱补仓"],a:1,e:"急着扳回会一再硬扛风险；机会真来时又被深套的票拖住。"},
+ {ch:"c7",q:"按养家的赢面表，赢面 65% 的机会应该怎么做？",o:["观望","小仓","中仓","满仓"],a:1,e:"60% 以下观望，60—70 小仓，70—80 中仓，80—90 大仓，90 以上满仓。"},
+ {ch:"c7",q:"养家说的满仓门槛，下面哪项不对？",o:["胜率九成以上","上涨空间三五成以上","下跌空间在 3%—5% 以内","最近连赚了好几笔"],a:3,e:"满仓看的是这笔交易的胜率和涨跌空间比，与最近赚没赚无关；连赚后反而容易放大仓位犯错。"},
+ {ch:"c7",q:"“刺拳”在养家的说法里指什么？",o:["一次满仓出击","小仓位的试错单","止损单","尾盘偷袭"],a:1,e:"像拳击里的刺拳，不求击倒，先试探市场反应，看对了再加仓出重拳。"},
  {ch:"c8",q:'手里的票被套了，最该问自己什么？',o:['成本价是多少','假如空仓，今天还会买它吗','还要多久能回本','要不要补仓摊低成本'],a:1,e:'空仓测试帮你摆脱成本价的干扰：不会买，就该卖。'},
  {ch:"c8",q:"养家说技巧前人都讲过，他最想反复强调的是？",o:["信念：相信群体博弈背后有规律可循", "选股技巧", "内幕消息", "均线参数"],a:0,e:"有了信念才能熬过亏损期，他转职业后的大幅回撤就是靠它撑过来的。"},
  {ch:"c8",q:"市场走势和自己判断不一致，越到关键时刻越应该？",o:["赌气加仓", "把软件关掉不看", "换一只继续买", "冷静下来重新审视"],a:3,e:"平稳是短线的根本。"},
@@ -1163,13 +1309,17 @@ const QZ=[
  {ch:"c9",q:"“短线也可以是短线的累积”是指？",o:["每天必须交易", "短线利润要攒到年底再取", "看清更长的周期，一笔短线可以拿成阶段核心持仓", "只做 T+0"],a:2,e:"卖掉后这一波往往没走完，又得买回来；看清周期就可以拿得更久。"},
  {ch:"c9",q:"选板块时，演讲里说除了强度，还要看什么？",o:["持续性：第二天让追进去的人赚到钱", "市值大小", "分析师覆盖数", "板块名字好不好记"],a:0,e:"今天再猛，第二天让大部分追进去的人亏钱，这个板块就不好做。"},
  {ch:"c9",q:"12 月 1 日“昨涨停”从 +8.7% 掉到 +0.4%，涨停从 226 家掉到 65 家，说明？",o:["持续性更强了", "新一轮启动", "只是数据误差", "强度和持续性同时转弱，该收手"],a:3,e:"涨停家数看强度，“昨涨停”看持续性；两个同时转弱，就是该收手的时候。"},
+ {ch:"c10",q:"养家说的一笔交易的四步，正确顺序是？",o:["试错、预判、加仓、确认","预判、试错、确认、加仓","确认、预判、试错、加仓","加仓、试错、确认、预判"],a:1,e:"先预判，再小仓试错，等确认，最后加仓；试错对应的是预判。"},
+ {ch:"c10",q:"养家描述的“完善的系统”是什么效果？",o:["每笔都赚钱","大盘涨时大涨，大盘跌时不跌或小跌，积小胜为大胜","永远满仓","只做一只股票"],a:1,e:"好系统不求每笔都对，而是赢多亏少、能长期重复，盈亏交给概率。"},
+ {ch:"c10",q:"按本章的七步，每天第一步要回答的是？",o:["买哪只股票","仓位几成","现在处在哪个情绪阶段","哪里出局"],a:2,e:"定阶段 → 判热点 → 选模式 → 找买点 → 定仓位 → 想出局 → 管心态，顺序不能乱。"},
+ {ch:"c10",q:"“操作模式决定市值曲线”提醒我们评价体系时要特别看什么？",o:["单笔最大盈利","回撤有多深、多久能修复","交易次数多不多","用了多少指标"],a:1,e:"天天满仓追涨曲线大起大落；只在赢面高时重仓，曲线才稳步向上。"},
  {ch:"mix",q:"看到某只股票涨停就想追，按本页的“常见误区”应该先做什么？",o:["马上挂涨停价买入", "先看情绪阶段：高潮期只卖不买", "先看公司财报", "先问群友"],a:1,e:"这个涨停可能是最后一棒；先定阶段，再定动作。"},
  {ch:"mix",q:"下面哪组顺序和养家的思路一致？",o:["个股 → 题材 → 情绪", "题材 → 个股 → 情绪", "情绪 → 题材 → 个股", "个股 → 情绪 → 题材"],a:2,e:"先看情绪，再找主线题材，最后才是具体个股，顺序不能反。"},
  {ch:"mix",q:"关于“买在分歧，卖在一致”这句口诀，本页的说法是？",o:["出自养家 2010 年主帖原文", "出自他出版的书", "出自清华演讲", "在他主要的淘股吧原帖里找不到原话，更像网友对他买卖思路的概括"],a:3,e:"他没有出过正式的书；这句口诀流传最广，但在主要原帖里找不到原话。"}
 ];
-const QZ_VER=2; if(LS.get('yj_quiz_ver',0)!==QZ_VER){LS.set('yj_quiz',{}); LS.set('yj_quiz_ver',QZ_VER)} /* 题库从 12 题扩到 60 题，旧的作答序号作废 */
+const QZ_VER=3; {const v=LS.get('yj_quiz_ver',0); if(v===2&&LS.get('yj_qcur',null)){LS.set('yj_quiz_ver',QZ_VER)} else if(v===2){const M=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,22,23,24,25,26,27,28,30,31,32,33,34,35,36,37,38,39,40,41,42,45,46,47,48,49,50,54,55,56,57,58,59,60,61,62,63,64,69,70,71],o=LS.get('yj_quiz',{}),n={}; for(const k in o){const j=M[+k]; if(j!=null) n[j]=o[k]} LS.set('yj_quiz',n); LS.set('yj_quiz_ver',QZ_VER)} else if(v!==QZ_VER){LS.set('yj_quiz',{}); LS.set('yj_quiz_ver',QZ_VER)}} /* v3：72 题，新增 12 题插入各章，旧答案按序号映射过来 */
 let qa=LS.get('yj_quiz',{}); if(!qa||typeof qa!=='object') qa={};
-/* 多轮自测：第一轮是上面 60 道基础题；做完后可以让 Claude 按讲义再出 60 道不重复的新题（分 5 批、每批 12 道、两批并行）。
+/* 多轮自测：第一轮是上面 72 道基础题；做完后可以让 Claude 按讲义再出 60 道不重复的新题（分 5 批、每批 12 道、两批并行）。
    出过的题干以“章|题干”记在 yj_qseen，出题时告诉 Claude 别重复，页面再按相似度去重。 */
 let qcur=LS.get('yj_qcur',null); if(!qcur||!Array.isArray(qcur.items)||!qcur.items.length) qcur=null;
 let qhist=LS.get('yj_qhist',[]); if(!Array.isArray(qhist)) qhist=[];
@@ -1177,8 +1327,8 @@ let qseen=LS.get('yj_qseen',[]); if(!Array.isArray(qseen)) qseen=[];
 let qgen={busy:false,err:'',prog:0};
 let qfilter=LS.get('yj_qfilter','all'); if(!['all','todo','wrong'].includes(qfilter)) qfilter='all';
 const qKeep=new Set();
-const QZ_ORDER=['c1','c2','c3','c4','c5','c6','c7','c8','c9','mix'];
-const QZ_BATCH=[['c1','c2'],['c3','c4'],['c5','c6'],['c7','c8'],['c9','mix']];
+const QZ_ORDER=['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10','mix'];
+const QZ_BATCH=[['c1','c2'],['c3','c4'],['c5','c6'],['c7','c8'],['c9','c10','mix']];
 const curQZ=()=>qcur?qcur.items:QZ;
 const qzChName=c=>c==='mix'?'综合与常见误区':(typeof CHT!=='undefined'&&CHT[c])||'';
 function renderQuiz(){
@@ -1286,7 +1436,7 @@ document.addEventListener('click',e=>{if(e.target.closest('#qnew')) qzGenerate()
 let done=LS.get('yj_done',{}); if(!done||typeof done!=='object') done={};
 function renderDone(){
  $$('.done').forEach(b=>{const on=!!done[b.dataset.ch]; b.setAttribute('aria-pressed',String(on)); b.textContent=on?'已学完 ✓':'本章学完'});
- const n=['xu','c1','c2','c3','c4','c5','c6','c7','c8','c9'].filter(k=>done[k]).length;
+ const n=['xu','c1','c2','c3','c4','c5','c6','c7','c8','c9','c10'].filter(k=>done[k]).length;
  $('#pnum').textContent=n; $('#pbar').style.width=(n/10*100)+'%';
  $$('#navrow a[href^="#"]').forEach(a=>a.classList.toggle('ok',!!done[a.getAttribute('href').slice(1)]));
 }
@@ -1405,9 +1555,10 @@ const QV={
  c6:{q:'今天打板的人，下一个交易日平均能赚钱吗？',o:['能赚','会亏'],g:(t,n)=>n.prem==null?null:(n.prem>0?0:1),show:(t,n)=>`今日涨停股次日平均 ${fmtPct(n.prem)}`,hint:'按“昨日涨停股次日平均涨幅”判分。'},
  c7:{q:'下一个交易日，适合重仓还是轻仓？',o:['重仓（5 成以上）','轻仓（3 成以下）'],g:(t,n)=>(n.prem==null||n.dt==null)?null:((n.prem>1&&n.dt<15)?0:1),show:(t,n)=>`次日涨停溢价 ${fmtPct(n.prem)}，跌停 ${nz(n.dt)} 家`,rule:'判分规则：次日昨日涨停股平均溢价超过 1% 且跌停少于 15 家，算适合重仓的赚钱日；否则轻仓才对。'},
  c9:{q:'下一个交易日，今天涨停股的平均涨幅能超过 2% 吗？（持续性强不强）',o:['能，持续性强','不能'],g:(t,n)=>n.prem==null?null:(n.prem>2?0:1),show:(t,n)=>`今日涨停股次日平均 ${fmtPct(n.prem)}`,hint:'看今天最强板块的梯队是否完整、龙头有没有带动，以及最近几天“昨日涨停今日”的走势。'},
+ c10:{q:'按你的体系卡走一遍：下一个交易日是出手日还是观望日？',o:['出手日','观望日'],g:(t,n)=>(n.prem==null||n.dt==null)?null:((n.prem>0&&n.dt<10)?0:1),show:(t,n)=>`次日涨停溢价 ${fmtPct(n.prem)}，跌停 ${nz(n.dt)} 家`,rule:'判分规则：次日昨日涨停股平均溢价为正且跌停少于 10 家，算出手日；否则观望才对。',hint:'按七步顺序：先定阶段，再判热点，最后才想买什么。'},
  c8:{q:'对手里的一只票做空仓测试：继续拿，还是卖掉？',name:'持仓股',o:['继续拿','卖掉'],self:true,show:()=>'',hint:'下一个交易日收盘后，由你自己回头判断决定对不对。'}
 };
-const CHN={c1:'一 总纲',c2:'二 博弈',c3:'三 情绪周期',c4:'四 龙头',c5:'五 买卖',c6:'六 打板低吸',c7:'七 仓位',c8:'八 心态',c9:'九 进阶'};
+const CHN={c1:'一 总纲',c2:'二 博弈',c3:'三 情绪周期',c4:'四 龙头',c5:'五 买卖',c6:'六 打板低吸',c7:'七 仓位',c8:'八 心态',c9:'九 进阶',c10:'十 体系'};
 const draftName={};
 function preds(){const all={...plocal}; if(pdb) Object.assign(all,pdb); return Object.values(all).filter(p=>p&&typeof p.id==='string'&&QV[p.ch]&&typeof p.base==='string'&&(p.pick===0||p.pick===1))}
 function resolve(p,list){
@@ -1630,7 +1781,7 @@ $('#manform').addEventListener('submit',e=>{e.preventDefault();
 let coachRes=LS.get('yj_coach',{}); if(!coachRes||typeof coachRes!=='object') coachRes={};
 const coachConv={};
 let sampleFn=null, sampleState='init';
-const CHT={c1:'第一章 心法总纲',c2:'第二章 群体博弈',c3:'第三章 情绪周期',c4:'第四章 热点与龙头',c5:'第五章 买卖：分歧与一致',c6:'第六章 打板与低吸',c7:'第七章 仓位与风控',c8:'第八章 心态与信念',c9:'第九章 时间架构与板块持续性'};
+const CHT={c1:'第一章 心法总纲',c2:'第二章 群体博弈',c3:'第三章 情绪周期',c4:'第四章 热点与龙头',c5:'第五章 买卖：分歧与一致',c6:'第六章 打板与低吸',c7:'第七章 仓位与风控',c8:'第八章 心态与信念',c9:'第九章 时间架构与板块持续性',c10:'第十章 交易体系'};
 function chText(ch){const t=document.querySelector('#'+ch+' .txt'); if(!t) return ''; const c=t.cloneNode(true); c.querySelectorAll('.vf,.coach,button,.kfig,.kinfo,.box.do').forEach(x=>x.remove()); return (c.textContent||'').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').slice(0,9000)}
 function mktText(){const a=mkts(); if(!a.length) return '暂无'; const line=m=>`${m.date}：上证${fmtPct(m.sh)}，涨停${nz(m.zt)}家，跌停${nz(m.dt)}家，炸板率${m.zbr==null?'—':m.zbr+'%'}，最高板${nz(m.lb)}板（${(m.lbNames||[]).join('、')}），昨日涨停股今日${fmtPct(m.prem)}，Claude 判断的阶段：${m.stage||'—'}。`;
  const L=a.slice(-3).reverse(); return '最新一天 '+line(L[0])+(L.length>1?'\n前几天（用来比较强弱）：\n'+L.slice(1).map(line).join('\n'):'')}
@@ -2045,7 +2196,7 @@ $('#fabtop').addEventListener('click',()=>window.scrollTo({top:0,behavior:reduce
 
 /* boot */
 renderStrip(); renderAllV();
-renderCard(); thermo(); posCalc(); rrCalc(); renderLog(); relabel(); renderCk(); renderQuiz(); renderDone();
+renderCard(); thermo(); posCalc(); rrCalc(); winCalc(); renderLog(); relabel(); renderCk(); renderQuiz(); renderDone();
 if(STANDALONE){const sh=$('#shelf'); if(sh) sh.hidden=false}
 initDb(); loadSup(false); renderAllCoach(); getSample().then(renderAllCoach);
 renderAllAsk(); getSample().then(renderAllAsk);

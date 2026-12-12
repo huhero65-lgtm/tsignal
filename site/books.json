@@ -2,7 +2,7 @@
   {
     "id": "yangjia",
     "title": "养家心法",
-    "subtitle": "炒股养家的情绪周期短线体系（淘股吧原帖整理，序＋八章，外加清华演讲进阶一章）",
+    "subtitle": "炒股养家的情绪周期短线体系（淘股吧原帖整理，序＋十章：八章心法、清华演讲进阶、交易体系）",
     "path": "books/yangjia/",
     "chapters": [
       "xu",
@@ -14,7 +14,8 @@
       "c6",
       "c7",
       "c8",
-      "c9"
+      "c9",
+      "c10"
     ],
     "claude": "https://claude.ai/artifact/Jfpe8zfEa3EkqN4tK8FNMm",
     "added": "2026-12-09"
