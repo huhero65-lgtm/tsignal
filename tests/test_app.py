@@ -688,33 +688,49 @@ def test_sector_mood_stages():
     """板块情绪周期：温度和阶段的边界。"""
     from app import sectors
     m = lambda zt=0, dt=0, lb=0, zbr=None, prem=None: {"zt": zt, "dt": dt, "lb": lb, "zbr": zbr, "prem": prem}
-    mk = lambda zts=(), dt=0, zbr=None, yz=None, chg=None, mkt=5: {
+    mk = lambda zts=(), dt=0, zbr=None, yz=None, chg=None, mkt=5, lead=None: {
         "zt": len(zts), "dt": dt, "lb": max([z[1] for z in zts], default=0), "zbr": zbr, "prem": None, "chg": chg, "mkt_lb": mkt,
-        "_x": {"zt": {z[0]: ("", z[1], z[2], None) for z in zts}, "yz": dict(yz or {})}}
+        "_x": {"zt": {z[0]: ("", z[1], z[2], None) for z in zts}, "yz": dict(yz or {})}, "_lead": lead or (None, None)}
     cold = sectors._temp(mk(), 50)
-    assert cold <= 10 and sectors._stage(cold, None, m(), 50) == "冰点"
+    assert cold < 15 and sectors._stage(cold, None, m(), 50) == "冰点"     # 没有任何涨停：只剩成交、涨跌两项的中性分
     hot_m = mk([("600001", 5, 92500), ("600002", 4, 92500), ("600003", 3, 93000), ("600004", 2, 93000), ("600005", 1, 93500), ("600006", 1, 94000)],
-               zbr=10, yz={"600001": 10, "600002": 10, "600003": 10, "600004": 10, "600007": 5}, chg=4)
+               zbr=10, yz={"600001": 10, "600002": 10, "600003": 10, "600004": 10, "600007": 5}, chg=4,
+               lead=(None, {"code": "600001", "status": "连板", "lb": 5, "new": True}))
     hot = sectors._temp(hot_m, 50)
     assert hot >= 85 and sectors._stage(hot, 60, hot_m, 50) == "高潮" and set(hot_m["parts"]) == set(sectors.TEMP_PARTS)
     assert sectors._stage(hot - 20, hot, m(zt=3, lb=5, zbr=45, prem=1), 50) == "分歧"
-    # 高度细分：5 板和 8 板不再一样；是全市场最高板再加分
-    h5, h8 = mk([("600001", 5, 93000)], mkt=8), mk([("600001", 8, 93000)], mkt=8)
-    sectors._temp(h5, 50), sectors._temp(h8, 50)
-    assert h8["parts"]["高度"] - h5["parts"]["高度"] > 5 and h5["parts"]["高度"] == 10.5 and h8["parts"]["高度"] == 18.5
-    # 20cm 涨停算 1.5 家；昨日涨停股大面要扣分
+    # 龙头分：连板按高度细分，是全市场最高板加分；反包、断板、大跌依次递减；连板中途倒下另扣 10
+    lp = sectors._lead_pts
+    assert lp(None, {"status": "连板", "lb": 5}, 8) == 20 and lp(None, {"status": "连板", "lb": 8}, 8) == 25
+    assert lp(None, {"status": "连板", "lb": 2}, 8) < lp(None, {"status": "连板", "lb": 3}, 8) < lp(None, {"status": "连板", "lb": 5}, 8)
+    assert lp({"status": "反包"}, None, 5) == 10 and lp({"status": "断板", "chg": 2}, None, 5) == 8 and lp({"status": "跌停"}, None, 5) == 0
+    assert lp(None, None, 5) == 0
+    fell = mk([("600002", 1, 93000)], lead=({"code": "600001", "status": "跌停", "fell": True, "held": False, "held_prev": True}, None))
+    sectors._temp(fell, 50)
+    assert fell["parts"]["龙头倒下"] == -10 and fell["parts"]["龙头"] == 0
+    # 20cm 涨停算 1.5 家；昨日涨停股大面拉低接力分
     a, b = mk([("600001", 1, 93000), ("600002", 1, 93000)]), mk([("688001", 1, 93000), ("300002", 1, 93000)])
     sectors._temp(a, 50), sectors._temp(b, 50)
     assert b["parts"]["涨停"] > a["parts"]["涨停"]
-    loss = mk(yz={"600001": -8, "600002": -6, "600003": 1})
-    sectors._temp(loss, 50)
-    assert loss["parts"]["大面"] == -15
+    loss, good = mk(yz={"600001": -8, "600002": -6, "600003": 1}), mk(yz={"600001": 3, "600002": 2, "600003": 1})
+    sectors._temp(loss, 50), sectors._temp(good, 50)
+    assert good["parts"]["接力"] - loss["parts"]["接力"] > 8
     mid = mk([("600001", 2, 93000), ("600002", 1, 93000)], zbr=20, yz={"600001": 10, "600003": 2}, chg=1)
     assert sectors._stage(sectors._temp(mid, 50), 10, mid, 50) in ("启动", "发酵")
     assert sectors._stage(30, 60, m(zt=1, dt=4, lb=1, prem=-4), 50) == "退潮"
     big_drop = mk([("600001", 2, 93000), ("600002", 1, 93000)], dt=1, zbr=0, yz={"600001": 10, "600009": -2}, chg=-4.0)
     sc = sectors._temp(big_drop, 77)
     assert sc >= 15 and sectors._stage(sc, 24, big_drop, 77) == "退潮"     # 涨了两个板但板块大跌，不算启动
+    # 方向：逐项和前一天比；方向明确时盖过温度差
+    y = mk([("600001", 2, 93000), ("600002", 1, 93000)], zbr=40, yz={"600001": 10, "600003": 2}, chg=0.5)
+    t = mk([("600001", 3, 93000), ("600002", 2, 93000), ("600004", 1, 93000), ("600005", 1, 93000)], zbr=10,
+           yz={"600001": 10, "600002": 10, "600009": 1}, chg=2)
+    y["zb"], t["zb"] = 2, 0
+    sectors._temp(y, 50), sectors._temp(t, 50)
+    dv, ch = sectors._sdir(t, y)
+    assert dv > 15 and ch["涨停"] == 1 and ch["梯队"] == 1 and ch["涨跌"] == 1 and ch["晋级率"] == 1 and "龙头" not in ch
+    assert sectors._sdir(y, t)[0] < -15 and sectors._sdir(t, None) == (None, {})
+    assert sectors._stage(45, 50, t, 50, dv) == "发酵" and sectors._stage(45, 40, t, 50, -60) == "分歧"
     # 按顺序走，不跳
     seq = lambda raws: [st := None] and [st := sectors._next(st, r) for r in raws]
     assert seq(["冰点", "启动", "发酵", "退潮", "退潮"]) == ["冰点", "启动", "发酵", "分歧", "退潮"]
