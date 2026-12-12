@@ -16,6 +16,8 @@
   .sc-drop .it.added{color:var(--mute);cursor:default;background:none}
   .sc-drop .hd{padding:8px 12px;font-size:12px;color:var(--mute);position:sticky;top:0;background:#FAFAF8;border-bottom:1px solid var(--line2)}
   .tier-h{display:flex;align-items:center;gap:8px}
+  .grp-h{font-size:16px;margin:18px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .grp-h .n{display:inline-block;min-width:22px;height:22px;line-height:22px;border-radius:11px;background:var(--ink);color:#fff;text-align:center;font-size:13px}
   .tier-b{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#FFF}
   .t1 .tier-b{background:#D93025} .t2 .tier-b{background:#E37400} .t3 .tier-b{background:#80868B}
   .heat{display:inline-flex;align-items:center;gap:6px}
@@ -66,6 +68,7 @@
       </div>
     </div>
     <div id="note"></div>
+    <h2 class="grp-h"><span class="n">1</span>手动设置主线<span class="small mute" style="font-weight:400">你自己添加的板块，按一类 / 二类 / 三类分（管理员的这些板块也是量化交易的主线）</span></h2>
     <div id="tiers"><div class="card"><div class="empty">加载中…</div></div></div>
     <p class="small mute" style="margin-top:10px">
       分类由你添加时选择（一类最热），可随时在表格的“分类”里调整。热度分 0–100 是系统算的参考：近 5 日相对沪深300 强弱 30%、今日强弱 15%、
@@ -74,8 +77,8 @@
     <p class="small mute">情绪周期按炒股养家的六个阶段
       <span class="mood-legend" id="mlg"></span>：用板块成分股里的涨停家数、跌停家数、最高连板、炸板率、昨日涨停股今天的表现，加上板块当天涨跌，给每天算一个情绪温度（0–100），
       再看温度比前一天升还是降来定阶段。阶段按 冰点→启动→发酵→高潮→分歧→退潮→冰点 的顺序走，每天只留在原地或走到下一个，不跳；高潮和冰点是两头的极端，不是每一波都到得了，所以发酵后可以直接转分歧、退潮后可以直接启动；往回走只有启动失败回冰点、分歧后回流回到发酵 / 高潮。龙头是板块里这一波连板最高的那只（也可以在板块详情里自己指定），每天跟着它：龙头连板中途直接跌停或大跌就按转弱算（已断板的老龙头补跌不算），分歧里龙头还封得住就先不算退潮，第二天继续连板算分歧转一致。表格里是最近 5 个交易日每天的阶段，最右加框的是最新一天（盘中是实时），后面的数字是最新一天的情绪温度。阈值是经验值，不是养家原话；成分股按当前名单算。点板块看每天的明细。</p>
-    <section class="card" style="margin-top:14px"><h2 class="tier-h"><span class="tier-b" style="background:#1A73E8">Claude 识别的主线</span>
-      <span class="small mute">每个交易日盘后复盘时 Claude 认定的全市场主线，只做参考，不会自动加进你的跟踪</span></h2>
+    <h2 class="grp-h" style="margin-top:22px"><span class="n">2</span>Claude 自动识别的主线<span class="small mute" style="font-weight:400">每个交易日盘后复盘时 Claude 认定的全市场主线，只做参考，不会自动加进上面的手动主线</span></h2>
+    <section class="card">
       <div class="scroll" style="max-height:360px"><table class="sc-tbl"><thead><tr><th>日期</th><th>主线</th><th>市场情绪</th><th class="r">最高板</th><th>为什么</th></tr></thead>
       <tbody id="claude"></tbody></table></div></section>
   </main>
@@ -208,7 +211,7 @@ function renderClaude() {
         + (m.board ? ` <span class="small mute">${T.esc(m.board)}</span>` : "")
         + (m.days ? ` <span class="small">第 ${m.days} 天</span>` : "")
         + (m.lead ? ` <span class="small">龙头 ${T.esc(m.lead)}</span>` : "")
-        + (m.code ? (m.watched ? ` <span class="small" style="color:#188038">已跟踪</span>` : ` <button class="btn" data-ml-add="${m.code}" title="加进板块热点（放进上面选的那一类）" style="padding:0 6px;font-size:12px">加入跟踪</button>`) : "")
+        + (m.code ? (m.watched ? ` <span class="small" style="color:#188038">已跟踪</span>` : ` <button class="btn" data-ml-add="${m.code}" title="加进手动设置主线（放进页面上方选的那一类）" style="padding:0 6px;font-size:12px">加入跟踪</button>`) : "")
         + `</div>`).join("") : `<span class="mute">没有明确主线</span>`)
       : `<b>${T.esc(x.theme || "—")}</b>`;
     const reasons = ms ? ms.map(m => T.esc(m.reason || "")).filter(Boolean) : [];
