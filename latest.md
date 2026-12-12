@@ -1,6 +1,6 @@
-# 部署 fdc48c5c · 2026-12-12 09:54:20 · success
+# 部署 2ad78687 · 2026-12-12 09:59:46 · success
 
-提交：大盘情绪：七项（涨停、最高板、昨日涨停今日接力、炸板率、两市成交、涨跌家数、跌停）打温度，逐项和前一天比定方向，按顺序走的六阶段；板块热点页最上面显示，板块标强于 / 弱于大盘；导出给 Claude 点评
+提交：大盘情绪：昨日涨停今日分开标平均涨跌和晋级率的变化
 
 ## 部署输出
 
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-58 passed, 77 warnings in 71.96s (0:01:11)
+58 passed, 77 warnings in 82.94s (0:01:22)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -48,20 +48,20 @@ tests/test_sources.py: 1 warning
 磁盘剩余 7.0G（已用 82%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-58 passed, 77 warnings in 92.56s (0:01:32)
+58 passed, 77 warnings in 93.74s (0:01:33)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 fdc48c5c2455434a535ad07fb54f951d1f06aeff
+✓ 已启用版本 2ad78687866ff3a9c5e697cf7726752f44388175
 ```
 
 ## 服务器状态
 
 ```
-版本：fdc48c5c2455434a535ad07fb54f951d1f06aeff
+版本：2ad78687866ff3a9c5e697cf7726752f44388175
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -74,10 +74,10 @@ TSP Token                已配置
 下次定时任务：
 NEXT                             LEFT LAST                         PASSED UNIT                     ACTIVATES
 Sat 2026-12-12 20:30:00 CST       10h Fri 2026-12-11 20:30:00 CST 13h ago tsignal-backup.timer     tsignal-backup.service
-Mon 2026-12-14 09:00:05 CST 1 day 23h Fri 2026-12-11 14:59:05 CST 18h ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Mon 2026-12-14 09:00:05 CST 1 day 23h Fri 2026-12-11 14:59:05 CST 19h ago tsignal-quant-tick.timer tsignal-quant-tick.service
 Mon 2026-12-14 14:30:00 CST    2 days Fri 2026-12-11 14:30:00 CST 19h ago tsignal-intraday.timer   tsignal-intraday.service
 Mon 2026-12-14 15:30:00 CST    2 days Fri 2026-12-11 15:30:00 CST 18h ago tsignal-close.timer      tsignal-close.service
-Mon 2026-12-14 18:00:30 CST    2 days Fri 2026-12-11 21:55:30 CST 11h ago tsignal-feed.timer       tsignal-feed.service
+Mon 2026-12-14 18:00:30 CST    2 days Fri 2026-12-11 21:55:30 CST 12h ago tsignal-feed.timer       tsignal-feed.service
 
 最近任务日志：
 板块日K BK0995 当天按成分股估算：-2.55%
@@ -97,5 +97,5 @@ ok
 /srv/tsignal/backup/tsignal-20261211.db
 
 /dev/vda2        40G   31G  7.0G  82% /
-Mem:            3723        1179         821           3        2014        2543
+Mem:            3723        1164         835           3        2015        2558
 ```
