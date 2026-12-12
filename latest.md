@@ -1,17 +1,17 @@
-# 部署 bc8636d1 · 2026-12-12 09:35:19 · success
+# 部署 fdc48c5c · 2026-12-12 09:54:20 · success
 
-提交：板块情绪温度第二版：涨停面按 √成分股数归一、20cm 算 1.5 家；高度按对数到 10 板并和全市场最高板比；新增梯队、晋级率、早封占比、大面扣分；小样本往中性收；详情显示每天的温度分项
+提交：大盘情绪：七项（涨停、最高板、昨日涨停今日接力、炸板率、两市成交、涨跌家数、跌停）打温度，逐项和前一天比定方向，按顺序走的六阶段；板块热点页最上面显示，板块标强于 / 弱于大盘；导出给 Claude 点评
 
 ## 部署输出
 
 ```
-.........................................................                [100%]
+..........................................................               [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
-tests/test_app.py: 22 warnings
+tests/test_app.py: 23 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 11 warnings
 tests/test_sources.py: 1 warning
@@ -23,7 +23,7 @@ tests/test_sources.py: 1 warning
           
     @app.on_event("startup")
 
-tests/test_app.py: 22 warnings
+tests/test_app.py: 23 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 11 warnings
 tests/test_sources.py: 1 warning
@@ -36,7 +36,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-57 passed, 75 warnings in 66.53s (0:01:06)
+58 passed, 77 warnings in 71.96s (0:01:11)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -48,20 +48,20 @@ tests/test_sources.py: 1 warning
 磁盘剩余 7.0G（已用 82%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-57 passed, 75 warnings in 92.31s (0:01:32)
+58 passed, 77 warnings in 92.56s (0:01:32)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 bc8636d1e3ff7438c26e9b6fe8139ee139400a8d
+✓ 已启用版本 fdc48c5c2455434a535ad07fb54f951d1f06aeff
 ```
 
 ## 服务器状态
 
 ```
-版本：bc8636d1e3ff7438c26e9b6fe8139ee139400a8d
+版本：fdc48c5c2455434a535ad07fb54f951d1f06aeff
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -97,5 +97,5 @@ ok
 /srv/tsignal/backup/tsignal-20261211.db
 
 /dev/vda2        40G   31G  7.0G  82% /
-Mem:            3723        1150         854           3        2011        2572
+Mem:            3723        1179         821           3        2014        2543
 ```
