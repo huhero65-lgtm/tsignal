@@ -1319,6 +1319,7 @@ const QZ=[
 ];
 const QZ_VER=3; {const v=LS.get('yj_quiz_ver',0); if(v===2&&LS.get('yj_qcur',null)){LS.set('yj_quiz_ver',QZ_VER)} else if(v===2){const M=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,22,23,24,25,26,27,28,30,31,32,33,34,35,36,37,38,39,40,41,42,45,46,47,48,49,50,54,55,56,57,58,59,60,61,62,63,64,69,70,71],o=LS.get('yj_quiz',{}),n={}; for(const k in o){const j=M[+k]; if(j!=null) n[j]=o[k]} LS.set('yj_quiz',n); LS.set('yj_quiz_ver',QZ_VER)} else if(v!==QZ_VER){LS.set('yj_quiz',{}); LS.set('yj_quiz_ver',QZ_VER)}} /* v3：72 题，新增 12 题插入各章，旧答案按序号映射过来 */
 let qa=LS.get('yj_quiz',{}); if(!qa||typeof qa!=='object') qa={};
+let qat=LS.get('yj_qat',{}); if(!qat||typeof qat!=='object') qat={}; let qreset=+LS.get('yj_qreset',0)||0; /* 每题作答时刻、最近一次“重做”时刻，用于两台设备合并答案 */
 /* 多轮自测：第一轮是上面 72 道基础题；做完后可以让 Claude 按讲义再出 72 道不重复的新题（分 6 批、每批 12 道、两批并行）。
    出过的题干以“章|题干”记在 yj_qseen，出题时告诉 Claude 别重复，页面再按相似度去重。 */
 let qcur=LS.get('yj_qcur',null); if(!qcur||!Array.isArray(qcur.items)||!qcur.items.length) qcur=null;
@@ -1418,36 +1419,62 @@ function qzStartRound(items,rid,quiet){
  const L=curQZ(), n=Object.keys(qa).length;
  if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist)}
  qseen=[...qseen,...items.map(z=>z.ch+'|'+z.q.slice(0,40))].slice(-360); LS.set('yj_qseen',qseen);
- qcur={id:rid||('r-'+Date.now().toString(36)),at:today,ts:Date.now(),items}; LS.set('yj_qcur',qcur); qzShare(qcur); qa={}; LS.set('yj_quiz',qa); qKeep.clear(); qfilter='all'; LS.set('yj_qfilter',qfilter); qgen={busy:false,err:'',prog:0};
+ qcur={id:rid||('r-'+Date.now().toString(36)),at:today,ts:Date.now(),items}; LS.set('yj_qcur',qcur); qzShare(qcur); qa={}; LS.set('yj_quiz',qa); qat={}; LS.set('yj_qat',qat); qreset=0; LS.set('yj_qreset',0); qKeep.clear(); qfilter='all'; LS.set('yj_qfilter',qfilter); qgen={busy:false,err:'',prog:0};
  renderQuiz(); if(typeof syncProgress==='function') syncProgress();
  if(quiet) return; const g=$('#quiz'); if(g&&typeof g.scrollIntoView==='function') g.scrollIntoView({behavior:'smooth',block:'start'});
 }
 /* 新出的一轮题存到服务器（study_progress 里 yangjia-quiz:web 这一行），电脑端和手机端打开时都换成最新的一轮 */
 const qzShareId=()=>BOOK.id+'-quiz:web';
-async function qzShareGet(){
- if(STANDALONE){const r=await fetch(`${SB_URL}/rest/v1/study_progress?select=data&id=eq.${qzShareId()}`,{headers:{apikey:SB_KEY}}); if(!r.ok) return null; const j=await r.json(); return j&&j[0]&&j[0].data||null}
- const mcp=await window.claude.use('mcp'); if(!mcp) return null; const r=await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`select data from public.study_progress where id = '${qzShareId()}'`},{cache:false}); const rows=parseRows(r&&r.payload); return rows&&rows[0]&&rows[0].data||null;
+async function shareGet(id){
+ if(STANDALONE){const r=await fetch(`${SB_URL}/rest/v1/study_progress?select=data&id=eq.${id}`,{headers:{apikey:SB_KEY}}); if(!r.ok) throw new Error(String(r.status)); const j=await r.json(); return j&&j[0]&&j[0].data||null}
+ const mcp=await window.claude.use('mcp'); if(!mcp) throw new Error('mcp'); const r=await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`select data from public.study_progress where id = '${id}'`},{cache:false}); const rows=parseRows(r&&r.payload); if(!rows) throw new Error('sql'); return rows[0]&&rows[0].data||null;
 }
+async function sharePut(id,data){
+ if(STANDALONE){const r=await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,data,updated_at:new Date().toISOString()})}); if(!r.ok) throw new Error(String(r.status)); return}
+ const mcp=await window.claude.use('mcp'); if(!mcp) throw new Error('mcp'); const js=JSON.stringify(data); let tag; do{tag='z'+Math.random().toString(36).slice(2,8)}while(js.includes('$'+tag));
+ await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`insert into public.study_progress (id, data, updated_at) values ('${id}', $${tag}$${js}$${tag}$::jsonb, now()) on conflict (id) do update set data = excluded.data, updated_at = now()`},{cache:false});
+}
+const qzShareGet=()=>shareGet(qzShareId());
 async function qzShare(c){
- try{if(!c||!Array.isArray(c.items)) return; const data={round:{id:c.id,at:c.at,ts:qzTs(c)||Date.now(),items:c.items}};
-  if(STANDALONE){await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:qzShareId(),data,updated_at:new Date().toISOString()})}); return}
-  const mcp=await window.claude.use('mcp'); if(!mcp) return; const js=JSON.stringify(data); let tag; do{tag='z'+Math.random().toString(36).slice(2,8)}while(js.includes('$'+tag));
-  await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`insert into public.study_progress (id, data, updated_at) values ('${qzShareId()}', $${tag}$${js}$${tag}$::jsonb, now()) on conflict (id) do update set data = excluded.data, updated_at = now()`},{cache:false});
- }catch(e){}
+ try{if(!c||!Array.isArray(c.items)) return; await sharePut(qzShareId(),{round:{id:c.id,at:c.at,ts:qzTs(c)||Date.now(),items:c.items}})}catch(e){}
+}
+/* 答案同步：study_progress 里 yangjia-quizans:web 一行，记这一轮的作答（题号 → 选项和作答时刻）和最近一次“重做”时刻。
+   合并：两边答过的取并集，同一题以先答的为准；“重做”以最近一次为准，之前的作答作废。 */
+const qzAnsId=()=>BOOK.id+'-quizans:web';
+const qzRid=()=>qcur?qcur.id:'base';
+function qzAnsLocal(){const a={}; Object.keys(qa).forEach(i=>{a[i]={o:qa[i],t:+qat[i]||qreset+1}}); return {rid:qzRid(),reset:qreset,a}}
+function qzAnsMerge(r){ /* 把服务器上的作答并进本机，返回本机是否有变化 */
+ if(!r||r.rid!==qzRid()) return false; let ch=false; const rr=+r.reset||0, L=curQZ();
+ if(rr>qreset){qreset=rr; Object.keys(qa).forEach(i=>{if(!((+qat[i]||0)>rr)){delete qa[i]; delete qat[i]; ch=true}})}
+ const A=r.a&&typeof r.a==='object'?r.a:{};
+ Object.keys(A).forEach(i=>{const x=A[i], k=+i; if(!x||!(k>=0&&k<L.length)||!(+x.o>=0&&+x.o<4)||!((+x.t||0)>qreset)) return;
+  if(qa[i]==null||(+x.t<(+qat[i]||Infinity)&&qa[i]!==+x.o)){qa[i]=+x.o; qat[i]=+x.t; ch=true}});
+ if(ch){LS.set('yj_quiz',qa); LS.set('yj_qat',qat)} LS.set('yj_qreset',qreset); return ch;
+}
+let qzAnsTimer=null, qzAnsBusy=false;
+function qzAnsPush(){clearTimeout(qzAnsTimer); qzAnsTimer=setTimeout(qzAnsSync,1500)}
+async function qzAnsSync(){
+ if(qzAnsBusy){qzAnsPush(); return} qzAnsBusy=true;
+ try{let r=null; try{r=await shareGet(qzAnsId())}catch(e){return}
+  if(qzAnsMerge(r)) renderQuiz();
+  const mine=qzAnsLocal(), same=r&&r.rid===mine.rid&&(+r.reset||0)===mine.reset&&JSON.stringify(Object.keys(r.a||{}).sort())===JSON.stringify(Object.keys(mine.a).sort());
+  if(!same) await sharePut(qzAnsId(),mine);
+ }catch(e){} finally{qzAnsBusy=false}
 }
 /* 一轮题的出题时间：新版记在 ts；旧版没有 ts，id 本身就是出题时刻的 36 进制毫秒数 */
 function qzTs(c){if(!c) return 0; if(+c.ts) return +c.ts; const t=parseInt(String(c.id||'').replace(/^[a-z]-/,''),36); return t>1.6e12&&t<4e12?t:0}
 let qzPullAt=0;
 async function qzPull(){
- if(Date.now()-qzPullAt<20000) return; qzPullAt=Date.now();
+ if(Date.now()-qzPullAt<8000) return; qzPullAt=Date.now();
  try{const d=await qzShareGet(), rd=d&&d.round, lt=qzTs(qcur);
   if(rd&&Array.isArray(rd.items)&&rd.items.length&&(!qcur||qcur.id!==rd.id)&&qzTs(rd)>lt){
    const items=qzValidate(rd.items,[],80); if(items.length<20) return;
    const L=curQZ(), n=Object.keys(qa).length; if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist)}
    qseen=[...qseen,...items.map(z=>z.ch+'|'+z.q.slice(0,40))].slice(-360); LS.set('yj_qseen',qseen);
-   qcur={id:rd.id,at:rd.at||today,ts:+rd.ts,items}; LS.set('yj_qcur',qcur); qa={}; LS.set('yj_quiz',qa); qKeep.clear(); renderQuiz();
+   qcur={id:rd.id,at:rd.at||today,ts:+rd.ts,items}; LS.set('yj_qcur',qcur); qa={}; LS.set('yj_quiz',qa); qat={}; LS.set('yj_qat',qat); qreset=0; LS.set('yj_qreset',0); qKeep.clear(); renderQuiz();
   } else if(qcur&&(!rd||(qzTs(rd)<lt&&rd.id!==qcur.id))) qzShare(qcur);  /* 服务器上没有或更旧：把本机这一轮传上去 */
  }catch(e){}
+ await qzAnsSync();
 }
 async function qzGenerate(){
  if(qgen.busy) return; qgen={busy:true,err:'',prog:0}; renderQzMore(); const seen=qzSeenList();
@@ -1456,8 +1483,8 @@ async function qzGenerate(){
  catch(e){const c=e&&e.code; qgen={busy:false,prog:0,err:c==='bad'?'这次题目没出够（格式不对或和出过的题太像），再点一次。':c==='rate_limited'?(e&&e.reason==='usage_limit'?'你的 Claude 用量暂时到上限了，等额度恢复后再试（一般几个小时内恢复）。':'请求太频繁，等一会再点。'):c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，再点一次。'}}
  renderQzMore();
 }
-$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qKeep.add(i); LS.set('yj_quiz',qa); renderQuiz(); if(typeof syncProgress==='function') syncProgress();});
-$('#qreset').addEventListener('click',()=>{qa={}; qKeep.clear(); LS.set('yj_quiz',qa); renderQuiz();});
+$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qat[i]=Date.now(); LS.set('yj_qat',qat); qKeep.add(i); LS.set('yj_quiz',qa); qzAnsPush(); renderQuiz(); if(typeof syncProgress==='function') syncProgress();});
+$('#qreset').addEventListener('click',()=>{qa={}; qat={}; qreset=Date.now(); LS.set('yj_qat',qat); LS.set('yj_qreset',qreset); qKeep.clear(); LS.set('yj_quiz',qa); renderQuiz(); qzAnsPush();});
 document.addEventListener('click',e=>{if(e.target.closest('#qnew')) qzGenerate(); const f=e.target.closest('[data-qf]'); if(f){qfilter=f.dataset.qf; qKeep.clear(); LS.set('yj_qfilter',qfilter); renderQuiz()}});
 
 /* progress */
@@ -2229,7 +2256,7 @@ if(STANDALONE){const sh=$('#shelf'); if(sh) sh.hidden=false}
 initDb(); loadSup(false); renderAllCoach(); getSample().then(renderAllCoach);
 renderAllAsk(); getSample().then(renderAllAsk);
 if(STANDALONE) rFetch(); else {renderRelayHost(); if(LS.get('yj_relay_host',false)) relaySet(true)}
-setTimeout(qzPull,1500); setInterval(()=>{if(!document.hidden) qzPull()},300000); document.addEventListener('visibilitychange',()=>{if(!document.hidden) qzPull()});
+setTimeout(qzPull,1500); setInterval(()=>{if(!document.hidden) qzPull()},60000); document.addEventListener('visibilitychange',()=>{if(!document.hidden) qzPull()});
 const logObs=new MutationObserver(relabel); logObs.observe($('#logbody'),{childList:true});
 const roWave=new ResizeObserver(drawWave); roWave.observe(wave);
 const roSee=new ResizeObserver(drawSee); roSee.observe(see);
