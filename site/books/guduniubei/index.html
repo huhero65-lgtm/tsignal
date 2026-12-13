@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>孤独牛背心法学习</title>
+<meta name="claude:search" content="按孤独牛背演讲整理稿和淘股吧《控制回撤篇》回帖合集改写的网页学习版：序加四章，讲打板六要素与看盘、四种高成功率的板（快速首板、补涨龙头、转势灵魂板、妖股）、孤独牛背和打板赚盒饭谈仓位、吞吴破秦等谈回撤的本质。每章有讲解、小工具、记住三句和练习，附误区表和自测题。">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#c3161d">
+<meta name="apple-mobile-web-app-title" content="学习站">
+<style>
+
+/* VOICE everyday study: a calm, serious trading notebook
+   IDEA a 复盘本 (post-close review notebook) that teaches 养家's method chapter by chapter
+   PICTURE the emotion wave: one full cycle 冰点 → 高潮 → 冰点, clickable stages, a token riding it
+   COLOUR white ground, near-black ink, A-share red = heat/buy, A-share green = cold/sell, red title band
+   TYPE Noto Serif SC 700 for titles + system Chinese sans for text
+   LAYOUT laptop: red band, then wave (2fr) beside stage card (1fr); chapters text left, tool right. phone: one column, wave first */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#17171a,#ecebe7);--mute:light-dark(#5b5b63,#a4a3a9);--line:light-dark(#e3e1dc,#2e2d32);--soft:light-dark(#f5f3ef,#1b1b1f);--red:light-dark(#cf1f2e,#ff5c61);--green:light-dark(#0b8a54,#38cf8c);--band:light-dark(#c3161d,#5c0e13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;font-weight:700;line-height:1.15;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.band{padding-block:clamp(28px,4vw,56px)}
+a{color:var(--red)}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;font-size:15px}
+.qabox{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.qabox h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.qabox .cm{white-space:pre-wrap}
+.dtag{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.astk{flex:1 1 12em;min-width:0;font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.rbox{border:1.5px dashed var(--line);border-radius:10px;padding:12px 14px;margin:14px 0 0;max-width:38em}
+.btn:hover{background:var(--soft)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.chip:focus-visible,.opt:focus-visible,.st:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.small{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+.top{background:var(--band);color:#fff}
+.top .wrap{display:grid;gap:18px 40px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.top h1{font-size:clamp(34px,5.4vw,56px)}
+.top p{margin:12px 0 0;max-width:36em;font-size:17px}
+.prog{min-width:210px;font-size:15px}
+.prog b{font-size:30px;font-family:"Noto Serif SC",serif}
+.bar{height:10px;background:rgba(255,255,255,.28);border-radius:5px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+@media(max-width:700px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+
+
+.nav{border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
+.nav .wrap{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding-block:6px}
+.nav a{flex:none;padding:10px 11px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:15px}
+.nav a:hover{background:var(--soft)}
+.nav a.on{color:var(--red);font-weight:700}
+.nav a.ok::after{content:" ✓";color:var(--green)}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+
+
+.hero{display:grid;gap:24px;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:stretch}
+#wavefig{min-height:370px}
+.st{cursor:pointer;outline:none}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--soft);display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:34px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.card h3 small{font:600 15px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+.card dl{margin:0}
+.card dt{font-size:14px;color:var(--mute)}
+.card dd{margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}#wavefig{min-height:290px}}
+
+
+.trk{background:var(--soft);border-top:1px solid var(--line)}
+.trk h2{font-size:clamp(28px,3.6vw,40px)}
+.thead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.figs div{background:var(--bg);padding:12px 14px}
+.figs span{display:block;font-size:13px;color:var(--mute)}
+.figs b{font-size:clamp(20px,2.4vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs i{font-style:normal;font-size:13px;color:var(--mute);margin-left:4px;white-space:nowrap}
+.up{color:var(--red)}.dn{color:var(--green)}
+.judge{margin:14px 0 0;padding:12px 16px;border-left:4px solid var(--ink);background:var(--bg);border-radius:0 8px 8px 0}
+.tgrid{display:grid;gap:24px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-top:26px;align-items:start}
+.vrow{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.vrow a{color:var(--ink);text-decoration:none;font-weight:700}
+.vbar{height:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.vbar i{display:block;height:100%;background:var(--red)}
+.pill{display:inline-block;font-size:13px;padding:2px 9px;border-radius:12px;border:1px solid var(--line);background:var(--bg);white-space:nowrap;text-align:center}
+.pill.ok{background:var(--green);border-color:var(--green);color:#fff}
+.pill.mid{border-color:var(--red);color:var(--red)}
+details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media(max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.vrow{grid-template-columns:5.5em 4.5em minmax(0,1fr)}.vrow .vbar{display:none}}
+.vrow .pills{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+
+
+.vf{border:1.5px solid var(--ink);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.vf h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vf .vq{margin:8px 0 4px;font-weight:600}
+.vf .vopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vf .vopts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.vf ul{list-style:none;padding:0!important;margin:12px 0 0!important;font-size:14px}
+.vf li{padding:6px 0;border-top:1px solid var(--line);margin:0!important}
+.vf .vname{margin-top:8px}
+.vf .vwhy{margin-top:10px}
+.vf .vwhy textarea{font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vchip{min-height:36px;padding:4px 10px;border:1px dashed var(--line);border-radius:16px;background:var(--soft);color:var(--ink);font-size:13px;cursor:pointer}
+.vchip:hover{border-color:var(--red)}
+.vlock{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--soft);font-size:14px}
+.coach{border:1.5px solid var(--red);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.coach h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.cmsgs{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.cm{padding:10px 12px;border-radius:10px;white-space:pre-wrap;font-size:15px;line-height:1.65;max-width:92%}
+.cm.assistant{background:var(--soft);align-self:flex-start}
+.cm.user{background:color-mix(in srgb,var(--red) 10%,var(--bg));align-self:flex-end}
+.cin{display:grid;gap:8px}
+.cin textarea{font-size:16px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+
+
+.case{margin:24px 0;padding:16px 16px 6px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.case h3{margin:0 0 6px!important;font-size:21px}
+.case h4{margin:14px 0 6px;font-size:16px}
+.case p{max-width:none}
+.kfig{min-height:300px;touch-action:pan-y}
+.kfig.tall{min-height:380px}
+.kinfo{font-size:14px;color:var(--mute);min-height:44px;font-variant-numeric:tabular-nums;line-height:1.5}
+.kinfo b{color:var(--ink)}
+.kinfo b.up{color:var(--red)}.kinfo b.dn{color:var(--green)}
+.kpair{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.kname{margin:0;font-weight:700}
+.ask{background:var(--soft);padding:10px 14px;border-radius:8px}
+.case .legend li{font-size:15px}
+
+
+.ch{border-top:1px solid var(--line)}
+.chg{display:grid;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+.ch h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:18px}
+.ch h2 span{color:var(--red);margin-right:.35em}
+.txt h3{font-size:21px;margin:26px 0 8px}
+.txt p{margin:0 0 14px;max-width:38em}
+.txt ul,.txt ol{padding-left:1.4em;margin:0 0 14px;max-width:38em}
+.txt li{margin-bottom:6px}
+.quote{margin:0 0 20px;padding:14px 18px;border-left:4px solid var(--red);background:var(--soft);border-radius:0 8px 8px 0}
+.quote q,.quote b{font-family:"Noto Serif SC","Songti SC",serif;font-size:21px;font-weight:700;line-height:1.5}
+.quote div{font-size:14px;color:var(--mute);margin-top:4px}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:18px 0;max-width:38em}
+.src{font-size:14px;color:var(--mute);margin:-8px 0 18px;max-width:38em;display:flex;flex-wrap:wrap;gap:4px 14px}
+.src a{color:var(--red)}
+.cyc{display:grid;gap:8px;margin:6px 0 18px;max-width:38em}
+.cyrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.cyrow b{width:5.5em;flex:none}
+.cyrow span{padding:4px 10px;border-radius:14px;white-space:nowrap}
+.cyrow.up span{background:color-mix(in srgb,var(--red) 14%,var(--bg));color:var(--ink)}
+.cyrow.dn span{background:color-mix(in srgb,var(--green) 14%,var(--bg));color:var(--ink)}
+.cyrow span:not(:last-child)::after{content:" →";color:var(--mute)}
+.topq{margin:14px 0 20px;max-width:38em}
+.topq .br{grid-template-columns:repeat(2,minmax(0,1fr))}
+.box h4{margin:0 0 6px;font-size:16px}
+.box ol{margin:0;padding-left:1.4em}
+.box.keys{background:var(--soft)}
+.box.do{border-color:var(--red)}
+.box.do h4{color:var(--red)}
+@media(min-width:900px){.side{position:sticky;top:72px}}
+@media(max-width:900px){.chg{grid-template-columns:minmax(0,1fr)}}
+.done{display:inline-flex;align-items:center;gap:8px}
+.done[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.tool{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.tool h3{font-size:22px;margin:0 0 12px}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f input,label.f select,label.f textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+label.f input[type=range]{border:0;padding:0;accent-color:var(--red)}
+label.f output{color:var(--ink);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0;text-align:left}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+
+
+.chain{display:grid;gap:0}
+.lk{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft)}
+.lk b{display:block;font-size:18px}
+.lk span{font-size:15px;color:var(--mute)}
+.lk.hot{border-color:var(--red)}
+.lk.hot b{color:var(--red)}
+.ar{text-align:center;color:var(--mute);font-size:20px;line-height:30px}
+.rr{display:grid;gap:8px;margin-top:16px}
+.rrow{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.rbar{display:flex;height:26px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.rbar i{display:block;height:100%}
+.rbar .l{background:var(--green)}.rbar .g{background:var(--red)}
+
+
+.meter{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--green),color-mix(in srgb,var(--green) 50%,var(--red)),var(--red));margin:22px 0 6px}
+.meter i{position:absolute;top:-8px;width:4px;height:32px;background:var(--ink);border-radius:2px;transform:translateX(-2px);transition:left .3s}
+.zones{display:grid;grid-template-columns:20fr 25fr 25fr 30fr;font-size:13px;color:var(--mute)}
+.zones span{border-left:1px solid var(--line);padding-left:4px}
+.res{margin-top:14px;padding:14px;border-radius:10px;background:var(--soft)}
+.res .big{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+.ind{list-style:none;padding:0!important}
+.ind li{padding-left:0;border-bottom:1px solid var(--line);padding-bottom:8px}
+.ind b{margin-right:6px}
+
+
+.pyr{display:grid;gap:10px;justify-items:center}
+.lv{width:100%;display:grid;justify-items:center;gap:2px}
+.lv b{display:block;width:var(--w);text-align:center;padding:8px 0;border-radius:6px;font-size:17px;background:color-mix(in srgb,var(--red) var(--k),var(--bg));color:var(--c)}
+.lv span{font-size:14px;color:var(--mute);text-align:center}
+
+
+.legend{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.legend li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-size:15px}
+.mk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;border:2px solid var(--ink)}
+.mk.b{background:var(--red);border-color:var(--red);color:#fff}
+.mk.s{background:var(--green);border-color:var(--green);color:#fff}
+
+
+.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:10px 0}
+.cells i{height:22px;border-radius:3px;background:var(--soft);border:1px solid var(--line)}
+.cells i.on{background:var(--red);border-color:var(--red)}
+.hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+
+
+.q0{border:1.5px solid var(--ink);border-radius:10px;padding:14px;font-size:17px;position:relative;margin-bottom:26px}
+.q0::after{content:"";position:absolute;left:50%;bottom:-20px;width:2px;height:18px;background:var(--mute)}
+.br{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.opt{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
+.opt b{font-size:18px}
+.opt span{font-size:13px;color:var(--mute)}
+.opt[aria-pressed=true]{border-color:var(--red);background:var(--soft)}
+@media(max-width:420px){.br{grid-template-columns:minmax(0,1fr)}}
+
+
+.ck{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ck input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--green)}
+.ck input:checked+span{color:var(--mute);text-decoration:line-through}
+.btn.sm{min-height:44px;padding:4px 12px;font-size:14px}
+form .grid2{margin-bottom:12px}
+
+
+.qgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.qz{border:1px solid var(--line);border-radius:12px;padding:16px}
+.qq{margin:0 0 10px;font-weight:700}
+.qo{display:grid;gap:6px}
+.o2{min-height:44px;text-align:left;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.o2:hover:not(:disabled){background:var(--soft)}
+.o2:disabled{cursor:default}
+.o2.ok{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--bg))}
+.o2.no{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.qe{margin:10px 0 0;font-size:15px}
+.qsec{grid-column:1/-1;margin:18px 0 0;font-size:18px}
+.qsec:first-child{margin-top:0}
+.qf{display:inline-flex;gap:6px}
+.qf button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.qmore{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--bg);max-width:42em}
+.qhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.score{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+
+
+.links{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.links a{display:block;height:100%;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--ink)}
+.links a:hover{border-color:var(--red)}
+.links b{display:block;color:var(--red)}
+.links span{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+
+
+.fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px;z-index:20}
+.fab button{width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.28);cursor:pointer}
+.fab button:focus-visible,.toc a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:899px){.fab{display:flex}}
+.toc{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end}
+.toc[hidden]{display:none}
+.tocin{background:var(--bg);width:100%;max-height:78vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.tocin h3{margin:0;font-size:20px}
+#toclist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#toclist a{display:flex;align-items:center;min-height:46px;padding:8px 12px;border-radius:8px;background:var(--soft);color:var(--ink);text-decoration:none;font-size:15px}
+#toclist a.ok::after{content:" ✓";color:var(--green);margin-left:4px}
+#toclist a.on{outline:2px solid var(--red)}
+
+.nolink{display:block;height:100%;border:1px dashed var(--line);border-radius:10px;padding:14px 16px}
+.nolink b{display:block;color:var(--ink)}.nolink span{font-size:14px;color:var(--mute)}
+.who{display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));margin:0 0 18px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.who div span{display:block;font-size:13px;color:var(--mute)}
+.who div b{font-size:16px}
+.ckl{display:grid;gap:2px;margin:6px 0 10px}
+.ckl label{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px}
+.ckl input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--red)}
+.tout{margin:12px 0 0}
+.tool .seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.tool .seg button{min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:14px}
+.tool .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.logl{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+.logl li{padding:8px 0;border-bottom:1px solid var(--line)}
+.logl li small{color:var(--mute);margin-right:8px}
+</style>
+</head>
+<body>
+<header class="top band">
+  <div class="wrap">
+    <div>
+      <h1>孤独牛背心法 网页学习版</h1>
+      <p>一句话：不看技术，只看人气、合力、换手、量能、强度、股性；平时空仓，只打最强的那几种板。</p>
+    </div>
+    <div class="prog" aria-live="polite">已学完 <b id="pnum">0</b> / 5 章<div class="bar"><i id="pbar"></i></div></div>
+  </div>
+</header>
+<nav class="nav" aria-label="章节"><div class="wrap" id="navrow"><a href="../../" id="shelf">‹ 书架</a><a href="#xu">序</a><a href="#c1">一 六要素</a><a href="#c2">二 四种板</a><a href="#c3">三 仓位</a><a href="#c4">四 回撤本质</a><a href="#mistakes">误区</a><a href="#quiz">自测</a><a href="#reading">出处</a></div></nav>
+<section class="ch band" id="xu"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>序</span>这本书的两份材料</h2>
+    
+    
+    <div class="who"><div><span>网名</span><b>孤独牛背</b></div><div><span>平台</span><b>淘股吧</b></div><div><span>风格</span><b>打板，龙头与妖股</b></div><div><span>材料</span><b>一次演讲＋一个回帖合集</b></div></div>
+    <p>孤独牛背是淘股吧的打板选手。他没有写过长篇心法，流传下来最完整的，是一次在朋友婚礼聚会上的演讲，网友对照录音逐字整理成稿。他在演讲里说，讲的是自己目前吃饭的看家本领：没有什么技术，也从来不看技术，只看几样东西。</p>
+    <p>另一份是淘股吧的一个讨论帖，主题是“超短怎么控制回撤”，由网友召集多位高手各写一段，孤独牛背是其中之一。同帖其他几位的回答也很有价值，本书一并收入，逐段注明作者。</p>
+    <h3>这本书怎么读</h3>
+    <p>前两章是孤独牛背的打板方法：六个要素，四种成功率高的板。后两章是控制回撤：先是他本人和“打板赚盒饭”讲仓位，再是“吞吴破秦”讲回撤的本质，以及另外两位的补充。这本书篇幅比前几本短，适合当作打板的一份清单来用。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>他不看技术指标，只看六个要素。</li><li>回撤那部分是多位高手的合集，逐段标了作者。</li><li>这本书适合当打板清单来用。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>先写下你现在打板时最看重的三样东西，读完第一章和他的六要素对照。</div>
+    <button class="btn done" data-ch="xu" aria-pressed="false">序读完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>四章一张图</h3><ol style="margin:0;padding-left:1.3em;line-height:2">
+<li><a href="#c1">打板六要素与看盘</a></li><li><a href="#c2">四种高成功率的板</a></li><li><a href="#c3">仓位：控制回撤的艺术</a></li><li><a href="#c4">回撤的本质：对手盘</a></li></ol></div></div>
+</div></section>
+<section class="ch band" id="c1"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第一章</span>打板六要素与看盘</h2>
+    <div class="quote"><b>人气、合力、换手、量能、强度、股性。</b><div>孤独牛背演讲整理稿</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E5%AD%A4%E7%8B%AC%E7%89%9B%E8%83%8C" target="_blank" rel="noopener">孤独牛背 9 月 17 日演讲整理稿《龙头妖股战法》（网友据录音整理）</a></p>
+    <h3>六个要素</h3>
+    <p>他在演讲开头说：自己没有什么技术，也从来不看技术，主要看六点：人气、合力、换手、量能、强度、股性。他认为这六点足以包含所有短线指标，因为一切技术面和信息面最终都体现在价格和 K 线上。</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>要素</th><th>看什么（按演讲内容整理）</th></tr></thead><tbody>
+      <tr><td data-l="要素"><b>人气</b></td><td data-l="看什么">是不是当下最受关注的题材和个股；龙头的鉴别里，人气度特别重要</td></tr>
+      <tr><td data-l="要素"><b>合力</b></td><td data-l="看什么">点火、扫板、封板几路资金是否一致；板块是否跟着联动</td></tr>
+      <tr><td data-l="要素"><b>换手</b></td><td data-l="看什么">上板前后的换手是否充分，筹码是否在交换</td></tr>
+      <tr><td data-l="要素"><b>量能</b></td><td data-l="看什么">成交是否放大，主动资金是否坚决</td></tr>
+      <tr><td data-l="要素"><b>强度</b></td><td data-l="看什么">上板的速度：涨停价上的大单是不是几秒内被一笔扫完</td></tr>
+      <tr><td data-l="要素"><b>股性</b></td><td data-l="看什么">这只股以往见板后第二天是否坑人，持筹者有没有较高的预期</td></tr>
+    </tbody></table></div>
+    <h3>强度：一笔带过</h3>
+    <p>他特别讲了怎么看强度（大意）：磨磨唧唧上去的板千万不能打；如果打了，在封单率不高的情况下要立刻撤单，不撤可能马上就砸到你。强度就是“一笔带过”：涨停价那一档如果挂着几十万手，必须在几秒钟内被抢完，这种才可以参与。这样的龙头打了，会带动整个板块，第二天是享受溢价的。</p>
+    <h3>怎么看盘</h3>
+    <p>他用三台超宽屏：一台看大盘指数、股指期货和重要的实时资讯；一台用于交易，看板块联动、涨幅榜、涨速榜、当天重点关注的热点。重点关注的股票，一部分是头一天复盘选出来的，一部分是当天从涨速异动里发现的。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>六要素：人气、合力、换手、量能、强度、股性。</li><li>磨磨唧唧上去的板不打，封单不够就撤。</li><li>强度是一笔带过：涨停价的大单几秒内被抢完。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>下一次想打板前，用右边的六要素逐项打分，低于 4 分不打。</div>
+    <button class="btn done" data-ch="c1" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>六要素打分</h3><p class="small" style="margin:0 0 6px">每项满足就勾上：</p>
+<label class="f">股票<input id="gn-name" placeholder="名称或代码"></label>
+<div class="ckl" id="gn-six">
+<label><input type="checkbox"><span>人气：当下最受关注的题材，它是其中最显眼的</span></label>
+<label><input type="checkbox"><span>合力：板块有联动，跟风也在涨</span></label>
+<label><input type="checkbox"><span>换手：上板前换手充分</span></label>
+<label><input type="checkbox"><span>量能：成交明显放大，主动买盘坚决</span></label>
+<label><input type="checkbox"><span>强度：一笔带过，几秒内封死，不是磨上去的</span></label>
+<label><input type="checkbox"><span>股性：以往见板后第二天不坑人</span></label>
+</div><p class="tout" id="gn-sixout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c2"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第二章</span>四种高成功率的板</h2>
+    <div class="quote"><b>平常都是空仓。</b><div>孤独牛背演讲整理稿（大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E5%AD%A4%E7%8B%AC%E7%89%9B%E8%83%8C" target="_blank" rel="noopener">孤独牛背 9 月 17 日演讲整理稿《龙头妖股战法》（网友据录音整理）</a></p>
+    <h3>一、快速涨停的第一板（龙头）</h3>
+    <p>他说打板里成功率较高的肯定是龙头战法。怎么鉴定龙头？当天盘面较好时，比较强势的板块里率先涨停的那只；率先涨停不是唯一标准，人气度特别重要。打快速第一板，关键是区分它是不是龙头，靠的就是上一章说的强度。</p>
+    <h3>二、补涨龙头</h3>
+    <p>龙头打不到也没关系，可以去做快速补涨龙头（大意）：龙头和龙二都停牌、群龙无首，但板块热度还在、市场情绪很高时，第二天早盘出现一只上板速度很快、主动资金非常坚决、成交量能换手也够的股票，这种板非常值得打，第二天往往能享受很高的溢价。</p>
+    <h3>三、转势灵魂板</h3>
+    <p>他说自己现在操作非常注意纪律，平常都是空仓，大盘不好时都空仓，别的股票怎么拉都不做。等大盘跌到位、恐慌情绪出来了，就做快速反弹的龙头，成功率也很高。他举的例子是：某天大盘跌得很多，一只个股在大盘还没翻红时就率领市场人气涨停，带动了整个板块。这种板需要反应很快，内心要在一秒钟内做出预判；预判能力达不到，只能看着，或者做别的票亏钱，因为大盘还是弱势。</p>
+    <h3>四、妖股</h3>
+    <p>他说妖股的赚钱效应很快，原因是股性好：只要见板，去打板从不坑人。这其实是筹码博弈，里面的筹码都有较高的预期，知道这种股涨停后第二天还有赚钱的概率。他也提到，现在监管严格，妖股会受影响；但所有资金都盯着最强的股，这类强势股多的是资金帮你封单。</p>
+    <p>他还拆解过这类板背后的几路资金：点火资金、扫板资金、封板资金，以及里面筹码的博弈程度。一个做了功课、符合当下热门题材、盘面资金又进攻很强的票，他会毫不犹豫地参与。</p>
+    <h3>共同点</h3>
+    <p>四种板的共同点是：都是当时市场里最强、人气最高的那一类；而在这四种之外，大盘不好的日子他选择空仓。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>龙头首板看强度和人气；龙头打不到就做快速补涨龙头。</li><li>平常空仓，大盘跌到位、恐慌出来时做率先涨停的转势灵魂板。</li><li>妖股靠股性：见板不坑人，筹码有预期。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>复盘最近一周的涨停板，把每一个归到这四类里，归不进去的，就是他不会打的板。</div>
+    <button class="btn done" data-ch="c2" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>这是哪一种板</h3>
+<div class="seg" id="gn-kind" role="group" aria-label="情形">
+<button type="button" data-k="0">强势板块率先涨停、一笔带过</button>
+<button type="button" data-k="1">龙头停牌，板块还热，有一只快速上板</button>
+<button type="button" data-k="2">大盘大跌、恐慌，它率先逆势涨停</button>
+<button type="button" data-k="3">以往见板就不坑人的老妖股</button>
+<button type="button" data-k="4">都不是</button>
+</div>
+<div class="seg" id="gn-mk" role="group" aria-label="大盘"><button type="button" data-k="ok">大盘还行</button><button type="button" data-k="bad">大盘不好</button></div>
+<p class="tout" id="gn-kout" aria-live="polite">两项都选。</p></div></div>
+</div></section>
+<section class="ch band" id="c3"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第三章</span>仓位：控制回撤的艺术</h2>
+    <div class="quote"><b>仓位才是交易的艺术。</b><div>孤独牛背回帖，《控制回撤篇》</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E5%AD%A4%E7%8B%AC%E7%89%9B%E8%83%8C" target="_blank" rel="noopener">淘股吧《超短梦想系列之控制回撤篇》（多位作者回帖合集）</a></p>
+    <h3>孤独牛背：多空仓，多看少做</h3>
+    <p>在控制回撤的帖子里，孤独牛背先写了一句：多空仓，多看少做，做最强的那几只，错过就等，不敢下手就等敢下手的。他说很多一流高手都这样，长期空仓，等符合自己的标的，有的做最强的板，有的做最好的题材一板。</p>
+    <p>他认为各种手法各有千秋，这不是回撤的主要原因；主要原因是心态，想得到更多，自然也会有回撤。怎样才能少回撤？仓位才是交易的艺术，管理好仓位，也就管理好了回撤。</p>
+    <h3>打板赚盒饭：四条控制</h3>
+    <p>同帖“打板赚盒饭”写得最具体（大意）：</p>
+    <ol>
+      <li><b>仓位控制</b>：单只仓位重，赚得多，亏起来回撤也大，盈亏同源。把资金分成三份，每份买一只；行情好时三只买满，行情差时只买一只或空仓。赚钱慢了，但回撤大大降低。他还给了一个实用经验：大赚十个点以上时，强制把仓位降到三成以下。</li>
+      <li><b>交易控制</b>：只做自己熟悉的模式，亏损也无怨无悔；少做无效交易，频繁交易只适合手法多的高手，普通选手频繁交易死路一条。</li>
+      <li><b>标的控制</b>：只做有题材的，禁做无题材或题材不明的；行情好时龙头和跟风都有肉，行情差时只有龙头才保险。</li>
+      <li><b>指数气氛</b>：看上证（大盘股）和创业板（小盘股）的组合，见下表。</li>
+    </ol>
+    <div class="scroll"><table class="stack"><thead><tr><th>上证</th><th>创业板</th><th>他的仓位</th></tr></thead><tbody>
+      <tr><td data-l="上证">下跌</td><td data-l="创业板">大跌</td><td data-l="他的仓位">齐跌，禁止开仓</td></tr>
+      <tr><td data-l="上证">大涨</td><td data-l="创业板">大跌</td><td data-l="他的仓位">分化，小仓位</td></tr>
+      <tr><td data-l="上证">下跌</td><td data-l="创业板">大涨</td><td data-l="他的仓位">小盘气氛好，可五成以上</td></tr>
+      <tr><td data-l="上证">大涨</td><td data-l="创业板">大涨</td><td data-l="他的仓位">齐涨，满仓</td></tr>
+    </tbody></table></div>
+    <h3>难觅知音：第一仓被砸，不做第二笔</h3>
+    <p>“难觅知音”讲了自己用过的几种不回撤手法，以及现在的做法：用自己的理解力分仓打板，仓位根据大盘情况变化；开出的第一仓如果被砸，基本不再做第二笔交易，因为这说明当天市场不一定适合自己，或者自己当天不顺；在确保风控的前提下，把战斗交给明天，当晚做好功课。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>多空仓、多看少做，做最强的几只，错过就等。</li><li>资金分三份：行情好买满三只，行情差一只或空仓；大赚十点后降到三成以下。</li><li>第一仓被砸，当天不做第二笔。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>每天开盘前用右边的工具，按指数气氛和最近盈亏定当天的仓位上限。</div>
+    <button class="btn done" data-ch="c3" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>今天几成仓</h3>
+<p class="small" style="margin:0 0 4px">上证（大盘股）</p>
+<div class="seg" id="gn-sh" role="group" aria-label="上证"><button type="button" data-k="up">大涨</button><button type="button" data-k="dn">下跌</button></div>
+<p class="small" style="margin:0 0 4px">创业板（小盘股）</p>
+<div class="seg" id="gn-cy" role="group" aria-label="创业板"><button type="button" data-k="up">大涨</button><button type="button" data-k="dn">大跌</button></div>
+<div class="ckl" id="gn-px">
+<label><input type="checkbox" data-k="big"><span>最近刚大赚了十个点以上</span></label>
+<label><input type="checkbox" data-k="hit"><span>今天第一仓已经被砸</span></label>
+</div>
+<p class="tout" id="gn-pout" aria-live="polite">先选两个指数。</p></div></div>
+</div></section>
+<section class="ch band" id="c4"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第四章</span>回撤的本质：对手盘太强</h2>
+    <div class="quote"><b>回撤就是对手盘力量大于己方。</b><div>吞吴破秦回帖，《控制回撤篇》（大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E5%AD%A4%E7%8B%AC%E7%89%9B%E8%83%8C" target="_blank" rel="noopener">淘股吧《超短梦想系列之控制回撤篇》（多位作者回帖合集）</a></p>
+    <p>这一章是同帖“吞吴破秦”的回答，是整个合集里分析得最透的一段。</p>
+    <h3>弱势不做，势就是赚钱效应</h3>
+    <p>他先说：常说弱势不做，精确一点，“势”就是赚钱效应。超短选手做大之前多数做小盘股，如果某一波赚钱效应在大盘股，小盘股选手就会大幅回撤。</p>
+    <h3>回撤的本质</h3>
+    <p>他的看法：回撤就是对手盘力量大于己方，对手盘出现赚钱效应，己方出现亏钱效应。所以规避对手盘过于强大的情况大有益处；他说只要规避了这些，基本能避免八成以上的大幅回撤，剩下两成是模式内的情绪转折造成的，优秀的作手后期对情绪拿捏到位，反而能提前规避。</p>
+    <h3>对手盘强大的六种情形（大意）</h3>
+    <ol>
+      <li><b>庄股</b>：对手有完全碾压的实力，只能根据其成本位置跟随，高位一律回避。</li>
+      <li><b>国家队</b>：在特殊时期，它的力量没人扛得住。</li>
+      <li><b>一字板后的大换手、买一独大</b>：无论重组一字还是新股一字，情绪不好时往往很难接力，新股常常天地板。</li>
+      <li><b>热点龙头加速一致期的“独食”</b>：头天强势、第二天缩量独食，第三天基本到头，再强的股十个里能接上去三个，概率劣势。</li>
+      <li><b>弱势里的缩量连板</b>：判断行情很差时，要用换手保护自己；龙头战法“盈亏同源”里的亏，就来自这里，逆大势的不是真龙。</li>
+      <li><b>情绪转折后的反向加速</b>：突然出现一只强势股大幅杀跌，亏钱效应反复强化，最终导致开板股次日恐慌杀跌，甚至连续几天，变成多杀多，遇上要果断出局。</li>
+    </ol>
+    <h3>他的操盘方针（大意）</h3>
+    <ul>
+      <li>弱势不做：势不好不做；势好时赚钱效应在什么品种就做什么品种。</li>
+      <li>滚动操作：连板多就打板，炸板杀跌多可以尝试低吸反包；分仓要简洁，二二分即可，非常看好可以全仓。</li>
+      <li>经常空仓或轻仓：节奏不对、大亏、大赚、拿不准、有事，都空仓。</li>
+      <li>新模式先试仓：先学精一样，重仓放在模式内，小仓偶尔试新东西，不在意盈亏。他还提到，养家职业十年后转超短时，也用一万块练了很长时间。</li>
+    </ul>
+    <h3>另外两位的补充</h3>
+    <p>“丹凤东路”说：回撤过大都是判断出现重大失误造成的，模式本身并不重要，不断完善最终会趋同；他对“高手交割单里有黄金”不以为然，认为更该去分析强势股本身的正确走势。“Linsanity016”则代表另一种风格：以攻代守，承认回撤是必然，关键是别让回撤丢了信心。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>回撤的本质：对手盘力量大于己方。</li><li>六种对手盘太强的情形：庄股、国家队、一字大换手、加速独食、弱势缩量板、情绪反向加速。</li><li>经常空仓：节奏不对、大亏、大赚、拿不准都空。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>翻出你最近最大的一次回撤，用右边的工具对照，看它属于六种里的哪一种。</div>
+    <button class="btn done" data-ch="c4" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>这次回撤属于哪种</h3>
+<div class="ckl" id="gn-dd">
+<label><input type="checkbox"><span>买的是庄股，而且在高位</span></label>
+<label><input type="checkbox"><span>特殊时期，逆着最大资金的方向做</span></label>
+<label><input type="checkbox"><span>接力了一字板后大换手、买一独大的票</span></label>
+<label><input type="checkbox"><span>在龙头加速、缩量独食后的第三天去接</span></label>
+<label><input type="checkbox"><span>大势很差时买了缩量连板</span></label>
+<label><input type="checkbox"><span>强势股突然大杀之后，还在接开板的票</span></label>
+<label><input type="checkbox"><span>那段时间赚钱效应在大盘股，我还在做小盘股</span></label>
+</div><p class="tout" id="gn-ddout" aria-live="polite"></p></div></div>
+</div></section>
+
+<section class="ch band" id="mistakes"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:18px">常见误区，和孤独牛背的解法</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>误区</th><th>正解</th><th>回看</th></tr></thead><tbody><tr><td data-l="误区">看技术指标打板</td><td data-l="正解">看六要素：人气、合力、换手、量能、强度、股性</td><td data-l="回看"><a href="#c1">第一章</a></td></tr><tr><td data-l="误区">磨磨唧唧上去的板也打</td><td data-l="正解">强度要一笔带过；封单不够立刻撤</td><td data-l="回看"><a href="#c1">第一章</a></td></tr><tr><td data-l="误区">龙头没打到就算了</td><td data-l="正解">可以做快速补涨龙头</td><td data-l="回看"><a href="#c2">第二章</a></td></tr><tr><td data-l="误区">大盘不好时到处找板打</td><td data-l="正解">平常空仓，等大盘跌到位、恐慌出来再做转势灵魂板</td><td data-l="回看"><a href="#c2">第二章</a></td></tr><tr><td data-l="误区">大赚之后加大仓位</td><td data-l="正解">大赚十点以上，强制降到三成以下</td><td data-l="回看"><a href="#c3">第三章</a></td></tr><tr><td data-l="误区">第一笔被砸，马上再打一笔扳回</td><td data-l="正解">第一仓被砸，当天不做第二笔</td><td data-l="回看"><a href="#c3">第三章</a></td></tr><tr><td data-l="误区">龙头加速缩量第三天去接力</td><td data-l="正解">加速一致期独食后，十个只能接上三个，概率劣势</td><td data-l="回看"><a href="#c4">第四章</a></td></tr><tr><td data-l="误区">弱势里打缩量连板</td><td data-l="正解">用换手保护自己，逆大势的不是真龙</td><td data-l="回看"><a href="#c4">第四章</a></td></tr></tbody></table></div>
+</div></section>
+<section class="ch band" id="quiz"><div class="wrap">
+  <div class="qhead">
+    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：18 道题检验学得怎么样</h2>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="qf" role="group" aria-label="筛选"><button class="btn sm" type="button" data-qf="all">全部</button><button class="btn sm" type="button" data-qf="todo">未答</button><button class="btn sm" type="button" data-qf="wrong">答错</button></span><b id="qscore" aria-live="polite"></b><button class="btn sm" type="button" id="qreset">重做</button></div>
+  </div>
+  <div class="qgrid" id="qgrid"></div>
+</div></section>
+<section class="ch band" id="reading"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:10px">出处与说明</h2>
+  <p style="max-width:46em">孤独牛背留下的系统文字不多，本书依据两份材料：一是网友根据他在一次婚礼聚会（“雷神婚礼”）上的演讲录音整理的稿子，讲他的打板方法；二是淘股吧一个讨论“控制回撤”的帖子合集，他是其中一位回帖者，同帖还有打板赚盒饭、吞吴破秦、难觅知音、丹凤东路等多位高手，书里第三、四章逐段标明了每段话出自谁。演讲里提到的具体个股和日期来自整理稿，未逐一核对；演讲年份整理稿没有写明。</p>
+  <ul class="links"><li><a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E5%AD%A4%E7%8B%AC%E7%89%9B%E8%83%8C" target="_blank" rel="noopener"><b>孤独牛背原始资料（整理本 PDF）</b><span>trading-mastery 开源项目收录：演讲整理稿、控制回撤篇</span></a></li><li><a href="../linghuchong/" target="_blank" rel="noopener"><b>令胡冲心法（本站）</b><span>同样讲人气龙头与市场氛围</span></a></li><li><a href="../zhaolaoge/" target="_blank" rel="noopener"><b>赵老哥心法（本站）</b><span>同样是打板，讲龙头与纯粹</span></a></li></ul>
+</div></section>
+<footer class="band"><div class="wrap small">按孤独牛背演讲整理稿和淘股吧回帖合集改写，原话只摘最短的一句。 学习用途，不构成投资建议。<span id="syncnote"></span></div></footer>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const BOOK={"id": "guduniubei", "title": "孤独牛背心法"};
+const CHS=["xu", "c1", "c2", "c3", "c4"], CHT={"xu": "序", "c1": "第一章 打板六要素与看盘", "c2": "第二章 四种高成功率的板", "c3": "第三章 仓位：控制回撤的艺术", "c4": "第四章 回撤的本质：对手盘太强"};
+const P=k=>BOOK.id+'_'+k;
+let done=LS.get(P('done'),{}); if(!done||typeof done!=='object') done={};
+function renderDone(){
+ $$('.done').forEach(b=>{const on=!!done[b.dataset.ch]; b.setAttribute('aria-pressed',String(on)); b.textContent=on?'已学完 ✓':(b.dataset.ch==='xu'?'序读完':'本章学完')});
+ const n=CHS.filter(k=>done[k]).length; $('#pnum').textContent=n; $('#pbar').style.width=(n/CHS.length*100)+'%';
+ $$('#navrow a[href^="#"]').forEach(a=>a.classList.toggle('ok',!!done[a.getAttribute('href').slice(1)]));
+}
+$$('.done').forEach(b=>b.addEventListener('click',()=>{done[b.dataset.ch]=!done[b.dataset.ch]; LS.set(P('done'),done); renderDone(); syncProgress();}));
+const navA=$$('#navrow a[href^="#"]');
+const navObs=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){const id=en.target.id; navA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id))}})},{rootMargin:'-40% 0px -55% 0px'});
+$$('section[id]').forEach(s=>navObs.observe(s));
+$$('table.stack').forEach(t=>{const hs=[...t.tHead.rows[0].cells].map(c=>c.textContent); [...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>{if(!c.hasAttribute('data-l')) c.dataset.l=hs[i]||''}))});
+
+/* quiz */
+const QZ=[{"ch": "c1", "q": "孤独牛背打板看的六要素不包括？", "o": ["人气", "换手", "强度", "MACD"], "a": 3, "e": "他从来不看技术，只看人气、合力、换手、量能、强度、股性。"}, {"ch": "c1", "q": "他说的“强度”指什么？", "o": ["股价高低", "涨停价上的大单几秒内被一笔扫完", "市盈率", "换手率"], "a": 1, "e": "磨磨唧唧上去的板千万不能打。"}, {"ch": "c1", "q": "打了一个封单率不高的板，他的建议是？", "o": ["加仓", "立刻撤单", "等到收盘", "再打一个"], "a": 1, "e": "不撤可能马上就砸到你。"}, {"ch": "c1", "q": "他重点关注的股票从哪里来？", "o": ["朋友推荐", "头天复盘选出的，加上当天涨速异动发现的", "研报", "随机"], "a": 1, "e": "一台屏看大盘资讯，一台交易看联动和涨速。"}, {"ch": "c2", "q": "鉴别龙头首板时，除了率先涨停，他特别看重什么？", "o": ["股价低", "人气度", "盘子小", "业绩"], "a": 1, "e": "率先涨停不是唯一评价。"}, {"ch": "c2", "q": "龙头和龙二都停牌、板块仍热时，他做什么？", "o": ["空仓", "快速补涨龙头", "低吸龙头", "做空"], "a": 1, "e": "上板快、资金坚决、量能换手够的那只。"}, {"ch": "c2", "q": "“转势灵魂板”出现在什么时候？", "o": ["大盘大涨时", "大盘跌到位、恐慌出现时率先逆势涨停", "收盘后", "开盘集合竞价"], "a": 1, "e": "平常大盘不好他都空仓。"}, {"ch": "c2", "q": "妖股为什么成功率高？", "o": ["有内幕", "股性好：见板不坑人，筹码有较高预期", "盘子大", "估值低"], "a": 1, "e": "这是一种筹码博弈。"}, {"ch": "c3", "q": "孤独牛背说什么才是交易的艺术？", "o": ["选股", "仓位", "买点", "消息"], "a": 1, "e": "管理好仓位也就管理好了回撤。"}, {"ch": "c3", "q": "打板赚盒饭的仓位方法是？", "o": ["永远满仓一只", "资金分三份，行情好买满三只，行情差一只或空仓", "每天换十只", "只做 T"], "a": 1, "e": "赚钱慢了，但回撤大大降低。"}, {"ch": "c3", "q": "大赚十个点以上时，打板赚盒饭建议？", "o": ["加仓", "强制降到三成以下", "满仓", "换模式"], "a": 1, "e": "盈亏同源，得之易失之易。"}, {"ch": "c3", "q": "上证下跌、创业板大跌时，他的仓位是？", "o": ["满仓", "五成", "禁止开仓", "小仓"], "a": 2, "e": "二八齐跌，禁止开仓。"}, {"ch": "c3", "q": "难觅知音说第一仓被砸后怎么做？", "o": ["马上再打一笔", "当天基本不做第二笔，把战斗交给明天", "满仓补", "换股打"], "a": 1, "e": "说明当天市场不一定适合自己。"}, {"ch": "c4", "q": "吞吴破秦说“弱势不做”里的“势”指什么？", "o": ["指数", "赚钱效应", "成交量", "均线"], "a": 1, "e": "势好时赚钱效应在什么品种就做什么品种。"}, {"ch": "c4", "q": "他认为回撤的本质是？", "o": ["运气差", "对手盘力量大于己方", "手续费", "模式错误"], "a": 1, "e": "对手盘出现赚钱效应，己方出现亏钱效应。"}, {"ch": "c4", "q": "热点龙头加速一致期缩量独食后的第三天，接力成功率大约？", "o": ["九成", "十个里三个", "一半", "全部"], "a": 1, "e": "概率劣势。"}, {"ch": "c4", "q": "弱势里为什么要回避缩量连板？", "o": ["太贵", "逆大势的不是真龙，要用换手保护自己", "没有题材", "不让买"], "a": 1, "e": "龙头战法盈亏同源里的亏就来自这里。"}, {"ch": "c4", "q": "吞吴破秦说在哪些时候空仓？", "o": ["只在周末", "节奏不对、大亏、大赚、拿不准、有事", "永不空仓", "只在牛市"], "a": 1, "e": "经常空仓或轻仓。"}];
+let qa=LS.get(P('quiz'),{}); if(!qa||typeof qa!=='object') qa={};
+let qfilter='all'; const qKeep=new Set();
+const qzChName=c=>c==='mix'?'综合':(CHT[c]||'');
+function renderQuiz(){
+ const out=[]; let last=null;
+ QZ.forEach((z,i)=>{const an=qa[i]!=null;
+  if(qfilter==='todo'&&an&&!qKeep.has(i)) return; if(qfilter==='wrong'&&!(an&&qa[i]!==z.a)) return;
+  if(z.ch!==last){last=z.ch; out.push(`<h3 class="qsec">${esc(qzChName(z.ch))}</h3>`)}
+  out.push(`<div class="qz"><p class="qq">${i+1}. ${esc(z.q)}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${esc(o)}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${esc(z.e)}</p>`:''}</div>`)});
+ if(!out.length) out.push(`<p class="small qsec">${qfilter==='wrong'?'还没有答错的题。':'题都答完了。'}</p>`);
+ $('#qgrid').innerHTML=out.join('');
+ const n=Object.keys(qa).length, ok=QZ.filter((z,i)=>qa[i]===z.a).length;
+ $('#qscore').textContent=n?`${ok} / ${QZ.length}`:`共 ${QZ.length} 题`;
+ $$('[data-qf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.qf===qfilter)));
+}
+$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qKeep.add(i); LS.set(P('quiz'),qa); renderQuiz(); syncProgress();});
+$('#qreset').addEventListener('click',()=>{qa={}; qKeep.clear(); LS.set(P('quiz'),qa); renderQuiz(); syncProgress();});
+$$('[data-qf]').forEach(b=>b.addEventListener('click',()=>{qfilter=b.dataset.qf; qKeep.clear(); renderQuiz()}));
+
+/* tools */
+
+/* c1 */
+function gnSix(){const c=$$('#gn-six input').map(x=>x.checked), n=c.filter(Boolean).length, nm=$('#gn-name').value.trim(); let h=nm?`<b>${esc(nm)}</b>：`:'';
+ h+=`${n} / 6。`; if(!c[4]) h+='<br><b style="color:var(--green)">强度不够，不打。</b><span class="small">磨上去的板最容易砸你。</span>'; else h+=n>=5?'<br><b style="color:var(--red)">可以打。</b>':n>=4?'<br><b>可以小仓。</b>':'<br><b style="color:var(--green)">不打。</b>';
+ $('#gn-sixout').innerHTML=h;}
+$$('#gn-six input').forEach(x=>x.addEventListener('change',gnSix)); $('#gn-name').addEventListener('input',gnSix); gnSix();
+/* c2 */
+const gnS={}; const GNK=['快速首板（龙头）：看强度和人气，一笔带过才打，第二天享受溢价。','快速补涨龙头：龙头打不到时的替补，第二天也常有溢价。','转势灵魂板：要一秒内判断，反应跟不上就只看不做。','妖股：股性好、见板不坑人，但要留意监管和停牌。','不在四种之内：他不会打这个板。'];
+function gnK(){if(gnS.k==null||!gnS.m){$('#gn-kout').textContent='两项都选。';return} let h=`<b>${GNK[gnS.k]}</b>`;
+ if(gnS.m==='bad'&&gnS.k!==2&&gnS.k!==4) h+='<br><span class="small" style="color:var(--green)">但大盘不好：他平常这时都空仓，只做转势灵魂板。</span>';
+ if(gnS.m==='bad'&&gnS.k===2) h+='<br><span class="small" style="color:var(--red)">大盘弱时正是这种板出现的时候。</span>';
+ $('#gn-kout').innerHTML=h;}
+['kind','mk'].forEach(k=>$('#gn-'+k).addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; if(k==='kind') gnS.k=+b.dataset.k; else gnS.m=b.dataset.k; $$('#gn-'+k+' button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); gnK();}));
+/* c3 */
+const gnP={};
+function gnPo(){if(!gnP.sh||!gnP.cy){$('#gn-pout').textContent='先选两个指数。';return}
+ const t={'dn,dn':[0,'齐跌，禁止开仓'],'up,dn':[3,'分化，小仓位'],'dn,up':[6,'小盘气氛好，五成以上'],'up,up':[10,'齐涨，可以满仓']}[gnP.sh+','+gnP.cy];
+ let c=t[0], why=[t[1]]; if($('#gn-px input[data-k="big"]').checked&&c>3){c=3;why.push('刚大赚十点以上，强制降到三成以下')} if($('#gn-px input[data-k="hit"]').checked){c=Math.min(c,0)||0;why.push('第一仓被砸，今天不做第二笔')}
+ $('#gn-pout').innerHTML=`今天上限 <b style="font-size:22px">${c} 成</b><br><span class="small">${why.join('；')}。</span>`;}
+['sh','cy'].forEach(k=>$('#gn-'+k).addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; gnP[k]=b.dataset.k; $$('#gn-'+k+' button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); gnPo();}));
+$$('#gn-px input').forEach(x=>x.addEventListener('change',gnPo));
+/* c4 */
+function gnDd(){const n=$$('#gn-dd input').filter(x=>x.checked).length;
+ $('#gn-ddout').innerHTML=n?`占了 <b>${n}</b> 种对手盘太强的情形。<br><span class="small">按吞吴破秦的说法，避开这些就能少掉八成以上的大回撤。把这几条写进你的“不做清单”。</span>`:'<span class="small">一种都不占：那可能是模式内的情绪转折，属于正常回撤，用来提醒自己收缩仓位，不必过分自责。</span>';}
+$$('#gn-dd input').forEach(x=>x.addEventListener('change',gnDd)); gnDd();
+
+
+/* progress sync (same table as 养家那本: study_progress, id = book:web) */
+const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
+let webLoaded=false, lastSync=LS.get(P('lastsync'),''), syncTimer=null;
+function setSyncNote(t){const el=$('#syncnote'); if(el) el.textContent=' '+t}
+function progressObj(){return {title:BOOK.title,chapters:CHT,done:CHS.filter(k=>done[k]),quiz:{answered:Object.keys(qa).length,correct:QZ.filter((z,i)=>qa[i]===z.a).length,total:QZ.length}}}
+async function doSync(){
+ try{if(!webLoaded) return; const o=progressObj(), body=JSON.stringify(o); if(body===lastSync) return;
+  const r=await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:BOOK.id+':web',data:{...o,book:BOOK.id,updated:new Date().toISOString(),via:'web'},updated_at:new Date().toISOString()})});
+  if(!r.ok) throw new Error(String(r.status)); lastSync=body; LS.set(P('lastsync'),body); setSyncNote('学习进度已同步。');
+ }catch(e){setSyncNote('学习进度这次没同步上，下次操作时会再试。')}
+}
+function syncProgress(){clearTimeout(syncTimer); syncTimer=setTimeout(doSync,3000)}
+(async()=>{try{const r=await fetch(`${SB_URL}/rest/v1/study_progress?select=data&id=eq.${BOOK.id}:web`,{headers:{apikey:SB_KEY}}); const rows=r.ok?await r.json():[];
+  const d=rows&&rows[0]&&rows[0].data; let ch=false;
+  if(d&&Array.isArray(d.done)) d.done.forEach(k=>{if(CHS.includes(k)&&!done[k]){done[k]=true; ch=true}});
+  if(ch){LS.set(P('done'),done); renderDone()}
+ }catch(e){} webLoaded=true; syncProgress();})();
+renderDone(); renderQuiz();
+</script>
+</body>
+</html>
