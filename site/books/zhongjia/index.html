@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>众家短篇学习</title>
+<meta name="claude:search" content="十二位游资和交易者的短篇心法合集网页学习版：独股一箭的一天超短、龙飞虎的动态仓位、榜中榜的题材与开盘、落升的市场温度与乖离率、丁一熊的熊市耐心、明王的反弹三定律、小鳄鱼的隔日交易、涅槃重升的六大情绪、92科比的情绪周期与高低切、著名刺客的共赢板、艾琳的期货日内系统、浓汤野人的无招。每章有讲解、记住三句和练习，部分章节有小工具，附误区表和自测题。">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#c3161d">
+<meta name="apple-mobile-web-app-title" content="学习站">
+<style>
+
+/* VOICE everyday study: a calm, serious trading notebook
+   IDEA a 复盘本 (post-close review notebook) that teaches 养家's method chapter by chapter
+   PICTURE the emotion wave: one full cycle 冰点 → 高潮 → 冰点, clickable stages, a token riding it
+   COLOUR white ground, near-black ink, A-share red = heat/buy, A-share green = cold/sell, red title band
+   TYPE Noto Serif SC 700 for titles + system Chinese sans for text
+   LAYOUT laptop: red band, then wave (2fr) beside stage card (1fr); chapters text left, tool right. phone: one column, wave first */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#17171a,#ecebe7);--mute:light-dark(#5b5b63,#a4a3a9);--line:light-dark(#e3e1dc,#2e2d32);--soft:light-dark(#f5f3ef,#1b1b1f);--red:light-dark(#cf1f2e,#ff5c61);--green:light-dark(#0b8a54,#38cf8c);--band:light-dark(#c3161d,#5c0e13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;font-weight:700;line-height:1.15;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.band{padding-block:clamp(28px,4vw,56px)}
+a{color:var(--red)}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;font-size:15px}
+.qabox{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.qabox h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.qabox .cm{white-space:pre-wrap}
+.dtag{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.astk{flex:1 1 12em;min-width:0;font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.rbox{border:1.5px dashed var(--line);border-radius:10px;padding:12px 14px;margin:14px 0 0;max-width:38em}
+.btn:hover{background:var(--soft)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.chip:focus-visible,.opt:focus-visible,.st:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.small{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+.top{background:var(--band);color:#fff}
+.top .wrap{display:grid;gap:18px 40px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.top h1{font-size:clamp(34px,5.4vw,56px)}
+.top p{margin:12px 0 0;max-width:36em;font-size:17px}
+.prog{min-width:210px;font-size:15px}
+.prog b{font-size:30px;font-family:"Noto Serif SC",serif}
+.bar{height:10px;background:rgba(255,255,255,.28);border-radius:5px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+@media(max-width:700px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+
+
+.nav{border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
+.nav .wrap{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding-block:6px}
+.nav a{flex:none;padding:10px 11px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:15px}
+.nav a:hover{background:var(--soft)}
+.nav a.on{color:var(--red);font-weight:700}
+.nav a.ok::after{content:" ✓";color:var(--green)}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+
+
+.hero{display:grid;gap:24px;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:stretch}
+#wavefig{min-height:370px}
+.st{cursor:pointer;outline:none}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--soft);display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:34px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.card h3 small{font:600 15px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+.card dl{margin:0}
+.card dt{font-size:14px;color:var(--mute)}
+.card dd{margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}#wavefig{min-height:290px}}
+
+
+.trk{background:var(--soft);border-top:1px solid var(--line)}
+.trk h2{font-size:clamp(28px,3.6vw,40px)}
+.thead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.figs div{background:var(--bg);padding:12px 14px}
+.figs span{display:block;font-size:13px;color:var(--mute)}
+.figs b{font-size:clamp(20px,2.4vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs i{font-style:normal;font-size:13px;color:var(--mute);margin-left:4px;white-space:nowrap}
+.up{color:var(--red)}.dn{color:var(--green)}
+.judge{margin:14px 0 0;padding:12px 16px;border-left:4px solid var(--ink);background:var(--bg);border-radius:0 8px 8px 0}
+.tgrid{display:grid;gap:24px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-top:26px;align-items:start}
+.vrow{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.vrow a{color:var(--ink);text-decoration:none;font-weight:700}
+.vbar{height:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.vbar i{display:block;height:100%;background:var(--red)}
+.pill{display:inline-block;font-size:13px;padding:2px 9px;border-radius:12px;border:1px solid var(--line);background:var(--bg);white-space:nowrap;text-align:center}
+.pill.ok{background:var(--green);border-color:var(--green);color:#fff}
+.pill.mid{border-color:var(--red);color:var(--red)}
+details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media(max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.vrow{grid-template-columns:5.5em 4.5em minmax(0,1fr)}.vrow .vbar{display:none}}
+.vrow .pills{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+
+
+.vf{border:1.5px solid var(--ink);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.vf h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vf .vq{margin:8px 0 4px;font-weight:600}
+.vf .vopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vf .vopts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.vf ul{list-style:none;padding:0!important;margin:12px 0 0!important;font-size:14px}
+.vf li{padding:6px 0;border-top:1px solid var(--line);margin:0!important}
+.vf .vname{margin-top:8px}
+.vf .vwhy{margin-top:10px}
+.vf .vwhy textarea{font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vchip{min-height:36px;padding:4px 10px;border:1px dashed var(--line);border-radius:16px;background:var(--soft);color:var(--ink);font-size:13px;cursor:pointer}
+.vchip:hover{border-color:var(--red)}
+.vlock{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--soft);font-size:14px}
+.coach{border:1.5px solid var(--red);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.coach h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.cmsgs{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.cm{padding:10px 12px;border-radius:10px;white-space:pre-wrap;font-size:15px;line-height:1.65;max-width:92%}
+.cm.assistant{background:var(--soft);align-self:flex-start}
+.cm.user{background:color-mix(in srgb,var(--red) 10%,var(--bg));align-self:flex-end}
+.cin{display:grid;gap:8px}
+.cin textarea{font-size:16px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+
+
+.case{margin:24px 0;padding:16px 16px 6px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.case h3{margin:0 0 6px!important;font-size:21px}
+.case h4{margin:14px 0 6px;font-size:16px}
+.case p{max-width:none}
+.kfig{min-height:300px;touch-action:pan-y}
+.kfig.tall{min-height:380px}
+.kinfo{font-size:14px;color:var(--mute);min-height:44px;font-variant-numeric:tabular-nums;line-height:1.5}
+.kinfo b{color:var(--ink)}
+.kinfo b.up{color:var(--red)}.kinfo b.dn{color:var(--green)}
+.kpair{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.kname{margin:0;font-weight:700}
+.ask{background:var(--soft);padding:10px 14px;border-radius:8px}
+.case .legend li{font-size:15px}
+
+
+.ch{border-top:1px solid var(--line)}
+.chg{display:grid;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+.ch h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:18px}
+.ch h2 span{color:var(--red);margin-right:.35em}
+.txt h3{font-size:21px;margin:26px 0 8px}
+.txt p{margin:0 0 14px;max-width:38em}
+.txt ul,.txt ol{padding-left:1.4em;margin:0 0 14px;max-width:38em}
+.txt li{margin-bottom:6px}
+.quote{margin:0 0 20px;padding:14px 18px;border-left:4px solid var(--red);background:var(--soft);border-radius:0 8px 8px 0}
+.quote q,.quote b{font-family:"Noto Serif SC","Songti SC",serif;font-size:21px;font-weight:700;line-height:1.5}
+.quote div{font-size:14px;color:var(--mute);margin-top:4px}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:18px 0;max-width:38em}
+.src{font-size:14px;color:var(--mute);margin:-8px 0 18px;max-width:38em;display:flex;flex-wrap:wrap;gap:4px 14px}
+.src a{color:var(--red)}
+.cyc{display:grid;gap:8px;margin:6px 0 18px;max-width:38em}
+.cyrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.cyrow b{width:5.5em;flex:none}
+.cyrow span{padding:4px 10px;border-radius:14px;white-space:nowrap}
+.cyrow.up span{background:color-mix(in srgb,var(--red) 14%,var(--bg));color:var(--ink)}
+.cyrow.dn span{background:color-mix(in srgb,var(--green) 14%,var(--bg));color:var(--ink)}
+.cyrow span:not(:last-child)::after{content:" →";color:var(--mute)}
+.topq{margin:14px 0 20px;max-width:38em}
+.topq .br{grid-template-columns:repeat(2,minmax(0,1fr))}
+.box h4{margin:0 0 6px;font-size:16px}
+.box ol{margin:0;padding-left:1.4em}
+.box.keys{background:var(--soft)}
+.box.do{border-color:var(--red)}
+.box.do h4{color:var(--red)}
+@media(min-width:900px){.side{position:sticky;top:72px}}
+@media(max-width:900px){.chg{grid-template-columns:minmax(0,1fr)}}
+.done{display:inline-flex;align-items:center;gap:8px}
+.done[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.tool{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.tool h3{font-size:22px;margin:0 0 12px}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f input,label.f select,label.f textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+label.f input[type=range]{border:0;padding:0;accent-color:var(--red)}
+label.f output{color:var(--ink);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0;text-align:left}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+
+
+.chain{display:grid;gap:0}
+.lk{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft)}
+.lk b{display:block;font-size:18px}
+.lk span{font-size:15px;color:var(--mute)}
+.lk.hot{border-color:var(--red)}
+.lk.hot b{color:var(--red)}
+.ar{text-align:center;color:var(--mute);font-size:20px;line-height:30px}
+.rr{display:grid;gap:8px;margin-top:16px}
+.rrow{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.rbar{display:flex;height:26px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.rbar i{display:block;height:100%}
+.rbar .l{background:var(--green)}.rbar .g{background:var(--red)}
+
+
+.meter{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--green),color-mix(in srgb,var(--green) 50%,var(--red)),var(--red));margin:22px 0 6px}
+.meter i{position:absolute;top:-8px;width:4px;height:32px;background:var(--ink);border-radius:2px;transform:translateX(-2px);transition:left .3s}
+.zones{display:grid;grid-template-columns:20fr 25fr 25fr 30fr;font-size:13px;color:var(--mute)}
+.zones span{border-left:1px solid var(--line);padding-left:4px}
+.res{margin-top:14px;padding:14px;border-radius:10px;background:var(--soft)}
+.res .big{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+.ind{list-style:none;padding:0!important}
+.ind li{padding-left:0;border-bottom:1px solid var(--line);padding-bottom:8px}
+.ind b{margin-right:6px}
+
+
+.pyr{display:grid;gap:10px;justify-items:center}
+.lv{width:100%;display:grid;justify-items:center;gap:2px}
+.lv b{display:block;width:var(--w);text-align:center;padding:8px 0;border-radius:6px;font-size:17px;background:color-mix(in srgb,var(--red) var(--k),var(--bg));color:var(--c)}
+.lv span{font-size:14px;color:var(--mute);text-align:center}
+
+
+.legend{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.legend li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-size:15px}
+.mk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;border:2px solid var(--ink)}
+.mk.b{background:var(--red);border-color:var(--red);color:#fff}
+.mk.s{background:var(--green);border-color:var(--green);color:#fff}
+
+
+.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:10px 0}
+.cells i{height:22px;border-radius:3px;background:var(--soft);border:1px solid var(--line)}
+.cells i.on{background:var(--red);border-color:var(--red)}
+.hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+
+
+.q0{border:1.5px solid var(--ink);border-radius:10px;padding:14px;font-size:17px;position:relative;margin-bottom:26px}
+.q0::after{content:"";position:absolute;left:50%;bottom:-20px;width:2px;height:18px;background:var(--mute)}
+.br{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.opt{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
+.opt b{font-size:18px}
+.opt span{font-size:13px;color:var(--mute)}
+.opt[aria-pressed=true]{border-color:var(--red);background:var(--soft)}
+@media(max-width:420px){.br{grid-template-columns:minmax(0,1fr)}}
+
+
+.ck{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ck input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--green)}
+.ck input:checked+span{color:var(--mute);text-decoration:line-through}
+.btn.sm{min-height:44px;padding:4px 12px;font-size:14px}
+form .grid2{margin-bottom:12px}
+
+
+.qgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.qz{border:1px solid var(--line);border-radius:12px;padding:16px}
+.qq{margin:0 0 10px;font-weight:700}
+.qo{display:grid;gap:6px}
+.o2{min-height:44px;text-align:left;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.o2:hover:not(:disabled){background:var(--soft)}
+.o2:disabled{cursor:default}
+.o2.ok{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--bg))}
+.o2.no{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.qe{margin:10px 0 0;font-size:15px}
+.qsec{grid-column:1/-1;margin:18px 0 0;font-size:18px}
+.qsec:first-child{margin-top:0}
+.qf{display:inline-flex;gap:6px}
+.qf button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.qmore{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--bg);max-width:42em}
+.qhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.score{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+
+
+.links{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.links a{display:block;height:100%;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--ink)}
+.links a:hover{border-color:var(--red)}
+.links b{display:block;color:var(--red)}
+.links span{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+
+
+.fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px;z-index:20}
+.fab button{width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.28);cursor:pointer}
+.fab button:focus-visible,.toc a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:899px){.fab{display:flex}}
+.toc{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end}
+.toc[hidden]{display:none}
+.tocin{background:var(--bg);width:100%;max-height:78vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.tocin h3{margin:0;font-size:20px}
+#toclist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#toclist a{display:flex;align-items:center;min-height:46px;padding:8px 12px;border-radius:8px;background:var(--soft);color:var(--ink);text-decoration:none;font-size:15px}
+#toclist a.ok::after{content:" ✓";color:var(--green);margin-left:4px}
+#toclist a.on{outline:2px solid var(--red)}
+
+.nolink{display:block;height:100%;border:1px dashed var(--line);border-radius:10px;padding:14px 16px}
+.nolink b{display:block;color:var(--ink)}.nolink span{font-size:14px;color:var(--mute)}
+.who{display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));margin:0 0 18px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.who div span{display:block;font-size:13px;color:var(--mute)}
+.who div b{font-size:16px}
+.ckl{display:grid;gap:2px;margin:6px 0 10px}
+.ckl label{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px}
+.ckl input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--red)}
+.tout{margin:12px 0 0}
+.tool .seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.tool .seg button{min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:14px}
+.tool .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.logl{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+.logl li{padding:8px 0;border-bottom:1px solid var(--line)}
+.logl li small{color:var(--mute);margin-right:8px}
+</style>
+</head>
+<body>
+<header class="top band">
+  <div class="wrap">
+    <div>
+      <h1>众家短篇 网页学习版</h1>
+      <p>十二个人，十二种角度：每人一章，抓住他最有价值的那一两条。</p>
+    </div>
+    <div class="prog" aria-live="polite">已学完 <b id="pnum">0</b> / 13 章<div class="bar"><i id="pbar"></i></div></div>
+  </div>
+</header>
+<nav class="nav" aria-label="章节"><div class="wrap" id="navrow"><a href="../../" id="shelf">‹ 书架</a><a href="#xu">序</a><a href="#c1">一 独股一箭</a><a href="#c2">二 龙飞虎</a><a href="#c3">三 榜中榜</a><a href="#c4">四 落升</a><a href="#c5">五 丁一熊</a><a href="#c6">六 明王</a><a href="#c7">七 小鳄鱼</a><a href="#c8">八 涅槃重升</a><a href="#c9">九 92科比</a><a href="#c10">十 著名刺客</a><a href="#c11">十一 艾琳</a><a href="#c12">十二 浓汤野人</a><a href="#mistakes">误区</a><a href="#quiz">自测</a><a href="#reading">出处</a></div></nav>
+<section class="ch band" id="xu"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>序</span>这本合集怎么读</h2>
+    
+    
+    <p>这本书收了十二个人。他们的共同点是：资料都不多，单独成书太单薄，但每个人都有一两条别人没讲透、很值得记住的东西。</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>章</th><th>人</th><th>最值得记的</th></tr></thead><tbody>
+      <tr><td data-l="章">一</td><td data-l="人">独股一箭</td><td data-l="最值得记的">一天超短：每天上午卖光，规则比灵感重要</td></tr>
+      <tr><td data-l="章">二</td><td data-l="人">龙飞虎</td><td data-l="最值得记的">动态仓位：老仓强就开新仓，老仓弱先处理老仓</td></tr>
+      <tr><td data-l="章">三</td><td data-l="人">榜中榜</td><td data-l="最值得记的">热点中的热点；高开是死，低开是机会</td></tr>
+      <tr><td data-l="章">四</td><td data-l="人">落升</td><td data-l="最值得记的">市场温度低于 50 不入场；乖离率抢反弹</td></tr>
+      <tr><td data-l="章">五</td><td data-l="人">丁一熊</td><td data-l="最值得记的">跌势里就空着，别预测底</td></tr>
+      <tr><td data-l="章">六</td><td data-l="人">明王</td><td data-l="最值得记的">反弹三定律：量逆转、收复 5 日线、强势板块出现</td></tr>
+      <tr><td data-l="章">七</td><td data-l="人">小鳄鱼</td><td data-l="最值得记的">隔日交易，按行情换手法，熊市空仓</td></tr>
+      <tr><td data-l="章">八</td><td data-l="人">涅槃重升</td><td data-l="最值得记的">把认知分成树干和树枝；六大情绪</td></tr>
+      <tr><td data-l="章">九</td><td data-l="人">92科比</td><td data-l="最值得记的">情绪周期四阶段与高低切</td></tr>
+      <tr><td data-l="章">十</td><td data-l="人">著名刺客</td><td data-l="最值得记的">最强的板，是第二天接力的人能赚钱的板</td></tr>
+      <tr><td data-l="章">十一</td><td data-l="人">艾琳</td><td data-l="最值得记的">把自己的系统按“君、帅、将、卒”写清楚</td></tr>
+      <tr><td data-l="章">十二</td><td data-l="人">浓汤野人</td><td data-l="最值得记的">固定的程式会被市场找到漏洞</td></tr>
+    </tbody></table></div>
+    <p>章节顺序大致是：先讲超短的老一代和仓位（一、二），再讲选股和看大势（三到七），然后是新一代讲情绪周期（八到十），最后两章借期货交易者讲系统和心态。可以按顺序读，也可以挑你当下最需要的那一章。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>十二个人，每人抓一两条最值得记的。</li><li>每章开头都说明了材料来源和可信度。</li><li>挑你当下最需要的那一章先读。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>看完上面的表，选一章你最想先读的，读完做那一章的练习。</div>
+    <button class="btn done" data-ch="xu" aria-pressed="false">序读完</button>
+  </div>
+  <div class="side"></div>
+</div></section>
+<section class="ch band" id="c1"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第一章</span>独股一箭：一天超短</h2>
+    <div class="quote"><b>超短线就是通过频繁换股来控制风险。</b><div>独股一箭语录（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E7%8B%AC%E8%82%A1%E4%B8%80%E7%AE%AD" target="_blank" rel="noopener">《独股一箭：赚钱效应的精髓》（天涯帖语录整理）</a></p>
+    <p><b>材料说明</b>：独股一箭早年在天涯贴超短实盘，后来去了淘股吧，本章依据网友整理的他的天涯回帖语录。他的做法在本站乔帮主一书第四章也有记述：每天上午十点前必定卖光，半年里资金从二十万做到两百万。</p>
+    <h3>一天超短</h3>
+    <p>他的方式被称为“一天超短线”：满仓一只股票，持有周期一天，不管赚不赚第二天都走，力求稳、准、狠。他说超短线就是通过频繁换股来控制风险，好的股票如果再给合适的介入点，他也会再做；他只关注热点板块，没法给别人推荐股票，因为要在盘中再判断。</p>
+    <h3>早盘进和午盘进</h3>
+    <p>有人问做短线早盘进和午盘进有什么区别。他说因人而异：早盘进主要靠选股和预测，比较激进，利润空间大，“博”的成分更大；午盘进主要靠观察盘面，比较稳，容易追高，利润空间小，“弈”的成分更大。</p>
+    <h3>几条他自己的规矩</h3>
+    <ul>
+      <li>对真正的热点或强势板块，大盘初期的恶劣环境可以忽略，甚至是低买的良机（只限初期）。</li>
+      <li>冲高无量应该坚决卖出；他说自己有一次抱着幻想没遵守，付出了惨重代价。</li>
+      <li>一般不在涨停板上卖，喜欢涨停低一点就出，比较保险，剩下那点不要了。</li>
+      <li>主观判断要少，根据盘面随机应变，脑子里主观判断太多必然失败。</li>
+      <li>要根据自己的性格选一种打法，打法要和性格匹配。</li>
+    </ul>
+    <h3>值得警惕的一句</h3>
+    <p>他也说过“股票不要怕高，往往越危险越安全”。这句话放在他那种每天必卖、只做热点的体系里才成立；脱离了“第二天必走”的纪律去学，就是追高接盘。他自己也承认，这种每天换股的游戏本质上是一场概率博弈。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>一天超短：持有一天，第二天不管盈亏都走。</li><li>冲高无量坚决卖；涨停前一点就出，不贪最后那一截。</li><li>“越危险越安全”只在每天必卖的纪律下成立。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>试一周“机械卖出”：不管盈亏，买入后第二天上午十点前全部卖掉。记录这一周和你平时的差别。</div>
+    <button class="btn done" data-ch="c1" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"></div>
+</div></section>
+<section class="ch band" id="c2"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第二章</span>龙飞虎：动态仓位管理</h2>
+    <div class="quote"><b>严格控制总市值的回撤幅度。</b><div>龙飞虎实盘帖（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%BE%99%E9%A3%9E%E8%99%8E" target="_blank" rel="noopener">《龙飞虎：动态仓位管理》（实盘帖整理）</a></p>
+    <p><b>材料说明</b>：龙飞虎 2009 年 6 月以 50 万开实盘，交割单全部公开，按整理本记录：5 个月到 200 万，再用 10 个月到 400 万，到 2011 年 7 月做到 800 万。后来他换了 ID（克拉美书）。本站瑞鹤仙、令胡冲都说过，当年最受益的就是他的帖子。</p>
+    <h3>动态仓位的流程</h3>
+    <p>他公开过自己每天的仓位决策流程（大意）：</p>
+    <ol>
+      <li><b>老仓开盘强势</b>，就开新仓。新仓封住涨停或低吸后顺利拉起，就找第二笔机会，盘中可能到八成到满仓；之后再找老仓的卖点，除非老仓涨停，一般都逐步止盈，一是锁定利润，二是手里留现金好在下个交易日从容开新仓，到收盘又回到三到六成仓。</li>
+      <li>第一笔新仓如果转弱、甚至预判当天会套，就降低预期，加速了结老仓。</li>
+      <li>大盘和个股出现明显不良信号，就无条件了结老仓，马上把仓位控制住，不再轻易开新仓。</li>
+      <li><b>老仓开盘不佳</b>，就谨慎开新仓：以处理老仓为主，新仓的买入条件提高一档，仓位也降低。</li>
+    </ol>
+    <p>总体上他保持一个动态的五成上下仓位，用品种和时机上的相对优势来应对大盘的随时风险。</p>
+    <h3>代价和收获</h3>
+    <p>他说这样做会损失很多进攻效率，尤其在强势市场；但他几乎不可能出现市值的大阴线，在震荡市和下跌市里更游刃有余。他的原则是严格控制总市值的回撤，谋求低速、稳定的上行曲线。他也说，这需要很强的盘面感知，心态控制更关键：常常因为老仓不利而放弃一天的主动进攻，而同一天别人可能正在大赚。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>老仓强才开新仓；老仓弱先处理老仓，新仓条件提高一档。</li><li>收盘回到三到六成仓，留现金给第二天。</li><li>牺牲进攻效率，换几乎没有市值大阴线。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>明天开盘十五分钟后，用右边的流程决定今天开不开新仓。</div>
+    <button class="btn done" data-ch="c2" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>今天开不开新仓</h3>
+<p class="small" style="margin:0 0 4px">老仓开盘</p>
+<div class="seg" id="zj-old" role="group" aria-label="老仓"><button type="button" data-k="s">强势</button><button type="button" data-k="w">不佳</button><button type="button" data-k="n">没有老仓</button></div>
+<p class="small" style="margin:0 0 4px">大盘和个股</p>
+<div class="seg" id="zj-mk" role="group" aria-label="大盘"><button type="button" data-k="ok">正常</button><button type="button" data-k="bad">出现明显不良信号</button></div>
+<p class="tout" id="zj-lout" aria-live="polite">两项都选。</p></div></div>
+</div></section>
+<section class="ch band" id="c3"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第三章</span>榜中榜：题材与开盘</h2>
+    <div class="quote"><b>题材是第一生产力。</b><div>榜中榜语录（整理本）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E6%A6%9C%E4%B8%AD%E6%A6%9C" target="_blank" rel="noopener">《榜中榜：理解力才是王道》（语录整理）</a></p>
+    <p><b>材料说明</b>：本章依据网友整理的二十条左右榜中榜语录，大多是盘中、盘后的随手回帖，缺少日期。</p>
+    <h3>热点中的热点</h3>
+    <p>他的第一条是：寻找热点中的热点；第二条：更加注重市场情绪，其次才是技术。他说题材是第一生产力，喜新厌旧是人的原始本性；题材、形态、人气、小盘、低价，具备的属性越多，积累起来的威力越大，牛股和妖股往往具备这些或者更稀缺的属性。</p>
+    <p>他还说，股票上涨时也要分辨题材是不是真材实料，同一个概念里有“假货”和“真货”；成长为一路游资最快的方法，是牢牢抓住全新题材和超级题材，错了止损就行，对了就发大财。</p>
+    <h3>高开就死了，低开多好</h3>
+    <p>他讲开盘讲得很多（大意）：人人看好的票，要小心高开低走；高开大家拼命抢，主力正好顺势出货，短线客第二天肯定砸，一砸容易多杀多；低开下探反而是机会，你不给别人上车，别人就会放弃。但低开太多也不好，高了没人要、低了又恐慌，要开得合适、开得大家都认可。他强调不要竞价就买，要看开盘后的承接力。</p>
+    <h3>一字板之后</h3>
+    <p>他说自己统计过：一字板之后，八成的个股是下跌的；重组一字的手法和新股差不多，不是任何个股都有胜算。</p>
+    <h3>复盘选股的漏斗</h3>
+    <p>他的复盘办法：盘前选一到十只，开盘再选一到十只，总数最好不超过三十只，然后优选、淘汰、删除，最后剩一到五个标的；选的票要贴近市场口味，揣测大众心理，经过技术面、题材面、心理面快速分析后，要快速决定上还是不上。</p>
+    <h3>理解力才是王道</h3>
+    <p>他最后一条说：股票真正的核心是理解力；理解透彻了无需打板，打涨停无非是为了更确定；到一定境界就没有固定模式了，打板、低吸、追涨都可以。但方向错了，止损就是生命线。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>找热点中的热点；题材属性叠加越多，威力越大。</li><li>人人看好的票小心高开低走；要看开盘后的承接，不在竞价买。</li><li>复盘漏斗：最多三十只，最后剩一到五只。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>明天按右边的漏斗选股，把每一层剩下几只记下来。</div>
+    <button class="btn done" data-ch="c3" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>选股漏斗</h3>
+<div class="grid2"><label class="f">盘前候选<input type="number" id="zj-f1" inputmode="numeric" value="10"></label><label class="f">开盘新增<input type="number" id="zj-f2" inputmode="numeric" value="8"></label><label class="f">淘汰后剩<input type="number" id="zj-f3" inputmode="numeric" value="4"></label></div>
+<label class="f">最看好的那只今天高开<input type="number" id="zj-op" inputmode="decimal" step="0.1" value="5"></label>
+<p class="tout" id="zj-fout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c4"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第四章</span>落升：市场温度与乖离率</h2>
+    <div class="quote"><b>涨时重势，跌时还是重势。</b><div>落升语录（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E8%90%BD%E5%8D%87" target="_blank" rel="noopener">《3年112倍江南神鹰落升》《民间股神之落升的熊市盈利技巧》（网络文章整理）</a></p>
+    <p><b>材料说明</b>：落升人称“江南神鹰”，资料来自两篇网络文章，夹着不少武侠化的渲染和转述，可信度一般，本章只取其中能直接用的几条方法。</p>
+    <h3>市场温度：低于 50 不入场</h3>
+    <p>文章记述他用“市场温度”判断能不能进场，有三种看法：</p>
+    <ol>
+      <li>大盘状态：未来两周横盘约为 50，上涨高于 50，下跌低于 50；一般大盘连续下跌超过 25% 后，会迎来一两个月的横盘或反弹。</li>
+      <li>个股涨跌比：上涨家数占比乘以 100，比如 1000 家涨、500 家跌，温度约 66.7。</li>
+      <li>涨跌停比：涨停家数占涨跌停总数的比例乘以 100，比如涨停 20、跌停 10，温度约 66.7。</li>
+    </ol>
+    <p>温度越高越有利于热点产生和持续；温度低于 50，除非出现惊天题材，否则不入场。右边的工具可以算。</p>
+    <h3>熊市抢反弹：看乖离率</h3>
+    <p>文章记载他熊市抢反弹的条件：大盘 6 日乖离率低于 -6%、12 日低于 -10%、24 日低于 -16% 时进场，24 日乖离率接近 0 时卖出；选最超跌的或可能成为近期热点的股票。他特别提醒：熊市风险大、机会少，要多忍少动，降低获利目标，快进快出，错了坚决止损，千万不要短线做成中线、中线做成长线。</p>
+    <h3>几条章法</h3>
+    <ul>
+      <li>势：常说涨时重势、跌时重质，他的观点是涨跌都重势；牛市不言顶，熊市不言底，顺势者大赚、逆势者大赔。</li>
+      <li>热点：做不做取决于有没有可持续的热点，有就做，没有就不做；选股唯一标准是不是热点。</li>
+      <li>擒贼先擒王：每个阶段的强势股，通常是主流热点里的龙头。</li>
+      <li>政策：政策对股市的影响仅次于趋势；首个重大干预政策出台后，市场常常还会按原趋势运行一段时间。</li>
+      <li>空仓：不会空仓等于不会炒股。大盘到前期重要高点附近、24 日乖离率超过 18%、中期趋势向下时，都应该空仓。</li>
+    </ul>
+    <div class="box keys"><h4>记住三句</h4><ol><li>市场温度低于 50，除非惊天题材，否则不入场。</li><li>熊市抢反弹看乖离率，快进快出，不把短线做成长线。</li><li>涨跌都重势；不会空仓等于不会炒股。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>每天收盘后用右边的工具算一次市场温度，连续记两周，对照你那两周的盈亏。</div>
+    <button class="btn done" data-ch="c4" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>市场温度</h3>
+<div class="grid2"><label class="f">上涨家数<input type="number" id="zj-up" inputmode="numeric" value="3000"></label><label class="f">下跌家数<input type="number" id="zj-dn" inputmode="numeric" value="2000"></label><label class="f">涨停家数<input type="number" id="zj-zt" inputmode="numeric" value="60"></label><label class="f">跌停家数<input type="number" id="zj-dt" inputmode="numeric" value="15"></label></div>
+<p class="tout" id="zj-tout" aria-live="polite"></p>
+<hr class="hr"><h3>反弹条件（乖离率 %）</h3>
+<div class="grid2"><label class="f">6 日<input type="number" id="zj-b6" inputmode="decimal" step="0.1" value="-4"></label><label class="f">12 日<input type="number" id="zj-b12" inputmode="decimal" step="0.1" value="-7"></label><label class="f">24 日<input type="number" id="zj-b24" inputmode="decimal" step="0.1" value="-10"></label></div>
+<p class="tout" id="zj-bout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c5"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第五章</span>丁一熊：长者的耐心</h2>
+    <div class="quote"><b>有本钱在，机会就在。</b><div>丁一熊文章（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E4%B8%81%E4%B8%80%E7%86%8A" target="_blank" rel="noopener">《丁一熊：长者的智慧》（文章整理）</a></p>
+    <p><b>材料说明</b>：本章依据丁一熊一篇以“如果你年龄够长”反复开头的长文，写于一轮下跌之中，讲熊市里怎么做。</p>
+    <h3>跌了还能再跌</h3>
+    <p>他说（大意）：如果你年龄够长，就会看到一轮熊市总会跌到意想不到的地方；任何东西跌了可以再跌，跌完又跌，最后还暴跌，不要因为以前跌过就以为以后不跌，因为那样阻力最小。只要是跌势，不管大盘在高位、低位还是超低位，就该跑，止损也跑。</p>
+    <h3>别预测底，等跌势终结</h3>
+    <p>他说跌到哪里不是重点，只有鬼才晓得哪是底；你只需要观察和确认这次跌势的终结，然后判断上升高度和失误止损的比例是否合算、值不值得做、切入点在哪、资金怎么安排。确认的证据至少是放量上涨。他说：市场不跌，不是持仓的理由；不涨就没有机会，呆在里面一不小心就被突然的大跌逮个正着。</p>
+    <h3>机构比你难</h3>
+    <p>他提醒散户：别把自己那点钱的操作搞得像机构一样。机构要竞争，要的是不落后，顾虑和患得患失更严重；而你只关心安全与否，大不了一空了之。保本赚钱才是你的生意。</p>
+    <h3>每一轮下跌都在给新强势股创造机会</h3>
+    <p>他说很多人一跌就沮丧，这态度不好：一轮下跌，就是给未来能脱颖而出的强势股创造机会，往往跌完一波就会有新的强势好股出现，空仓的人最容易抓住。要学会中途退场休整，看市场跌下去，等新一轮上升确认再进场。</p>
+    <h3>入门的标准</h3>
+    <p>他列过一串入门标准（大意）：能进退有度；涨起来一定买强势股；操作先计划后下单，渐进入场，盈利加码，快速止损，去弱留强，回避大亏，巩固获利，步步为营。做到这些，市场难得伤你。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>跌势里就空着：跌了还能再跌。</li><li>别预测底，等放量上涨确认跌势终结，再算盈亏比。</li><li>先计划后下单，渐进入场，盈利加码，快速止损，去弱留强。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>对照右边的清单，检查你最近的一笔交易做到了几条。</div>
+    <button class="btn done" data-ch="c5" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>入门十条，做到几条</h3>
+<div class="ckl" id="zj-dx">
+<label><input type="checkbox"><span>先计划，后下单</span></label>
+<label><input type="checkbox"><span>分批渐进入场</span></label>
+<label><input type="checkbox"><span>盈利了才加码</span></label>
+<label><input type="checkbox"><span>错了快速止损</span></label>
+<label><input type="checkbox"><span>去弱留强</span></label>
+<label><input type="checkbox"><span>回避了大亏</span></label>
+<label><input type="checkbox"><span>巩固了获利</span></label>
+<label><input type="checkbox"><span>买的是强势股</span></label>
+<label><input type="checkbox"><span>跌势里没有持仓</span></label>
+<label><input type="checkbox"><span>入场前确认了放量上涨</span></label>
+</div><p class="tout" id="zj-dxout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c6"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第六章</span>明王：反弹三定律</h2>
+    <div class="quote"><b>5 日线是最牛最霸道的均线。</b><div>不动明王帖子（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E6%98%8E%E7%8E%8B" target="_blank" rel="noopener">《不动明王心法：熊市生存之道》（帖子整理）</a></p>
+    <p><b>材料说明</b>：明王（不动明王）的帖子喜欢用历史典故打比方，本章去掉比喻，只留方法。他自称研究市场十年以上。</p>
+    <h3>反弹三定律</h3>
+    <ol>
+      <li><b>成交量逆转</b>：有人说地量见地价，他说不对，地量之后还有地量，缩量是个持续过程；缩量只是见底的可能条件，标志性放量才是重要条件，缩量转放量的趋势逆转才是关键。</li>
+      <li><b>收复 5 日线</b>：他说 5 日线是最霸道的均线，下跌中 10、20、30、60 日线一条条被它砍断；大盘在 5 日线下方视为左侧，上方视为右侧。</li>
+      <li><b>出现持续走强的板块</b>：只有出现一个或几个明显的领涨板块，人气才会活跃；只有前期强势股补跌，说明接近下跌末端，但这时买仍可能在左侧。</li>
+    </ol>
+    <p>他说三条同时出现，他当日认可反弹；下跌趋势改变前维持下跌判断，上涨趋势改变前维持上涨判断，这就叫顺势；预测点位和空间是痴人说梦。</p>
+    <h3>为确定性付出的代价</h3>
+    <p>有人说他没抄到最低点。他承认：等三个条件出现再买，和最低点有一段差价，这段差价就是购买确定性付出的代价；贪心要这段差价，可能输得更多。确定性其实只是大概率，而大概率需要付出代价。</p>
+    <h3>下跌周期里的经验（节选）</h3>
+    <ul>
+      <li>先涨的板块先跌，后涨的会补跌。</li>
+      <li>盘中反弹容易收上影线，尽量低吸，不追。</li>
+      <li>板块反弹多以昔日的灵魂股为首，至少是前三名，低吸选灵魂股。</li>
+      <li>首次铺仓太广，一旦失守无力反击：仓位不宜超过四成。</li>
+      <li>以大盘走势为最高标准，反弹的获利走，不反弹的平仓走，把资金留到更低位。</li>
+      <li>下跌末期加大仓位，去除恐惧；末期可能有新生代板块在反弹中长成大板块，留适当仓位策应。</li>
+    </ul>
+    <h3>反弹选什么</h3>
+    <p>他说反弹总是在最近的热点板块、最活跃和次活跃的资金所在板块发生；要选曾经牛过的板块、自己熟悉的板块、曾经赚过大钱的板块。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>反弹三定律：量缩转放、收复 5 日线、强势板块出现。</li><li>地量之后还有地量；等确认差的那段钱，是买确定性的代价。</li><li>首次铺仓不超过四成；反弹选昔日的灵魂股。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>大跌后的每一天，用右边的工具检查三定律，三条都满足的那天再出手。</div>
+    <button class="btn done" data-ch="c6" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>反弹三定律</h3>
+<div class="ckl" id="zj-mw">
+<label><input type="checkbox"><span>成交量从持续缩量转为标志性放量</span></label>
+<label><input type="checkbox"><span>指数收复 5 日线</span></label>
+<label><input type="checkbox"><span>出现持续走强的领涨板块（不只是强势股补跌）</span></label>
+</div><p class="tout" id="zj-mwout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c7"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第七章</span>小鳄鱼：隔日交易与手法分类</h2>
+    <div class="quote"><b>正确的道路上坚持，错误的道路上停下来。</b><div>小鳄鱼语录（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E5%B0%8F%E9%B3%84%E9%B1%BC" target="_blank" rel="noopener">《小鳄鱼：超短线的核心》（语录及整理者分析）</a></p>
+    <p><b>材料说明</b>：按整理本介绍，小鳄鱼 2011 年读大四时带着几万元入市，2013 年末接近两千万，2015 年过亿。整理本前半是他的语录，后半是整理者对“首板和二板”的分析，本章分开交代。</p>
+    <h3>方向比努力重要</h3>
+    <p>他说（大意）：在努力之前必须保证方向是对的，正确的道路上坚持下去就是胜利，错误的道路上停下来就是胜利。他自己一开始做短线亏得快，后来改做长线，发现性格太急躁做不来，再改回短线，坚持到现在。他也说，据他所知，从几万做到上千万上亿的人，大都在市场里摸爬滚打了十年以上，除非你是天才或运气好。</p>
+    <h3>按行情换手法</h3>
+    <p>他的模式基本是隔日交易，持股一到两天，行情好时适当延长。他的交易框架按行情分手法：追板、分时点火、低吸潜伏、强势超跌反弹、波段搏主升、空仓。核心是依赖市场热点：行情好满仓做、追龙头；行情不好不追高，低吸为主或空仓；熊市空仓都是对的，管不住手就只做超跌，也就是下跌一段后板块再次大幅下挫的情况。技术上他只看 K 线、成交量、均线和分时，其他都不看。</p>
+    <h3>他概括的心得</h3>
+    <p>2014 年他把心得概括成一串词：大局观、看指数、看热点、看主流、看个股、看盘口、节奏感、心态、买点的舒适感、通过仓位和交易策略保持交易的主动性。</p>
+    <h3>整理者的补充：为什么很多人做二板</h3>
+    <p>整理者分析了首板和低位二板的取舍（大意）：首板位置低、空间大，但数量多、人气不足、要在盘中瞬间判断；低位二板牺牲了一个板的空间，换来三个好处：只需从昨天的首板里选，范围小；多了一晚上研究时间；首板产生后关注度上升，人气更足。他提醒这里说的是低位二板，不是快速拉升后歇一下再起来的二板。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>方向对了才坚持；方向错了，停下来就是胜利。</li><li>按行情换手法：好行情追龙头，差行情低吸或空仓。</li><li>保持交易的主动性：靠仓位和策略。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>写下你现在的方向（短线还是长线、哪种手法），再问自己：它合不合我的性格？</div>
+    <button class="btn done" data-ch="c7" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"></div>
+</div></section>
+<section class="ch band" id="c8"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第八章</span>涅槃重升：树干与六大情绪</h2>
+    <div class="quote"><b>投机做的是赚钱效应的延续。</b><div>涅槃重升帖子（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E6%B6%85%E6%A7%83%E9%87%8D%E5%8D%87" target="_blank" rel="noopener">《涅槃重升：情绪演变的认知》（帖子整理）</a></p>
+    <p><b>材料说明</b>：涅槃重升是苏州人，按整理本介绍，他和退学炒股是好友，2014 年 10 月入市，2016 年 5 月起以 100 万实盘，到 2020 年 5 月两个账户合计约 8700 万。本章依据他讲认知体系的长帖。</p>
+    <h3>懂很多，却用不上</h3>
+    <p>他说自己有一段时间（资金在两百多万盘整了一年）懂很多却不能融会贯通，事后看都懂，盘中却无从下手，根本原因是操作没有系统、思维没有方向。后来他把对股票的认知彻底重新整理成“树干”和“树枝”：树干是主要思想，树枝是小规律。他打比方：就像图书馆摆书，不用合理的方法摆，书越多反而越乱。</p>
+    <h3>树干</h3>
+    <p>他的树干只有一句：投机做的是赚钱效应（情绪）的延续，以及它对资金的吸引，赚钱资金来，亏钱资金走；跟着情绪走，千万不要自以为是。</p>
+    <h3>六大情绪</h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>情绪</th><th>看什么</th></tr></thead><tbody>
+      <tr><td data-l="情绪">投机情绪</td><td data-l="看什么">涨停数、连板数、连板高度、炸板率</td></tr>
+      <tr><td data-l="情绪">市场情绪</td><td data-l="看什么">指数强度、涨跌比</td></tr>
+      <tr><td data-l="情绪">板块情绪</td><td data-l="看什么">资金偏好、高度、主升、人气、位差、走强点</td></tr>
+      <tr><td data-l="情绪">整体市场情绪</td><td data-l="看什么">综合的赚钱效应、近期氛围、消息面</td></tr>
+      <tr><td data-l="情绪">整体投机情绪</td><td data-l="看什么">高位妖股是否出现、涨停溢价越来越高还是炸板负溢价越来越大</td></tr>
+      <tr><td data-l="情绪">整体板块情绪</td><td data-l="看什么">龙头是否拉开空间、是不是一日游、人气是否始终活跃</td></tr>
+    </tbody></table></div>
+    <p>他说单看整体情绪太迟钝，单看细分情绪太敏感，要结合起来，并且不同行情侧重不同。</p>
+    <h3>为什么打板，为什么做核心</h3>
+    <p>他说寻找确定性有两条：一是打板，二是做核心。好行情不打板太容易错过，烂行情不打板太容易犯错，鸡肋行情本身没必要做；个股而言市场地位最重要。下降趋势不做，只做主升，主升品种容错率最高。他反省过去的问题是：过于深究市场，什么小机会都想抓，反而做不好。</p>
+    <h3>最容易亏钱的情形</h3>
+    <ul>
+      <li>最有赚钱效应板块的对立面；</li>
+      <li>行情末期的机会：收益大，做错代价也大，一定要确定性；</li>
+      <li>非主流冷门，自认为低风险而重仓；</li>
+      <li>系统性风险；补跌；</li>
+      <li>市场情绪差时抓小转折，逆情绪。</li>
+    </ul>
+    <div class="box keys"><h4>记住三句</h4><ol><li>把认知分成树干和树枝，书多了才不乱。</li><li>树干：投机做的是赚钱效应的延续。</li><li>找确定性：打板、做核心，只做主升。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>在右边写下你的“树干”一句话和三条最重要的“树枝”。</div>
+    <button class="btn done" data-ch="c8" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>我的树干和树枝</h3><p class="small" style="margin:0 0 6px">保存在这台设备上。</p>
+<label class="f">树干（一句话）<textarea id="zj-t0" rows="2" placeholder="例：投机做的是赚钱效应的延续"></textarea></label>
+<label class="f">树枝一<input id="zj-t1"></label><label class="f">树枝二<input id="zj-t2"></label><label class="f">树枝三<input id="zj-t3"></label>
+<p class="tout small" id="zj-tsout"></p></div></div>
+</div></section>
+<section class="ch band" id="c9"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第九章</span>92科比：情绪周期与高低切</h2>
+    <div class="quote"><b>要么做高，要么做低，中位股风险较大。</b><div>92科比直播精选（整理本）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/92%E7%A7%91%E6%AF%94" target="_blank" rel="noopener">《92科比：新生代首板高手》（帖子与直播精选整理）</a></p>
+    <p><b>材料说明</b>：92科比是较年轻的一代，本章依据他在一次半年度实盘赛拿到第三名后写的总结帖，和网友整理的直播要点。他说一路走来，对他帮助最大的是养家的语录。</p>
+    <h3>情绪周期四阶段</h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>阶段</th><th>他怎么做（大意）</th></tr></thead><tbody>
+      <tr><td data-l="阶段"><b>低位震荡</b></td><td data-l="他怎么做">题材试错期，往往紧接着上一轮主跌的亏钱阶段，需要勇气；龙头见顶杀高位时，常是布局低位新题材的最好时机（高低切）</td></tr>
+      <tr><td data-l="阶段"><b>主升</b></td><td data-l="他怎么做">看你对题材的预判：觉得故事还能讲，就敢在分歧时大胆介入龙头，打板还是低吸无所谓</td></tr>
+      <tr><td data-l="阶段"><b>高位震荡</b></td><td data-l="他怎么做">要么转亏钱效应走主跌，要么走二波；他不建议博穿越，性价比低，轻仓应对</td></tr>
+      <tr><td data-l="阶段"><b>主跌</b></td><td data-l="他怎么做">第一天杀跌很恐怖；第二天如果还在杀，尾盘就可以找买点；第三天一般会有情绪修复</td></tr>
+    </tbody></table></div>
+    <h3>题材预判</h3>
+    <p>他说另一项能力是题材预判：这个故事能讲多大、能不能持续、买入后还能不能继续。认识过深容易套住不走，认识过浅容易错过龙头，所以对题材深度的预期是龙头介入、持有和卖出的基础。他还说，题材的内容不是最重要的，题材出现的时机才是重点。</p>
+    <h3>他对投机本质的看法</h3>
+    <p>他说股票是筹码交换的游戏，所谓逻辑和基本面，常常是吸引更多接力筹码的说辞；接力时一定要看这个故事有没有更多人来接。短线最核心的，是人气带来的流动性溢价。很多人在高位信了大故事，又不止损，回撤就很大。</p>
+    <h3>直播要点（节选）</h3>
+    <ul>
+      <li>要么做高，要么做低，中位股风险较大。</li>
+      <li>在方法上找突破点，而不是在个股上。</li>
+      <li>切换的手法通常在市场分歧时做。</li>
+      <li>做龙头，缩量板还是放量板不重要，关键是“脖子硬”。</li>
+      <li>接力的核心是人气。</li>
+      <li>弱转强最好不体现在竞价上，而是小低开或平开后被资金买上去。</li>
+      <li>试错要积极，再妖的股也是从首板开始；对已经被淘汰的题材做反弹，反弹了就赶紧走。</li>
+    </ul>
+    <div class="box keys"><h4>记住三句</h4><ol><li>四阶段：低位试错、主升分歧介入、高位轻仓、主跌第二天尾盘找买点。</li><li>题材出现的时机比内容更重要。</li><li>要么做高要么做低；接力的核心是人气。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>用右边的工具判断现在处在哪个阶段，并写下这个阶段你该做什么。</div>
+    <button class="btn done" data-ch="c9" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>现在是哪个阶段</h3>
+<div class="seg" id="zj-kb" role="group" aria-label="阶段"><button type="button" data-k="0">低位震荡</button><button type="button" data-k="1">主升</button><button type="button" data-k="2">高位震荡</button><button type="button" data-k="3">主跌第一天</button><button type="button" data-k="4">主跌第二天</button></div>
+<p class="tout" id="zj-kbout" aria-live="polite">选一个阶段。</p></div></div>
+</div></section>
+<section class="ch band" id="c10"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第十章</span>著名刺客：共赢的板</h2>
+    <div class="quote"><b>只有共赢的板，才是最强的板。</b><div>著名刺客语录（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E8%91%97%E5%90%8D%E5%88%BA%E5%AE%A2" target="_blank" rel="noopener">《著名刺客语录》、50 万实盘帖与手法整理</a></p>
+    <p><b>材料说明</b>：著名刺客是湖南人，按整理本介绍，2013 年入市，第一年亏三成，2014 年改为只做龙头后好转，2016 年 10 月资金约 642 万、两个月后翻倍。本章依据他的语录和 2016 年淘股吧实盘帖。</p>
+    <h3>打板是为了做到龙头</h3>
+    <p>他说：打板也好，低吸追涨也好，目的是做到龙头，而不是简单的打板套利；很多人随便打个板，第二天高开就走，以为这就是稳定复利。打板是为了在最后确定的一瞬间，买入市场上最强的股票，持有获取最大利润。</p>
+    <h3>最强的板</h3>
+    <p>他对“最强的板”的定义很特别：不是看封单大不大、涨停时间早不早，而是看第二天接力的人能不能赚钱。只有共赢的板，才是他心中最强的板。</p>
+    <h3>小资金最大的敌人是时间</h3>
+    <p>他说小资金跟随主流是唯一出路，时间是最大的敌人：不要在弱势股里耽误时间，不参与调整，被套后不要死拿；选错股、打板吃大面都不会妨碍做大，但时间会。坚决果断认错出局，让资金流动起来，跟随最热的热点。尾盘选不出哪个板会吃大肉，那就空着。</p>
+    <h3>防守决定高度</h3>
+    <p>他说好的系统必然有过滤风险的防守，防守决定股市旅程的高度：看不懂就不打，只赚自己能力范围内看得懂的钱。他还说不要测顶也不要抄底，因为顶和底都只有一个，你只能对一次。</p>
+    <h3>做正确的操作</h3>
+    <p>他在 2018 年的一段话里说：操作股票不应一直想着挣钱，只需做正确的操作，不管盈亏，赚钱只是正确操作的附加品，本末不能倒置。2016 年实盘帖里，他好几天的记录就是一句“没有符合要求的票，空仓”。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>打板是为了在确定的一瞬间买到最强的龙头，不是套利。</li><li>最强的板：第二天接力的人能赚钱。</li><li>小资金最大的敌人是时间：错了就走，选不出就空着。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>复盘最近你打过的五个板，第二天接力的人赚钱了吗？据此给每个板打一个“共赢分”。</div>
+    <button class="btn done" data-ch="c10" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"></div>
+</div></section>
+<section class="ch band" id="c11"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第十一章</span>艾琳：把系统写清楚</h2>
+    <div class="quote"><b>你可以控制亏损，但无法决定盈利。</b><div>艾琳歆帖子（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E8%89%BE%E7%90%B3" target="_blank" rel="noopener">《艾琳心法：抓住大波段的奥秘》（期货帖子及网友分析整理）</a></p>
+    <p><b>材料说明</b>：艾琳（艾琳歆）做的是股指期货日内交易，2010 年 6 月开帖，按整理本记述，用一套简单系统到 2011 年 6 月盈利约两倍。本章前半是网友按“君、帅、将、卒”替她整理的系统，后半是她自己的话。放进这本书，是因为“把系统写清楚”这件事对做股票同样重要。</p>
+    <h3>系统的四层</h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>层</th><th>她的内容（期货日内）</th></tr></thead><tbody>
+      <tr><td data-l="层"><b>策略（君）</b></td><td data-l="她的内容">只做主力合约日内；抓大放小，力争抓住单边行情，过滤震荡</td></tr>
+      <tr><td data-l="层"><b>规则（帅）</b></td><td data-l="她的内容">每天最多开仓两次；止损一般 10 点；获利超过 10 点就把止损移到开仓价（平推）；收盘前平仓</td></tr>
+      <tr><td data-l="层"><b>技术（将）</b></td><td data-l="她的内容">先看周线日线定方向，再看开盘后半小时多空力度，确认后开仓</td></tr>
+      <tr><td data-l="层"><b>资金（卒）</b></td><td data-l="她的内容">仓位不超过五成，单日最大亏损不超过总资金 1.5%</td></tr>
+    </tbody></table></div>
+    <p>整理的网友说，所有人的系统都应该这样写出来，部分内容可以空着。</p>
+    <h3>胜率和盈亏比</h3>
+    <p>网友还按她的统计（止损约四成、平推约两成、止盈约四成）算过：胜率和盈亏比不可兼得，要在两者间找到适合自己的平衡点。右边的工具可以算你自己的期望值。</p>
+    <h3>她自己的话（大意）</h3>
+    <ul>
+      <li>真正的交易者只关心两件事：开仓后证明我对了怎么办，证明我错了怎么办。</li>
+      <li>盈利不是靠预测的胜率，而是错的时候尽可能少亏，对的时候尽可能多赚。</li>
+      <li>你可以控制亏损，但无法决定盈利，盈利需要行情，有时还需要运气。</li>
+      <li>任何时候，持有盈利单都是最安全的交易行为。</li>
+      <li>如果说她有什么做得好，可能就是知道什么时候该休息，并且一定会这么做：该关电脑出去逛街的时候，不企图把亏损赚回来。</li>
+      <li>她的结算周期是月，不是天；任何时候都不让自己陷入被动。</li>
+    </ul>
+    <div class="box keys"><h4>记住三句</h4><ol><li>把系统按策略、规则、技术、资金四层写清楚。</li><li>错时少亏、对时多赚，比预测胜率重要。</li><li>知道什么时候该休息，并且一定休息。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>用右边的工具，按你最近二十笔交易的胜率和平均盈亏，算一下你的期望值。</div>
+    <button class="btn done" data-ch="c11" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>胜率 × 盈亏比</h3>
+<div class="grid2"><label class="f">胜率（%）<input type="number" id="zj-w" inputmode="numeric" value="45"></label><label class="f">平均盈利（%）<input type="number" id="zj-g" inputmode="decimal" step="0.1" value="6"></label><label class="f">平均亏损（%）<input type="number" id="zj-l" inputmode="decimal" step="0.1" value="4"></label></div>
+<p class="tout" id="zj-eout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c12"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第十二章</span>浓汤野人：无招</h2>
+    <div class="quote"><b>只有随时能回归到零的人。</b><div>浓汤野人文章（整理本，大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E6%B5%93%E6%B1%A4%E9%87%8E%E4%BA%BA" target="_blank" rel="noopener">《浓汤野人：600万到28亿棉花之战》（文章整理）</a></p>
+    <p><b>材料说明</b>：浓汤野人（林广茂）是期货交易者，按整理本介绍，他在 2010 年棉花期货行情中一战成名。本章依据他借《笑傲江湖》谈交易的长文，只取对股票交易者同样有用的几层意思。</p>
+    <h3>什么样的人使什么样的武功</h3>
+    <p>他说很难想象独孤九剑让郭靖来练会是什么样子：性格决定人生的另一层意思，是性格让有些人在有些行业更容易做好。郭靖练不好独孤九剑，令狐冲也难学降龙十八掌，两种武功本身没有高下。你听说过哪个高手是继承了另一个高手的方法而成为高手的吗？</p>
+    <h3>固定的程式会被找到漏洞</h3>
+    <p>他认为市场是一个会自我学习的生命体，会随参与者的水准改变自己，但终究还是大多数人亏、少数人赚；所以只要存在固定的交易程式，市场自然能找到它的漏洞。那些标价百万、自称战无不胜的指标，在他看来都是对市场还不甚了解的人的发明。</p>
+    <h3>学进去，还要能出来</h3>
+    <p>他说学习的过程是“入”，进去出不来就是“执”；偏执于一种就会迷。要有开放的心态，不被固定的观点左右。他借令狐冲学完独孤九剑后顺手使出本门剑招的情节说：心无所滞、顺其自然，那么用本门剑法又有何不可？</p>
+    <h3>回归到零</h3>
+    <p>他的最后一层意思是：只有随时能回归到零的人，才能针对不同的市场使出不同的“一”，这样才能摆脱在成功和失败之间来回摆动的命运。</p>
+    <h3>放在全书最后</h3>
+    <p>这一章和前面几本书里的“纯粹”“专注一种”并不矛盾：先专注一种做到极致，是“入”；做到极致后不被它困住，能随市场变化，是“出”。没有“入”的“无招”只是乱打。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>性格决定你适合哪种武功，没有谁是继承别人的方法成为高手的。</li><li>固定的程式会被市场找到漏洞。</li><li>先“入”专注一种，再“出”不被它困住。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>写下你现在的方法里，哪一条你已经执着到“出不来”了？什么情况下它会失效？</div>
+    <button class="btn done" data-ch="c12" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"></div>
+</div></section>
+
+<section class="ch band" id="mistakes"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:18px">常见误区，和众家的解法</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>误区</th><th>正解</th><th>回看</th></tr></thead><tbody><tr><td data-l="误区">学“越危险越安全”去追高</td><td data-l="正解">那只在每天必卖的一天超短纪律下成立</td><td data-l="回看"><a href="#c1">第一章</a></td></tr><tr><td data-l="误区">老仓被套还继续开新仓</td><td data-l="正解">老仓弱先处理老仓，新仓条件提高一档</td><td data-l="回看"><a href="#c2">第二章</a></td></tr><tr><td data-l="误区">人人看好的票竞价直接买</td><td data-l="正解">小心高开低走，看开盘后的承接</td><td data-l="回看"><a href="#c3">第三章</a></td></tr><tr><td data-l="误区">市场温度很低还在找机会</td><td data-l="正解">低于 50 除非惊天题材，否则不入场</td><td data-l="回看"><a href="#c4">第四章</a></td></tr><tr><td data-l="误区">跌了很多，觉得该到底了</td><td data-l="正解">跌了还能再跌；等放量上涨确认</td><td data-l="回看"><a href="#c5">第五章</a></td></tr><tr><td data-l="误区">地量出现就抄底</td><td data-l="正解">地量之后还有地量，要等缩量转放量、收复 5 日线、强势板块出现</td><td data-l="回看"><a href="#c6">第六章</a></td></tr><tr><td data-l="误区">一直在错误的方向上努力</td><td data-l="正解">错误的道路上停下来就是胜利</td><td data-l="回看"><a href="#c7">第七章</a></td></tr><tr><td data-l="误区">什么小机会都想抓</td><td data-l="正解">只做核心、只做主升</td><td data-l="回看"><a href="#c8">第八章</a></td></tr><tr><td data-l="误区">高位震荡时博穿越</td><td data-l="正解">性价比低，轻仓应对；要么做高要么做低</td><td data-l="回看"><a href="#c9">第九章</a></td></tr><tr><td data-l="误区">打个板第二天高开就走，以为是复利</td><td data-l="正解">打板是为了做到龙头；最强的板是共赢的板</td><td data-l="回看"><a href="#c10">第十章</a></td></tr><tr><td data-l="误区">亏了就想当天赚回来</td><td data-l="正解">知道什么时候该休息，并且一定休息</td><td data-l="回看"><a href="#c11">第十一章</a></td></tr></tbody></table></div>
+</div></section>
+<section class="ch band" id="quiz"><div class="wrap">
+  <div class="qhead">
+    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：26 道题检验学得怎么样</h2>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="qf" role="group" aria-label="筛选"><button class="btn sm" type="button" data-qf="all">全部</button><button class="btn sm" type="button" data-qf="todo">未答</button><button class="btn sm" type="button" data-qf="wrong">答错</button></span><b id="qscore" aria-live="polite"></b><button class="btn sm" type="button" id="qreset">重做</button></div>
+  </div>
+  <div class="qgrid" id="qgrid"></div>
+</div></section>
+<section class="ch band" id="reading"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:10px">出处与说明</h2>
+  <p style="max-width:46em">这十二位每人留下的资料只有几千到三万字，多是网友整理的语录，有的混着整理者自己的分析和传闻，原帖大多无法逐条核对。本书每章开头都说明了这一章依据的是什么材料、哪些是传闻；凡是整理者的话或传闻，书里都标了出来。其中艾琳、浓汤野人做的是期货，放进来是因为他们讲的交易系统和心态对股票同样适用。</p>
+  <ul class="links"><li><a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/" target="_blank" rel="noopener"><b>原始资料总目录（trading-mastery）</b><span>每位的整理本 PDF 都在这个目录下按人名分文件夹</span></a></li><li><a href="../yangjia/" target="_blank" rel="noopener"><b>养家心法（本站）</b><span>92科比说对他帮助最大的是养家的语录</span></a></li><li><a href="../qiaobangzhu/" target="_blank" rel="noopener"><b>乔帮主心法（本站）</b><span>乔帮主的超短入门导师就是独股一箭</span></a></li></ul>
+</div></section>
+<footer class="band"><div class="wrap small">按网传各人语录整理本改写，原话只摘最短的一句。 学习用途，不构成投资建议。<span id="syncnote"></span></div></footer>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const BOOK={"id": "zhongjia", "title": "众家短篇"};
+const CHS=["xu", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"], CHT={"xu": "序", "c1": "第一章 独股一箭：一天超短", "c2": "第二章 龙飞虎：动态仓位管理", "c3": "第三章 榜中榜：题材与开盘", "c4": "第四章 落升：市场温度与乖离率", "c5": "第五章 丁一熊：长者的耐心", "c6": "第六章 明王：反弹三定律", "c7": "第七章 小鳄鱼：隔日交易与手法分类", "c8": "第八章 涅槃重升：树干与六大情绪", "c9": "第九章 92科比：情绪周期与高低切", "c10": "第十章 著名刺客：共赢的板", "c11": "第十一章 艾琳：把系统写清楚", "c12": "第十二章 浓汤野人：无招"};
+const P=k=>BOOK.id+'_'+k;
+let done=LS.get(P('done'),{}); if(!done||typeof done!=='object') done={};
+function renderDone(){
+ $$('.done').forEach(b=>{const on=!!done[b.dataset.ch]; b.setAttribute('aria-pressed',String(on)); b.textContent=on?'已学完 ✓':(b.dataset.ch==='xu'?'序读完':'本章学完')});
+ const n=CHS.filter(k=>done[k]).length; $('#pnum').textContent=n; $('#pbar').style.width=(n/CHS.length*100)+'%';
+ $$('#navrow a[href^="#"]').forEach(a=>a.classList.toggle('ok',!!done[a.getAttribute('href').slice(1)]));
+}
+$$('.done').forEach(b=>b.addEventListener('click',()=>{done[b.dataset.ch]=!done[b.dataset.ch]; LS.set(P('done'),done); renderDone(); syncProgress();}));
+const navA=$$('#navrow a[href^="#"]');
+const navObs=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){const id=en.target.id; navA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id))}})},{rootMargin:'-40% 0px -55% 0px'});
+$$('section[id]').forEach(s=>navObs.observe(s));
+$$('table.stack').forEach(t=>{const hs=[...t.tHead.rows[0].cells].map(c=>c.textContent); [...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>{if(!c.hasAttribute('data-l')) c.dataset.l=hs[i]||''}))});
+
+/* quiz */
+const QZ=[{"ch": "c1", "q": "独股一箭的“一天超短”是指？", "o": ["一天只看一次盘", "持有一天，第二天不管盈亏都走", "一天做十只", "只在周一交易"], "a": 1, "e": "他说超短线就是通过频繁换股来控制风险。"}, {"ch": "c1", "q": "他说早盘进和午盘进的区别是？", "o": ["没区别", "早盘靠选股预测，博的成分大；午盘靠观察盘面，弈的成分大", "早盘更安全", "午盘利润更大"], "a": 1, "e": "因人而异。"}, {"ch": "c2", "q": "龙飞虎在什么情况下开新仓？", "o": ["任何时候", "老仓开盘强势时", "老仓被套时", "大盘大跌时"], "a": 1, "e": "老仓开盘不佳就以处理老仓为主。"}, {"ch": "c2", "q": "龙飞虎的动态仓位，收盘后大致回到？", "o": ["满仓", "三到六成", "空仓", "一成"], "a": 1, "e": "留现金给下个交易日从容开新仓。"}, {"ch": "c3", "q": "榜中榜对“人人看好的票”的提醒是？", "o": ["竞价直接满仓", "小心高开低走，看开盘后承接", "一定涨停", "不用看"], "a": 1, "e": "高开大家拼命抢，主力正好顺势。"}, {"ch": "c3", "q": "他统计一字板之后的个股？", "o": ["八成上涨", "八成下跌", "一半一半", "全部涨停"], "a": 1, "e": "不是任何个股都有胜算。"}, {"ch": "c4", "q": "落升说市场温度低于多少不入场？", "o": ["30", "50", "70", "90"], "a": 1, "e": "除非出现惊天题材。"}, {"ch": "c4", "q": "落升熊市抢反弹的卖出条件是？", "o": ["涨 20%", "24 日乖离率接近 0", "放量", "涨停"], "a": 1, "e": "千万不要短线做成中线。"}, {"ch": "c5", "q": "丁一熊说什么情况下该跑？", "o": ["只在高位", "只要是跌势，不管高位低位", "涨停时", "从不跑"], "a": 1, "e": "跌了可以再跌，跌完又跌。"}, {"ch": "c5", "q": "他确认跌势终结的证据至少是？", "o": ["地量", "放量上涨", "利好", "跌了 30%"], "a": 1, "e": "然后再算盈亏比值不值得做。"}, {"ch": "c6", "q": "明王的反弹三定律不包括？", "o": ["成交量逆转", "收复 5 日线", "强势板块出现", "跌幅超过 50%"], "a": 3, "e": "三条同时出现他才认可反弹。"}, {"ch": "c6", "q": "明王对“地量见地价”的看法是？", "o": ["完全正确", "不对，地量之后还有地量，要缩量转放量", "只在牛市对", "只在熊市对"], "a": 1, "e": "标志性放量才是重要条件。"}, {"ch": "c6", "q": "明王说下跌中首次铺仓不宜超过？", "o": ["一成", "四成", "八成", "满仓"], "a": 1, "e": "铺仓太广一旦失守，无力反击。"}, {"ch": "c7", "q": "小鳄鱼说正确的道路上坚持是胜利，错误的道路上呢？", "o": ["也要坚持", "停下来就是胜利", "加倍努力", "换个账户"], "a": 1, "e": "方向比努力重要。"}, {"ch": "c7", "q": "小鳄鱼在行情不好时怎么做？", "o": ["满仓追龙头", "不追高，低吸为主或空仓", "加杠杆", "做长线"], "a": 1, "e": "熊市空仓都是对的。"}, {"ch": "c8", "q": "涅槃重升的“树干”是什么？", "o": ["技术指标", "投机做的是赚钱效应的延续", "基本面", "消息"], "a": 1, "e": "赚钱资金来，亏钱资金走。"}, {"ch": "c8", "q": "他说寻找确定性的两条是？", "o": ["低吸和长持", "打板和做核心", "跟庄和听消息", "看指标和画线"], "a": 1, "e": "个股而言，市场地位最重要。"}, {"ch": "c9", "q": "92科比说主跌阶段哪天尾盘可以找买点？", "o": ["第一天", "第二天如果还在杀", "第五天", "不找"], "a": 1, "e": "第三天一般会有情绪修复。"}, {"ch": "c9", "q": "他说哪类股票风险较大？", "o": ["高位股", "低位股", "中位股", "龙头"], "a": 2, "e": "要么做高，要么做低。"}, {"ch": "c9", "q": "他认为题材什么最重要？", "o": ["内容", "出现的时机", "名字", "涉及公司数量"], "a": 1, "e": "题材内容不是最重要的。"}, {"ch": "c10", "q": "著名刺客心中最强的板是？", "o": ["封单最大的", "涨停最早的", "第二天接力的人能赚钱的", "一字板"], "a": 2, "e": "只有共赢的板才是最强的板。"}, {"ch": "c10", "q": "他说小资金最大的敌人是？", "o": ["庄家", "时间", "手续费", "大盘"], "a": 1, "e": "不在弱势股里耽误时间，错了就走。"}, {"ch": "c11", "q": "艾琳的系统四层是？", "o": ["日周月年", "策略、规则、技术、资金", "买卖止损止盈", "龙头跟风低吸打板"], "a": 1, "e": "网友把它比作君、帅、将、卒。"}, {"ch": "c11", "q": "艾琳说盈利主要靠什么？", "o": ["预测胜率", "错时少亏、对时多赚", "消息", "运气"], "a": 1, "e": "你可以控制亏损，但无法决定盈利。"}, {"ch": "c12", "q": "浓汤野人为什么说固定的交易程式不可靠？", "o": ["太复杂", "市场会自我学习，会找到固定程式的漏洞", "要收费", "违法"], "a": 1, "e": "要以开放的心态应对。"}, {"ch": "c12", "q": "“入”和“出”的关系是？", "o": ["只要出不要入", "先专注一种做到极致，再不被它困住", "只入不出", "没有关系"], "a": 1, "e": "没有“入”的“无招”只是乱打。"}];
+let qa=LS.get(P('quiz'),{}); if(!qa||typeof qa!=='object') qa={};
+let qfilter='all'; const qKeep=new Set();
+const qzChName=c=>c==='mix'?'综合':(CHT[c]||'');
+function renderQuiz(){
+ const out=[]; let last=null;
+ QZ.forEach((z,i)=>{const an=qa[i]!=null;
+  if(qfilter==='todo'&&an&&!qKeep.has(i)) return; if(qfilter==='wrong'&&!(an&&qa[i]!==z.a)) return;
+  if(z.ch!==last){last=z.ch; out.push(`<h3 class="qsec">${esc(qzChName(z.ch))}</h3>`)}
+  out.push(`<div class="qz"><p class="qq">${i+1}. ${esc(z.q)}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${esc(o)}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${esc(z.e)}</p>`:''}</div>`)});
+ if(!out.length) out.push(`<p class="small qsec">${qfilter==='wrong'?'还没有答错的题。':'题都答完了。'}</p>`);
+ $('#qgrid').innerHTML=out.join('');
+ const n=Object.keys(qa).length, ok=QZ.filter((z,i)=>qa[i]===z.a).length;
+ $('#qscore').textContent=n?`${ok} / ${QZ.length}`:`共 ${QZ.length} 题`;
+ $$('[data-qf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.qf===qfilter)));
+}
+$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qKeep.add(i); LS.set(P('quiz'),qa); renderQuiz(); syncProgress();});
+$('#qreset').addEventListener('click',()=>{qa={}; qKeep.clear(); LS.set(P('quiz'),qa); renderQuiz(); syncProgress();});
+$$('[data-qf]').forEach(b=>b.addEventListener('click',()=>{qfilter=b.dataset.qf; qKeep.clear(); renderQuiz()}));
+
+/* tools */
+
+/* c2 */
+const zjL={};
+function zjLo(){if(!zjL.o||!zjL.m){$('#zj-lout').textContent='两项都选。';return} let h;
+ if(zjL.m==='bad') h='<b style="color:var(--green)">不开新仓</b><br><span class="small">无条件了结老仓，马上把仓位控制住。</span>';
+ else if(zjL.o==='s') h='<b style="color:var(--red)">可以开新仓</b><br><span class="small">新仓走好再找第二笔；之后逐步止盈老仓，收盘回到三到六成。</span>';
+ else if(zjL.o==='w') h='<b>先处理老仓</b><br><span class="small">新仓条件提高一档、仓位降低；新仓一转弱就加速了结老仓。</span>';
+ else h='<b>正常开仓</b><br><span class="small">从三到五成开始，按龙飞虎的习惯，整体保持五成上下。</span>';
+ $('#zj-lout').innerHTML=h;}
+['old','mk'].forEach(k=>$('#zj-'+k).addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; zjL[k==='old'?'o':'m']=b.dataset.k; $$('#zj-'+k+' button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); zjLo();}));
+/* c3 */
+function zjF(){const a=+$('#zj-f1').value||0, b=+$('#zj-f2').value||0, c=+$('#zj-f3').value||0, op=+$('#zj-op').value; let h=`候选 ${a+b} 只`+(a+b>30?'（超过 30 只，太多了）':'')+`，最后剩 <b>${c}</b> 只`+(c>5?'（超过 5 只，再砍）':'')+'。';
+ if(!isNaN(op)) h+=op>=5?'<br><span class="small" style="color:var(--green)">最看好的高开太多：人人看好，小心高开低走，看承接再说。</span>':op<=-4?'<br><span class="small">低开太多会引发恐慌，看能不能被承接住。</span>':op<0?'<br><span class="small" style="color:var(--red)">小幅低开：低开下探反而是机会，看开盘后承接。</span>':'<br><span class="small">开得合适，看开盘后承接力，不在竞价买。</span>';
+ $('#zj-fout').innerHTML=h;}
+['zj-f1','zj-f2','zj-f3','zj-op'].forEach(k=>$('#'+k).addEventListener('input',zjF)); zjF();
+/* c4 */
+function zjT(){const u=+$('#zj-up').value||0, d=+$('#zj-dn').value||0, z=+$('#zj-zt').value||0, t=+$('#zj-dt').value||0;
+ if(!(u+d>0)||!(z+t>0)){$('#zj-tout').textContent='填涨跌家数和涨跌停家数。';return}
+ const a=u/(u+d)*100, b=z/(z+t)*100, m=(a+b)/2;
+ $('#zj-tout').innerHTML=`涨跌比温度 ${a.toFixed(1)}，涨跌停温度 ${b.toFixed(1)}，平均 <b style="font-size:20px;color:${m>=50?'var(--red)':'var(--green)'}">${m.toFixed(1)}</b><br><span class="small">${m>=50?'高于 50：有利于热点产生和持续。':'低于 50：除非惊天题材，否则不入场。'}</span>`;}
+function zjB(){const a=+$('#zj-b6').value, b=+$('#zj-b12').value, c=+$('#zj-b24').value; const ok=[a<=-6,b<=-10,c<=-16], n=ok.filter(Boolean).length;
+ $('#zj-bout').innerHTML=n===3?'<b style="color:var(--red)">三项都到了</b><span class="small">：可以抢反弹，选最超跌或可能成为热点的，24 日乖离率接近 0 时卖。</span>':`<b>满足 ${n} / 3</b><span class="small">：6 日 ≤ -6、12 日 ≤ -10、24 日 ≤ -16 都满足才抢。</span>`+(c>=18?'<br><b style="color:var(--green)">24 日乖离率超过 18%：应该空仓。</b>':'');}
+['zj-up','zj-dn','zj-zt','zj-dt'].forEach(k=>$('#'+k).addEventListener('input',zjT)); ['zj-b6','zj-b12','zj-b24'].forEach(k=>$('#'+k).addEventListener('input',zjB)); zjT(); zjB();
+/* c5 */
+function zjDx(){const n=$$('#zj-dx input').filter(x=>x.checked).length; $('#zj-dxout').innerHTML=`做到 <b>${n}</b> / 10。`+(n>=8?'按丁一熊的说法，市场难得伤你。':n>=5?'入门了，补上没做到的那几条。':'先从“先计划后下单”和“快速止损”两条开始。');}
+$$('#zj-dx input').forEach(x=>x.addEventListener('change',zjDx)); zjDx();
+/* c6 */
+function zjMw(){const n=$$('#zj-mw input').filter(x=>x.checked).length;
+ $('#zj-mwout').innerHTML=n===3?'<b style="font-size:20px;color:var(--red)">反弹成立</b><br><span class="small">当日可以认可反弹；首次铺仓不超过四成，选昔日的灵魂股。</span>':`<b style="font-size:20px">${n} / 3</b><br><span class="small">还不够。和最低点的差价，是购买确定性的代价。</span>`;}
+$$('#zj-mw input').forEach(x=>x.addEventListener('change',zjMw)); zjMw();
+/* c8 */
+let zjTr=LS.get(P('tree'),{}); if(!zjTr||typeof zjTr!=='object') zjTr={};
+['zj-t0','zj-t1','zj-t2','zj-t3'].forEach(id=>{const t=$('#'+id); t.value=zjTr[id]||''; t.addEventListener('input',()=>{zjTr[id]=t.value; LS.set(P('tree'),zjTr); zjTs();});});
+function zjTs(){const n=['zj-t1','zj-t2','zj-t3'].filter(k=>(zjTr[k]||'').trim()).length; $('#zj-tsout').textContent=(zjTr['zj-t0']||'').trim()?`树干写好了，树枝 ${n} / 3。新学到的规律，先问它挂在哪根树枝上。`:'先写树干。';} zjTs();
+/* c9 */
+const ZJK=[['低位震荡','题材试错期：要有勇气，龙头见顶杀高位时是布局低位新题材的好时机。'],['主升','故事还能讲，就在分歧时大胆介入龙头，打板低吸都行。'],['高位震荡','可能走主跌也可能走二波：不博穿越，轻仓应对。'],['主跌第一天','杀跌最恐怖的一天：不接。'],['主跌第二天','如果还在杀，尾盘可以找买点；第三天一般有情绪修复。']];
+$('#zj-kb').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; $$('#zj-kb button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); const m=ZJK[+b.dataset.k]; $('#zj-kbout').innerHTML=`<b>${m[0]}</b>：<span class="small">${m[1]}</span>`;});
+/* c11 */
+function zjE(){const w=(+$('#zj-w').value||0)/100, g=+$('#zj-g').value||0, l=+$('#zj-l').value||0;
+ if(!(w>=0&&w<=1)||!(g>0)||!(l>0)){$('#zj-eout').textContent='胜率 0—100，盈亏填正数。';return}
+ const e=w*g-(1-w)*l, be=l/(g+l)*100;
+ $('#zj-eout').innerHTML=`每笔期望 <b style="font-size:20px;color:${e>0?'var(--red)':'var(--green)'}">${e>=0?'+':''}${e.toFixed(2)}%</b><br><span class="small">盈亏比 ${(g/l).toFixed(2)} : 1，打平需要的胜率是 ${be.toFixed(0)}%。${e>0?'正期望：按规则重复下去。':'负期望：要么提高胜率，要么让亏损更小、盈利拿得更久。'}</span>`;}
+['zj-w','zj-g','zj-l'].forEach(k=>$('#'+k).addEventListener('input',zjE)); zjE();
+
+
+/* progress sync (same table as 养家那本: study_progress, id = book:web) */
+const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
+let webLoaded=false, lastSync=LS.get(P('lastsync'),''), syncTimer=null;
+function setSyncNote(t){const el=$('#syncnote'); if(el) el.textContent=' '+t}
+function progressObj(){return {title:BOOK.title,chapters:CHT,done:CHS.filter(k=>done[k]),quiz:{answered:Object.keys(qa).length,correct:QZ.filter((z,i)=>qa[i]===z.a).length,total:QZ.length}}}
+async function doSync(){
+ try{if(!webLoaded) return; const o=progressObj(), body=JSON.stringify(o); if(body===lastSync) return;
+  const r=await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:BOOK.id+':web',data:{...o,book:BOOK.id,updated:new Date().toISOString(),via:'web'},updated_at:new Date().toISOString()})});
+  if(!r.ok) throw new Error(String(r.status)); lastSync=body; LS.set(P('lastsync'),body); setSyncNote('学习进度已同步。');
+ }catch(e){setSyncNote('学习进度这次没同步上，下次操作时会再试。')}
+}
+function syncProgress(){clearTimeout(syncTimer); syncTimer=setTimeout(doSync,3000)}
+(async()=>{try{const r=await fetch(`${SB_URL}/rest/v1/study_progress?select=data&id=eq.${BOOK.id}:web`,{headers:{apikey:SB_KEY}}); const rows=r.ok?await r.json():[];
+  const d=rows&&rows[0]&&rows[0].data; let ch=false;
+  if(d&&Array.isArray(d.done)) d.done.forEach(k=>{if(CHS.includes(k)&&!done[k]){done[k]=true; ch=true}});
+  if(ch){LS.set(P('done'),done); renderDone()}
+ }catch(e){} webLoaded=true; syncProgress();})();
+renderDone(); renderQuiz();
+</script>
+</body>
+</html>

@@ -10,7 +10,11 @@ CN = '一二三四五六七八九十'
 
 
 def cnum(i):
-    return CN[i - 1] if i <= 10 else str(i)
+    if i <= 10:
+        return CN[i - 1]
+    if i < 20:
+        return '十' + CN[i - 11]
+    return str(i)
 
 
 def esc(s):
