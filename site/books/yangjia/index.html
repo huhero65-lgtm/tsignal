@@ -1429,22 +1429,24 @@ async function qzShareGet(){
  const mcp=await window.claude.use('mcp'); if(!mcp) return null; const r=await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`select data from public.study_progress where id = '${qzShareId()}'`},{cache:false}); const rows=parseRows(r&&r.payload); return rows&&rows[0]&&rows[0].data||null;
 }
 async function qzShare(c){
- try{if(!c||!Array.isArray(c.items)) return; const data={round:{id:c.id,at:c.at,ts:c.ts||Date.now(),items:c.items}};
+ try{if(!c||!Array.isArray(c.items)) return; const data={round:{id:c.id,at:c.at,ts:qzTs(c)||Date.now(),items:c.items}};
   if(STANDALONE){await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:qzShareId(),data,updated_at:new Date().toISOString()})}); return}
   const mcp=await window.claude.use('mcp'); if(!mcp) return; const js=JSON.stringify(data); let tag; do{tag='z'+Math.random().toString(36).slice(2,8)}while(js.includes('$'+tag));
   await mcp.callTool('Supabase','execute_sql',{project_id:'crwltenijjuiknnrlllu',query:`insert into public.study_progress (id, data, updated_at) values ('${qzShareId()}', $${tag}$${js}$${tag}$::jsonb, now()) on conflict (id) do update set data = excluded.data, updated_at = now()`},{cache:false});
  }catch(e){}
 }
+/* 一轮题的出题时间：新版记在 ts；旧版没有 ts，id 本身就是出题时刻的 36 进制毫秒数 */
+function qzTs(c){if(!c) return 0; if(+c.ts) return +c.ts; const t=parseInt(String(c.id||'').replace(/^[a-z]-/,''),36); return t>1.6e12&&t<4e12?t:0}
 let qzPullAt=0;
 async function qzPull(){
  if(Date.now()-qzPullAt<20000) return; qzPullAt=Date.now();
- try{const d=await qzShareGet(), rd=d&&d.round, lt=(qcur&&qcur.ts)||0;
-  if(rd&&Array.isArray(rd.items)&&rd.items.length&&(!qcur||qcur.id!==rd.id)&&(+rd.ts||0)>lt){
+ try{const d=await qzShareGet(), rd=d&&d.round, lt=qzTs(qcur);
+  if(rd&&Array.isArray(rd.items)&&rd.items.length&&(!qcur||qcur.id!==rd.id)&&qzTs(rd)>lt){
    const items=qzValidate(rd.items,[],80); if(items.length<20) return;
    const L=curQZ(), n=Object.keys(qa).length; if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist)}
    qseen=[...qseen,...items.map(z=>z.ch+'|'+z.q.slice(0,40))].slice(-360); LS.set('yj_qseen',qseen);
    qcur={id:rd.id,at:rd.at||today,ts:+rd.ts,items}; LS.set('yj_qcur',qcur); qa={}; LS.set('yj_quiz',qa); qKeep.clear(); renderQuiz();
-  } else if(qcur&&(!rd||((+rd.ts||0)<lt&&rd.id!==qcur.id))) qzShare(qcur);  /* 服务器上没有或更旧：把本机这一轮传上去 */
+  } else if(qcur&&(!rd||(qzTs(rd)<lt&&rd.id!==qcur.id))) qzShare(qcur);  /* 服务器上没有或更旧：把本机这一轮传上去 */
  }catch(e){}
 }
 async function qzGenerate(){
