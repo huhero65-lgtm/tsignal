@@ -953,6 +953,13 @@ form .grid2{margin-bottom:12px}
 .qe{margin:10px 0 0;font-size:15px}
 .qsec{grid-column:1/-1;margin:18px 0 0;font-size:18px}
 .qsec:first-child{margin-top:0}
+.qchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding:2px 0 6px;scrollbar-width:thin}
+.qchips button{flex:none;min-height:38px;padding:4px 12px;border:1px solid var(--line);border-radius:19px;background:var(--bg);color:var(--ink);font-size:14px;cursor:pointer;white-space:nowrap}
+.qchips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.qchips button.full{border-color:var(--green)}
+.qchips button small{opacity:.7;margin-left:4px}
+.qz{scroll-margin-top:64px}
+.qnav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:6px}
 .qf{display:inline-flex;gap:6px}
 .qf button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .qmore{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--bg);max-width:42em}
@@ -964,6 +971,7 @@ form .grid2{margin-bottom:12px}
     <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：<span id="qtitlen">七十二</span>道题检验学得怎么样</h2>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="qf" role="group" aria-label="筛选"><button class="btn sm" type="button" data-qf="all">全部</button><button class="btn sm" type="button" data-qf="todo">未答</button><button class="btn sm" type="button" data-qf="wrong">答错</button></span><span class="score" id="qscore" aria-live="polite"></span><button class="btn" id="qreset" type="button">重做</button></div>
   </div>
+  <div class="qchips" id="qchips" role="group" aria-label="按章查看"></div>
   <div class="qgrid" id="qgrid"></div>
   <div id="qmore" style="margin-top:22px"></div>
 </div></section>
@@ -1329,20 +1337,32 @@ let qhist=LS.get('yj_qhist',[]); if(!Array.isArray(qhist)) qhist=[];
 let qseen=LS.get('yj_qseen',[]); if(!Array.isArray(qseen)) qseen=[];
 let qgen={busy:false,err:'',prog:0};
 let qfilter=LS.get('yj_qfilter','all'); if(!['all','todo','wrong'].includes(qfilter)) qfilter='all';
+let qch=LS.get('yj_qch',''); /* 按章查看：''=自动（手机按章、电脑全部），'all'=全部，否则为章号 */
+const qzNarrow=()=>window.matchMedia&&window.matchMedia('(max-width: 760px)').matches;
 const qKeep=new Set();
 const QZ_ORDER=['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10','mix'];
 const QZ_BATCH=[['c1','c2'],['c3','c4'],['c5','c6'],['c7','c8'],['c9','c10'],['c2','c3','mix']]; /* 6 批 × 12 = 72 道，和基础题数量一致 */
 const curQZ=()=>qcur?qcur.items:QZ;
 const qzChName=c=>c==='mix'?'综合与常见误区':(typeof CHT!=='undefined'&&CHT[c])||'';
 function cnNum(n){const d='零一二三四五六七八九'; if(n<10) return d[n]; if(n<20) return '十'+(n%10?d[n%10]:''); if(n<100) return d[Math.floor(n/10)]+'十'+(n%10?d[n%10]:''); return String(n)}
+function qzChapters(L){const o=[]; L.forEach(z=>{const c=z.ch||'mix'; if(!o.includes(c)) o.push(c)}); return o.sort((a,b)=>QZ_ORDER.indexOf(a)-QZ_ORDER.indexOf(b))}
+function qzView(L){ /* 当前要看的章；null 表示全部 */
+ const chs=qzChapters(L); if(qch==='all') return null; if(qch&&chs.includes(qch)) return qch; if(!qzNarrow()) return null;
+ return chs.find(c=>L.some((z,i)=>(z.ch||'mix')===c&&qa[i]==null))||chs[0]||null;
+}
 function renderQuiz(){ {const t=document.getElementById('qtitlen'); if(t) t.textContent=cnNum(curQZ().length)}
- const L=curQZ(), out=[]; let last=null;
+ const L=curQZ(), out=[]; let last=null; const chs=qzChapters(L), view=qzView(L);
+ const cs=c=>{const ix=L.map((z,i)=>i).filter(i=>(L[i].ch||'mix')===c); return [ix.filter(i=>qa[i]!=null).length,ix.length]};
+ const chipName=c=>c==='mix'?'综合':(CHN[c]||c).split(' ')[0];
+ $('#qchips').innerHTML=`<button type="button" data-qch="all" aria-pressed="${view===null}">全部章节</button>`+chs.map(c=>{const [a,n]=cs(c); return `<button type="button" data-qch="${c}" aria-pressed="${view===c}" class="${a===n?'full':''}">${esc(chipName(c))}<small>${a}/${n}</small></button>`}).join('');
  L.forEach((z,i)=>{const an=qa[i]!=null;
+  if(view&&(z.ch||'mix')!==view) return;
   if(qfilter==='todo'&&an&&!qKeep.has(i)) return; if(qfilter==='wrong'&&!(an&&qa[i]!==z.a)) return;
   const c=z.ch||'mix'; if(c!==last){last=c; const nm=qzChName(c); if(nm) out.push(`<h3 class="qsec">${esc(nm)}</h3>`)}
   const tag=an&&c!=='mix'&&qzChName(c)?`（出自${esc(qzChName(c))}）`:'';
-  out.push(`<div class="qz"><p class="qq">${i+1}. ${esc(z.q)}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${esc(o)}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${esc(z.e)}${tag}</p>`:''}</div>`)});
- if(!out.length) out.push(`<p class="small qsec">${qfilter==='wrong'?'这一轮还没有答错的题。':'这一轮的题都答完了。'}</p>`);
+  out.push(`<div class="qz" data-qi="${i}"><p class="qq">${i+1}. ${esc(z.q)}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${esc(o)}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${esc(z.e)}${tag}</p>`:''}</div>`)});
+ if(!out.length) out.push(`<p class="small qsec">${qfilter==='wrong'?(view?'这一章还没有答错的题。':'这一轮还没有答错的题。'):(view?'这一章的题都答完了。':'这一轮的题都答完了。')}</p>`);
+ if(view){const k=chs.indexOf(view), pv=chs[k-1], nx=chs[k+1]; out.push(`<div class="qnav">${pv?`<button class="btn sm" type="button" data-qch="${pv}" data-qtop="1">‹ ${esc(chipName(pv))}</button>`:'<span></span>'}${nx?`<button class="btn sm pri" type="button" data-qch="${nx}" data-qtop="1">下一章：${esc(qzChName(nx))} ›</button>`:`<button class="btn sm" type="button" data-qch="all" data-qtop="1">看全部题</button>`}</div>`)}
  $('#qgrid').innerHTML=out.join('');
  const n=Object.keys(qa).length, ok=L.filter((z,i)=>qa[i]===z.a).length;
  $('#qscore').textContent=n?`${ok} / ${L.length}`:`共 ${L.length} 题`;
@@ -1530,9 +1550,11 @@ async function qzGenerate(){
  catch(e){const c=e&&e.code; qgen={busy:false,prog:0,err:c==='bad'?'这次题目没出够（格式不对或和出过的题太像），再点一次。':c==='rate_limited'?(e&&e.reason==='usage_limit'?'你的 Claude 用量暂时到上限了，等额度恢复后再试（一般几个小时内恢复）。':'请求太频繁，等一会再点。'):c==='not_granted'?'没有获得使用 Claude 的许可。':'这次没连上 Claude，再点一次。'}}
  renderQzMore();
 }
-$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qat[i]=Date.now(); LS.set('yj_qat',qat); qKeep.add(i); LS.set('yj_quiz',qa); qzAnsPush(); renderQuiz(); if(typeof syncProgress==='function') syncProgress();});
+$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qat[i]=Date.now(); LS.set('yj_qat',qat); qKeep.add(i); LS.set('yj_quiz',qa); qzAnsPush(); renderQuiz(); if(typeof syncProgress==='function') syncProgress();
+ if(qzNarrow()){const c=document.querySelector(`.qz[data-qi="${i}"]`); if(c) setTimeout(()=>c.scrollIntoView({behavior:'smooth',block:'start'}),350)}});
 $('#qreset').addEventListener('click',()=>{qa={}; qat={}; qreset=Date.now(); LS.set('yj_qat',qat); LS.set('yj_qreset',qreset); qKeep.clear(); LS.set('yj_quiz',qa); renderQuiz(); qzAnsPush();});
-document.addEventListener('click',e=>{if(e.target.closest('#qnew')) qzGenerate(); const f=e.target.closest('[data-qf]'); if(f){qfilter=f.dataset.qf; qKeep.clear(); LS.set('yj_qfilter',qfilter); renderQuiz()}});
+document.addEventListener('click',e=>{const qc=e.target.closest('[data-qch]'); if(qc){qch=qc.dataset.qch; LS.set('yj_qch',qch); qKeep.clear(); renderQuiz(); const c=qc.closest('#qchips')?null:$('#quiz'); if(c&&qc.dataset.qtop) c.scrollIntoView({behavior:'smooth',block:'start'}); const on=$('#qchips [aria-pressed="true"]'); if(on&&on.scrollIntoView) on.scrollIntoView({block:'nearest',inline:'center'}); return}
+ if(e.target.closest('#qnew')) qzGenerate(); const f=e.target.closest('[data-qf]'); if(f){qfilter=f.dataset.qf; qKeep.clear(); LS.set('yj_qfilter',qfilter); renderQuiz()}});
 
 /* progress */
 let done=LS.get('yj_done',{}); if(!done||typeof done!=='object') done={};
