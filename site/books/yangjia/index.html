@@ -263,8 +263,8 @@ th{font-size:14px;color:var(--mute);font-weight:600}
     <p class="src">读原帖（淘股吧）：<a href="https://www.tgb.cn/a/1ykvc2AsT6X">《我如何在股市赚了200万》2010-05-25（主帖）</a><a href="https://www.tgb.cn/a/1ykvGE8Vqpm">《我如何在股市赚了600万》2011-01-24</a><a href="https://www.tgb.cn/a/1ykvJL0dVMF">《股市人生路，短线伴我行》2011-02-20</a></p>
     <p>“炒股养家”是 A 股最有名的游资之一。按他本人在论坛的自述，九十年代就入市，2008 年转做职业，头一段时间从九十多万一路亏到不足四十万；之后靠一套揣摩市场情绪的方法翻身，2010 年起资金快速放大，成了一代短线交易者学习的对象。</p>
     <p>他没有出过正式的书。大家说的《养家心法》，是网友把他 2010 到 2013 年在淘股吧的发帖和回复，以及 2019 年在清华大学的演讲整理成的合集。原帖都还在他的<a href="https://www.tgb.cn/blog/134434">淘股吧主页</a>上，登录淘股吧可看全文。整理本是语录体，一条一条，跳跃而零散。</p>
-    <p>这个网页按整理本的主题顺序，把内容重排成八章，再加一章 2019 年清华演讲里的进阶内容。每章结构一样：一句原话或要点，用大白话讲透，配一张图或一个小工具，再给“记住三句”和当天就能做的练习。原话只摘最短的一句，完整原文请看页尾的出处链接对照。</p>
-    <div class="box keys"><h4>先记住全书的骨架</h4>情绪决定风险收益，风险收益决定操作。看情绪 → 找龙头 → 等分歧 → 控仓位 → 稳心态。</div>
+    <p>这个网页按整理本的主题顺序，把内容重排成八章，再加上 2019 年清华演讲里的进阶内容（第九章），最后用第十章把前面的零件串成一套交易体系。每章结构一样：一句原话或要点，用大白话讲透，配一张图或一个小工具，再给“记住三句”和当天就能做的练习。原话只摘最短的一句，完整原文请看页尾的出处链接对照。</p>
+    <div class="box keys"><h4>先记住全书的骨架</h4>情绪决定风险收益，风险收益决定操作。看情绪 → 找龙头 → 等分歧 → 控仓位 → 稳心态，最后装成一套自己的交易体系。</div>
     <button class="btn done" data-ch="xu" aria-pressed="false">本章学完</button>
   </div>
   <div class="side"><div class="tool">
@@ -961,7 +961,7 @@ form .grid2{margin-bottom:12px}
 </style>
 <section class="ch band" id="quiz"><div class="wrap">
   <div class="qhead">
-    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：七十二道题检验学得怎么样</h2>
+    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：<span id="qtitlen">七十二</span>道题检验学得怎么样</h2>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="qf" role="group" aria-label="筛选"><button class="btn sm" type="button" data-qf="all">全部</button><button class="btn sm" type="button" data-qf="todo">未答</button><button class="btn sm" type="button" data-qf="wrong">答错</button></span><span class="score" id="qscore" aria-live="polite"></span><button class="btn" id="qreset" type="button">重做</button></div>
   </div>
   <div class="qgrid" id="qgrid"></div>
@@ -1332,7 +1332,8 @@ const QZ_ORDER=['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10','mix'];
 const QZ_BATCH=[['c1','c2'],['c3','c4'],['c5','c6'],['c7','c8'],['c9','c10'],['c2','c3','mix']]; /* 6 批 × 12 = 72 道，和基础题数量一致 */
 const curQZ=()=>qcur?qcur.items:QZ;
 const qzChName=c=>c==='mix'?'综合与常见误区':(typeof CHT!=='undefined'&&CHT[c])||'';
-function renderQuiz(){
+function cnNum(n){const d='零一二三四五六七八九'; if(n<10) return d[n]; if(n<20) return '十'+(n%10?d[n%10]:''); if(n<100) return d[Math.floor(n/10)]+'十'+(n%10?d[n%10]:''); return String(n)}
+function renderQuiz(){ {const t=document.getElementById('qtitlen'); if(t) t.textContent=cnNum(curQZ().length)}
  const L=curQZ(), out=[]; let last=null;
  L.forEach((z,i)=>{const an=qa[i]!=null;
   if(qfilter==='todo'&&an&&!qKeep.has(i)) return; if(qfilter==='wrong'&&!(an&&qa[i]!==z.a)) return;
