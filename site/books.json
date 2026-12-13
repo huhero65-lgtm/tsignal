@@ -21,6 +21,26 @@
     "added": "2026-12-09"
   },
   {
+    "id": "longxingci",
+    "title": "龙行刺情绪周期",
+    "subtitle": "中级周期定方向和仓位，短线周期定当天动作：八种龙、十种手法、卖点和空仓纪律（GitHub 开源项目 trading-mastery 整理，序＋十章；行情自动抓取，每天给出双周期初判）",
+    "path": "books/longxingci/",
+    "chapters": [
+      "xu",
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+      "c7",
+      "c8",
+      "c9",
+      "c10"
+    ],
+    "added": "2026-12-13"
+  },
+  {
     "id": "asking",
     "title": "Asking心法",
     "subtitle": "初代游资 Asking（邱宝裕）的龙头与超短思路：等大盘转势，只做最强的那只（网传语录整理，序＋六章）",
