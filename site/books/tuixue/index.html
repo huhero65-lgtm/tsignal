@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>退学炒股心法学习</title>
+<meta name="claude:search" content="按淘股吧退学炒股的实盘帖《我和小明》和网传《退神语录》改写的网页学习版：序加六章，讲小明（内心冲动）、确定性与最佳买点、真正的空仓、卖出与认错、分仓与回撤线、学习与性格。每章有讲解、小工具、记住三句和练习，附误区表和自测题。">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#c3161d">
+<meta name="apple-mobile-web-app-title" content="学习站">
+<style>
+
+/* VOICE everyday study: a calm, serious trading notebook
+   IDEA a 复盘本 (post-close review notebook) that teaches 养家's method chapter by chapter
+   PICTURE the emotion wave: one full cycle 冰点 → 高潮 → 冰点, clickable stages, a token riding it
+   COLOUR white ground, near-black ink, A-share red = heat/buy, A-share green = cold/sell, red title band
+   TYPE Noto Serif SC 700 for titles + system Chinese sans for text
+   LAYOUT laptop: red band, then wave (2fr) beside stage card (1fr); chapters text left, tool right. phone: one column, wave first */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#17171a,#ecebe7);--mute:light-dark(#5b5b63,#a4a3a9);--line:light-dark(#e3e1dc,#2e2d32);--soft:light-dark(#f5f3ef,#1b1b1f);--red:light-dark(#cf1f2e,#ff5c61);--green:light-dark(#0b8a54,#38cf8c);--band:light-dark(#c3161d,#5c0e13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;font-weight:700;line-height:1.15;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.band{padding-block:clamp(28px,4vw,56px)}
+a{color:var(--red)}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;font-size:15px}
+.qabox{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.qabox h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.qabox .cm{white-space:pre-wrap}
+.dtag{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.astk{flex:1 1 12em;min-width:0;font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.rbox{border:1.5px dashed var(--line);border-radius:10px;padding:12px 14px;margin:14px 0 0;max-width:38em}
+.btn:hover{background:var(--soft)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.chip:focus-visible,.opt:focus-visible,.st:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.small{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+.top{background:var(--band);color:#fff}
+.top .wrap{display:grid;gap:18px 40px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.top h1{font-size:clamp(34px,5.4vw,56px)}
+.top p{margin:12px 0 0;max-width:36em;font-size:17px}
+.prog{min-width:210px;font-size:15px}
+.prog b{font-size:30px;font-family:"Noto Serif SC",serif}
+.bar{height:10px;background:rgba(255,255,255,.28);border-radius:5px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+@media(max-width:700px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+
+
+.nav{border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
+.nav .wrap{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding-block:6px}
+.nav a{flex:none;padding:10px 11px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:15px}
+.nav a:hover{background:var(--soft)}
+.nav a.on{color:var(--red);font-weight:700}
+.nav a.ok::after{content:" ✓";color:var(--green)}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+
+
+.hero{display:grid;gap:24px;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:stretch}
+#wavefig{min-height:370px}
+.st{cursor:pointer;outline:none}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--soft);display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:34px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.card h3 small{font:600 15px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+.card dl{margin:0}
+.card dt{font-size:14px;color:var(--mute)}
+.card dd{margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}#wavefig{min-height:290px}}
+
+
+.trk{background:var(--soft);border-top:1px solid var(--line)}
+.trk h2{font-size:clamp(28px,3.6vw,40px)}
+.thead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.figs div{background:var(--bg);padding:12px 14px}
+.figs span{display:block;font-size:13px;color:var(--mute)}
+.figs b{font-size:clamp(20px,2.4vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs i{font-style:normal;font-size:13px;color:var(--mute);margin-left:4px;white-space:nowrap}
+.up{color:var(--red)}.dn{color:var(--green)}
+.judge{margin:14px 0 0;padding:12px 16px;border-left:4px solid var(--ink);background:var(--bg);border-radius:0 8px 8px 0}
+.tgrid{display:grid;gap:24px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-top:26px;align-items:start}
+.vrow{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.vrow a{color:var(--ink);text-decoration:none;font-weight:700}
+.vbar{height:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.vbar i{display:block;height:100%;background:var(--red)}
+.pill{display:inline-block;font-size:13px;padding:2px 9px;border-radius:12px;border:1px solid var(--line);background:var(--bg);white-space:nowrap;text-align:center}
+.pill.ok{background:var(--green);border-color:var(--green);color:#fff}
+.pill.mid{border-color:var(--red);color:var(--red)}
+details.man summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media(max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.vrow{grid-template-columns:5.5em 4.5em minmax(0,1fr)}.vrow .vbar{display:none}}
+.vrow .pills{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+
+
+.vf{border:1.5px solid var(--ink);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.vf h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vf .vq{margin:8px 0 4px;font-weight:600}
+.vf .vopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vf .vopts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.vf ul{list-style:none;padding:0!important;margin:12px 0 0!important;font-size:14px}
+.vf li{padding:6px 0;border-top:1px solid var(--line);margin:0!important}
+.vf .vname{margin-top:8px}
+.vf .vwhy{margin-top:10px}
+.vf .vwhy textarea{font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vchip{min-height:36px;padding:4px 10px;border:1px dashed var(--line);border-radius:16px;background:var(--soft);color:var(--ink);font-size:13px;cursor:pointer}
+.vchip:hover{border-color:var(--red)}
+.vlock{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--soft);font-size:14px}
+.coach{border:1.5px solid var(--red);border-radius:12px;padding:16px 18px;margin:18px 0;max-width:38em;background:var(--bg)}
+.coach h4{margin:0;font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.cmsgs{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.cm{padding:10px 12px;border-radius:10px;white-space:pre-wrap;font-size:15px;line-height:1.65;max-width:92%}
+.cm.assistant{background:var(--soft);align-self:flex-start}
+.cm.user{background:color-mix(in srgb,var(--red) 10%,var(--bg));align-self:flex-end}
+.cin{display:grid;gap:8px}
+.cin textarea{font-size:16px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+
+
+.case{margin:24px 0;padding:16px 16px 6px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.case h3{margin:0 0 6px!important;font-size:21px}
+.case h4{margin:14px 0 6px;font-size:16px}
+.case p{max-width:none}
+.kfig{min-height:300px;touch-action:pan-y}
+.kfig.tall{min-height:380px}
+.kinfo{font-size:14px;color:var(--mute);min-height:44px;font-variant-numeric:tabular-nums;line-height:1.5}
+.kinfo b{color:var(--ink)}
+.kinfo b.up{color:var(--red)}.kinfo b.dn{color:var(--green)}
+.kpair{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.kname{margin:0;font-weight:700}
+.ask{background:var(--soft);padding:10px 14px;border-radius:8px}
+.case .legend li{font-size:15px}
+
+
+.ch{border-top:1px solid var(--line)}
+.chg{display:grid;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+.ch h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:18px}
+.ch h2 span{color:var(--red);margin-right:.35em}
+.txt h3{font-size:21px;margin:26px 0 8px}
+.txt p{margin:0 0 14px;max-width:38em}
+.txt ul,.txt ol{padding-left:1.4em;margin:0 0 14px;max-width:38em}
+.txt li{margin-bottom:6px}
+.quote{margin:0 0 20px;padding:14px 18px;border-left:4px solid var(--red);background:var(--soft);border-radius:0 8px 8px 0}
+.quote q,.quote b{font-family:"Noto Serif SC","Songti SC",serif;font-size:21px;font-weight:700;line-height:1.5}
+.quote div{font-size:14px;color:var(--mute);margin-top:4px}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:18px 0;max-width:38em}
+.src{font-size:14px;color:var(--mute);margin:-8px 0 18px;max-width:38em;display:flex;flex-wrap:wrap;gap:4px 14px}
+.src a{color:var(--red)}
+.cyc{display:grid;gap:8px;margin:6px 0 18px;max-width:38em}
+.cyrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.cyrow b{width:5.5em;flex:none}
+.cyrow span{padding:4px 10px;border-radius:14px;white-space:nowrap}
+.cyrow.up span{background:color-mix(in srgb,var(--red) 14%,var(--bg));color:var(--ink)}
+.cyrow.dn span{background:color-mix(in srgb,var(--green) 14%,var(--bg));color:var(--ink)}
+.cyrow span:not(:last-child)::after{content:" →";color:var(--mute)}
+.topq{margin:14px 0 20px;max-width:38em}
+.topq .br{grid-template-columns:repeat(2,minmax(0,1fr))}
+.box h4{margin:0 0 6px;font-size:16px}
+.box ol{margin:0;padding-left:1.4em}
+.box.keys{background:var(--soft)}
+.box.do{border-color:var(--red)}
+.box.do h4{color:var(--red)}
+@media(min-width:900px){.side{position:sticky;top:72px}}
+@media(max-width:900px){.chg{grid-template-columns:minmax(0,1fr)}}
+.done{display:inline-flex;align-items:center;gap:8px}
+.done[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.tool{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.tool h3{font-size:22px;margin:0 0 12px}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr))}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f input,label.f select,label.f textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+label.f input[type=range]{border:0;padding:0;accent-color:var(--red)}
+label.f output{color:var(--ink);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0;text-align:left}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+
+
+.chain{display:grid;gap:0}
+.lk{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft)}
+.lk b{display:block;font-size:18px}
+.lk span{font-size:15px;color:var(--mute)}
+.lk.hot{border-color:var(--red)}
+.lk.hot b{color:var(--red)}
+.ar{text-align:center;color:var(--mute);font-size:20px;line-height:30px}
+.rr{display:grid;gap:8px;margin-top:16px}
+.rrow{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.rbar{display:flex;height:26px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.rbar i{display:block;height:100%}
+.rbar .l{background:var(--green)}.rbar .g{background:var(--red)}
+
+
+.meter{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--green),color-mix(in srgb,var(--green) 50%,var(--red)),var(--red));margin:22px 0 6px}
+.meter i{position:absolute;top:-8px;width:4px;height:32px;background:var(--ink);border-radius:2px;transform:translateX(-2px);transition:left .3s}
+.zones{display:grid;grid-template-columns:20fr 25fr 25fr 30fr;font-size:13px;color:var(--mute)}
+.zones span{border-left:1px solid var(--line);padding-left:4px}
+.res{margin-top:14px;padding:14px;border-radius:10px;background:var(--soft)}
+.res .big{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+.ind{list-style:none;padding:0!important}
+.ind li{padding-left:0;border-bottom:1px solid var(--line);padding-bottom:8px}
+.ind b{margin-right:6px}
+
+
+.pyr{display:grid;gap:10px;justify-items:center}
+.lv{width:100%;display:grid;justify-items:center;gap:2px}
+.lv b{display:block;width:var(--w);text-align:center;padding:8px 0;border-radius:6px;font-size:17px;background:color-mix(in srgb,var(--red) var(--k),var(--bg));color:var(--c)}
+.lv span{font-size:14px;color:var(--mute);text-align:center}
+
+
+.legend{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.legend li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-size:15px}
+.mk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;border:2px solid var(--ink)}
+.mk.b{background:var(--red);border-color:var(--red);color:#fff}
+.mk.s{background:var(--green);border-color:var(--green);color:#fff}
+
+
+.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:10px 0}
+.cells i{height:22px;border-radius:3px;background:var(--soft);border:1px solid var(--line)}
+.cells i.on{background:var(--red);border-color:var(--red)}
+.hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+
+
+.q0{border:1.5px solid var(--ink);border-radius:10px;padding:14px;font-size:17px;position:relative;margin-bottom:26px}
+.q0::after{content:"";position:absolute;left:50%;bottom:-20px;width:2px;height:18px;background:var(--mute)}
+.br{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.opt{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
+.opt b{font-size:18px}
+.opt span{font-size:13px;color:var(--mute)}
+.opt[aria-pressed=true]{border-color:var(--red);background:var(--soft)}
+@media(max-width:420px){.br{grid-template-columns:minmax(0,1fr)}}
+
+
+.ck{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ck input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--green)}
+.ck input:checked+span{color:var(--mute);text-decoration:line-through}
+.btn.sm{min-height:44px;padding:4px 12px;font-size:14px}
+form .grid2{margin-bottom:12px}
+
+
+.qgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.qz{border:1px solid var(--line);border-radius:12px;padding:16px}
+.qq{margin:0 0 10px;font-weight:700}
+.qo{display:grid;gap:6px}
+.o2{min-height:44px;text-align:left;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.o2:hover:not(:disabled){background:var(--soft)}
+.o2:disabled{cursor:default}
+.o2.ok{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--bg))}
+.o2.no{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.qe{margin:10px 0 0;font-size:15px}
+.qsec{grid-column:1/-1;margin:18px 0 0;font-size:18px}
+.qsec:first-child{margin-top:0}
+.qf{display:inline-flex;gap:6px}
+.qf button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.qmore{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--bg);max-width:42em}
+.qhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.score{font-family:"Noto Serif SC",serif;font-size:28px;font-weight:700}
+
+
+.links{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.links a{display:block;height:100%;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--ink)}
+.links a:hover{border-color:var(--red)}
+.links b{display:block;color:var(--red)}
+.links span{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+
+
+.fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px;z-index:20}
+.fab button{width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.28);cursor:pointer}
+.fab button:focus-visible,.toc a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:899px){.fab{display:flex}}
+.toc{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-end}
+.toc[hidden]{display:none}
+.tocin{background:var(--bg);width:100%;max-height:78vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.tocin h3{margin:0;font-size:20px}
+#toclist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#toclist a{display:flex;align-items:center;min-height:46px;padding:8px 12px;border-radius:8px;background:var(--soft);color:var(--ink);text-decoration:none;font-size:15px}
+#toclist a.ok::after{content:" ✓";color:var(--green);margin-left:4px}
+#toclist a.on{outline:2px solid var(--red)}
+
+.nolink{display:block;height:100%;border:1px dashed var(--line);border-radius:10px;padding:14px 16px}
+.nolink b{display:block;color:var(--ink)}.nolink span{font-size:14px;color:var(--mute)}
+.who{display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));margin:0 0 18px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.who div span{display:block;font-size:13px;color:var(--mute)}
+.who div b{font-size:16px}
+.ckl{display:grid;gap:2px;margin:6px 0 10px}
+.ckl label{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px}
+.ckl input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--red)}
+.tout{margin:12px 0 0}
+.tool .seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.tool .seg button{min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:14px}
+.tool .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.logl{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+.logl li{padding:8px 0;border-bottom:1px solid var(--line)}
+.logl li small{color:var(--mute);margin-right:8px}
+</style>
+</head>
+<body>
+<header class="top band">
+  <div class="wrap">
+    <div>
+      <h1>退学炒股心法 网页学习版</h1>
+      <p>一句话：认出心里那个想乱买的“小明”，空仓等确定性最大的买点，错了就割，用回撤线管住仓位。</p>
+    </div>
+    <div class="prog" aria-live="polite">已学完 <b id="pnum">0</b> / 7 章<div class="bar"><i id="pbar"></i></div></div>
+  </div>
+</header>
+<nav class="nav" aria-label="章节"><div class="wrap" id="navrow"><a href="../../" id="shelf">‹ 书架</a><a href="#xu">序</a><a href="#c1">一 小明</a><a href="#c2">二 确定性</a><a href="#c3">三 空仓</a><a href="#c4">四 卖与错</a><a href="#c5">五 回撤线</a><a href="#c6">六 学习</a><a href="#mistakes">误区</a><a href="#quiz">自测</a><a href="#reading">出处</a></div></nav>
+<section class="ch band" id="xu"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>序</span>这个人，和“小明”是谁</h2>
+    
+    
+    <div class="who"><div><span>网名</span><b>退学炒股（人称退神）</b></div><div><span>出生</span><b>1994 年，湖南人</b></div><div><span>实盘</span><b>2017 年起淘股吧</b></div><div><span>风格</span><b>打板为主，强势人气股</b></div></div>
+    <p>按整理本前言：他大一下学期（2013 年 3 月）入市，用两千元配资一万元炒股；股灾时爆仓，同一时期父亲去世，家里的债务落到他身上。2015 年暑假，他拿着家里给的大四学费退了学，开始职业炒股。中间经历过配资爆仓、多次翻倍和多次大回撤，2017 年 2 月以 5 万元在淘股吧开实盘。整理本统计，到 2018 年 4 月，他用 14 个月做到了约 150 倍。</p>
+    <h3>小明是谁</h3>
+    <p>他的实盘帖叫《我和小明》。开帖时他介绍：小明是他初中认识的朋友，带他通宵上网；炒股后小明又出现了，总怂恿他跟着干，跟着干基本都输。他说自己三年多碌碌无为，很大一部分原因就是小明。</p>
+    <p>读几页就会明白，小明就是他自己心里那个冲动、急躁、想赌一把的念头。他把这个念头拎出来、起个名字、每天骂它，这本身就是一个很好用的心理技巧：当“想买”的冲动冒出来时，先问一句，这是我想买，还是小明想买？</p>
+    <h3>这本书怎么读</h3>
+    <p>退学炒股谈技术不多，谈心理很多，而且都是在真实亏损后写的。本书排成六章：先认识小明，再讲确定性和买点、空仓、卖出与认错、仓位与回撤，最后是学习和性格。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>小明就是心里那个想乱买的自己。</li><li>冲动来时先问：是我想买，还是小明想买？</li><li>他的心法都是亏出来的，带着日期读。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>给你心里的“小明”起个名字。下一次想计划外买入时，先在纸上写一句“小明说：……”，再决定。</div>
+    <button class="btn done" data-ch="xu" aria-pressed="false">序读完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>六章一张图</h3><ol style="margin:0;padding-left:1.3em;line-height:2">
+<li><a href="#c1">小明：认出冲动</a></li><li><a href="#c2">确定性与最佳买点</a></li><li><a href="#c3">真正的空仓</a></li><li><a href="#c4">卖出与认错</a></li><li><a href="#c5">分仓与回撤线</a></li><li><a href="#c6">学习与性格</a></li></ol></div></div>
+</div></section>
+<section class="ch band" id="c1"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第一章</span>小明：认出心里的冲动</h2>
+    <div class="quote"><b>急是赚不到钱的。</b><div>退学炒股实盘帖，2017-02-10</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%80%80%E5%AD%A6%E7%82%92%E8%82%A1" target="_blank" rel="noopener">淘股吧退学炒股实盘帖《我和小明》（2017 年起）及整理本《退神语录》</a></p>
+    <p>开帖第一天（2017-02-06），他就记了一笔：跌停割掉一只股票后，本打算空仓、第二天买计划好的次新股，下午看到另一只股票拉升，小明说参考前几天某只庄股的走势今天肯定涨停，他二话没说就买了。帖子接下来几天，小明一次次出现。</p>
+    <h3>什么时候最想操作</h3>
+    <p>他总结过三种最容易冲动的情境（大意）：</p>
+    <ol>
+      <li>看到别人都在赚钱，自己踏空的时候；</li>
+      <li>自己连续成功之后，信心十足的时候；</li>
+      <li>自己大亏之后，一心想扳本的时候。</li>
+    </ol>
+    <p>遇到这三种情况，要格外警醒。2017 年 2 月 9 日，小明说别人都赚钱就你踏空，赶紧买一个吧；他回答：不管别的股涨不涨，没有自己的标的就不买，瞎买一个只会让自己被动，今天复盘做好计划，明天再出击。</p>
+    <h3>为什么每次大赚之后都有一次大亏</h3>
+    <p>他说这不是偶然，很多人都有。原因在心态：成功一次信心增加，连续成功信心爆棚，对自己的判断百分百认可，不愿错过任何机会，看好就买；买错了小亏，信心并不会减多少；直到一次大亏，信心才大幅下降，人才重新谨慎、开始思考。</p>
+    <p>他后来用概率讲得更透（大意）：连续成功往往是外部环境带来的，不全是自己的本事；自信就是把小概率的事当成大概率，比如熊市里连赚几笔，就以为不是熊市了；自信的消退要靠连续失败，所以回撤通常要跌回上一轮资金的起点，人才会恢复理性。</p>
+    <h3>为什么踏空比亏钱还难受</h3>
+    <p>他的分析：亏损的痛苦本来就比同样幅度盈利的快乐大；踏空时你会认为“我要是拿着也能赚那么多”，于是把踏空当成了亏损；而持仓亏损还能怪自己技不如人，踏空却不说明你水平差，只是你没参与。所以对自己评价越高的人，越受不了踏空。</p>
+    <h3>常见的偏执</h3>
+    <p>他列过一串（大意）：抄底要抄最低点，打板要打最早的板，做接力死也要找个连板上，追求当天账面必须赚钱，不能空仓、哪怕只买一百股也行。他说内心对形式的偏执，就像黑布蒙住双眼，让人看不清事物的本质。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>三种最想操作的时候：踏空、连胜、大亏想扳本。</li><li>大赚后大亏不是偶然：信心膨胀要靠亏损才能消退。</li><li>没有自己的标的就不买。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>回看最近三笔亏损，各属于三种情境里的哪一种？用右边的工具在每次下单前过一遍。</div>
+    <button class="btn done" data-ch="c1" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>是你想买，还是小明想买</h3><p class="small" style="margin:0 0 6px">下单前诚实勾选：</p>
+<div class="ckl" id="tx-xm">
+<label><input type="checkbox" data-w="3"><span>这只股不在我昨晚的计划里</span></label>
+<label><input type="checkbox" data-w="2"><span>这几天别人都在赚钱，我踏空了</span></label>
+<label><input type="checkbox" data-w="2"><span>我最近连赚了好几笔，感觉很好</span></label>
+<label><input type="checkbox" data-w="2"><span>我刚大亏，想尽快扳回来</span></label>
+<label><input type="checkbox" data-w="1"><span>主要理由是“它肯定会涨停”或“别人说好”</span></label>
+<label><input type="checkbox" data-w="1"><span>我只是不想空仓</span></label>
+</div><p class="tout" id="tx-xmout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c2"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第二章</span>确定性与最佳买点</h2>
+    <div class="quote"><b>我要的是一个确定性。</b><div>退神语录（大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%80%80%E5%AD%A6%E7%82%92%E8%82%A1" target="_blank" rel="noopener">淘股吧退学炒股实盘帖《我和小明》（2017 年起）及整理本《退神语录》</a></p>
+    <h3>模式之上是确定性</h3>
+    <p>很多人说要有模式、只做模式。他却很困惑：打板的就只能打板，低吸的就只能低吸吗？他的回答是，自己要的是确定性：如果能确定一只股票当天会涨停，他绝不会等到涨停价才去买。</p>
+    <p>这和赵老哥讲的“纯粹”并不矛盾。确定性来自对一种情形的熟悉，模式只是把熟悉的情形固定下来。</p>
+    <h3>只买你懂的那个点</h3>
+    <p>他对“技术与性格”的关系有一段很实在的话（大意）：技术入市一年都会懂一点，懂了一点心里就有了一个比较确定的买点，只买这个点，赢钱的几率很大；但很少有人只买这个点，它没出现时就去买别的不懂的点，把赚来的钱又亏掉，这就是回撤。随着技术深入，确定的点会越来越多，不用等太久就会出现，总体成功率就高了。</p>
+    <h3>培养一种能赚钱的感觉</h3>
+    <p>他说（大意）：当你看到某种走势，心里非常确定它会涨，经过统计这种情况买入成功率确实很高，这种感觉就是经验，要做的是等它出现再买。他举过几种成功率高的情形：前一天巨量烂板、次日开盘走强；新龙头卡位；超预期的加速板。刚开始这种感觉出现得很少，很多人等不及就买了，等感觉真来时已经没钱了，也就错过了培养它的机会。</p>
+    <h3>空仓等最佳买点</h3>
+    <p>最佳买点就是确定性最大的买点。他说，很多人等不到它就已经下手了，等它来时已经没有子弹，只剩懊悔，甚至没长记性。</p>
+    <h3>系统是什么</h3>
+    <p>他给系统下的定义很朴素：系统是根据经验对买卖点设定的要求，每个人的内容可能都不一样，作用就是让你去做自己最拿手的事，不再临时起意、情绪用事。</p>
+    <p>整理本前言对他的总结是：做好强势人气股的主升段，把利益最大化，是最高效的交易方式。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>模式之上是确定性。</li><li>只买你懂的那个点，它不出现就等。</li><li>空仓等最佳买点，别在它来之前把子弹打光。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>列出你自己“一看到就很确定”的两三种情形，用右边的工具建一个买点清单，之后只按清单买。</div>
+    <button class="btn done" data-ch="c2" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>我的确定买点清单</h3><p class="small" style="margin:0 0 6px">写下你统计过成功率高的情形，保存在这台设备上。</p>
+<div id="tx-bp"></div>
+<div class="grid2"><label class="f">新增一种情形<input id="tx-bpn" placeholder="例：巨量烂板次日开盘走强"></label><label class="f">统计成功率（%）<input type="number" id="tx-bpr" inputmode="numeric" placeholder="例：70"></label></div>
+<div style="margin-top:10px"><button class="btn" type="button" id="tx-bpadd">加入清单</button></div>
+<hr class="hr"><p class="small" style="margin:0 0 6px">今天想买的这一笔，属于清单里的哪一种？</p>
+<select id="tx-bpsel" style="min-height:44px;width:100%;font-size:16px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px"></select>
+<p class="tout" id="tx-bpout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c3"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第三章</span>真正的空仓</h2>
+    <div class="quote"><b>空仓比抓到一个涨停板更加喜悦。</b><div>退神语录（大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%80%80%E5%AD%A6%E7%82%92%E8%82%A1" target="_blank" rel="noopener">淘股吧退学炒股实盘帖《我和小明》（2017 年起）及整理本《退神语录》</a></p>
+    <h3>入市三年，空仓不到十天</h3>
+    <p>他给自己的天赋打过分。股市里有句老话：行情好多做，行情差少做，控制回撤，复利增长。他说道理人人知道，几乎没人做到；如果谁刚入市就能做到，那是他最大的天赋。以这个标准，他给自己打负分：入市三年多，空仓的日子加起来不超过十天；很多时候觉得是股市不适合自己，却从没想过是自己不适合股市。</p>
+    <h3>什么是真正的空仓</h3>
+    <p>他后来对空仓有一个很深的理解（大意）：空仓不是靠躲开股市，也不是靠限制交易来做到的；真正的空仓，是开着交易软件、看着盘、随时可以下单，却没有下单。不看盘的空仓只是逃避，看着盘还能空仓，才是控制住了自己。</p>
+    <h3>繁华是假象</h3>
+    <p>他记过一个场景：盘面每天四十多家涨停，看起来一片繁华；但除去还没开板的次新股，只剩十几家，其中一半是庄股，真正让他非常确定要下手的很少。这时最好的方式就是空仓等时机，随便买不仅赚钱概率小，还可能错过真正的大机会。</p>
+    <p>他说，空仓的那天，看到干净的账户界面，心里特别舒畅，甚至比抓到一个涨停还高兴。</p>
+    <h3>别看别人赚没赚</h3>
+    <p>他提醒：不要去关注别人是否赚钱，难道别人亏钱了，你亏钱也就理所当然了吗？要学会看着别人赚钱：市场上总有一部分人在赚钱，否则不会有人来；靠运气赚的没必要羡慕，靠能力赚的应该学习，但千万不要比较，一比较就想超过别人，就会把不确定的操作当成可行，这就是赌。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>真正的空仓：看着盘、能下单，却不下单。</li><li>涨停多不等于机会多，去掉次新和庄股再数。</li><li>别和别人比收益，一比就会去赌。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>今天收盘后用右边的工具“挤一挤水分”，看真正能做的涨停有几家。</div>
+    <button class="btn done" data-ch="c3" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>今天的涨停挤挤水分</h3>
+<div class="grid2"><label class="f">涨停总数<input type="number" id="tx-z1" inputmode="numeric" value="45"></label><label class="f">其中一字/未开板次新<input type="number" id="tx-z2" inputmode="numeric" value="20"></label><label class="f">其中庄股/不明原因<input type="number" id="tx-z3" inputmode="numeric" value="8"></label><label class="f">其中我非常确定能做的<input type="number" id="tx-z4" inputmode="numeric" value="1"></label></div>
+<p class="tout" id="tx-zout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c4"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第四章</span>卖出与认错</h2>
+    <div class="quote"><b>操作只有对错，盈利交给市场。</b><div>退神语录（大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%80%80%E5%AD%A6%E7%82%92%E8%82%A1" target="_blank" rel="noopener">淘股吧退学炒股实盘帖《我和小明》（2017 年起）及整理本《退神语录》</a></p>
+    <h3>割完它涨了怎么办</h3>
+    <p>2017 年 2 月 13 日，他写到小明最放不下的一件事：割完之后它涨了怎么办？他的回答（大意）：如果你按自己的思路买、按自己的计划卖，而且思路本身是对的，就不该出现割完大涨的情况；真涨了，通常是出现了你预料不到的因素，比如某个大资金拉升，这不是你能掌握的。为了赌一个可能出现的大资金而不割，万一没有呢？只会越套越深。</p>
+    <p>他的结论：错了就割，不要抱任何幻想；把操作和盈利分开看，两者没有必然联系，操作只有对错，盈利交给市场。</p>
+    <h3>吃着碗里看着锅里</h3>
+    <p>很多时候新标的到了买点，手里的还没到卖点，就提前卖掉去买新的，结果两面受气：卖掉的继续涨，新买的亏了。他的分析是，手里那只有一个很重要的性质：主动权，你随时可以卖；新买的一进去就被动了。先把每一次交易做好，机会很多，错过不会就没有了。如果这次做错了，要两次正确才能补回提前卖出的损失。</p>
+    <h3>卖错之后别盲目纠错</h3>
+    <p>卖掉之后它涨了，很多人马上追回来。他问：这个位置是你的最佳买点吗？换成别的股票，你肯定不会在这里买，只因为是自己卖掉的股，就改变了看法。卖错了，应该反思卖错的原因，而不是盲目补救。</p>
+    <h3>买卖不一</h3>
+    <p>他还点出两种常见的错位：中线买、短线卖，看好拿几个月，第二天一走弱就卖了，然后看它一路涨；短线买、中线卖，本来进去做隔日套利，被套后觉得它有牛股气质想多拿，结果越走越低，越套越不舍得卖。</p>
+    <h3>忘掉每一次的盈亏</h3>
+    <p>他说交易应该按系统来，而不是跟着情绪买卖。买了它跌了，想着要是买另一只就好了；卖了它涨了，想着不卖能赚更多，这些想法会让你下一次心存侥幸，买系统之外的股，或者到了卖点不卖。把每次操作后的情绪分开，下一次开始时，情绪应该是平淡的。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>错了就割；操作只有对错，盈利交给市场。</li><li>手里的股有主动权，别为新标的提前卖。</li><li>卖错了反思原因，不要追回来补救。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>下一次想卖出时，先用右边的工具过一遍，看你是按计划卖，还是被情绪推着卖。</div>
+    <button class="btn done" data-ch="c4" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>这次卖出对吗</h3><p class="small" style="margin:0 0 6px">选你现在想卖的理由：</p>
+<div class="seg" id="tx-sl" role="group" aria-label="卖出理由">
+<button type="button" data-k="0" aria-pressed="false">到了计划的卖点</button>
+<button type="button" data-k="1" aria-pressed="false">买入逻辑被证伪</button>
+<button type="button" data-k="2" aria-pressed="false">想换去买一只新的</button>
+<button type="button" data-k="3" aria-pressed="false">害怕，想先跑</button>
+<button type="button" data-k="4" aria-pressed="false">卖了它涨了，想追回</button>
+<button type="button" data-k="5" aria-pressed="false">被套了，改成拿中线</button>
+</div><p class="tout" id="tx-slout" aria-live="polite">先选一项。</p></div></div>
+</div></section>
+<section class="ch band" id="c5"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第五章</span>分仓与回撤线</h2>
+    <div class="quote"><b>分仓就是为了防止连续失败后的大幅回撤。</b><div>退神语录（大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%80%80%E5%AD%A6%E7%82%92%E8%82%A1" target="_blank" rel="noopener">淘股吧退学炒股实盘帖《我和小明》（2017 年起）及整理本《退神语录》</a></p>
+    <h3>分仓是减少收益，还是减少风险</h3>
+    <p>他的回答很数学（大意）：所有模式都有成功率；连吃五个跌停再连吃五个涨停，资金是小于原点的；分仓就是为了防止连续失败后的大幅回撤。它会减少单只股票的收益，但不会减少总体收益，因为机会不止一个。</p>
+    <p>右边的工具可以验证一下“五个跌停再五个涨停”是什么结果。</p>
+    <h3>他找到的持仓方式：回撤线</h3>
+    <p>后来他找到了适合自己的办法（大意）：设一条回撤线，资金在回撤线之上就全仓，资金跌到回撤线就分仓；回撤线跟着资金最高点移动，大约在高点下方十个点左右。这样既保证了攻击性，又能防止大幅回撤，是比较符合他性格的方式。</p>
+    <p>这个办法的妙处是把“什么时候该收”交给了规则：顺的时候放开打，不顺的时候自动降档，不用临场靠意志力判断。</p>
+    <h3>为什么很多人喜欢满仓一只股</h3>
+    <p>他的分析（大意）：偶尔满仓一只，是因为对它高度认可；每次都满仓一只，就是赌性；想一次爆赚是贪婪，靠赌来快速增值是急功近利。只想要眼前利益的叫低级赌徒，目光长远、追求长期利益的才是高级赌徒。</p>
+    <h3>控制回撤的两个办法</h3>
+    <p>第一章说过，他认为回撤往往要跌回上一轮资金的起点，人才会恢复理性。所以他说控制回撤有两个方法：一是随时保持理性；二是在心理层面把回撤点提高，不要等跌回起点才醒。回撤线就是第二个方法落到了操作上。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>连吃五跌停再五涨停，资金小于原点。</li><li>回撤线：高点下方约十个点，线上全仓，到线分仓。</li><li>每次都满仓一只是赌性。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>用右边的工具给自己定一条回撤线，写在交易计划第一行。</div>
+    <button class="btn done" data-ch="c5" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>回撤线</h3>
+<div class="grid2"><label class="f">账户最高市值<input type="number" id="tx-hi" inputmode="decimal" value="100000"></label><label class="f">现在市值<input type="number" id="tx-now" inputmode="decimal" value="93000"></label><label class="f">回撤线（高点下方 %）<input type="number" id="tx-line" inputmode="decimal" value="10"></label></div>
+<p class="tout" id="tx-lout" aria-live="polite"></p>
+<hr class="hr"><h3>五个跌停再五个涨停</h3>
+<div class="grid2"><label class="f">单只仓位（%）<input type="number" id="tx-pos" inputmode="numeric" value="100"></label><label class="f">连续亏/赚次数<input type="number" id="tx-n" inputmode="numeric" value="5"></label></div>
+<p class="tout" id="tx-sout" aria-live="polite"></p></div></div>
+</div></section>
+<section class="ch band" id="c6"><div class="wrap chg">
+  <div class="txt">
+    <h2><span>第六章</span>学习与性格</h2>
+    <div class="quote"><b>智商差异很小，性格差异很大。</b><div>退神语录（大意）</div></div>
+    <p class="src">出处：<a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%80%80%E5%AD%A6%E7%82%92%E8%82%A1" target="_blank" rel="noopener">淘股吧退学炒股实盘帖《我和小明》（2017 年起）及整理本《退神语录》</a></p>
+    <h3>三个方向性错误</h3>
+    <p>他认为做股票有几个方向性错误：一买庄股，二按技术指标操作，三听大神专家买卖。有时也会赚钱，但运气成分居多，花再多时间也不会有长进。2017 年 2 月他还说过，买庄股完全是赌博，因为你把自己能不能赚钱交给了别人。</p>
+    <h3>阻碍进步的三个习惯</h3>
+    <ol>
+      <li>加钱：大亏后有两种选择，反思或者加钱。反思是纠正自己，加钱是觉得思路没错只是运气不好，加再多钱也于事无补。</li>
+      <li>只盯着自己的股票：不去感受市场的整体气息，收盘后专找对持仓有利的信息来安慰自己。</li>
+      <li>把亏钱归咎于外界：要是 T+0 我肯定赚，这个游资不砸肯定涨，大盘不跌肯定涨。外界因素对每个人都一样，结局却各不相同。</li>
+    </ol>
+    <h3>水平靠反思，不靠交易次数</h3>
+    <p>他说“水平只能靠多交易来提升”是一种误解，是赌性重的人给自己找的借口。提升在于反思总结，而不是机械操作；更高效的办法是盘中眼观八方、不只盯着自己的票，以及更仔细地复盘。交易越频繁，越在意每笔成败，反而忽略了真正提升的关键。</p>
+    <h3>职业初期水平下降的错觉</h3>
+    <p>很多人稳定盈利后辞职在家炒股，收益反而不如从前。他的解释：时间多了，看到的标的也多了，但很多有瑕疵，盘中临时选股容易冲动；而且“职业炒股”这个身份本身会逼人频繁操作，没有工资了，对股市盈利的期望大幅提高，想赚钱就只能去操作。</p>
+    <h3>别过多关注别人的交易</h3>
+    <p>他说别人的交割单用处不大，因为你不知道他当时为什么买卖；别人的实盘还会扰乱心态，别人赚了你着急，别人亏了你幸灾乐祸，结果可能是别人赚钱时你跟不上，亏钱时你跟上了。别人的话可以看可以听，总会有一句点醒你，但交易要独立思考。</p>
+    <h3>理想的性格</h3>
+    <p>他认为股市里说的天赋，更多是性格，理想状态包括四点（大意）：失利时乐观自信，得利时不骄傲；能虚心学习；沉着冷静，不盲目冲动；好胜心适中，太强赌性重，太弱没动力。他还说，人最缺少的能力，是改变自己的能力。</p>
+    <div class="box keys"><h4>记住三句</h4><ol><li>三个方向性错误：庄股、技术指标、听大神。</li><li>大亏后要反思，不要加钱；水平靠反思，不靠交易次数。</li><li>天赋更多是性格，最难的是改变自己。</li></ol></div>
+    <div class="box do"><h4>今天的练习</h4>这周每天收盘后写一条“今天我犯了右边哪一条”，周末统计哪条最多。</div>
+    <button class="btn done" data-ch="c6" aria-pressed="false">本章学完</button>
+  </div>
+  <div class="side"><div class="tool"><h3>今天我犯了哪一条</h3><p class="small" style="margin:0 0 6px">收盘后勾选，按日期记录在这台设备上。</p>
+<div class="ckl" id="tx-err"></div>
+<p class="tout small" id="tx-errout" aria-live="polite"></p></div></div>
+</div></section>
+
+<section class="ch band" id="mistakes"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:18px">常见误区，和退学炒股的解法</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>误区</th><th>正解</th><th>回看</th></tr></thead><tbody><tr><td data-l="误区">别人都在赚，赶紧随便买一个</td><td data-l="正解">没有自己的标的就不买；踏空时最容易冲动</td><td data-l="回看"><a href="#c1">第一章</a></td></tr><tr><td data-l="误区">连赚几笔后放开手脚</td><td data-l="正解">大赚后大亏不是偶然：越顺越要按规则来</td><td data-l="回看"><a href="#c1">第一章</a></td></tr><tr><td data-l="误区">不懂的点也买，怕错过</td><td data-l="正解">只买懂的那个点，空仓等确定性最大的买点</td><td data-l="回看"><a href="#c2">第二章</a></td></tr><tr><td data-l="误区">关掉软件就算空仓了</td><td data-l="正解">真正的空仓是看着盘、能下单却不下单</td><td data-l="回看"><a href="#c3">第三章</a></td></tr><tr><td data-l="误区">割完它涨了，下次就不割</td><td data-l="正解">操作只有对错，盈利交给市场；错了就割</td><td data-l="回看"><a href="#c4">第四章</a></td></tr><tr><td data-l="误区">卖飞了马上追回来</td><td data-l="正解">这里是你的最佳买点吗？反思卖错的原因，不盲目补救</td><td data-l="回看"><a href="#c4">第四章</a></td></tr><tr><td data-l="误区">每次都满仓一只</td><td data-l="正解">用回撤线：高点下方约十个点，线上全仓，到线分仓</td><td data-l="回看"><a href="#c5">第五章</a></td></tr><tr><td data-l="误区">大亏了往账户里加钱扳本</td><td data-l="正解">大亏后先反思，加钱于事无补</td><td data-l="回看"><a href="#c6">第六章</a></td></tr><tr><td data-l="误区">多交易才能多进步</td><td data-l="正解">水平靠反思和复盘，交易越频繁赌性越重</td><td data-l="回看"><a href="#c6">第六章</a></td></tr></tbody></table></div>
+</div></section>
+<section class="ch band" id="quiz"><div class="wrap">
+  <div class="qhead">
+    <h2 style="font-size:clamp(28px,3.6vw,40px)">自测：23 道题检验学得怎么样</h2>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="qf" role="group" aria-label="筛选"><button class="btn sm" type="button" data-qf="all">全部</button><button class="btn sm" type="button" data-qf="todo">未答</button><button class="btn sm" type="button" data-qf="wrong">答错</button></span><b id="qscore" aria-live="polite"></b><button class="btn sm" type="button" id="qreset">重做</button></div>
+  </div>
+  <div class="qgrid" id="qgrid"></div>
+</div></section>
+<section class="ch band" id="reading"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.6vw,40px);margin-bottom:10px">出处与说明</h2>
+  <p style="max-width:46em">退学炒股的文字主要来自他 2017 年起在淘股吧发的实盘帖《我和小明》，帖子按时间记录，整理本里保留了大部分日期；网传的《退神语录》是从这个帖子里摘出来的五十多条。人物经历和收益数字来自整理本前言，未逐一核实。他在帖子里写过一些很消极的话，本书没有收录。</p>
+  <ul class="links"><li><a href="https://github.com/zhouqinglong520/trading-mastery/tree/main/docs/%E5%8E%9F%E5%A7%8B%E8%B5%84%E6%96%99/%E6%B8%B8%E8%B5%84%E5%8E%9F%E5%A7%8B%E5%BF%83%E6%B3%95/%E9%80%80%E5%AD%A6%E7%82%92%E8%82%A1" target="_blank" rel="noopener"><b>退学炒股原始资料（整理本 PDF）</b><span>trading-mastery 开源项目收录：《我和小明》帖子整理、《退神语录》</span></a></li><li><a href="../zhaolaoge/" target="_blank" rel="noopener"><b>赵老哥心法（本站）</b><span>同样从打板起步，同样在实盘帖里记录自己的错误</span></a></li><li><a href="../yangjia/" target="_blank" rel="noopener"><b>养家心法（本站）</b><span>第八章心态与信念可以对照着读</span></a></li></ul>
+</div></section>
+<footer class="band"><div class="wrap small">按退学炒股淘股吧实盘帖和网传语录整理本改写，原话只摘最短的一句。 学习用途，不构成投资建议。<span id="syncnote"></span></div></footer>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const BOOK={"id": "tuixue", "title": "退学炒股心法"};
+const CHS=["xu", "c1", "c2", "c3", "c4", "c5", "c6"], CHT={"xu": "序", "c1": "第一章 小明：认出心里的冲动", "c2": "第二章 确定性与最佳买点", "c3": "第三章 真正的空仓", "c4": "第四章 卖出与认错", "c5": "第五章 分仓与回撤线", "c6": "第六章 学习与性格"};
+const P=k=>BOOK.id+'_'+k;
+let done=LS.get(P('done'),{}); if(!done||typeof done!=='object') done={};
+function renderDone(){
+ $$('.done').forEach(b=>{const on=!!done[b.dataset.ch]; b.setAttribute('aria-pressed',String(on)); b.textContent=on?'已学完 ✓':(b.dataset.ch==='xu'?'序读完':'本章学完')});
+ const n=CHS.filter(k=>done[k]).length; $('#pnum').textContent=n; $('#pbar').style.width=(n/CHS.length*100)+'%';
+ $$('#navrow a[href^="#"]').forEach(a=>a.classList.toggle('ok',!!done[a.getAttribute('href').slice(1)]));
+}
+$$('.done').forEach(b=>b.addEventListener('click',()=>{done[b.dataset.ch]=!done[b.dataset.ch]; LS.set(P('done'),done); renderDone(); syncProgress();}));
+const navA=$$('#navrow a[href^="#"]');
+const navObs=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting){const id=en.target.id; navA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id))}})},{rootMargin:'-40% 0px -55% 0px'});
+$$('section[id]').forEach(s=>navObs.observe(s));
+$$('table.stack').forEach(t=>{const hs=[...t.tHead.rows[0].cells].map(c=>c.textContent); [...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>{if(!c.hasAttribute('data-l')) c.dataset.l=hs[i]||''}))});
+
+/* quiz */
+const QZ=[{"ch": "xu", "q": "退学炒股帖子里的“小明”指的是什么？", "o": ["他的真实朋友", "他心里那个冲动、急躁、想赌的自己", "一位游资", "他的师傅"], "a": 1, "e": "把冲动拎出来起个名字，是很好用的心理技巧。"}, {"ch": "c1", "q": "他总结的三种最想操作的情境，不包括哪一个？", "o": ["看到别人赚钱、自己踏空", "连续成功后", "大亏后想扳本", "复盘做好计划后"], "a": 3, "e": "按计划出手恰恰是对的；前三种要格外警醒。"}, {"ch": "c1", "q": "为什么每次大赚后常有一次大亏？", "o": ["庄家针对", "连续成功让信心膨胀，要靠大亏才消退", "手续费", "运气"], "a": 1, "e": "自信就是把小概率当成大概率。"}, {"ch": "c1", "q": "他认为为什么踏空比亏钱还难受？", "o": ["踏空真的亏钱了", "人会把踏空当成亏损，而且踏空无法归因于自己水平差", "踏空要交税", "没有区别"], "a": 1, "e": "对自己评价越高的人越受不了踏空。"}, {"ch": "c1", "q": "别人都在赚钱、小明催他买时，他怎么回答？", "o": ["马上买最强的", "没有自己的标的就不买，复盘做好计划明天再出击", "买一百股意思一下", "跟着群里买"], "a": 1, "e": "瞎买一个会让自己陷入被动。"}, {"ch": "c2", "q": "对“只做模式”，他更看重什么？", "o": ["模式名称", "确定性", "交易次数", "技术指标"], "a": 1, "e": "能确定当天涨停，他就不会等到涨停价才买。"}, {"ch": "c2", "q": "他说的“回撤”是怎么产生的？", "o": ["大盘下跌", "确定的点没出现时去买不懂的点，把赚的亏回去", "券商收费", "停牌"], "a": 1, "e": "只买这个点，赢钱几率很大。"}, {"ch": "c2", "q": "下面哪项是他举的成功率高的情形？", "o": ["无量阴跌", "前一天巨量烂板、次日开盘走强", "冷门股随机拉升", "庄股尾盘拉升"], "a": 1, "e": "还有新龙头卡位、超预期加速板。"}, {"ch": "c2", "q": "他对“系统”的定义是？", "o": ["一套付费软件", "根据经验对买卖点设定的要求，让你只做最拿手的事", "很多技术指标的组合", "跟单群"], "a": 1, "e": "作用是不再临时起意、情绪用事。"}, {"ch": "c3", "q": "他理解的真正的空仓是？", "o": ["不开软件", "看着盘、随时能下单，却不下单", "销户", "限制交易次数"], "a": 1, "e": "不看盘的空仓只是逃避。"}, {"ch": "c3", "q": "每天四十多家涨停时，他为什么还选择空仓？", "o": ["没钱了", "去掉未开板次新和庄股，真正确定能做的很少", "身体不舒服", "要出门"], "a": 1, "e": "随便买不仅赚钱概率小，还可能错过大机会。"}, {"ch": "c3", "q": "他为什么劝人不要比较别人赚得多少？", "o": ["比较没意思", "一比较就想超越，会把不确定的操作当可行，这就是赌", "别人都在吹牛", "为了礼貌"], "a": 1, "e": "要学会看着别人赚钱。"}, {"ch": "c4", "q": "“割完它涨了”，他的看法是？", "o": ["下次别割了", "按计划割是对的，大涨多半是你不可预知的因素", "割错了要追回", "应该补仓"], "a": 1, "e": "为了赌一个可能的大资金而不割，万一没有就越套越深。"}, {"ch": "c4", "q": "为新标的提前卖掉手里的股，为什么不好？", "o": ["手续费高", "手里的股有主动权，新买的立刻陷入被动，常常两面受气", "新标的都不好", "违反规定"], "a": 1, "e": "做错一次要两次正确才能补回。"}, {"ch": "c4", "q": "卖飞后马上追回，他问的关键问题是？", "o": ["还有钱吗", "这个位置是你的最佳买点吗", "别人追了吗", "大盘涨了吗"], "a": 1, "e": "换成别的股票你不会在这里买。"}, {"ch": "c4", "q": "“短线买、中线卖”指的是？", "o": ["正确的做法", "本想隔日套利，被套后改成长拿，越套越深", "分批卖出", "止盈策略"], "a": 1, "e": "买卖理由要一致。"}, {"ch": "c5", "q": "五个跌停再五个涨停（满仓），资金会怎样？", "o": ["回到原点", "小于原点", "大于原点", "翻倍"], "a": 1, "e": "0.9 的五次方乘 1.1 的五次方约等于 0.95。"}, {"ch": "c5", "q": "他的回撤线规则是？", "o": ["永远全仓", "资金在回撤线上全仓，到线分仓，线随高点移动约十个点", "永远分仓", "亏 3% 清仓"], "a": 1, "e": "既保证攻击性又防止大幅回撤。"}, {"ch": "c5", "q": "每次都满仓一只股，他认为本质是？", "o": ["自信", "赌性", "专业", "稳健"], "a": 1, "e": "偶尔满仓是高度认可，每次满仓是赌性。"}, {"ch": "c6", "q": "他说的三个方向性错误不包括？", "o": ["买庄股", "依据技术指标操作", "听大神专家买卖", "盘后复盘"], "a": 3, "e": "前三个靠运气，花再多时间也没长进。"}, {"ch": "c6", "q": "大幅亏损后，他认为正确的选择是？", "o": ["加钱", "反思", "借钱", "换券商"], "a": 1, "e": "加钱是觉得思路没错只是运气不好。"}, {"ch": "c6", "q": "他认为水平提升主要靠什么？", "o": ["更多交易次数", "反思总结和仔细复盘", "更多资金", "更快的网速"], "a": 1, "e": "交易越频繁越加重赌性。"}, {"ch": "c6", "q": "辞职职业炒股后收益反而下降，他认为主要原因是？", "o": ["运气变差", "无效交易太多，身份逼人频繁操作", "市场变了", "设备不好"], "a": 1, "e": "没有工资后对股市盈利期望大幅提高。"}];
+let qa=LS.get(P('quiz'),{}); if(!qa||typeof qa!=='object') qa={};
+let qfilter='all'; const qKeep=new Set();
+const qzChName=c=>c==='mix'?'综合':(CHT[c]||'');
+function renderQuiz(){
+ const out=[]; let last=null;
+ QZ.forEach((z,i)=>{const an=qa[i]!=null;
+  if(qfilter==='todo'&&an&&!qKeep.has(i)) return; if(qfilter==='wrong'&&!(an&&qa[i]!==z.a)) return;
+  if(z.ch!==last){last=z.ch; out.push(`<h3 class="qsec">${esc(qzChName(z.ch))}</h3>`)}
+  out.push(`<div class="qz"><p class="qq">${i+1}. ${esc(z.q)}</p><div class="qo">${z.o.map((o,j)=>`<button class="o2 ${an&&j===z.a?'ok':''} ${an&&j===qa[i]&&j!==z.a?'no':''}" data-q="${i}" data-o="${j}" ${an?'disabled':''}>${esc(o)}</button>`).join('')}</div>${an?`<p class="qe"><b style="color:${qa[i]===z.a?'var(--green)':'var(--red)'}">${qa[i]===z.a?'答对了。':'再想想。'}</b>${esc(z.e)}</p>`:''}</div>`)});
+ if(!out.length) out.push(`<p class="small qsec">${qfilter==='wrong'?'还没有答错的题。':'题都答完了。'}</p>`);
+ $('#qgrid').innerHTML=out.join('');
+ const n=Object.keys(qa).length, ok=QZ.filter((z,i)=>qa[i]===z.a).length;
+ $('#qscore').textContent=n?`${ok} / ${QZ.length}`:`共 ${QZ.length} 题`;
+ $$('[data-qf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.qf===qfilter)));
+}
+$('#qgrid').addEventListener('click',e=>{const b=e.target.closest('.o2'); if(!b||b.disabled) return; const i=+b.dataset.q; qa[i]=+b.dataset.o; qKeep.add(i); LS.set(P('quiz'),qa); renderQuiz(); syncProgress();});
+$('#qreset').addEventListener('click',()=>{qa={}; qKeep.clear(); LS.set(P('quiz'),qa); renderQuiz(); syncProgress();});
+$$('[data-qf]').forEach(b=>b.addEventListener('click',()=>{qfilter=b.dataset.qf; qKeep.clear(); renderQuiz()}));
+
+/* tools */
+
+/* c1 */
+function txXm(){const t=$$('#tx-xm input').reduce((s,x)=>s+(x.checked?+x.dataset.w:0),0);
+ $('#tx-xmout').innerHTML=t>=3?'<b style="font-size:20px;color:var(--green)">是小明想买</b><br><span class="small">不买。把这只股写进今晚复盘，明天它还符合计划再说。</span>':t>=1?'<b style="font-size:20px">小明在旁边</b><br><span class="small">有冲动的成分。如果一定要买，只用计划仓位的一半。</span>':'<b style="font-size:20px;color:var(--red)">是你想买</b><br><span class="small">在计划里、心态平和，按计划执行。</span>';}
+$$('#tx-xm input').forEach(x=>x.addEventListener('change',txXm)); txXm();
+/* c2 */
+let txBp=LS.get(P('bp'),[]); if(!Array.isArray(txBp)) txBp=[];
+function txBpR(){
+ $('#tx-bp').innerHTML=txBp.length?'<ol style="margin:0 0 10px;padding-left:1.3em">'+txBp.map((b,i)=>`<li style="padding:4px 0">${esc(b.n)}${b.r?`<span class="small">（约 ${b.r}%）</span>`:''} <button class="btn sm" type="button" data-del="${i}" style="min-height:32px;padding:2px 8px">删</button></li>`).join('')+'</ol>':'<p class="small">清单还是空的。</p>';
+ $('#tx-bpsel').innerHTML='<option value="">选一种……</option>'+txBp.map((b,i)=>`<option value="${i}">${esc(b.n)}</option>`).join('')+'<option value="none">都不是</option>'; txBpO();}
+function txBpO(){const v=$('#tx-bpsel').value; $('#tx-bpout').innerHTML=v==='none'?'<b style="color:var(--green)">不在清单里，不买。</b><br><span class="small">它不出现就等；它值得加进清单，先统计二十次再加。</span>':v===''?'':`<b style="color:var(--red)">在清单里。</b>${txBp[+v]&&txBp[+v].r?`<br><span class="small">按你统计的约 ${txBp[+v].r}% 成功率准备仓位和出局价。</span>`:''}`;}
+$('#tx-bpadd').addEventListener('click',()=>{const n=$('#tx-bpn').value.trim(); if(!n) return; const r=+$('#tx-bpr').value; txBp.push({n:n.slice(0,40),r:r>0&&r<=100?Math.round(r):0}); txBp=txBp.slice(0,12); LS.set(P('bp'),txBp); $('#tx-bpn').value=''; $('#tx-bpr').value=''; txBpR();});
+$('#tx-bp').addEventListener('click',e=>{const b=e.target.closest('[data-del]'); if(!b) return; txBp.splice(+b.dataset.del,1); LS.set(P('bp'),txBp); txBpR();});
+$('#tx-bpsel').addEventListener('change',txBpO); txBpR();
+/* c3 */
+function txZ(){const a=+$('#tx-z1').value||0, b=+$('#tx-z2').value||0, c=+$('#tx-z3').value||0, d=+$('#tx-z4').value||0; const r=Math.max(0,a-b-c);
+ $('#tx-zout').innerHTML=`去掉次新一字和庄股后剩 <b>${r}</b> 家，真正确定能做的 <b>${d}</b> 家。`+(d===0?'<br><b style="color:var(--green)">空仓，等时机。</b>':d<=2?'<br><span class="small">机会不多，只做最确定的那一只。</span>':'<br><span class="small" style="color:var(--red)">机会不少，按清单挑最确定的。</span>');}
+['tx-z1','tx-z2','tx-z3','tx-z4'].forEach(k=>$('#'+k).addEventListener('input',txZ)); txZ();
+/* c4 */
+const TXS=[['可以卖','按计划卖出，卖完忘掉它的后续涨跌。','var(--red)'],['可以卖','逻辑被证伪就是错了：错了就割，不抱幻想。','var(--red)'],['先别卖','吃着碗里看着锅里：手里这只有主动权。先等它到卖点，机会不止一个。','var(--green)'],['想一想','如果恐惧来自盘面证据（逻辑坏了），就卖；如果只是情绪，回到计划的卖点。','var(--ink)'],['别追回','这个位置是你的最佳买点吗？换成别的股你不会在这里买。反思卖错的原因。','var(--green)'],['按原计划','短线买、中线卖是最常见的错位：买的时候是短线，就按短线的规则走。','var(--green)']];
+$('#tx-sl').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; $$('#tx-sl button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); const m=TXS[+b.dataset.k]; $('#tx-slout').innerHTML=`<b style="font-size:20px;color:${m[2]}">${m[0]}</b><br><span class="small">${m[1]}</span>`;});
+/* c5 */
+function txL(){const h=+$('#tx-hi').value, n=+$('#tx-now').value, l=+$('#tx-line').value; if(!(h>0)||!(n>0)||!(l>0&&l<100)){$('#tx-lout').textContent='填正数，回撤线 1—99。';return}
+ const line=h*(1-l/100), dd=(h-n)/h*100;
+ $('#tx-lout').innerHTML=`回撤线在 <b>${Math.round(line).toLocaleString()}</b>，现在回撤 ${Math.max(0,dd).toFixed(1)}%。<br>`+(n>line?'<b style="color:var(--red)">在线上：可以全仓进攻。</b>':'<b style="color:var(--green)">到线了：改为分仓，降低单只仓位，等重新站上高点再放开。</b>');}
+function txS(){const p=(+$('#tx-pos').value||0)/100, k=Math.round(+$('#tx-n').value||0); if(!(p>0&&p<=1)||!(k>0&&k<=20)){$('#tx-sout').textContent='仓位 1—100，次数 1—20。';return}
+ const r=Math.pow(1-0.1*p,k)*Math.pow(1+0.1*p,k);
+ $('#tx-sout').innerHTML=`单只 ${Math.round(p*100)}% 仓位，连亏 ${k} 个跌停再连赚 ${k} 个涨停后，资金是原来的 <b>${(r*100).toFixed(1)}%</b>。<br><span class="small">仓位越轻，损耗越小：试试把仓位改成 50 或 30。</span>`;}
+['tx-hi','tx-now','tx-line'].forEach(k=>$('#'+k).addEventListener('input',txL)); ['tx-pos','tx-n'].forEach(k=>$('#'+k).addEventListener('input',txS)); txL(); txS();
+/* c6 */
+const TXE=['买了庄股或不明原因拉升的股','按技术指标买卖','跟着大神、群里买','亏了想往账户加钱','只看自己的股，找利好安慰自己','把亏钱怪到大盘、游资、T+1 上','做了计划外的交易'];
+const txToday=new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
+let txE=LS.get(P('err'),{}); if(!txE||typeof txE!=='object') txE={};
+function txER(){const t=txE[txToday]||[]; $('#tx-err').innerHTML=TXE.map((s,i)=>`<label><input type="checkbox" data-i="${i}" ${t.includes(i)?'checked':''}><span>${s}</span></label>`).join('');
+ const days=Object.keys(txE).sort().slice(-7), cnt=TXE.map((_,i)=>days.reduce((s,d)=>s+((txE[d]||[]).includes(i)?1:0),0)); const mx=Math.max(...cnt);
+ $('#tx-errout').textContent=days.length?`最近 ${days.length} 天`+(mx?`，犯得最多的是“${TXE[cnt.indexOf(mx)]}”（${mx} 次）`:'，一条都没犯，保持。'):'';}
+$('#tx-err').addEventListener('change',e=>{const i=+e.target.dataset.i; let t=(txE[txToday]||[]).filter(x=>x!==i); if(e.target.checked) t.push(i); txE[txToday]=t; const ks=Object.keys(txE).sort(); while(ks.length>60) delete txE[ks.shift()]; LS.set(P('err'),txE); txER();}); txER();
+
+
+/* progress sync (same table as 养家那本: study_progress, id = book:web) */
+const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
+let webLoaded=false, lastSync=LS.get(P('lastsync'),''), syncTimer=null;
+function setSyncNote(t){const el=$('#syncnote'); if(el) el.textContent=' '+t}
+function progressObj(){return {title:BOOK.title,chapters:CHT,done:CHS.filter(k=>done[k]),quiz:{answered:Object.keys(qa).length,correct:QZ.filter((z,i)=>qa[i]===z.a).length,total:QZ.length}}}
+async function doSync(){
+ try{if(!webLoaded) return; const o=progressObj(), body=JSON.stringify(o); if(body===lastSync) return;
+  const r=await fetch(SB_URL+'/rest/v1/study_progress',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:BOOK.id+':web',data:{...o,book:BOOK.id,updated:new Date().toISOString(),via:'web'},updated_at:new Date().toISOString()})});
+  if(!r.ok) throw new Error(String(r.status)); lastSync=body; LS.set(P('lastsync'),body); setSyncNote('学习进度已同步。');
+ }catch(e){setSyncNote('学习进度这次没同步上，下次操作时会再试。')}
+}
+function syncProgress(){clearTimeout(syncTimer); syncTimer=setTimeout(doSync,3000)}
+(async()=>{try{const r=await fetch(`${SB_URL}/rest/v1/study_progress?select=data&id=eq.${BOOK.id}:web`,{headers:{apikey:SB_KEY}}); const rows=r.ok?await r.json():[];
+  const d=rows&&rows[0]&&rows[0].data; let ch=false;
+  if(d&&Array.isArray(d.done)) d.done.forEach(k=>{if(CHS.includes(k)&&!done[k]){done[k]=true; ch=true}});
+  if(ch){LS.set(P('done'),done); renderDone()}
+ }catch(e){} webLoaded=true; syncProgress();})();
+renderDone(); renderQuiz();
+</script>
+</body>
+</html>
