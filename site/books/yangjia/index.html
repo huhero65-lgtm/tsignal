@@ -1196,7 +1196,7 @@ function winCalc(){
 
 /* system card (c10) */
 const SYK=[['sy-st','出手阶段'],['sy-hot','热点'],['sy-buy','模式和买点'],['sy-pos','仓位'],['sy-out','出局'],['sy-no','绝不做']];
-const sySaved=LS.get('yj_sys',{}); SYK.forEach(([id])=>{const t=$('#'+id); t.value=sySaved[id]||''; t.addEventListener('input',()=>{sySaved[id]=t.value; LS.set('yj_sys',sySaved)})});
+const sySaved=LS.get('yj_sys',{}); SYK.forEach(([id])=>{const t=$('#'+id); t.value=sySaved[id]||''; t.addEventListener('input',()=>{sySaved[id]=t.value; LS.set('yj_sys',sySaved); LS.set('yj_sys_ts',Date.now()); recPush('rec')})});
 function syCard(){const rows=SYK.filter(([id])=>(sySaved[id]||'').trim()); $('#sy-card').innerHTML=rows.length?`<div class="box keys" style="margin:0"><h4>我的交易体系</h4><ol>${rows.map(([id,n])=>`<li><b>${n}：</b>${esc(sySaved[id].trim())}</li>`).join('')}</ol><p class="small" style="margin:8px 0 0">七步顺序：定阶段 → 判热点 → 选模式 → 找买点 → 定仓位 → 想出局 → 管心态</p></div>`:'<span class="small">先填几栏再生成。</span>';}
 $('#sy-show').addEventListener('click',syCard);
 $('#sy-print').addEventListener('click',()=>{syCard(); const w=window.open('','_blank'); if(!w) return; w.document.write(`<meta charset="utf-8"><title>我的交易体系</title><body style="font:16px/1.7 sans-serif;padding:24px">${$('#sy-card').innerHTML}</body>`); w.document.close(); w.print();});
@@ -1218,6 +1218,8 @@ const SAMPLE=[
  {id:'s3',sample:true,d:'示例',zt:118,dt:2,lb:7,zb:15,st:'高潮',note:'不追新仓，持仓在一致加速时分批卖'}
 ];
 let log=LS.get('yj_log',null); if(!Array.isArray(log)) log=SAMPLE.slice();
+let logDead=LS.get('yj_logdel',[]); if(!Array.isArray(logDead)) logDead=[]; /* 删掉的日记 id，两台设备合并时据此删除 */
+function logDel(id){if(!logDead.includes(id)){logDead.push(id); logDead=logDead.slice(-400); LS.set('yj_logdel',logDead)}}
 $('#lst').innerHTML=ST.map(s=>`<option>${s.n}</option>`).join('');
 $('#ld').value=today;
 function renderLog(){
@@ -1226,9 +1228,9 @@ function renderLog(){
 }
 $('#logform').addEventListener('submit',e=>{e.preventDefault();
  const r={id:Date.now().toString(36),d:$('#ld').value||today,zt:$('#lzt').value,dt:$('#ldt').value,lb:$('#llb').value,zb:$('#lzb').value,st:$('#lst').value,note:$('#lnote').value.trim()};
- log.unshift(r); LS.set('yj_log',log); renderLog(); $('#lnote').value='';});
-$('#logbody').addEventListener('click',e=>{const b=e.target.closest('[data-del]'); if(!b) return; log=log.filter(r=>r.id!==b.dataset.del); LS.set('yj_log',log); renderLog();});
-$('#delsample').addEventListener('click',()=>{log=log.filter(r=>!r.sample); LS.set('yj_log',log); renderLog();});
+ log.unshift(r); LS.set('yj_log',log); renderLog(); $('#lnote').value=''; recPush('rec');});
+$('#logbody').addEventListener('click',e=>{const b=e.target.closest('[data-del]'); if(!b) return; logDel(b.dataset.del); log=log.filter(r=>r.id!==b.dataset.del); LS.set('yj_log',log); renderLog(); recPush('rec');});
+$('#delsample').addEventListener('click',()=>{log.filter(r=>r.sample).forEach(r=>logDel(r.id)); log=log.filter(r=>!r.sample); LS.set('yj_log',log); renderLog(); recPush('rec');});
 $('#tolog').addEventListener('click',()=>{
  $('#ld').value=today; $('#lzt').value=$('#tzt').value; $('#ldt').value=$('#tdt').value; $('#llb').value=$('#tlb').value; $('#lzb').value=$('#tzb').value; $('#lst').value=ST[lastT.i].n;
  $('#practice').scrollIntoView({behavior:reduce?'auto':'smooth'}); setTimeout(()=>$('#lnote').focus({preventScroll:true}),reduce?0:500);});
@@ -1418,7 +1420,7 @@ async function qzMakeRound(sm,seen,onProg){
 function qzStartRound(items,rid,quiet){
  if(qcur&&rid&&qcur.id===rid) return;
  const L=curQZ(), n=Object.keys(qa).length;
- if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist)}
+ if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length,id:qcur?qcur.id:'base',t:Date.now()}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist); recPush('rec')}
  qseen=[...qseen,...items.map(z=>z.ch+'|'+z.q.slice(0,40))].slice(-360); LS.set('yj_qseen',qseen);
  qcur={id:rid||('r-'+Date.now().toString(36)),at:today,ts:Date.now(),items}; LS.set('yj_qcur',qcur); qzShare(qcur); qa={}; LS.set('yj_quiz',qa); qat={}; LS.set('yj_qat',qat); qreset=0; LS.set('yj_qreset',0); qKeep.clear(); qfilter='all'; LS.set('yj_qfilter',qfilter); qgen={busy:false,err:'',prog:0};
  renderQuiz(); if(typeof syncProgress==='function') syncProgress();
@@ -1462,6 +1464,50 @@ async function qzAnsSync(){
   if(!same) await sharePut(qzAnsId(),mine);
  }catch(e){} finally{qzAnsBusy=false}
 }
+/* 其余学习记录两端同步（study_progress 三行）：
+   yangjia-pred:web  验证预测：按 id 合并，改得晚的为准
+   yangjia-rec:web   情绪日记（并集，删除记录在 del 里）、体系卡（整张，改得晚的为准）、自测往轮成绩（并集）
+   yangjia-ask:web   问 Claude：按章合并，改得晚的为准 */
+const recId=k=>BOOK.id+'-'+k+':web';
+const qhKey=h=>h.id?h.id+'|'+h.ok+'|'+h.n:h.at+'|'+h.ok+'|'+h.n;
+const REC={
+ pred:{
+  payload(){const all=preds().sort((a,b)=>a.base<b.base?1:-1).slice(0,600); const o={}; all.forEach(p=>{o[p.id]=p}); return {items:o}},
+  merge(r){const A=r&&r.items&&typeof r.items==='object'?r.items:{}; let n=0; const mine={}; preds().forEach(p=>{mine[p.id]=p});
+   Object.values(A).forEach(p=>{if(!p||typeof p.id!=='string'||!QV[p.ch]||typeof p.base!=='string'||!(p.pick===0||p.pick===1)) return; const m=mine[p.id];
+    if(!m||(+p.u||+p.at||0)>(+m.u||+m.at||0)){putPred(p,true); n++}}); return n>0},
+  render(){}},
+ rec:{
+  payload(){return {log:log.filter(r=>!r.sample).slice(0,400),del:logDead,sys:{v:sySaved,ts:+LS.get('yj_sys_ts',0)||0},qhist}},
+  merge(r){if(!r||typeof r!=='object') return false; let ch=false;
+   if(Array.isArray(r.del)) r.del.forEach(id=>{if(typeof id==='string'&&!logDead.includes(id)){logDel(id); ch=true}});
+   const have=new Set(log.map(x=>x.id)); if(Array.isArray(r.log)) r.log.forEach(x=>{if(x&&typeof x.id==='string'&&!have.has(x.id)&&!logDead.includes(x.id)){log.push({id:x.id,d:String(x.d||'').slice(0,10),zt:x.zt??'',dt:x.dt??'',lb:x.lb??'',zb:x.zb??'',st:String(x.st||''),note:String(x.note||'').slice(0,300)}); ch=true}});
+   const before=log.length; log=log.filter(x=>!logDead.includes(x.id)); if(log.length!==before) ch=true;
+   if(ch){log.sort((a,b)=>(a.sample?1:0)-(b.sample?1:0)||(a.d<b.d?1:a.d>b.d?-1:(a.id<b.id?1:-1))); LS.set('yj_log',log)}
+   const rs=r.sys; if(rs&&rs.v&&typeof rs.v==='object'&&(+rs.ts||0)>(+LS.get('yj_sys_ts',0)||0)){SYK.forEach(([id])=>{sySaved[id]=typeof rs.v[id]==='string'?rs.v[id].slice(0,500):''; const t=$('#'+id); if(t&&document.activeElement!==t) t.value=sySaved[id]}); LS.set('yj_sys',sySaved); LS.set('yj_sys_ts',+rs.ts); ch=true}
+   if(Array.isArray(r.qhist)){const keys=new Set(qhist.map(qhKey)); let add=false; r.qhist.forEach(h=>{if(h&&typeof h.at==='string'&&+h.n>0&&!keys.has(qhKey(h))){qhist.push({at:h.at.slice(0,10),ok:+h.ok||0,n:+h.n,...(h.id?{id:String(h.id)}:{}),...(h.t?{t:+h.t}:{})}); keys.add(qhKey(h)); add=true}});
+    if(add){qhist.sort((a,b)=>(+a.t||Date.parse(a.at)||0)-(+b.t||Date.parse(b.at)||0)); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist); ch=true}}
+   return ch},
+  render(){renderLog(); if(typeof renderQzMore==='function') renderQzMore()}},
+ ask:{
+  payload(){const o={}; Object.keys(CHT).forEach(k=>{const m=(askHist[k]||{}).msgs; if(askU[k]||(Array.isArray(m)&&m.length)) o[k]={msgs:Array.isArray(m)?m.slice(-40):[],u:+askU[k]||0}}); return {chapters:o}},
+  merge(r){const C=r&&r.chapters&&typeof r.chapters==='object'?r.chapters:{}; let ch=false;
+   Object.keys(C).forEach(k=>{const x=C[k]; if(!CHT[k]||!x||!Array.isArray(x.msgs)) return; if((+x.u||0)<=(+askU[k]||0)) return; if(askWaiting(k)||askBusy[k]) return;
+    const msgs=x.msgs.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,4000),...(m.tag?{tag:String(m.tag).slice(0,40)}:{})}));
+    if(msgs.length) askHist[k]={...(askHist[k]||{}),msgs}; else delete askHist[k]; askU[k]=+x.u; ch=true});
+   if(ch){LS.set('yj_ask_u',askU); saveAsk(true)} return ch},
+  render(){renderAllAsk()}}
+};
+const recTimer={}, recBusy={};
+function recPush(k){clearTimeout(recTimer[k]); recTimer[k]=setTimeout(()=>recSync(k),1500)}
+async function recSync(k){
+ if(recBusy[k]){recPush(k); return} recBusy[k]=true; const D=REC[k];
+ try{let r=null; try{r=await shareGet(recId(k))}catch(e){return}
+  if(D.merge(r)) D.render(); await wq;
+  const mine=D.payload(); if(JSON.stringify(mine)!==JSON.stringify(r||null)) await sharePut(recId(k),mine);
+ }catch(e){} finally{recBusy[k]=false}
+}
+async function recSyncAll(){for(const k of Object.keys(REC)) await recSync(k)}
 /* 一轮题的出题时间：新版记在 ts；旧版没有 ts，id 本身就是出题时刻的 36 进制毫秒数 */
 function qzTs(c){if(!c) return 0; if(+c.ts) return +c.ts; const t=parseInt(String(c.id||'').replace(/^[a-z]-/,''),36); return t>1.6e12&&t<4e12?t:0}
 let qzPullAt=0;
@@ -1470,12 +1516,12 @@ async function qzPull(){
  try{const d=await qzShareGet(), rd=d&&d.round, lt=qzTs(qcur);
   if(rd&&Array.isArray(rd.items)&&rd.items.length&&(!qcur||qcur.id!==rd.id)&&qzTs(rd)>lt){
    const items=qzValidate(rd.items,[],80); if(items.length<20) return;
-   const L=curQZ(), n=Object.keys(qa).length; if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist)}
+   const L=curQZ(), n=Object.keys(qa).length; if(n){qhist.push({at:today,ok:L.filter((z,i)=>qa[i]===z.a).length,n:L.length,id:qcur?qcur.id:'base',t:Date.now()}); qhist=qhist.slice(-40); LS.set('yj_qhist',qhist); recPush('rec')}
    qseen=[...qseen,...items.map(z=>z.ch+'|'+z.q.slice(0,40))].slice(-360); LS.set('yj_qseen',qseen);
    qcur={id:rd.id,at:rd.at||today,ts:+rd.ts,items}; LS.set('yj_qcur',qcur); qa={}; LS.set('yj_quiz',qa); qat={}; LS.set('yj_qat',qat); qreset=0; LS.set('yj_qreset',0); qKeep.clear(); renderQuiz();
   } else if(qcur&&(!rd||(qzTs(rd)<lt&&rd.id!==qcur.id))) qzShare(qcur);  /* 服务器上没有或更旧：把本机这一轮传上去 */
  }catch(e){}
- await qzAnsSync();
+ await qzAnsSync(); await recSyncAll();
 }
 async function qzGenerate(){
  if(qgen.busy) return; qgen={busy:true,err:'',prog:0}; renderQzMore(); const seen=qzSeenList();
@@ -1711,11 +1757,12 @@ function autoThermo(){const list=mkts(), m=list[list.length-1], p=list[list.leng
  $('#ttr').value=(p&&p.zt!=null&&m.zt!=null&&m.zt<p.zt)?'down':'up'; thermoFrom=m.date; thermo()}
 function renderMarket(){renderStrip(); renderAllV(); renderCard(); autoThermo()}
 let wq=Promise.resolve();
-function putPred(p){
+function putPred(p,fromSync){
+ if(!fromSync){p={...p,u:Date.now()}}
  wq=wq.then(async()=>{
   if(db&&uid&&pdb){try{await db.collection('data/users/'+uid).doc(p.id).set(p); pdb[p.id]=p; renderAllV(); return}catch(e){}}
   plocal[p.id]=p; LS.set('yj_pred',plocal); renderAllV();
- });
+ }).then(()=>{if(!fromSync&&typeof recPush==='function') recPush('pred')});
  return wq;
 }
 function vmsg(ch,t){const e=document.querySelector(`[data-vmsg="${ch}"]`); if(e) e.textContent=t}
@@ -1979,7 +2026,12 @@ const ASK_ID=BOOK.id+'-ask';
 let askHist=LS.get('yj_ask',{}); if(!askHist||typeof askHist!=='object'||Array.isArray(askHist)) askHist={};
 const askDraft={}, askStock={}, askBusy={}, askErr={}, askStream={}, askFetching={};
 let aRow=null;
-function saveAsk(){Object.values(askHist).forEach(h=>{if(h&&Array.isArray(h.msgs)&&h.msgs.length>40) h.msgs=h.msgs.slice(-40)}); LS.set('yj_ask',askHist)}
+let askU=LS.get('yj_ask_u',{}); if(!askU||typeof askU!=='object') askU={}; /* 每章讨论最后改动时刻 */
+let askSnap={}; Object.keys(askHist).forEach(k=>{askSnap[k]=JSON.stringify((askHist[k]||{}).msgs||[])});
+function saveAsk(fromSync){Object.values(askHist).forEach(h=>{if(h&&Array.isArray(h.msgs)&&h.msgs.length>40) h.msgs=h.msgs.slice(-40)}); LS.set('yj_ask',askHist);
+ if(fromSync){Object.keys(CHT).forEach(k=>{askSnap[k]=JSON.stringify((askHist[k]||{}).msgs||[])}); return}
+ let ch=false; Object.keys(CHT).forEach(k=>{const j=JSON.stringify((askHist[k]||{}).msgs||[]); if(j!==(askSnap[k]||'[]')){askSnap[k]=j; askU[k]=Date.now(); ch=true}});
+ if(ch){LS.set('yj_ask_u',askU); if(typeof recPush==='function') recPush('ask')}}
 function askPrompt(ch){
  const others=Object.entries(CHT).filter(([k])=>k!==ch).map(([,v])=>v).join('、'), r=coachRes[ch];
  return `你是《养家心法》学习助教。学生正在学「${CHT[ch]}」，现在来提问，或者想用本章的方法讨论具体股票。下面是本章讲义和最近几个交易日的收盘数据。
