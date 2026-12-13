@@ -1824,7 +1824,7 @@ function handleWeb(d){
 }
 const SB_URL='https://crwltenijjuiknnrlllu.supabase.co', SB_KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
 const STANDALONE=!(window.claude&&typeof window.claude.use==='function');
-const CLAUDE_URL='';
+const CLAUDE_URL='https://claude.ai/artifact/9ge15Whip8uLCwXcmtzbeT';
 function lxMap(d){if(!d||typeof d!=='object') return null; const o={...d}; if('lb_names' in o){o.lbNames=o.lb_names; delete o.lb_names} if('lb2_names' in o){o.lb2Names=o.lb2_names; delete o.lb2_names} if('zt_list' in o){o.ztList=o.zt_list; delete o.zt_list} if(typeof o.date==='string') o.date=o.date.slice(0,10); return o}
 function applyRows(rows){const o={}, ix={}; rows.forEach(x=>{if(!x) return; if(x.k==='p'){handleWeb(x.data); return} if(x.k==='i'){const d=x.data; if(d&&typeof d==='object') ix[String(x.date).slice(0,10)]={sh:d.sh,cyb:d.cyb,zz1000:d.zz1000}; return} const d=lxMap(x.k==='m'?x.data:x); if(d&&d.date) o[d.date]=d}); if(Object.keys(o).length){msup=o; LS.set('lx_mktsup',o)} if(Object.keys(ix).length){lxIdx=ix; LS.set('lx_idx',ix)}}
 async function loadRest(){
