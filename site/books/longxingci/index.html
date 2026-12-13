@@ -1765,8 +1765,8 @@ function renderStrip(){
  const list=mkts(), m=list[list.length-1], p=list[list.length-2]; setStamp();
  if(!m){$('#tkfigs').innerHTML='<div><span>大盘数据</span><b>等待更新</b></div>'; $('#tkjudge').hidden=true; return}
  const cmp=(a,b)=>(a==null||b==null)?'':`<i>比前日 ${a-b>0?'+':''}${a-b}</i>`, cls=x=>x>0?'up':x<0?'dn':'';
- const F=[['上证指数',`<b class="${cls(m.sh)}">${fmtPct(m.sh)}</b>`],['创业板指',`<b class="${cls(m.cyb)}">${fmtPct(m.cyb)}</b>`],['涨停',`<b>${nz(m.zt)}</b>${cmp(m.zt,p?.zt)}`],['跌停',`<b>${nz(m.dt)}</b>${cmp(m.dt,p?.dt)}`],['炸板率',`<b>${m.zbr!=null?m.zbr.toFixed(1)+'%':'—'}</b>`],['最高板',`<b>${nz(m.lb)} 板</b><i>${esc(m.lbNames.join('、'))}</i>`],['次高板',`<b>${nz(m.lb2)} 板</b><i>${esc((m.lb2Names||[]).slice(0,3).join('、'))}${(m.lb2Names||[]).length>3?'等':''}</i>`],['连板家数',`<b>${nz(m.lbn)}</b>${cmp(m.lbn,p?.lbn)}`],['昨日涨停今日',`<b class="${cls(m.prem)}">${fmtPct(m.prem)}</b>`]];
- if(m.up!=null) F.push(['涨跌家数',`<b>${m.up} / ${m.down}</b>`]); if(m.amt!=null) F.push(['两市成交',`<b>${(m.amt/10000).toFixed(2)} 万亿</b>`]);
+ const F=[['上证指数',`<b class="${cls(m.sh)}">${fmtPct(m.sh)}</b>`],['创业板指',`<b class="${cls(m.cyb)}">${fmtPct(m.cyb)}</b>`],['涨停',`<b>${nz(m.zt)}</b>${cmp(m.zt,p?.zt)}`],['跌停',`<b>${nz(m.dt)}</b>${cmp(m.dt,p?.dt)}`],['炸板率',`<b>${m.zbr!=null?m.zbr.toFixed(1)+'%':'—'}</b>`],['最高板',`<b>${nz(m.lb)} 板</b><i>${esc(m.lbNames.join('、'))}</i>`],['次高板',`<b>${nz(m.lb2)} 板</b><i>${esc((m.lb2Names||[]).slice(0,2).join('、'))}${(m.lb2Names||[]).length>2?'等':''}</i>`],['连板家数',`<b>${nz(m.lbn)}</b>${cmp(m.lbn,p?.lbn)}`],['昨日涨停今日',`<b class="${cls(m.prem)}">${fmtPct(m.prem)}</b>`]];
+ if(m.up!=null) F.push(['上涨 / 下跌',`<b>${m.up}</b><i>/ ${m.down}</i>`]); if(m.amt!=null) F.push(['两市成交',`<b>${(m.amt/10000).toFixed(2)} 万亿</b>`]);
  $('#tkfigs').innerHTML=F.map(f=>`<div><span>${f[0]}</span>${f[1]}</div>`).join('');
  lxCompute(); const c=lxLast(), j=$('#tkjudge');
  let h=c?`机器初判：中级 <b style="color:${lxMidCol(c.mid)}">${c.mid||'—'}</b> · 短线 <b style="color:${lxShortCol(c.short)}">${c.short||'—'}</b>${c.dbl?'　<b>双重叠加：空仓日</b>':''}`:'';
