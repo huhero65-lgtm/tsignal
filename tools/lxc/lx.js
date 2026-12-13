@@ -138,6 +138,7 @@ function lxDrawStrip(svg,list,cyc,sel,info){
  cyc.forEach((c,i)=>{
   o+=`<rect x="${mL+i*cw+1}" y="${r1}" width="${Math.max(1,cw-2)}" height="${rowH}" rx="3" style="fill:${lxMidCol(c.mid)}"/>`;
   o+=`<rect x="${mL+i*cw+1}" y="${r2}" width="${Math.max(1,cw-2)}" height="${rowH}" rx="3" style="fill:${lxShortCol(c.short)}${c.dbl?';stroke:var(--ink);stroke-width:2':''}"/>`;
+  const lm=list[i]; if(lm&&lm.lxMid&&lm.lxMid!==c.mid) o+=`<circle cx="${mL+(i+1)*cw-6}" cy="${r1+5}" r="3.5" style="fill:var(--ink);stroke:var(--bg);stroke-width:1.5"/>`; if(lm&&lm.lxShort&&lm.lxShort!==c.short) o+=`<circle cx="${mL+(i+1)*cw-6}" cy="${r2+5}" r="3.5" style="fill:var(--ink);stroke:var(--bg);stroke-width:1.5"/>`;
   if(cw>=18){o+=`<text x="${x(i)}" y="${r1+17}" text-anchor="middle" style="fill:#fff;font-size:13px;stroke:none">${(c.mid||'—').slice(0,1)}</text><text x="${x(i)}" y="${r2+17}" text-anchor="middle" style="fill:#fff;font-size:13px;stroke:none">${(c.short||'—').slice(0,1)}</text>`}
  });
  const step=Math.ceil(n/Math.max(1,Math.floor((W-mL)/44)));
@@ -148,7 +149,7 @@ function lxDrawStrip(svg,list,cyc,sel,info){
 function lxDayText(m,c){
  if(!m||!c) return '';
  const tops=(m.lbNames||[]).join('、'), sec=(m.lb2Names||[]).slice(0,3).join('、');
- return `<b>${md(m.date)}</b>　涨停 ${nz(m.zt)}　跌停 ${nz(m.dt)}　炸板率 ${m.zbr==null?'—':m.zbr+'%'}　最高板 ${nz(m.lb)}（${esc(tops)}）　次高 ${nz(m.lb2)}${sec?'（'+esc(sec)+'）':''}　连板 ${nz(m.lbn)} 家　上证 ${fmtPct(m.sh)}${m.cyb!=null?'　创业板 '+fmtPct(m.cyb):''}<br>中级 <b style="color:${lxMidCol(c.mid)}">${c.mid||'—'}</b>：${esc(c.mwhy)}<br>短线 <b style="color:${lxShortCol(c.short)}">${c.short||'—'}</b>：${esc(c.swhy.join('；'))}${c.dbl?'<br><b>双重叠加：空仓日</b>':''}`;
+ return `<b>${md(m.date)}</b>　涨停 ${nz(m.zt)}　跌停 ${nz(m.dt)}　炸板率 ${m.zbr==null?'—':m.zbr+'%'}　最高板 ${nz(m.lb)}（${esc(tops)}）　次高 ${nz(m.lb2)}${sec?'（'+esc(sec)+'）':''}　连板 ${nz(m.lbn)} 家　上证 ${fmtPct(m.sh)}${m.cyb!=null?'　创业板 '+fmtPct(m.cyb):''}<br>中级 <b style="color:${lxMidCol(c.mid)}">${c.mid||'—'}</b>：${esc(c.mwhy)}<br>短线 <b style="color:${lxShortCol(c.short)}">${c.short||'—'}</b>：${esc(c.swhy.join('；'))}${c.dbl?'<br><b>双重叠加：空仓日</b>':''}${m.lxMid||m.lxShort?`<br>Claude：中级 ${esc(m.lxMid||'—')} · 短线 ${esc(m.lxShort||'—')}${m.lxNote?'，'+esc(m.lxNote):''}`:''}`;
 }
 function lxRenderCard(){
  const el=$('#lxcard'); if(!el) return; const rows=lxRows(); const i=lxSel==null?lxCyc.length-1:lxSel, c=lxCyc[i], m=rows[i];
@@ -159,7 +160,8 @@ function lxRenderCard(){
  <dl><dt>仓位上限</dt><dd><b>${cap.txt}</b></dd>
  ${adv.length?`<dt>风险提示</dt><dd>${adv.join('<br>')}</dd>`:''}
  <dt>可以做什么</dt><dd>${c.dbl?'空仓，或只做可转债':`${M?'中级：'+M.act:''}${Sx?'<br>短线：'+Sx.act:''}`}</dd>
- <dt>为什么这样判</dt><dd class="small">中级：${esc(c.mwhy)}<br>短线：${esc(c.swhy.join('；'))}</dd></dl>
+ <dt>为什么这样判</dt><dd class="small">中级：${esc(c.mwhy)}<br>短线：${esc(c.swhy.join('；'))}</dd>
+ ${m&&(m.lxMid||m.lxShort)?`<dt>Claude 晚上复盘的判断</dt><dd>中级 <b style="color:${lxMidCol(m.lxMid)}">${esc(m.lxMid||'—')}</b> · 短线 <b style="color:${lxShortCol(m.lxShort)}">${esc(m.lxShort||'—')}</b>${(m.lxMid===c.mid&&m.lxShort===c.short)?'（和机器一致）':'（和机器不同，想想谁对）'}${m.lxNote?`<br><span class="small">${esc(m.lxNote)}</span>`:''}</dd>`:''}</dl>
  <p class="small" style="margin:0">机器按本书规则自动初判，用来练眼力、不是买卖建议。读完第一至三章，试着找出它判错的地方。</p>`;
  const ki=$('#ki-lxhero'); if(ki) ki.innerHTML=lxDayText(m,c);
 }

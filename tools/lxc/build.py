@@ -86,7 +86,7 @@ def build():
     <div>
       <div class="fig" id="lxstripfig"><svg id="lxstrip" role="img" aria-label="最近交易日的涨停、跌停、最高板和中级、短线周期初判"></svg></div>
       <div class="kinfo" id="ki-lxhero"></div>
-      <p class="small" style="margin:6px 0 0">每列一个交易日：红柱涨停、绿柱跌停、黑线和数字是最高板；下面两行是中级、短线的机器初判，粗框是“双重叠加”的空仓日。数据每个交易日 15:05 起自动更新，点某一天看理由。</p>
+      <p class="small" style="margin:6px 0 0">每列一个交易日：红柱涨停、绿柱跌停、黑线和数字是最高板；下面两行是中级、短线的机器初判，粗框是“双重叠加”的空仓日，格子角上的小黑点表示 Claude 晚上复盘的判断和机器不同。数据每个交易日 15:05 起自动更新，点某一天看理由。</p>
     </div>
     <div class="card" id="lxcard" aria-live="polite"></div>
   </div>
@@ -155,7 +155,7 @@ def build():
  const str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
  const top=Array.isArray(v.top)?v.top.filter(t=>Array.isArray(t)&&t.length>=3).map(t=>[String(t[0]),String(t[1]).replace(/\\s+/g,''),+t[2]||0,+t[3]||0]).slice(0,40):[];
  return {date:v.date,sh:num(v.sh),amt:num(v.amt),zt:num(v.zt),dt:num(v.dt),zbr:num(v.zbr),lb:num(v.lb),lbNames:arr(v.lbNames),prem:num(v.prem),ztList:arr(v.ztList),stage:str(v.stage,8),note:str(v.note,300),theme:str(v.theme,40),
-  lb2:num(v.lb2),lb2Names:arr(v.lb2Names),lbn:num(v.lbn),l1:num(v.l1),l2:num(v.l2),l3:num(v.l3),l4:num(v.l4),zb:num(v.zb),up:num(v.up),down:num(v.down),cyb:num(v.cyb),zz1000:num(v.zz1000),sz:num(v.sz),top};
+  lb2:num(v.lb2),lb2Names:arr(v.lb2Names),lbn:num(v.lbn),l1:num(v.l1),l2:num(v.l2),l3:num(v.l3),l4:num(v.l4),zb:num(v.zb),up:num(v.up),down:num(v.down),cyb:num(v.cyb),zz1000:num(v.zz1000),sz:num(v.sz),top,lxMid:str(v.lxMid,4),lxShort:str(v.lxShort,4),lxNote:str(v.lxNote,200)};
 }''')
     js = replace_between(js, '/* hero wave */', '/* mistakes */', LXJS + '\n\n')
     js = re.sub(r'const MS=\[.*?\];\n', 'const MS=' + json.dumps([list(m) for m in C.MISTAKES], ensure_ascii=False) + ';\n', js, count=1, flags=re.S)
@@ -169,11 +169,11 @@ def build():
     js = replace_between(js, '/* K-line cases', '/* tracking:', '')
     js = replace_between(js, 'const QV={', '\nconst draftName', C.QV_JS)
     js = must(js, "const BOOK={id:'yangjia',title:'养家心法'};", f"const BOOK={{id:'{BOOK_ID}',title:'{TITLE}'}};")
-    js = re.sub(r"const SUPQ=`.*?`;\n", '''const LXCOLS='date,zt,dt,zb,zbr,lb,lb_names,lb2,lb2_names,lbn,l1,l2,l3,l4,top,prem,up,down,sh,sz,cyb,zz1000,amt,stage,theme,note,zt_list';
+    js = re.sub(r"const SUPQ=`.*?`;\n", '''const LXCOLS='date,zt,dt,zb,zbr,lb,lb_names,lb2,lb2_names,lbn,l1,l2,l3,l4,top,prem,up,down,sh,sz,cyb,zz1000,amt,stage,theme,note,zt_list,lx_mid,lx_short,lx_note';
 const SUPQ=`(select 'm' as k, date::text as date, to_jsonb(x) as data from (select ${LXCOLS} from public.lxc_daily order by date desc limit 60) x) union all (select 'i' as k, date::text as date, data from (select date, data from public.market_index order by date desc limit 40) y) union all (select 'p' as k, id as date, data from public.study_progress where id = '${BOOK.id}:web')`;
 ''', js, count=1, flags=re.S)
     js = re.sub(r"const CLAUDE_URL='[^']*';", f"const CLAUDE_URL='{CLAUDE_URL}';", js, count=1)
-    js = re.sub(r'function applyRows\(rows\)\{.*?\n', '''function lxMap(d){if(!d||typeof d!=='object') return null; const o={...d}; if('lb_names' in o){o.lbNames=o.lb_names; delete o.lb_names} if('lb2_names' in o){o.lb2Names=o.lb2_names; delete o.lb2_names} if('zt_list' in o){o.ztList=o.zt_list; delete o.zt_list} if(typeof o.date==='string') o.date=o.date.slice(0,10); return o}
+    js = re.sub(r'function applyRows\(rows\)\{.*?\n', '''function lxMap(d){if(!d||typeof d!=='object') return null; const o={...d}; if('lb_names' in o){o.lbNames=o.lb_names; delete o.lb_names} if('lb2_names' in o){o.lb2Names=o.lb2_names; delete o.lb2_names} if('zt_list' in o){o.ztList=o.zt_list; delete o.zt_list} [['lx_mid','lxMid'],['lx_short','lxShort'],['lx_note','lxNote']].forEach(([a,b])=>{if(a in o){o[b]=o[a]; delete o[a]}}); if(typeof o.date==='string') o.date=o.date.slice(0,10); return o}
 function applyRows(rows){const o={}, ix={}; rows.forEach(x=>{if(!x) return; if(x.k==='p'){handleWeb(x.data); return} if(x.k==='i'){const d=x.data; if(d&&typeof d==='object') ix[String(x.date).slice(0,10)]={sh:d.sh,cyb:d.cyb,zz1000:d.zz1000}; return} const d=lxMap(x.k==='m'?x.data:x); if(d&&d.date) o[d.date]=d}); if(Object.keys(o).length){msup=o; LS.set('lx_mktsup',o)} if(Object.keys(ix).length){lxIdx=ix; LS.set('lx_idx',ix)}}
 ''', js, count=1)
     js = re.sub(r'async function loadRest\(\)\{.*?\n syncProgress\(\);\n\}\n', '''async function loadRest(){
@@ -196,6 +196,7 @@ function applyRows(rows){const o={}, ix={}; rows.forEach(x=>{if(!x) return; if(x
  $('#tkfigs').innerHTML=F.map(f=>`<div><span>${f[0]}</span>${f[1]}</div>`).join('');
  lxCompute(); const c=lxLast(), j=$('#tkjudge');
  let h=c?`机器初判：中级 <b style="color:${lxMidCol(c.mid)}">${c.mid||'—'}</b> · 短线 <b style="color:${lxShortCol(c.short)}">${c.short||'—'}</b>${c.dbl?'　<b>双重叠加：空仓日</b>':''}`:'';
+ if(m.lxMid||m.lxShort) h+=`<br>Claude 的双周期判断：中级 <b style="color:${lxMidCol(m.lxMid)}">${esc(m.lxMid||'—')}</b> · 短线 <b style="color:${lxShortCol(m.lxShort)}">${esc(m.lxShort||'—')}</b>${m.lxNote?`<br><span class="small">${esc(m.lxNote)}</span>`:''}`;
  if(m.stage||m.note) h+=`<br>Claude 的情绪判断（养家六阶段）：<b>${esc(m.stage||'—')}</b>${m.theme?`　主线：${esc(m.theme)}`:''}${m.note?`<br><span class="small">${esc(m.note)}</span>`:''}`;
  else h+=`<br><span class="small">Claude 对当天情绪的文字判断，晚上复盘后补上。</span>`;
  j.hidden=false; j.style.borderLeftColor=c?lxMidCol(c.mid):'var(--ink)'; j.innerHTML=h;
@@ -204,7 +205,7 @@ function applyRows(rows){const o={}, ix={}; rows.forEach(x=>{if(!x) return; if(x
     js = re.sub(r'function renderMarket\(\)\{[^\n]*\}', 'function renderMarket(){renderStrip(); renderAllV(); lxRefresh()}', js, count=1)
     i, j2 = seg(js, "$('#tfill').addEventListener('click',()=>{", '\n});\n'); js = js[:i] + js[j2 + len('\n});\n'):]
     js = re.sub(r'function mktText\(\)\{.*?\n', '''function mktText(){const a=mkts().filter(m=>m.zt!=null); if(!a.length) return '暂无'; lxCompute();
- const line=m=>{const c=lxCyc.find(x=>x.date===m.date); return `${m.date}：上证${fmtPct(m.sh)}，创业板${fmtPct(m.cyb)}，涨停${nz(m.zt)}家，跌停${nz(m.dt)}家，炸板率${m.zbr==null?'—':m.zbr+'%'}，最高板${nz(m.lb)}板（${(m.lbNames||[]).join('、')}），次高板${nz(m.lb2)}板（${(m.lb2Names||[]).slice(0,4).join('、')}），连板${nz(m.lbn)}家（2板${nz(m.l2)}、3板${nz(m.l3)}、4板以上${nz(m.l4)}），昨日涨停股今日${fmtPct(m.prem)}${m.up!=null?`，涨跌家数${m.up}/${m.down}`:''}；机器初判：中级${c&&c.mid||'—'}、短线${c&&c.short||'—'}${c&&c.dbl?'（双重叠加）':''}。`};
+ const line=m=>{const c=lxCyc.find(x=>x.date===m.date); return `${m.date}：上证${fmtPct(m.sh)}，创业板${fmtPct(m.cyb)}，涨停${nz(m.zt)}家，跌停${nz(m.dt)}家，炸板率${m.zbr==null?'—':m.zbr+'%'}，最高板${nz(m.lb)}板（${(m.lbNames||[]).join('、')}），次高板${nz(m.lb2)}板（${(m.lb2Names||[]).slice(0,4).join('、')}），连板${nz(m.lbn)}家（2板${nz(m.l2)}、3板${nz(m.l3)}、4板以上${nz(m.l4)}），昨日涨停股今日${fmtPct(m.prem)}${m.up!=null?`，涨跌家数${m.up}/${m.down}`:''}；机器初判：中级${c&&c.mid||'—'}、短线${c&&c.short||'—'}${c&&c.dbl?'（双重叠加）':''}${m.lxMid?`；Claude 晚上复盘的判断：中级${m.lxMid}、短线${m.lxShort||'—'}（${m.lxNote||''}）`:''}。`};
 ''', js, count=1)
     js = js.replace('《养家心法》', '《${BOOK.title}》').replace('（含真实K线案例）', '（含真实行情案例）')
     js = replace_between(js, '/* 顶部问答 + 板块三问 */', '/* 手机：目录浮层', '')
