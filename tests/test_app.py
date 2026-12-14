@@ -826,3 +826,42 @@ def test_market_mood(app_env, monkeypatch):
     from app import push
     head = push.review_head(d3)
     assert f"大盘情绪：{h[3]['stage']} {h[3]['temp']}°" in head and "涨停 110" in head
+
+
+def test_new_sector_synth_when_em_kline_down(app_env, monkeypatch):
+    """新加的板块库里没日K、东方财富日K又断连：用成分股日K等权合成（est=1），能正常添加；东方财富恢复后整段换成真数据。"""
+    import pandas as pd
+    from app import datasource, db, market, sectors
+    sectors_ = _fake_em(monkeypatch)
+    real_get = sectors_._get
+
+    def down(hosts, path, params):
+        if path.endswith("kline/get") and params["secid"].startswith("90."):
+            raise sectors.SectorError("东方财富不可用（kline）：RemoteProtocolError")
+        return real_get(hosts, path, params)
+    monkeypatch.setattr(sectors, "_get", down)
+    monkeypatch.setattr(sectors, "_dc_members", lambda c: [(f"60000{i}.SH", f"成分{i}") for i in range(6)])
+    days = [str(d.date()) for d in pd.bdate_range(end=pd.Timestamp(sectors._expected_date()), periods=120)]
+
+    class Src:
+        def daily(self, sym, start, end=None):
+            k = int(sym[5])
+            c = [10 * (1 + 0.001 * (k + 1)) ** i for i in range(len(days))]
+            df = pd.DataFrame({"date": days, "open": c, "high": [x * 1.01 for x in c], "low": [x * 0.99 for x in c], "close": c, "amount": 1e8})
+            df["is_live"] = False
+            return df[df.date >= start].reset_index(drop=True), {}
+    monkeypatch.setattr(datasource, "_SRC", Src())
+    a = client(app_env, "admin", "Admin1234")
+    a.get("/api/sectors/catalog")
+    r = a.post("/api/sectors", json={"code": "BK1003", "tier": 2})
+    assert r.status_code == 200, r.text
+    n = db.q1("SELECT COUNT(*) n, MIN(est) e FROM board_bar WHERE code='BK1003'")
+    assert n["n"] >= 100 and n["e"] == 2
+    last2 = db.q("SELECT close FROM board_bar WHERE code='BK1003' ORDER BY date DESC LIMIT 2")
+    assert last2[0]["close"] > last2[1]["close"]            # 成分股都在涨，合成的板块也在涨
+    assert a.get("/api/sectors/BK1003").status_code == 200
+    # 东方财富恢复：收盘取 60 天时发现前面是合成的，整段换成真数据
+    monkeypatch.setattr(sectors, "_get", real_get)
+    sectors.fetch_bars("BK1003", lmt=60)
+    assert db.q1("SELECT COUNT(*) n FROM board_bar WHERE code='BK1003' AND est>0")["n"] == 0, db.q("SELECT date, est FROM board_bar WHERE code='BK1003' ORDER BY date DESC LIMIT 3")
+    assert market  # noqa

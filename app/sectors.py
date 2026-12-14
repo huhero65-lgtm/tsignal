@@ -246,10 +246,68 @@ def fetch_bars(code, lmt=320):
         raise SectorError(f"{code} 没有日K")
     with db.tx() as c:
         c.executemany("INSERT OR REPLACE INTO board_bar(code, date, open, high, low, close, vol, amount) VALUES(?,?,?,?,?,?,?,?)", out)
+    # 之前用成分股合成过的一段（点位基准不同）：东方财富恢复后整段换成真数据，不新旧混着
+    if code != HS300 and db.q1("SELECT 1 FROM board_bar WHERE code=? AND est=2 LIMIT 1", (code,)):
+        db.ex("DELETE FROM board_bar WHERE code=? AND est>0", (code,))     # 合成的点位基准和真数据不一样，一根不留
+        if lmt < 320:
+            return fetch_bars(code, 320)
     if code == HS300:
         health.mark("hs300", src, "东方财富断连，用腾讯" if src == "fallback" else "")
     elif out[-1][1] >= exp:
         health.mark("board_bar", "ok")
+    return len(out)
+
+
+SYNTH_MAX = 150
+
+
+def synth_history(code, days=250, why=""):
+    """新加的板块库里一根日K都没有、东方财富日K又取不到时：用成分股（数据中心）各自的日K（腾讯前复权）
+    等权合成一段板块日K（est=2，起点 1000 点），先让页面能用；东方财富恢复后 fetch_bars 会整段换成真数据。返回根数。"""
+    from concurrent.futures import ThreadPoolExecutor
+    from . import datasource
+    mem = [s for s, _ in _dc_members(code)][:SYNTH_MAX]
+    if not mem:
+        raise SectorError("取不到成分股，没法合成板块日K")
+    start = str(market.trading_days_back(market.today(), days))
+    src = datasource.get()
+
+    def one(sym):
+        try:
+            df, _ = src.daily(sym, start)
+            df = df[~df["is_live"]] if "is_live" in df else df
+            return {r.date: (r.open, r.high, r.low, r.close, r.amount) for r in df.itertuples() if r.close}
+        except Exception:        # noqa: BLE001  个别成分取不到就少算一只
+            return {}
+    with ThreadPoolExecutor(6) as ex:
+        series = [x for x in ex.map(one, mem) if len(x) > 5]
+    if len(series) < max(3, len(mem) // 5):
+        raise SectorError(f"成分股日K只取到 {len(series)} / {len(mem)} 只，没法合成板块日K")
+    exp = _expected_date()
+    dates = sorted({d for x in series for d in x if d <= exp})
+    out, lvl = [], 1000.0
+    for i, d in enumerate(dates[1:], 1):
+        p = dates[i - 1]
+        rs = []
+        for x in series:
+            if d in x and p in x and x[p][3]:
+                pc = x[p][3]
+                o, h, l, c, a = x[d]
+                rs.append((o / pc - 1, h / pc - 1, l / pc - 1, c / pc - 1, a or 0))
+        rs = [r for r in rs if abs(r[3]) < 0.35]          # 去掉复牌 / 新股首日这类异常
+        if len(rs) < 3:
+            continue
+        n = len(rs)
+        ro, rh, rl, rc = (sum(r[k] for r in rs) / n for k in range(4))
+        prev = lvl
+        lvl = prev * (1 + rc)
+        out.append((code, d, prev * (1 + ro), prev * (1 + max(rh, ro, rc)), prev * (1 + min(rl, ro, rc)), lvl, None, sum(r[4] for r in rs)))
+    if len(out) < 20:
+        raise SectorError("成分股日K太少，没法合成板块日K")
+    with db.tx() as c:
+        c.executemany("INSERT OR REPLACE INTO board_bar(code, date, open, high, low, close, vol, amount, est) VALUES(?,?,?,?,?,?,?,?,2)", out)
+    health.mark("board_bar", "est", f"{code} 东方财富日K取不到，用 {len(series)} 只成分股等权合成了 {len(out)} 天（{why or '东方财富不可用'}）")
+    log.warning("板块日K %s 用 %d 只成分股合成 %d 天", code, len(series), len(out))
     return len(out)
 
 
@@ -286,10 +344,16 @@ def bars(code, refresh=True):
                 fetch_bars(code)
         except SectorError as e:
             if not last:
-                raise
-            log.warning("板块日K更新失败 %s：%s", code, e)
-            if not estimate_today(code, str(e)[:60]) and code != HS300:
-                health.mark("board_bar", "missing", f"{code}：{str(e)[:80]}")
+                if code == HS300:
+                    raise
+                try:
+                    synth_history(code, why=str(e)[:60])
+                except SectorError as e2:
+                    raise SectorError(f"{e}；用成分股合成也失败：{e2}") from e
+            else:
+                log.warning("板块日K更新失败 %s：%s", code, e)
+                if not estimate_today(code, str(e)[:60]) and code != HS300:
+                    health.mark("board_bar", "missing", f"{code}：{str(e)[:80]}")
     rows = db.q("SELECT date, open, high, low, close, vol, amount FROM board_bar WHERE code=? AND date<=? ORDER BY date",
                 (code, _expected_date()))
     return pd.DataFrame([dict(r) for r in rows])

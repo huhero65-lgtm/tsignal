@@ -162,7 +162,7 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                 except Exception as e:      # noqa: BLE001
                     log.info("板块列表涨跌没取到：%s", e)
                 if tot:
-                    est = db.q1("SELECT COUNT(*) n FROM board_bar WHERE date=? AND est=1", (date,))["n"]
+                    est = db.q1("SELECT COUNT(*) n FROM board_bar WHERE date=? AND est>0", (date,))["n"]
                     R.step("板块", "ok" if ok_n == tot else "warn", f"{ok_n}/{tot} 个" + (f"，{est} 个按成分股估算" if est else ""))
         except Exception as e:
             log.warning("板块日K更新失败：%s", e)
