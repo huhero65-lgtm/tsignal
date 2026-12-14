@@ -1,6 +1,6 @@
-# 部署 0c1a66e4 · 2026-12-14 19:27:17 · success
+# 部署 4b3d9fd9 · 2026-12-14 19:37:45 · success
 
-提交：板块合成日K：主数据源取不到成分股日K时再试腾讯，失败时带上具体原因
+提交：板块合成日K：成分股日K先走新浪/腾讯直连（服务器上腾讯 fqkline 断连）
 
 ## 部署输出
 
@@ -38,7 +38,7 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-67 passed, 85 warnings in 157.38s (0:02:37)
+67 passed, 85 warnings in 172.94s (0:02:52)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -50,20 +50,20 @@ tests/test_sources.py: 1 warning
 磁盘剩余 6.8G（已用 83%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-67 passed, 85 warnings in 103.79s (0:01:43)
+67 passed, 85 warnings in 103.80s (0:01:43)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 0c1a66e4d94ba7a7d0fe4431d4c425e81343a26e
+✓ 已启用版本 4b3d9fd96a20f26b93f885864be7d1622a015436
 ```
 
 ## 服务器状态
 
 ```
-版本：0c1a66e4d94ba7a7d0fe4431d4c425e81343a26e
+版本：4b3d9fd96a20f26b93f885864be7d1622a015436
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -74,12 +74,12 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                           LEFT LAST                              PASSED UNIT                     ACTIVATES
-Mon 2026-12-14 19:30:30 CST 3min 8s Mon 2026-12-14 19:25:30 CST 1min 51s ago tsignal-feed.timer       tsignal-feed.service
-Mon 2026-12-14 20:30:00 CST 1h 2min Sun 2026-12-13 20:30:00 CST      22h ago tsignal-backup.timer     tsignal-backup.service
-Tue 2026-12-15 09:00:05 CST     13h Mon 2026-12-14 14:59:05 CST 4h 28min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Tue 2026-12-15 14:30:00 CST     19h Mon 2026-12-14 14:30:00 CST 4h 57min ago tsignal-intraday.timer   tsignal-intraday.service
-Tue 2026-12-15 15:30:00 CST     20h Mon 2026-12-14 15:30:00 CST 3h 57min ago tsignal-close.timer      tsignal-close.service
+NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
+Mon 2026-12-14 19:40:30 CST 2min 40s Mon 2026-12-14 19:35:30 CST 2min 19s ago tsignal-feed.timer       tsignal-feed.service
+Mon 2026-12-14 20:30:00 CST    52min Sun 2026-12-13 20:30:00 CST      23h ago tsignal-backup.timer     tsignal-backup.service
+Tue 2026-12-15 09:00:05 CST      13h Mon 2026-12-14 14:59:05 CST 4h 38min ago tsignal-quant-tick.timer tsignal-quant-tick.service
+Tue 2026-12-15 14:30:00 CST      18h Mon 2026-12-14 14:30:00 CST  5h 7min ago tsignal-intraday.timer   tsignal-intraday.service
+Tue 2026-12-15 15:30:00 CST      19h Mon 2026-12-14 15:30:00 CST  4h 7min ago tsignal-close.timer      tsignal-close.service
 
 最近任务日志：
 [close] 算分与信号 ok 25 只
@@ -99,5 +99,5 @@ Tue 2026-12-15 15:30:00 CST     20h Mon 2026-12-14 15:30:00 CST 3h 57min ago tsi
 ok 
 
 /dev/vda2        40G   31G  6.8G  83% /
-Mem:            3723        1008        1989           3        1022        2715
+Mem:            3723        1003        1986           3        1030        2720
 ```
