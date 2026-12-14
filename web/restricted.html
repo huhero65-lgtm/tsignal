@@ -52,13 +52,14 @@
         </select>
         <span class="spacer"></span><span class="small mute" id="cnt"></span>
       </div>
-      <div class="scroll"><table id="tbl"><thead><tr><th>代码</th><th>公司</th><th class="desk">项目类型</th><th>TRS（自有资金）限制</th><th class="desk">新股发行</th><th class="desk">首次录入</th></tr></thead>
+      <div class="scroll"><table id="tbl"><thead><tr><th>代码</th><th>公司</th><th class="desk">项目类型</th><th>TRS（自有资金）限制</th><th class="desk">发行/减持</th><th class="desk">首次录入</th></tr></thead>
         <tbody id="rows"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody></table></div>
     </section>
     <section class="card">
       <h2>更新名单 <span class="small mute">把合规的限制名单邮件正文整段复制进来</span></h2>
       <div class="pad">
-        <textarea class="input" id="txt" placeholder="在邮件里全选正文（从“提示：……今日出单”到最后一段限制范围），复制后粘贴到这里"></textarea>
+        <div class="row" style="margin-bottom:8px"><label class="btn" for="file" style="cursor:pointer">上传邮件 HTML 文件</label><input type="file" id="file" accept=".html,.htm,.txt" hidden><span class="small mute" id="fname">推荐：Gmail 里“下载邮件 / 显示原始邮件”或浏览器“另存为网页”得到的 .html，按表格列解析最准</span></div>
+        <textarea class="input" id="txt" placeholder="或者：在邮件里全选正文复制，粘贴到这里"></textarea>
         <div class="row" style="margin-top:10px">
           <button class="btn" id="pvbtn" type="button">解析预览</button>
           <span class="small mute">先预览，确认识别对了再更新；不会自动保存粘贴的原文。</span>
@@ -66,7 +67,7 @@
         <div id="pv" class="pv" style="margin-top:12px"></div>
       </div>
     </section>
-    <p class="small mute" style="margin-top:14px">说明：TRS（收益互换）对冲走自有资金账户，所以“TRS 限制”看邮件里“自有资金投资”那一栏：<b>禁止买卖</b>＝不能买卖名单公司的股票及衍生品；<b>需合规事前审批</b>＝没拿到法律合规部事先批准不能买卖；<b>仅限制参与新股发行</b>＝只是不能参与这次发行的询价和申购。具体以合规邮件原文和合规部门的解释为准。这一页只有管理员能看到。</p>
+    <p class="small mute" style="margin-top:14px">说明：TRS（收益互换）对冲走自有资金账户，所以“TRS 限制”看邮件里“自有资金投资”那一栏：<b>禁止买卖</b>＝不能买卖名单公司的股票及衍生品；<b>需合规事前审批</b>＝没拿到法律合规部事先批准不能买卖；<b>仅限制参与发行/减持</b>＝只是不能参与这次发行或股东减持的询价、申购；<b>自营不限制</b>＝自有资金这一栏写的是“无限制”。具体以合规邮件原文和合规部门的解释为准。这一页只有管理员能看到。</p>
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -82,11 +83,11 @@ const linkOf = r => ["SH", "SZ", "BJ"].includes(r.mk) && r.code ? `stock.html?sy
 async function load() {
   try { D = await T.api("/api/admin/restricted"); }
   catch (e) { document.getElementById("rows").innerHTML = `<tr><td colspan="6" class="empty">${T.esc(e.message)}</td></tr>`; return; }
-  document.getElementById("asof").textContent = D.updated ? `最后更新 ${D.updated.slice(0, 16)}` : "还没有导入过名单";
+  document.getElementById("asof").textContent = D.updated ? `${D.as_of ? `名单日期 ${D.as_of} · ` : ""}导入于 ${D.updated.slice(0, 16)}` : "还没有导入过名单";
   const kp = (lv, sub) => `<a class="stat" href="#" data-lv="${lv}"><div class="k">${lvTag(lv)}</div><div class="v">${D.by_level[lv] || 0}</div><div class="small mute">${sub}</div></a>`;
   document.getElementById("kpi").innerHTML = D.n ? [
     `<a class="stat" href="#" data-lv=""><div class="k">名单合计</div><div class="v">${D.n}</div><div class="small mute">沪深北上市 ${D.n_listed} · 新三板 ${D.n_neeq} · 未上市 ${D.n_unlisted}</div></a>`,
-    kp("ban", "不能买卖股票及衍生品"), kp("approval", "先找合规事前审批"), kp("unknown", "邮件被截断，限制范围待补")].join("") : "";
+    kp("ban", "不能买卖股票及衍生品"), kp("approval", "先找合规事前审批"), D.by_level.unknown ? kp("unknown", "邮件被截断，限制范围待补") : kp("ipo", "自营只限制参与发行/减持")].join("") : "";
   const last = D.logs[0];
   const bn = [];
   if (!D.n) bn.push(`<div class="banner info">还没有名单：把合规的限制名单邮件正文粘贴到最下面的“更新名单”，预览无误后点更新。</div>`);
@@ -128,7 +129,7 @@ function render() {
       <td class="nm">${linkOf(r) ? `<a href="${linkOf(r)}" onclick="event.stopPropagation()">${T.esc(r.name)}</a>` : T.esc(r.name)}${r.name_en ? `<div class="en">${T.esc(r.name_en)}</div>` : ""}</td>
       <td class="desk"><span class="tag">${T.esc(r.deal)}</span></td>
       <td>${lvTag(r.level, r.level_txt)}</td>
-      <td class="desk">${r.ipo ? '<span class="pill warn">不得参与询价、申购</span>' : r.complete ? '<span class="mute">—</span>' : '<span class="mute">待补</span>'}</td>
+      <td class="desk">${r.ipo ? '<span class="pill warn">限制参与发行/减持</span>' : r.complete ? '<span class="mute">—</span>' : '<span class="mute">待补</span>'}</td>
       <td class="desk small mute">${T.esc((r.added || "").slice(0, 10))}</td></tr>`).join("")
     || `<tr><td colspan="6" class="empty">${D.n ? "没有符合条件的公司" : "名单是空的"}</td></tr>`;
 }
@@ -157,9 +158,10 @@ async function preview() {
   const secs = m.sections.map(s => `<tr><td><span class="tag">${T.esc(s.deal)}</span></td><td class="r num">${s.n}</td><td class="r num">${s.listed}</td><td>${lvTag(s.level, s.level_txt)}</td><td>${s.ipo ? "限制" : "—"}</td><td>${s.complete ? '<span class="pill ok">完整</span>' : '<span class="pill warn">被截断</span>'}</td></tr>`).join("");
   const dl = (d) => `新进 ${d.added.length} 家、移出 ${d.removed.length} 家、级别或名称变了 ${d.changed.length} 家，更新后共 ${d.total_after} 家（现在 ${d.total_before} 家）`;
   box.innerHTML = `${m.warnings.length ? `<div class="banner warn">${m.warnings.map(T.esc).join("<br>")}</div>` : ""}
-    <div class="scroll"><table><thead><tr><th>项目类型</th><th class="r">公司</th><th class="r">有代码</th><th>TRS 限制</th><th>新股发行</th><th>原文</th></tr></thead><tbody>${secs || '<tr><td colspan="6" class="empty">没认出名单</td></tr>'}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>项目类型</th><th class="r">公司</th><th class="r">有代码</th><th>TRS 限制</th><th>发行/减持</th><th>原文</th></tr></thead><tbody>${secs || '<tr><td colspan="6" class="empty">没认出名单</td></tr>'}</tbody></table></div>
     ${m.notes.length ? `<p style="margin:10px 0 0">邮件提示：${m.notes.map(n => `${T.esc(n.name)}（${n.mk}:${n.code}）今日${T.esc(n.act)}`).join("；")}</p>` : ""}
-    <p style="margin:10px 0 4px"><b>合并更新</b>（推荐，每天的邮件用这个）：邮件里完整的项目类型以邮件为准，被截断的那一类和邮件里没出现的项目类型保留原样，“今日出单”的移出。${dl(m.diff)}。</p>
+    <p style="margin:10px 0 4px">${m.as_of ? `名单日期 <b>${m.as_of}</b>${D.as_of && m.as_of < D.as_of ? `<span class="up">（比现在系统里的 ${D.as_of} 旧，确认要用旧名单覆盖？）</span>` : ""}；` : ""}${m.full ? "这是一封<b>完整的名单邮件</b>，合并更新会以它为准（不在邮件上的都会移出）。" : ""}</p>
+    <p style="margin:6px 0 4px"><b>合并更新</b>（推荐，每天的邮件用这个）：邮件里完整的项目类型以邮件为准，被截断的那一类和邮件里没出现的项目类型保留原样，“今日出单”的移出。${dl(m.diff)}。</p>
     <p style="margin:0 0 10px"><b>全量替换</b>：邮件就是完整名单时用，不在这封邮件里的都会移出。${dl(r.diff)}。${r.truncated ? '<span class="up">这封邮件被截断了，不建议全量替换。</span>' : ""}</p>
     <div class="row"><button class="btn primary" type="button" id="domerge">合并更新</button><button class="btn" type="button" id="doreplace" ${r.truncated ? 'title="邮件被截断，全量替换会丢掉后面的名单"' : ""}>全量替换</button></div>`;
   box.querySelector("#domerge").onclick = () => doImport("merge");
@@ -190,6 +192,14 @@ async function doImport(mode) {
   document.getElementById("kpi").addEventListener("click", e => { const a = e.target.closest("[data-lv]"); if (!a) return; e.preventDefault(); LV = a.dataset.lv; renderSeg(); render(); document.getElementById("tbl").scrollIntoView({ behavior: "smooth" }); });
   document.getElementById("rows").addEventListener("click", e => { const tr = e.target.closest("tr[data-k]"); if (!tr) return; const r = D.items.find(x => x.deal + "|" + x.ukey === tr.dataset.k); if (r) detail(r); });
   document.getElementById("pvbtn").addEventListener("click", preview);
+  document.getElementById("file").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 2_000_000) { T.toast("文件太大了", true); return; }
+    document.getElementById("txt").value = await f.text();
+    document.getElementById("fname").textContent = `已读入：${f.name}`;
+    e.target.value = "";
+    preview();
+  });
   await load();
 })();
 </script>

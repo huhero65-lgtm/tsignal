@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS rl_item (            -- TRS 股票限制名单（合�
 );
 CREATE TABLE IF NOT EXISTS rl_log (             -- 限制名单每次导入：方式、增删明细、邮件里的出单 / 入单提示
   id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-  by_user TEXT, mode TEXT, n INTEGER, added TEXT, removed TEXT, notes TEXT, warnings TEXT
+  by_user TEXT, mode TEXT, n INTEGER, added TEXT, removed TEXT, notes TEXT, warnings TEXT, as_of TEXT
 );
 """
 

@@ -125,3 +125,58 @@ def test_api_admin_only(app_env):
     assert a.get("/api/admin/restricted/check?symbols=009902.SZ,000001.SZ").json() == {"009902.SZ": {"level": "approval", "level_txt": "需合规事前审批", "deal": "A2-1"}}
     assert a.get("/restricted.html").status_code == 200
     assert "TRS股票限制名单" in a.get("/assets/app.js").text
+
+
+def html_email(extra=True):
+    """照着真实邮件 HTML 的表格结构编的：每个项目类型一行，代码、公司名各是一串小表格，后面四栏限制范围。"""
+    def sub(vals):
+        return "".join(f'<table><tbody><tr><td><strong>&nbsp;</strong><strong>{v}</strong></td></tr></tbody></table>' for v in vals)
+
+    def names(pairs):
+        return "".join(f'<table><tbody><tr><td><strong><font>{en + "<br>" if en else ""}</font><font>{cn}<br></font></strong></td></tr></tbody></table>' for en, cn in pairs)
+
+    def col(*rs):
+        return "<td>" + "".join(f"<font>{en}</font><br><font>{cn}</font><br><br>" for en, cn in rs) + "</td>"
+
+    NO = ("No restriction", "无限制")
+    rows = [
+        ("A1-1", ["", "NEEQ:870001"], [("Alpha Medical", "甲乙医疗股份有限公司"), ("Beta Bank", "丙丁银行股份有限公司")],
+         [col((SOL_EN, SOL_CN), (CMT_EN, CMT_CN)), col((BAN_EN, BAN_CN), (IPO_EN, IPO_CN)), col((AM_EN, AM_CN)), col((CMT_EN, CMT_CN))]),
+        ("A4", ["SH:600901", "SZ:000902"], [("Gamma Port", "戊己港口股份有限公司"), ("Delta Steel", "庚辛钢铁股份有限公司")],
+         [col((SOL_EN, SOL_CN)), col((APV_EN, APV_CN)), col(NO), col((CMT_EN, CMT_CN))]),
+        ("A6-1", ["SH:600903"], [("Eta Gas", "壬癸燃气股份有限公司")],
+         [col(NO), col(("Prohibit dealing", "禁止交易名单公司的证券及其衍生品(获豁免自营买卖商资格的机构除外)")), col(("Prohibit dealing", "禁止交易名单公司的证券及其衍生品(获豁免基金经理除外)")), col(NO)]),
+        ("A7-1", ["", ""], [(None, "测试一号封闭式基础设施证券投资基金"), (None, "测试二号封闭式基础设施证券投资基金")],
+         [col((CMT_EN, CMT_CN)), col(("Without the pre-approval", "未经法律合规部事先批准，不得参与本次发行的询价和申购")), col(("x", "未经合规管理部事先批准，不得参与本次发行的询价和申购（公募证券投资基金不受限制）")), col((CMT_EN, CMT_CN))]),
+    ]
+    if not extra:
+        rows = rows[:2]
+    body = "".join(f'<tr><td align="center"><font>{d}</font></td><td>{sub(c)}</td><td>{names(n)}</td>{"".join(cols)}</tr>' for d, c, n, cols in rows)
+    return ("<html><body><div>提示：测试出单股份有限公司(SZ:<wbr>009901)今日出单。</div><div>(2026-12-02)</div>"
+            f"<table><tbody><tr><th>项目类型代码</th><th>股份代码</th></tr>{body}</tbody></table>"
+            "<strong>1、限制名单中的标的均是以公司维度列入，具体限制证券范围请查阅各业务对应的限制要求。</strong></body></html>")
+
+
+def test_parse_html_by_columns(env):
+    from app import restricted as R
+    p = R.parse(html_email())
+    secs = {s["deal"]: s for s in p["sections"]}
+    assert p["as_of"] == "2026-12-02" and p["full"] and not p["warnings"]
+    assert p["notes"][0]["code"] == "009901"
+    assert secs["A1-1"]["level"] == "ban" and secs["A1-1"]["n"] == 2 and secs["A1-1"]["listed"] == 1
+    assert secs["A4"]["level"] == "approval" and not secs["A4"]["ipo"]          # 无项目类型横杠的代码也认
+    assert secs["A6-1"]["level"] == "ban" and not secs["A6-1"]["ipo"]
+    assert secs["A7-1"]["level"] == "ipo" and secs["A7-1"]["listed"] == 0
+    it = {x["name"]: x for x in p["items"]}
+    assert it["丙丁银行股份有限公司"]["code"] == "870001" and it["甲乙医疗股份有限公司"]["code"] is None
+    assert it["壬癸燃气股份有限公司"]["rules"]["broker"] == ["无限制"] and it["戊己港口股份有限公司"]["rules"]["am"] == ["无限制"]
+    assert it["测试一号封闭式基础设施证券投资基金"]["name_en"] is None
+
+
+def test_full_email_merge_is_snapshot(env):
+    from app import restricted as R
+    R.apply(html_email(), "merge", by="admin")
+    assert R.view()["n"] == 7 and R.view()["as_of"] == "2026-12-02"
+    # 第二天完整邮件里没有 A6-1、A7-1 了：完整邮件的合并以邮件为准，它们移出
+    pl = R.plan(html_email(extra=False), "merge")
+    assert pl["full"] and pl["diff"]["total_after"] == 4 and len(pl["diff"]["removed"]) == 3
