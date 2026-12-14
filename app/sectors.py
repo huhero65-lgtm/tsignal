@@ -275,7 +275,19 @@ def synth_history(code, days=250, why=""):
         srcs.append(datasource.TencentSource())      # 主数据源取不到就再试腾讯
     errs = []
 
+    lmt = days + 10
+
     def one(sym):
+        try:                                     # 先试新浪 / 腾讯直连日K（和后复权选股用的同一套备用源）
+            from . import quant
+            code6, ex = sym.split(".")
+            rows = quant._fallback_kline(("1." if ex == "SH" else "0.") + code6, 1, lmt)
+            out = {str(d)[:10]: (o, h, lo, c, a or 0) for d, o, c, h, lo, _v, a in rows if c and str(d)[:10] >= start}
+            if len(out) > 5:
+                return out
+        except Exception as e:                   # noqa: BLE001
+            if len(errs) < 3:
+                errs.append(f"{sym}:新浪/腾讯:{type(e).__name__}:{str(e)[:50]}")
         for src in srcs:
             try:
                 df, _ = src.daily(sym, start)

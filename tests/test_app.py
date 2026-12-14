@@ -851,6 +851,11 @@ def test_new_sector_synth_when_em_kline_down(app_env, monkeypatch):
             df["is_live"] = False
             return df[df.date >= start].reset_index(drop=True), {}
     monkeypatch.setattr(datasource, "_SRC", Src())
+    from app import quant
+
+    def no_direct(*a, **k):
+        raise quant.QuantError("新浪日K为空")
+    monkeypatch.setattr(quant, "_fallback_kline", no_direct)       # 新浪 / 腾讯直连取不到，退到主数据源
     a = client(app_env, "admin", "Admin1234")
     a.get("/api/sectors/catalog")
     r = a.post("/api/sectors", json={"code": "BK1003", "tier": 2})
