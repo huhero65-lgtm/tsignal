@@ -1175,3 +1175,53 @@ def edit_user(uid: int, body: EditUserIn, u=Depends(admin_user)):
     if body.enabled is False or body.reset_password:
         auth.logout_user(uid)
     return {"ok": True, "new_password": pw}
+
+
+# ---------------- TRS 股票限制名单（只给管理员看：合规内部名单，不对普通用户展示） ----------------
+class RlIn(BaseModel):
+    text: str
+    mode: str = "merge"           # merge 合并（只增改识别到的，按“今日出单”删除）| replace 全量替换
+
+
+@r.get("/admin/restricted")
+def rl_view(u=Depends(admin_user)):
+    from . import restricted
+    return restricted.view()
+
+
+def _rl_check(body):
+    if body.mode not in ("merge", "replace"):
+        raise HTTPException(400, "方式只能是合并或全量替换")
+    if not body.text.strip():
+        raise HTTPException(400, "先把限制名单邮件正文粘贴进来")
+    if len(body.text) > 2_000_000:
+        raise HTTPException(400, "内容太长了")
+
+
+@r.post("/admin/restricted/preview")
+def rl_preview(body: RlIn, u=Depends(admin_user)):
+    from . import restricted
+    _rl_check(body)
+    p = restricted.plan(body.text, body.mode)
+    p.pop("_keep", None)
+    p["items"] = p["items"][:0]                    # 预览只回统计和差异，不回整张表
+    return p
+
+
+@r.post("/admin/restricted/import")
+def rl_import(body: RlIn, u=Depends(admin_user)):
+    from . import restricted
+    _rl_check(body)
+    try:
+        p = restricted.apply(body.text, body.mode, by=u["username"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    p["items"] = p["items"][:0]
+    return p
+
+
+@r.get("/admin/restricted/check")
+def rl_check(symbols: str = "", u=Depends(admin_user)):
+    """symbols=600519.SH,000001.SZ → 在名单里的那些及最严的限制级别（自选、个股页提示用）。"""
+    from . import restricted
+    return restricted.lookup([s.strip() for s in symbols.split(",") if s.strip()][:500])

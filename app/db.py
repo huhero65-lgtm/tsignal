@@ -194,6 +194,16 @@ CREATE TABLE IF NOT EXISTS setting (
 CREATE TABLE IF NOT EXISTS cache (
   key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS rl_item (            -- TRS 股票限制名单（合规邮件导入，app/restricted.py）；ukey = 交易所:代码，未上市用中文名
+  deal TEXT NOT NULL, ukey TEXT NOT NULL, mk TEXT, code TEXT, name TEXT NOT NULL, name_en TEXT,
+  level TEXT NOT NULL, ipo INTEGER NOT NULL DEFAULT 0, complete INTEGER NOT NULL DEFAULT 1,
+  rules TEXT NOT NULL DEFAULT '{}', added TEXT NOT NULL, updated TEXT NOT NULL,
+  PRIMARY KEY (deal, ukey)
+);
+CREATE TABLE IF NOT EXISTS rl_log (             -- 限制名单每次导入：方式、增删明细、邮件里的出单 / 入单提示
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  by_user TEXT, mode TEXT, n INTEGER, added TEXT, removed TEXT, notes TEXT, warnings TEXT
+);
 """
 
 _local = threading.local()

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRS股票限制名单 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css?v=20261202">
+<style>
+  .lv{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;white-space:nowrap}
+  .lv.ban{background:var(--bad);color:#FFF}
+  .lv.approval{background:var(--warn-bg);color:var(--warn)}
+  .lv.ipo{background:var(--link-bg);color:#1E3A8A}
+  .lv.unknown{background:var(--line2);color:var(--mute);border:1px dashed #C9C9C2}
+  .lv.none{background:var(--ok-bg);color:var(--ok)}
+  .rl-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:1px solid #EEEEEA}
+  .rl-tools .input{width:260px;max-width:100%}
+  #tbl td.nm{white-space:normal;min-width:220px}
+  #tbl td.nm .en{font-size:12px;color:var(--mute)}
+  #tbl tbody tr{cursor:pointer}
+  .rules h4{margin:10px 0 4px;font-size:13px}
+  .rules ul{margin:0;padding-left:1.2em;font-size:13px;line-height:1.7}
+  .rules ul.hl{background:var(--warn-bg);border-radius:8px;padding:8px 10px 8px 1.9em}
+  .chg details{margin-top:6px}.chg summary{cursor:pointer;color:var(--link)}.chg ul{margin:6px 0 0;padding-left:1.2em;columns:2;column-gap:28px}
+  .chg .line{line-height:1.9}
+  textarea.input{height:auto;min-height:150px;width:100%;padding:10px;font-size:13px;line-height:1.5;resize:vertical;font-family:inherit}
+  .pv{font-size:13px;line-height:1.7}
+  .pv table td,.pv table th{padding:6px 10px;font-size:13px}
+  .chg li{margin:2px 0}
+  @media (max-width:760px){ .desk{display:none} #tbl td.nm{min-width:118px} #tbl td.nm .en{display:none} #tbl td,#tbl th{padding-left:8px;padding-right:8px} #tbl .lv{white-space:normal;text-align:center} #tbl td .tag{display:none} .chg ul{columns:1} }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / 管理</div><h1>TRS股票限制名单</h1></div>
+      <div class="small mute" id="asof"></div>
+    </div>
+    <div id="banners"></div>
+    <div class="cards4" id="kpi"></div>
+    <section class="card" style="margin-bottom:14px" id="chgcard" hidden>
+      <h2>最近一次更新的变动 <span class="small mute" id="chgat"></span></h2>
+      <div class="pad chg" id="chg"></div>
+    </section>
+    <section class="card" style="margin-bottom:14px">
+      <div class="rl-tools">
+        <input class="input" id="q" placeholder="搜代码或公司名，例如 688261、保利" aria-label="搜索代码或公司名">
+        <div class="seg" id="lvseg" role="group" aria-label="按 TRS 限制筛选"></div>
+        <select class="input" id="mk" aria-label="按市场筛选" style="width:auto">
+          <option value="">全部市场</option><option value="A">沪深北上市</option><option value="NEEQ">新三板</option><option value="none">未上市（IPO 项目）</option>
+        </select>
+        <span class="spacer"></span><span class="small mute" id="cnt"></span>
+      </div>
+      <div class="scroll"><table id="tbl"><thead><tr><th>代码</th><th>公司</th><th class="desk">项目类型</th><th>TRS（自有资金）限制</th><th class="desk">新股发行</th><th class="desk">首次录入</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody></table></div>
+    </section>
+    <section class="card">
+      <h2>更新名单 <span class="small mute">把合规的限制名单邮件正文整段复制进来</span></h2>
+      <div class="pad">
+        <textarea class="input" id="txt" placeholder="在邮件里全选正文（从“提示：……今日出单”到最后一段限制范围），复制后粘贴到这里"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="pvbtn" type="button">解析预览</button>
+          <span class="small mute">先预览，确认识别对了再更新；不会自动保存粘贴的原文。</span>
+        </div>
+        <div id="pv" class="pv" style="margin-top:12px"></div>
+      </div>
+    </section>
+    <p class="small mute" style="margin-top:14px">说明：TRS（收益互换）对冲走自有资金账户，所以“TRS 限制”看邮件里“自有资金投资”那一栏：<b>禁止买卖</b>＝不能买卖名单公司的股票及衍生品；<b>需合规事前审批</b>＝没拿到法律合规部事先批准不能买卖；<b>仅限制参与新股发行</b>＝只是不能参与这次发行的询价和申购。具体以合规邮件原文和合规部门的解释为准。这一页只有管理员能看到。</p>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js?v=20261214"></script>
+<script>
+let D = null, LV = "", PV = null;
+const LVORDER = ["ban", "approval", "ipo", "unknown", "none"];
+const MKN = { SH: "沪", SZ: "深", BJ: "北", NEEQ: "新三板", HK: "港" };
+const lvTag = (lv, txt) => `<span class="lv ${lv}">${T.esc(txt || (D && D.levels[lv]) || lv)}</span>`;
+const codeOf = r => r.code ? `<b class="num">${T.esc(r.code)}</b> <span class="tag">${T.esc(MKN[r.mk] || r.mk)}</span>` : `<span class="tag">未上市</span>`;
+const linkOf = r => ["SH", "SZ", "BJ"].includes(r.mk) && r.code ? `stock.html?symbol=${r.code}.${r.mk}` : "";
+
+async function load() {
+  try { D = await T.api("/api/admin/restricted"); }
+  catch (e) { document.getElementById("rows").innerHTML = `<tr><td colspan="6" class="empty">${T.esc(e.message)}</td></tr>`; return; }
+  document.getElementById("asof").textContent = D.updated ? `最后更新 ${D.updated.slice(0, 16)}` : "还没有导入过名单";
+  const kp = (lv, sub) => `<a class="stat" href="#" data-lv="${lv}"><div class="k">${lvTag(lv)}</div><div class="v">${D.by_level[lv] || 0}</div><div class="small mute">${sub}</div></a>`;
+  document.getElementById("kpi").innerHTML = D.n ? [
+    `<a class="stat" href="#" data-lv=""><div class="k">名单合计</div><div class="v">${D.n}</div><div class="small mute">沪深北上市 ${D.n_listed} · 新三板 ${D.n_neeq} · 未上市 ${D.n_unlisted}</div></a>`,
+    kp("ban", "不能买卖股票及衍生品"), kp("approval", "先找合规事前审批"), kp("unknown", "邮件被截断，限制范围待补")].join("") : "";
+  const last = D.logs[0];
+  const bn = [];
+  if (!D.n) bn.push(`<div class="banner info">还没有名单：把合规的限制名单邮件正文粘贴到最下面的“更新名单”，预览无误后点更新。</div>`);
+  if (last && last.warnings.length) bn.push(`<div class="banner warn">最近一次导入有提醒：${last.warnings.map(T.esc).join("；")}</div>`);
+  document.getElementById("banners").innerHTML = bn.join("");
+  if (last) {
+    const nm = x => `${x.code ? x.code + " " : ""}${T.esc(x.name)}（${T.esc(x.deal)}）`;
+    const list = (a, title) => !a.length ? "" : `<details${a.length <= 8 ? " open" : ""}><summary>${title} ${a.length} 家</summary><ul>${a.map(x => `<li>${nm(x)}</li>`).join("")}</ul></details>`;
+    const first = D.logs.length === 1 && !last.removed.length && last.added.length === last.n;
+    const parts = [];
+    if (last.notes.length) parts.push(`<div class="line"><b>邮件提示：</b>${last.notes.map(n => `${T.esc(n.name)}（${n.mk}:${n.code}）今日${T.esc(n.act)}`).join("；")}</div>`);
+    if (first) parts.push(`<div class="line">首次导入，录入 ${last.n} 家。以后每次更新，这里列出新进和移出名单的公司。</div>`);
+    else {
+      if (!last.added.length && !last.removed.length) parts.push(`<div class="line mute">名单没有增减。</div>`);
+      parts.push(list(last.added, "新进名单"), list(last.removed, "移出名单"));
+    }
+    document.getElementById("chg").innerHTML = parts.join("");
+    document.getElementById("chgat").textContent = `${last.at.slice(0, 16)} · ${last.mode === "replace" ? "全量替换" : "合并"} · ${T.esc(last.by_user || "")}`;
+    document.getElementById("chgcard").hidden = false;
+  }
+  renderSeg(); render();
+}
+
+function renderSeg() {
+  const opts = [["", "全部"], ...LVORDER.filter(l => D.by_level[l]).map(l => [l, D.levels[l]])];
+  document.getElementById("lvseg").innerHTML = opts.map(([v, n]) => `<button type="button" class="${LV === v ? "on" : ""}" data-v="${v}">${T.esc(n)}${v ? ` ${D.by_level[v]}` : ""}</button>`).join("");
+}
+
+function render() {
+  const q = document.getElementById("q").value.trim().toLowerCase(), mk = document.getElementById("mk").value;
+  const list = D.items.filter(r => (!LV || r.level === LV)
+    && (!mk || (mk === "A" ? ["SH", "SZ", "BJ"].includes(r.mk) && r.code : mk === "NEEQ" ? r.mk === "NEEQ" : !r.code))
+    && (!q || (r.code || "").includes(q) || r.name.toLowerCase().includes(q) || (r.name_en || "").toLowerCase().includes(q)));
+  const mr = r => !r.code ? 3 : ({ SH: 0, SZ: 0, BJ: 0, NEEQ: 1 }[r.mk] ?? 2);
+  list.sort((a, b) => LVORDER.indexOf(a.level) - LVORDER.indexOf(b.level) || mr(a) - mr(b) || (a.code || "").localeCompare(b.code || "") || a.name.localeCompare(b.name, "zh"));
+  document.getElementById("cnt").textContent = `${list.length} / ${D.n} 家`;
+  document.getElementById("rows").innerHTML = list.map(r => `<tr data-k="${T.esc(r.deal + "|" + r.ukey)}">
+      <td>${codeOf(r)}</td>
+      <td class="nm">${linkOf(r) ? `<a href="${linkOf(r)}" onclick="event.stopPropagation()">${T.esc(r.name)}</a>` : T.esc(r.name)}${r.name_en ? `<div class="en">${T.esc(r.name_en)}</div>` : ""}</td>
+      <td class="desk"><span class="tag">${T.esc(r.deal)}</span></td>
+      <td>${lvTag(r.level, r.level_txt)}</td>
+      <td class="desk">${r.ipo ? '<span class="pill warn">不得参与询价、申购</span>' : r.complete ? '<span class="mute">—</span>' : '<span class="mute">待补</span>'}</td>
+      <td class="desk small mute">${T.esc((r.added || "").slice(0, 10))}</td></tr>`).join("")
+    || `<tr><td colspan="6" class="empty">${D.n ? "没有符合条件的公司" : "名单是空的"}</td></tr>`;
+}
+
+function detail(r) {
+  const sec = (t, a, hl) => `<h4>${t}</h4>${a && a.length ? `<ul class="${hl ? "hl" : ""}">${a.map(x => `<li>${T.esc(x)}</li>`).join("")}</ul>` : `<div class="small mute">${r.complete ? "无" : "邮件在这一段被截断，待补"}</div>`}`;
+  T.dialog(`<h3>${T.esc(r.name)}</h3>
+    <div class="kv"><span class="k">代码</span><span>${r.code ? `${T.esc(r.mk)}:${T.esc(r.code)}` : "未上市（IPO 项目）"}</span>
+      <span class="k">项目类型</span><span>${T.esc(r.deal)}</span><span class="k">TRS 限制</span><span>${lvTag(r.level, r.level_txt)}</span>
+      <span class="k">首次录入</span><span>${T.esc((r.added || "").slice(0, 16))}</span>${r.name_en ? `<span class="k">英文名</span><span>${T.esc(r.name_en)}</span>` : ""}</div>
+    <div class="rules">${sec("自有资金投资（TRS 看这一栏）", r.rules.prop, true)}${sec("经纪、投顾、融资融券", r.rules.broker)}${sec("资产管理", r.rules.am)}${sec("研究咨询", r.rules.research)}</div>
+    <div class="row"><span class="spacer"></span>${linkOf(r) ? `<a class="btn" href="${linkOf(r)}">看个股</a>` : ""}<button class="btn primary" type="button" id="dlgok">关闭</button></div>`,
+    (el, close) => el.querySelector("#dlgok").onclick = close);
+}
+
+async function preview() {
+  const text = document.getElementById("txt").value;
+  if (!text.trim()) { T.toast("先把邮件正文粘贴进来", true); return; }
+  const box = document.getElementById("pv");
+  box.innerHTML = '<span class="mute">解析中…</span>';
+  try {
+    const [m, r] = await Promise.all(["merge", "replace"].map(mode => T.api("/api/admin/restricted/preview", { method: "POST", body: { text, mode } })));
+    PV = { text, m, r };
+  } catch (e) { box.innerHTML = `<div class="banner bad">${T.esc(e.message)}</div>`; return; }
+  const { m, r } = PV;
+  const secs = m.sections.map(s => `<tr><td><span class="tag">${T.esc(s.deal)}</span></td><td class="r num">${s.n}</td><td class="r num">${s.listed}</td><td>${lvTag(s.level, s.level_txt)}</td><td>${s.ipo ? "限制" : "—"}</td><td>${s.complete ? '<span class="pill ok">完整</span>' : '<span class="pill warn">被截断</span>'}</td></tr>`).join("");
+  const dl = (d) => `新进 ${d.added.length} 家、移出 ${d.removed.length} 家、级别或名称变了 ${d.changed.length} 家，更新后共 ${d.total_after} 家（现在 ${d.total_before} 家）`;
+  box.innerHTML = `${m.warnings.length ? `<div class="banner warn">${m.warnings.map(T.esc).join("<br>")}</div>` : ""}
+    <div class="scroll"><table><thead><tr><th>项目类型</th><th class="r">公司</th><th class="r">有代码</th><th>TRS 限制</th><th>新股发行</th><th>原文</th></tr></thead><tbody>${secs || '<tr><td colspan="6" class="empty">没认出名单</td></tr>'}</tbody></table></div>
+    ${m.notes.length ? `<p style="margin:10px 0 0">邮件提示：${m.notes.map(n => `${T.esc(n.name)}（${n.mk}:${n.code}）今日${T.esc(n.act)}`).join("；")}</p>` : ""}
+    <p style="margin:10px 0 4px"><b>合并更新</b>（推荐，每天的邮件用这个）：邮件里完整的项目类型以邮件为准，被截断的那一类和邮件里没出现的项目类型保留原样，“今日出单”的移出。${dl(m.diff)}。</p>
+    <p style="margin:0 0 10px"><b>全量替换</b>：邮件就是完整名单时用，不在这封邮件里的都会移出。${dl(r.diff)}。${r.truncated ? '<span class="up">这封邮件被截断了，不建议全量替换。</span>' : ""}</p>
+    <div class="row"><button class="btn primary" type="button" id="domerge">合并更新</button><button class="btn" type="button" id="doreplace" ${r.truncated ? 'title="邮件被截断，全量替换会丢掉后面的名单"' : ""}>全量替换</button></div>`;
+  box.querySelector("#domerge").onclick = () => doImport("merge");
+  box.querySelector("#doreplace").onclick = () => {
+    if (r.truncated && !confirm("这封邮件被截断了，全量替换会把截断之后的公司全部移出名单。确定要全量替换吗？")) return;
+    doImport("replace");
+  };
+}
+
+async function doImport(mode) {
+  if (!PV) return;
+  try {
+    const p = await T.api("/api/admin/restricted/import", { method: "POST", body: { text: PV.text, mode } });
+    T.toast(`已更新：共 ${p.diff.total_after} 家（新进 ${p.diff.added.length}，移出 ${p.diff.removed.length}）`);
+    document.getElementById("txt").value = ""; document.getElementById("pv").innerHTML = ""; PV = null;
+    await load();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) { T.toast(e.message, true); }
+}
+
+(async () => {
+  const me = await T.shell("restricted.html");
+  if (!me) return;
+  if (me.role !== "admin") { document.querySelector("main").innerHTML = '<div class="empty">这一页只有管理员可以查看。</div>'; return; }
+  document.getElementById("q").addEventListener("input", () => D && render());
+  document.getElementById("mk").addEventListener("change", () => D && render());
+  document.getElementById("lvseg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; LV = b.dataset.v; renderSeg(); render(); });
+  document.getElementById("kpi").addEventListener("click", e => { const a = e.target.closest("[data-lv]"); if (!a) return; e.preventDefault(); LV = a.dataset.lv; renderSeg(); render(); document.getElementById("tbl").scrollIntoView({ behavior: "smooth" }); });
+  document.getElementById("rows").addEventListener("click", e => { const tr = e.target.closest("tr[data-k]"); if (!tr) return; const r = D.items.find(x => x.deal + "|" + x.ukey === tr.dataset.k); if (r) detail(r); });
+  document.getElementById("pvbtn").addEventListener("click", preview);
+  await load();
+})();
+</script>
+</body>
+</html>
