@@ -270,19 +270,30 @@ def synth_history(code, days=250, why=""):
     if not mem:
         raise SectorError("取不到成分股，没法合成板块日K")
     start = str(market.trading_days_back(market.today(), days))
-    src = datasource.get()
+    srcs = [datasource.get()]
+    if not isinstance(srcs[0], datasource.TencentSource):
+        srcs.append(datasource.TencentSource())      # 主数据源取不到就再试腾讯
+    errs = []
 
     def one(sym):
-        try:
-            df, _ = src.daily(sym, start)
-            df = df[~df["is_live"]] if "is_live" in df else df
-            return {r.date: (r.open, r.high, r.low, r.close, r.amount) for r in df.itertuples() if r.close}
-        except Exception:        # noqa: BLE001  个别成分取不到就少算一只
-            return {}
-    with ThreadPoolExecutor(6) as ex:
+        for src in srcs:
+            try:
+                df, _ = src.daily(sym, start)
+                if "is_live" in df:
+                    df = df[~df["is_live"].astype(bool)]
+                out = {str(r.date)[:10]: (float(r.open), float(r.high), float(r.low), float(r.close), float(r.amount or 0))
+                       for r in df.itertuples() if r.close}
+                if len(out) > 5:
+                    return out
+            except Exception as e:        # noqa: BLE001  个别成分取不到就少算一只
+                if len(errs) < 3:
+                    errs.append(f"{sym}:{type(e).__name__}:{str(e)[:60]}")
+        return {}
+    with ThreadPoolExecutor(4) as ex:
         series = [x for x in ex.map(one, mem) if len(x) > 5]
     if len(series) < max(3, len(mem) // 5):
-        raise SectorError(f"成分股日K只取到 {len(series)} / {len(mem)} 只，没法合成板块日K")
+        log.warning("合成板块日K失败 %s：%s", code, errs)
+        raise SectorError(f"成分股日K只取到 {len(series)} / {len(mem)} 只，没法合成板块日K（{'；'.join(errs)[:160]}）")
     exp = _expected_date()
     dates = sorted({d for x in series for d in x if d <= exp})
     out, lvl = [], 1000.0
