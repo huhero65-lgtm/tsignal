@@ -40,7 +40,7 @@
       <div class="scroll desk">
         <table>
           <thead><tr>
-            <th>股票</th><th class="r">现价 <span class="small mute" id="qt-when" style="font-weight:400"></span></th><th class="r">涨跌</th>
+            <th>股票</th><th id="rl-h" hidden title="是否在 TRS 股票限制名单里（自有资金那一栏）">TRS限制</th><th class="r">现价 <span class="small mute" id="qt-when" style="font-weight:400"></span></th><th class="r">涨跌</th>
             <th><span id="main-h">量价</span>分 <button class="btn sm" id="sort" style="height:22px;padding:0 6px">排序</button></th>
             <th>结论</th><th>其他指标</th><th>信号跟踪</th><th>分组</th><th></th>
           </tr></thead>
@@ -99,8 +99,9 @@ function render() {
   const tb = document.getElementById("rows"), mb = document.getElementById("mrows");
   if (!DATA.rows.length) {
     const e = `<div class="empty">还没有自选股。<br><button class="btn primary" onclick="openAdd()" style="margin-top:10px">＋ 添加自选</button></div>`;
-    tb.innerHTML = `<tr><td colspan="9">${e}</td></tr>`; mb.innerHTML = e; return;
+    tb.innerHTML = `<tr><td colspan="${DATA && DATA.rl_on ? 10 : 9}">${e}</td></tr>`; mb.innerHTML = e; return;
   }
+  document.getElementById("rl-h").hidden = !DATA.rl_on;
   tb.innerHTML = rows.map(r => {
     const s = sc(r);
     const others = ks.filter(k => k !== main).map(k => {
@@ -110,17 +111,18 @@ function render() {
     }).join("　");
     return `<tr>
       <td><a href="stock.html?s=${r.symbol}"><b>${T.esc(r.name)}</b></a> <span class="small mute">${r.code}</span>${flagHtml(r)}</td>
+      ${DATA.rl_on ? `<td>${rlTag(r)}</td>` : ""}
       ${pxCells(r)}
       <td>${T.scoreBar(s.score)}</td><td>${s.label ? T.labelPill(s.label) : "—"}${basis === "est" ? ' <span class="small mute">估算</span>' : ""}</td>
       <td>${others}</td><td>${trackCell(r, main)}</td>
       <td class="small mute">${T.esc(r.group || "")}</td>
       <td class="r"><a class="btn sm" href="stock.html?s=${r.symbol}">详情</a> <button class="btn sm danger" data-del="${r.symbol}" data-name="${T.esc(r.name)}">移除</button></td>
     </tr>`;
-  }).join("") || `<tr><td colspan="9" class="empty">没有符合条件的股票</td></tr>`;
+  }).join("") || `<tr><td colspan="${DATA && DATA.rl_on ? 10 : 9}" class="empty">没有符合条件的股票</td></tr>`;
   mb.innerHTML = rows.map(r => {
     const s = sc(r);
     return `<a class="mcard" href="stock.html?s=${r.symbol}" style="color:inherit;text-decoration:none">
-      <div class="row"><b>${T.esc(r.name)}</b><span class="small mute">${r.code}</span>${flagHtml(r)}<span class="spacer"></span><span class="num" data-px="${r.symbol}">${T.px(px(r))}</span> <span data-chg="${r.symbol}">${T.pctc(chg(r), 2)}</span></div>
+      <div class="row"><b>${T.esc(r.name)}</b><span class="small mute">${r.code}</span>${flagHtml(r)}${r.rl ? " " + rlTag(r) : ""}<span class="spacer"></span><span class="num" data-px="${r.symbol}">${T.px(px(r))}</span> <span data-chg="${r.symbol}">${T.pctc(chg(r), 2)}</span></div>
       <div class="row">${T.scoreBar(s.score)} ${s.label ? T.labelPill(s.label) : ""}</div>
       <div>${trackCell(r, main)}</div></a>`;
   }).join("");
@@ -129,6 +131,12 @@ function render() {
     await T.api("/api/watchlist/" + b.dataset.del, { method: "DELETE" });
     T.toast("已移除"); load();
   });
+}
+
+function rlTag(r) {        // TRS 股票限制名单：受限就标注（只有管理员会收到 rl 字段）
+  if (!r.rl) return '<span class="small mute">—</span>';
+  const cls = r.rl.level === "ban" ? "bad" : r.rl.level === "approval" ? "warn" : "gray";
+  return `<a href="restricted.html?q=${r.code}" class="pill ${cls}" title="在 TRS 股票限制名单（${T.esc(r.rl.deal)}）：自有资金${T.esc(r.rl.level_txt)}，点开看详情" onclick="event.stopPropagation()">${T.esc(r.rl.level === "ban" ? "限制·禁止买卖" : r.rl.level === "approval" ? "限制·需审批" : "限制·" + r.rl.level_txt)}</a>`;
 }
 
 async function load() {
@@ -195,7 +203,7 @@ function openAdd() {
     <div class="small mute">加入的是你自己的自选；这只股票若已有其他人关注，信号和历史买卖对直接沿用。</div>
     <div class="row"><span class="spacer"></span><button class="btn" id="cancel">取消</button><button class="btn primary" id="ok" disabled>加入自选</button></div>`,
     (d, close) => {
-      let picked = null, timer = null, seq = 0, active = -1;
+      let picked = null, pickedRl = null, timer = null, seq = 0, active = -1;
       const q = d.querySelector("#q"), sug = d.querySelector("#sug"), pv = d.querySelector("#pv"), ok = d.querySelector("#ok");
       q.focus();
       d.querySelector("#cancel").onclick = close;
@@ -244,11 +252,20 @@ function openAdd() {
           pv.innerHTML = `<div class="card pad"><div class="row"><b>${T.esc(r.name)}</b><span class="mute small">${sym}</span><span class="spacer"></span>${T.px(r.close)} ${T.pctc(r.chg, 2)}</div>
             <div class="row" style="margin-top:8px"><span class="pill ${vcls}">${su.verdict}</span><span class="small mute">${T.esc(su.reason || "")}</span></div>
             ${e ? `<div class="small mute" style="margin-top:6px">主指标历史回测（${e.start}~${e.end}）：双向做T每年降低持仓成本 ${T.pct(e.ann_excess, 2)}，每年 ${e.rounds_py.toFixed(1)} 轮，单轮胜率 ${(e.winrate * 100).toFixed(0)}%</div>` : ""}</div>`;
-          picked = sym; ok.disabled = false;
+          picked = sym; ok.disabled = false; pickedRl = null;
+          if (ME && ME.role === "admin") {      // 加自选前自动过一遍 TRS 股票限制名单
+            const h = (await T.api("/api/admin/restricted/check?symbols=" + encodeURIComponent(sym)).catch(() => ({})))[sym];
+            if (h && picked === sym) {
+              pickedRl = h;
+              pv.insertAdjacentHTML("beforeend", `<div class="banner ${h.level === "ban" ? "bad" : "warn"}" style="margin-top:8px">注意：这只股票在 <a href="restricted.html?q=${sym.slice(0, 6)}" target="_blank">TRS股票限制名单</a> 里（${T.esc(h.deal)}），自有资金 <b>${T.esc(h.level_txt)}</b>。</div>`);
+            } else if (picked === sym) pv.insertAdjacentHTML("beforeend", '<div class="small" style="margin-top:6px;color:var(--ok)">✓ 不在 TRS 股票限制名单</div>');
+          }
         } catch (x) { pv.innerHTML = `<div class="banner bad">${T.esc(x.message)}</div>`; }
       }
       ok.onclick = async () => {
-        if (!picked) return; ok.disabled = true;
+        if (!picked) return;
+        if (pickedRl && !confirm(`这只股票在 TRS 股票限制名单里（自有资金${pickedRl.level_txt}），仍然加入自选吗？加入后自选列表会标注“限制”。`)) return;
+        ok.disabled = true;
         try { await T.api("/api/watchlist", { method: "POST", body: { code: picked, group: d.querySelector("#grp").value } }); close(); T.toast("已加入自选"); load(); }
         catch (x) { T.toast(x.message, true); ok.disabled = false; }
       };
@@ -269,7 +286,8 @@ function applyQuotes(q, live) {
 // 14:30 估算和 15:30 收盘确认出来后自动刷新顶部（页面一直开着也能看到）
 setInterval(() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); if (m >= 14 * 60 + 30 && m <= 16 * 60 + 30 && !document.hidden) load().catch(() => { }); }, 3 * 60 * 1000);
 const quoteTick = T.liveQuotes(() => DATA ? DATA.rows.map(r => r.symbol) : [], applyQuotes);
-T.shell("index.html").then(me => me && load().then(quoteTick).catch(e => T.toast(e.message, true)));
+let ME = null;
+T.shell("index.html").then(me => (ME = me) && load().then(quoteTick).catch(e => T.toast(e.message, true)));
 </script>
 </body>
 </html>

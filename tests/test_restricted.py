@@ -197,3 +197,19 @@ def test_check_codes_and_names(app_env):
     assert r["n_hit"] == 5 and r["as_of"] == "2026-12-02"
     u = client(app_env, "lisi", "Lisi12345")
     assert u.post("/api/admin/restricted/query", json={"q": "600901"}).status_code == 403
+
+
+def test_watchlist_tags_restricted(app_env):
+    a = client(app_env, "admin", "Admin1234")
+    a.post("/api/admin/restricted/import", json={"text": html_email(), "mode": "merge"})
+    r = a.post("/api/watchlist", json={"code": "600901"})
+    assert r.status_code == 200, r.text
+    assert r.json()["rl"]["level"] == "approval"
+    a.post("/api/watchlist", json={"code": "600519"})
+    w = a.get("/api/watchlist").json()
+    assert w["rl_on"] and {x["code"]: (x["rl"] or {}).get("level") for x in w["rows"]} == {"600901": "approval", "600519": None}
+    u = client(app_env, "lisi", "Lisi12345")
+    r = u.post("/api/watchlist", json={"code": "600901"})
+    assert r.status_code == 200 and r.json()["rl"] is None
+    w = u.get("/api/watchlist").json()
+    assert not w["rl_on"] and "rl" not in w["rows"][0]

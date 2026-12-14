@@ -234,7 +234,13 @@ def watchlist(u=Depends(current_user)):
                     **_quote(s), "score_date": sd, "scores": scores,
                     "est": est if est_date == today else {}, "tracks": {k: tracks.get(k, {"state": "idle", "state_name": STATE_NAMES["idle"]}) for k in ks},
                     "today_signals": sigs, **_flags(s)})
-    return {"rows": instruments.fill_abbr(out), "date": date, "main": params.main_indicator(), "enabled": ks}
+    rl_on = u["role"] == "admin"                  # TRS 股票限制名单只给管理员看
+    if rl_on:
+        from . import restricted
+        lk = restricted.lookup([w["symbol"] for w in out])
+        for w in out:
+            w["rl"] = lk.get(w["symbol"])
+    return {"rows": instruments.fill_abbr(out), "date": date, "main": params.main_indicator(), "enabled": ks, "rl_on": rl_on}
 
 
 class WatchIn(BaseModel):
@@ -258,7 +264,11 @@ def add_watch(body: WatchIn, u=Depends(current_user)):
     if not db.q1("SELECT 1 FROM bars WHERE symbol=? LIMIT 1", (sym,)):
         db.ex("DELETE FROM watchlist WHERE user_id=? AND symbol=?", (u["id"], sym))
         raise HTTPException(404, "没有取到这只股票的日K，请检查代码")
-    return {"symbol": sym, "name": store.name_of(sym), "suitability": evaluate.suitability(sym)}
+    rl = None
+    if u["role"] == "admin":
+        from . import restricted
+        rl = restricted.lookup([sym]).get(sym)
+    return {"symbol": sym, "name": store.name_of(sym), "suitability": evaluate.suitability(sym), "rl": rl}
 
 
 @r.delete("/watchlist/{symbol}")
