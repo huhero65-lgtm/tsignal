@@ -27,6 +27,7 @@ tr.hl td{background:#FFF8E1}
       <div class="row" id="head-r"></div>
     </div>
     <div id="banners"></div>
+    <div id="rlb"></div>
     <div class="grid">
       <section class="card" aria-labelledby="h-k">
         <div class="card-h">
@@ -257,7 +258,20 @@ function renderChip() {
   svg.innerHTML = s;
 }
 
+let ME = null;
+async function rlBanner(sym) {           // 管理员：这只票在 TRS 股票限制名单里就提示
+  const el = document.getElementById("rlb");
+  if (!ME || ME.role !== "admin" || !sym) { el.innerHTML = ""; return; }
+  try {
+    const r = await T.api("/api/admin/restricted/check?symbols=" + encodeURIComponent(sym));
+    const h = r[sym];
+    if (sym !== SYM) return;
+    el.innerHTML = h ? `<div class="banner ${h.level === "ban" ? "bad" : "warn"}">这只股票在 <a href="restricted.html?q=${sym.slice(0, 6)}">TRS股票限制名单</a> 里（${T.esc(h.deal)}）：自有资金 <b>${T.esc(h.level_txt)}</b>。交易前请先按合规要求处理。</div>` : "";
+  } catch (e) { el.innerHTML = ""; }
+}
+
 async function load() {
+  rlBanner(SYM);
   D = await T.api(`/api/stocks/${encodeURIComponent(SYM)}?days=600`);
   document.title = `${D.name} · 做T信号`;
   const m = D.latest[D.main] || {};
@@ -376,6 +390,7 @@ document.addEventListener("keydown", e => {
 });
 T.shell("").then(async me => {
   if (!me) return;
+  ME = me;
   await ensureNav().catch(() => { NAV = []; });
   if (!SYM && NAV.length) SYM = NAV[0].symbol;
   document.getElementById("back").textContent = NAV_FROM === "自选" ? "我的自选" : NAV_FROM;

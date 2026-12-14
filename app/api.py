@@ -1220,6 +1220,19 @@ def rl_import(body: RlIn, u=Depends(admin_user)):
     return p
 
 
+class RlCheckIn(BaseModel):
+    q: str
+
+
+@r.post("/admin/restricted/query")
+def rl_query(body: RlCheckIn, u=Depends(admin_user)):
+    """输入代码 / 名称（可多个），逐个告诉在不在限制名单、TRS 限制是什么。"""
+    from . import restricted
+    if len(body.q) > 20000:
+        raise HTTPException(400, "一次查的太多了")
+    return restricted.check(body.q)
+
+
 @r.get("/admin/restricted/check")
 def rl_check(symbols: str = "", u=Depends(admin_user)):
     """symbols=600519.SH,000001.SZ → 在名单里的那些及最严的限制级别（自选、个股页提示用）。"""

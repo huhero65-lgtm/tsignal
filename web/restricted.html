@@ -22,11 +22,15 @@
   .rules ul.hl{background:var(--warn-bg);border-radius:8px;padding:8px 10px 8px 1.9em}
   .chg details{margin-top:6px}.chg summary{cursor:pointer;color:var(--link)}.chg ul{margin:6px 0 0;padding-left:1.2em;columns:2;column-gap:28px}
   .chg .line{line-height:1.9}
+  .ok-tag{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;background:var(--ok-bg);color:var(--ok);white-space:nowrap}
+  #cres table td,#cres table th{padding:7px 10px;font-size:13px}
+  #cres tr.hit{background:#FFF8F6}
+  #cres .sum{font-size:13px;margin-bottom:6px}
   textarea.input{height:auto;min-height:150px;width:100%;padding:10px;font-size:13px;line-height:1.5;resize:vertical;font-family:inherit}
   .pv{font-size:13px;line-height:1.7}
   .pv table td,.pv table th{padding:6px 10px;font-size:13px}
   .chg li{margin:2px 0}
-  @media (max-width:760px){ .desk{display:none} #tbl td.nm{min-width:118px} #tbl td.nm .en{display:none} #tbl td,#tbl th{padding-left:8px;padding-right:8px} #tbl .lv{white-space:normal;text-align:center} #tbl td .tag{display:none} .chg ul{columns:1} }
+  @media (max-width:760px){ #cres th:nth-child(4),#cres td:nth-child(4){display:none} #cres td:nth-child(2){white-space:normal;min-width:84px} #cres td,#cres th{padding-left:6px;padding-right:6px} #cres .lv{white-space:normal} #cres td .small{display:none} .desk{display:none} #tbl td.nm{min-width:118px} #tbl td.nm .en{display:none} #tbl td,#tbl th{padding-left:8px;padding-right:8px} #tbl .lv{white-space:normal;text-align:center} #tbl td .tag{display:none} .chg ul{columns:1} }
 </style>
 </head>
 <body>
@@ -38,6 +42,17 @@
       <div class="small mute" id="asof"></div>
     </div>
     <div id="banners"></div>
+    <section class="card" style="margin-bottom:14px" id="chk">
+      <h2>查股票是否受限 <span class="small mute">买之前查一下：输入代码或名称，可以一次查多只</span></h2>
+      <div class="pad">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <input class="input" id="cq" style="flex:1;min-width:240px" placeholder="例如：600048 300056 茅台，空格或逗号分隔" aria-label="要查的股票代码或名称">
+          <button class="btn primary" type="button" id="cbtn">查询</button>
+          <button class="btn" type="button" id="cwatch" title="把我的自选股全部查一遍">查我的自选</button>
+        </div>
+        <div id="cres" style="margin-top:10px"></div>
+      </div>
+    </section>
     <div class="cards4" id="kpi"></div>
     <section class="card" style="margin-bottom:14px" id="chgcard" hidden>
       <h2>最近一次更新的变动 <span class="small mute" id="chgat"></span></h2>
@@ -78,7 +93,7 @@ const LVORDER = ["ban", "approval", "ipo", "unknown", "none"];
 const MKN = { SH: "沪", SZ: "深", BJ: "北", NEEQ: "新三板", HK: "港" };
 const lvTag = (lv, txt) => `<span class="lv ${lv}">${T.esc(txt || (D && D.levels[lv]) || lv)}</span>`;
 const codeOf = r => r.code ? `<b class="num">${T.esc(r.code)}</b> <span class="tag">${T.esc(MKN[r.mk] || r.mk)}</span>` : `<span class="tag">未上市</span>`;
-const linkOf = r => ["SH", "SZ", "BJ"].includes(r.mk) && r.code ? `stock.html?symbol=${r.code}.${r.mk}` : "";
+const linkOf = r => ["SH", "SZ", "BJ"].includes(r.mk) && r.code ? `stock.html?s=${r.code}.${r.mk}` : "";
 
 async function load() {
   try { D = await T.api("/api/admin/restricted"); }
@@ -145,6 +160,26 @@ function detail(r) {
     (el, close) => el.querySelector("#dlgok").onclick = close);
 }
 
+async function runCheck(q, label) {
+  const box = document.getElementById("cres");
+  if (!q.trim()) { T.toast("先输入要查的代码或名称", true); return; }
+  box.innerHTML = '<span class="mute">查询中…</span>';
+  let r;
+  try { r = await T.api("/api/admin/restricted/query", { method: "POST", body: { q } }); }
+  catch (e) { box.innerHTML = `<div class="banner bad">${T.esc(e.message)}</div>`; return; }
+  if (!D || !D.n) { box.innerHTML = '<div class="banner warn">系统里还没有限制名单，先在下面导入合规邮件，查询结果才有意义。</div>'; return; }
+  const rows = [...r.results].sort((a, b) => (b.hit - a.hit) || (a.hit && LVORDER.indexOf(a.level) - LVORDER.indexOf(b.level)));
+  const conclude = x => !x.code && !x.hit ? '<span class="mute">没找到这只股票</span>'
+    : x.hit ? lvTag(x.level, x.level_txt) + (x.hits.some(h => h.ipo) ? ' <span class="small mute">另限制参与发行/减持</span>' : "")
+    : '<span class="ok-tag">不在限制名单</span>';
+  const tr = x => x.hit
+    ? x.hits.map((h, i) => `<tr class="hit" data-k="${T.esc(h.deal + "|" + h.ukey)}" style="cursor:pointer" title="点开看限制原文">
+        <td>${i ? "" : `<b class="num">${T.esc(x.code || "—")}</b>`}</td><td>${i ? "" : T.esc(x.name)}</td><td>${i ? "" : conclude(x)}</td><td><span class="tag">${T.esc(h.deal)}</span> ${lvTag(h.level, h.level_txt)}</td></tr>`).join("")
+    : `<tr><td><b class="num">${T.esc(x.code || x.input)}</b></td><td>${T.esc(x.name || "")}</td><td>${conclude(x)}</td><td class="mute">—</td></tr>`;
+  box.innerHTML = `<div class="sum">${label ? T.esc(label) + "：" : ""}查了 ${r.n} 只，<b class="${r.n_hit ? "up" : ""}">${r.n_hit} 只在限制名单</b>${r.as_of ? `<span class="mute">（按 ${r.as_of} 的名单）</span>` : ""}${r.n_hit ? "，红底的点开能看限制原文" : ""}。</div>
+    <div class="scroll"><table><thead><tr><th>代码</th><th>名称</th><th>结论（TRS / 自有资金）</th><th>项目类型</th></tr></thead><tbody>${rows.map(tr).join("")}</tbody></table></div>`;
+}
+
 async function preview() {
   const text = document.getElementById("txt").value;
   if (!text.trim()) { T.toast("先把邮件正文粘贴进来", true); return; }
@@ -192,6 +227,20 @@ async function doImport(mode) {
   document.getElementById("kpi").addEventListener("click", e => { const a = e.target.closest("[data-lv]"); if (!a) return; e.preventDefault(); LV = a.dataset.lv; renderSeg(); render(); document.getElementById("tbl").scrollIntoView({ behavior: "smooth" }); });
   document.getElementById("rows").addEventListener("click", e => { const tr = e.target.closest("tr[data-k]"); if (!tr) return; const r = D.items.find(x => x.deal + "|" + x.ukey === tr.dataset.k); if (r) detail(r); });
   document.getElementById("pvbtn").addEventListener("click", preview);
+  document.getElementById("cbtn").addEventListener("click", () => runCheck(document.getElementById("cq").value));
+  document.getElementById("cq").addEventListener("keydown", e => { if (e.key === "Enter") runCheck(e.target.value); });
+  document.getElementById("cwatch").addEventListener("click", async () => {
+    try {
+      const w = await T.api("/api/watchlist");
+      if (!w.rows.length) { T.toast("自选里还没有股票", true); return; }
+      runCheck(w.rows.map(x => x.code || x.symbol.slice(0, 6)).join(" "), "我的自选");
+    } catch (e) { T.toast(e.message, true); }
+  });
+  document.getElementById("cres").addEventListener("click", e => {
+    const tr = e.target.closest("tr[data-k]"); if (!tr || !D) return;
+    const r = D.items.find(x => x.deal + "|" + x.ukey === tr.dataset.k); if (r) detail(r);
+  });
+  const pre = T.qs("q"); if (pre) { document.getElementById("cq").value = pre; }
   document.getElementById("file").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return;
     if (f.size > 2_000_000) { T.toast("文件太大了", true); return; }
@@ -201,6 +250,7 @@ async function doImport(mode) {
     preview();
   });
   await load();
+  if (T.qs("q")) runCheck(T.qs("q"));
 })();
 </script>
 </body>

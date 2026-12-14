@@ -180,3 +180,20 @@ def test_full_email_merge_is_snapshot(env):
     # 第二天完整邮件里没有 A6-1、A7-1 了：完整邮件的合并以邮件为准，它们移出
     pl = R.plan(html_email(extra=False), "merge")
     assert pl["full"] and pl["diff"]["total_after"] == 4 and len(pl["diff"]["removed"]) == 3
+
+
+def test_check_codes_and_names(app_env):
+    a = client(app_env, "admin", "Admin1234")
+    a.post("/api/admin/restricted/import", json={"text": html_email(), "mode": "merge"})
+    r = a.post("/api/admin/restricted/query", json={"q": "600901, sz000902 600903.SH 600519 丙丁银行 测试一号 不存在的名字xx"}).json()
+    by = {x["input"]: x for x in r["results"]}
+    assert by["600901"]["hit"] and by["600901"]["level"] == "approval" and by["600901"]["hits"][0]["deal"] == "A4"
+    assert by["sz000902"]["code"] == "000902" and by["sz000902"]["hit"]
+    assert by["600903.SH"]["level"] == "ban"
+    assert not by["600519"]["hit"] and by["600519"]["level"] is None
+    assert by["丙丁银行"]["code"] == "870001" and by["丙丁银行"]["level"] == "ban"
+    assert by["测试一号"]["hit"] and by["测试一号"]["code"] is None
+    assert not by["不存在的名字xx"]["hit"]
+    assert r["n_hit"] == 5 and r["as_of"] == "2026-12-02"
+    u = client(app_env, "lisi", "Lisi12345")
+    assert u.post("/api/admin/restricted/query", json={"q": "600901"}).status_code == 403

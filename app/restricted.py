@@ -382,3 +382,72 @@ def lookup(symbols):
         if s and (s not in out or LEVEL_ORDER.index(r["level"]) < LEVEL_ORDER.index(out[s]["level"])):
             out[s] = {"level": r["level"], "level_txt": LEVELS.get(r["level"]), "deal": r["deal"]}
     return out
+
+
+TOKEN_SPLIT = re.compile(r"[\s,，、;；|/]+")
+CODE_TOKEN = re.compile(r"^(?:(SH|SZ|BJ)\.?)?(\d{6})(?:\.(SH|SZ|BJ))?$", re.I)
+
+
+def check(q, limit=300):
+    """“我要买的股票在不在限制名单里”：输入代码或名称（可多个，空格 / 逗号 / 换行分隔），逐个给结论。
+    名单按公司维度列入，所以按 6 位代码匹配（不管交易所前缀），名称按包含匹配。"""
+    from . import instruments
+    items = current()
+    by_code = {}
+    for r in items:
+        if r["code"]:
+            by_code.setdefault(r["code"], []).append(r)
+    out, seen = [], set()
+    for tok in [t for t in TOKEN_SPLIT.split(q or "") if t][:limit]:
+        m = CODE_TOKEN.match(tok)
+        if m:
+            code = m.group(2)
+            if code in seen:
+                continue
+            seen.add(code)
+            hits = by_code.get(code, [])
+            name = hits[0]["name"] if hits else ""
+            if not name:
+                try:
+                    r = next((x for x in instruments.search(code, 3) if x["code"] == code), None)
+                    name = r["name"] if r else ""
+                except Exception:
+                    name = ""
+            out.append(_verdict(tok, code, name, hits))
+        else:
+            if len(tok) < 2 or tok in seen:
+                continue
+            seen.add(tok)
+            tl = tok.lower()
+            hits = [r for r in items if tl in r["name"].lower() or tl in (r["name_en"] or "").lower()]
+            if not hits:                         # 名单里没有这个名字：看看证券列表里它是哪只、代码在不在名单
+                try:
+                    cand = instruments.search(tok, 1)
+                except Exception:
+                    cand = []
+                if cand:
+                    c = cand[0]
+                    out.append(_verdict(tok, c["code"], c["name"], by_code.get(c["code"], [])))
+                    continue
+                out.append(_verdict(tok, None, "", []))
+                continue
+            groups = {}
+            for r in hits:
+                groups.setdefault(r["code"] or r["name"], []).append(r)
+            for k, hs in groups.items():
+                out.append(_verdict(tok, hs[0]["code"], hs[0]["name"], hs))
+    return {"results": out, "n": len(out), "n_hit": sum(1 for x in out if x["hit"]),
+            "levels": LEVELS, "as_of": (view_meta() or {}).get("as_of")}
+
+
+def _verdict(tok, code, name, hits):
+    worst = min(hits, key=lambda r: LEVEL_ORDER.index(r["level"])) if hits else None
+    return {"input": tok, "code": code, "name": name, "hit": bool(hits),
+            "level": worst["level"] if worst else None, "level_txt": worst["level_txt"] if worst else None,
+            "mk": worst["mk"] if worst else None,
+            "hits": [{"deal": h["deal"], "ukey": h["ukey"], "mk": h["mk"], "level": h["level"], "level_txt": h["level_txt"],
+                      "ipo": h["ipo"]} for h in hits]}
+
+
+def view_meta():
+    return db.q1("SELECT at, as_of FROM rl_log ORDER BY id DESC LIMIT 1")
