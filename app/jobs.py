@@ -423,6 +423,9 @@ def run_sector_export():
     """导出跟踪的板块数据给 Claude 写点评（写进 Supabase；收盘任务也会做一次）。"""
     R = Run("sector_export", str(market.today()))
     try:
+        if not market.is_trading_day(market.today()):
+            R.finish("skipped", "非交易日")
+            return R.id
         n, sent = export_watch()
         R.step("导出", "ok", f"{n} 个板块" + ("，已写进 Supabase" if sent else ""))
         R.finish("ok")

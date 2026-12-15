@@ -907,6 +907,20 @@ def src_health(u=Depends(admin_user)):
     return health.today()
 
 
+@r.post("/admin/feed/pull")
+def feed_pull_now(u=Depends(admin_user)):
+    """立即从 Supabase 取回一次复盘、板块点评和主线（平时 18:00–22:00 每 5 分钟自动取）。"""
+    from . import feed
+    if not feed.configured():
+        raise HTTPException(400, "没有配置 Supabase")
+    try:
+        got = feed.pull()
+        got["mainline"] = feed.pull_mainlines()
+    except feed.FeedError as e:
+        raise HTTPException(502, str(e))
+    return got
+
+
 @r.post("/admin/feed/export")
 def feed_export(u=Depends(admin_user)):
     """立即导出一次跟踪板块数据并写进 Supabase（收盘任务每天也会做）。"""
