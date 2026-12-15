@@ -1,6 +1,6 @@
-# 部署 4b3d9fd9 · 2026-12-14 19:37:45 · success
+# 部署 73a1629e · 2026-12-15 11:12:26 · success
 
-提交：板块合成日K：成分股日K先走新浪/腾讯直连（服务器上腾讯 fqkline 断连）
+提交：板块点评数据：服务器 17:10/17:40 定时导出（收盘任务等数据会拖到 19:00、GitHub 定时常晚几小时）；加“立即取回”接口
 
 ## 部署输出
 
@@ -38,32 +38,33 @@ tests/test_sources.py: 1 warning
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-67 passed, 85 warnings in 172.94s (0:02:52)
+67 passed, 85 warnings in 137.46s (0:02:17)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
 == Nginx（只新增一个 8444 端口的站点，不改其他站点）
 == systemd 服务与定时器
+Created symlink /etc/systemd/system/timers.target.wants/tsignal-sector-export.timer → /etc/systemd/system/tsignal-sector-export.timer.
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 6.8G（已用 83%）
+磁盘剩余 6.6G（已用 83%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-67 passed, 85 warnings in 103.80s (0:01:43)
+67 passed, 85 warnings in 104.78s (0:01:44)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 等收盘任务跑完再切换（最多等 60 分钟）
 == 切换版本
-✓ 已启用版本 4b3d9fd96a20f26b93f885864be7d1622a015436
+✓ 已启用版本 73a1629e5f42cb88d277f3def0f168ac19fba9ab
 ```
 
 ## 服务器状态
 
 ```
-版本：4b3d9fd96a20f26b93f885864be7d1622a015436
+版本：73a1629e5f42cb88d277f3def0f168ac19fba9ab
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -74,18 +75,14 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                     ACTIVATES
-Mon 2026-12-14 19:40:30 CST 2min 40s Mon 2026-12-14 19:35:30 CST 2min 19s ago tsignal-feed.timer       tsignal-feed.service
-Mon 2026-12-14 20:30:00 CST    52min Sun 2026-12-13 20:30:00 CST      23h ago tsignal-backup.timer     tsignal-backup.service
-Tue 2026-12-15 09:00:05 CST      13h Mon 2026-12-14 14:59:05 CST 4h 38min ago tsignal-quant-tick.timer tsignal-quant-tick.service
-Tue 2026-12-15 14:30:00 CST      18h Mon 2026-12-14 14:30:00 CST  5h 7min ago tsignal-intraday.timer   tsignal-intraday.service
-Tue 2026-12-15 15:30:00 CST      19h Mon 2026-12-14 15:30:00 CST  4h 7min ago tsignal-close.timer      tsignal-close.service
+NEXT                            LEFT LAST                         PASSED UNIT                        ACTIVATES
+Tue 2026-12-15 11:13:05 CST      33s Tue 2026-12-15 11:12:05 CST 25s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-15 14:30:00 CST 3h 17min Mon 2026-12-14 14:30:00 CST 20h ago tsignal-intraday.timer      tsignal-intraday.service
+Tue 2026-12-15 15:30:00 CST 4h 17min Mon 2026-12-14 15:30:00 CST 19h ago tsignal-close.timer         tsignal-close.service
+Tue 2026-12-15 17:10:00 CST 5h 57min -                                 - tsignal-sector-export.timer tsignal-sector-export.service
+Tue 2026-12-15 18:00:30 CST       6h Mon 2026-12-14 21:55:30 CST 13h ago tsignal-feed.timer          tsignal-feed.service
 
 最近任务日志：
-[close] 算分与信号 ok 25 只
-[close] 推送 ok 2 条
-[close] 排行榜 ok 
-[close] 日报 ok 25/25 只
 [close] 分钟线 ok 25/25 只，16000 行
 板块日K失败 BK0917：东方财富不可用（kline）：RemoteProtocolError
 [close] 板块 warn 0/1 个，2 个按成分股估算
@@ -97,7 +94,11 @@ Tue 2026-12-15 15:30:00 CST      19h Mon 2026-12-14 15:30:00 CST  4h 7min ago ts
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [close] 板块数据导出 ok 1 个板块，已写进 Supabase
 ok 
+/srv/tsignal/backup/tsignal-20261214.db
+2026-12-15 09:30:06 到价提醒 2 条
+2026-12-15 09:30:06 quant-tick 成交 3 笔
+2026-12-15 09:51:06 到价提醒 1 条
 
-/dev/vda2        40G   31G  6.8G  83% /
-Mem:            3723        1003        1986           3        1030        2720
+/dev/vda2        40G   31G  6.6G  83% /
+Mem:            3723        1229        1658           3        1128        2493
 ```
