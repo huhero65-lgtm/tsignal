@@ -8,7 +8,8 @@
 <style>
   #navc{height:300px}
   table.cmp td:first-child{color:var(--mute, #5F6368);white-space:nowrap}
-  table.cmp td.r, table.cmp th.r{min-width:120px}
+  table.cmp{width:auto;min-width:520px}
+  table.cmp td.r, table.cmp th.r{min-width:150px}
   .legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
   .legend i.dash{border-top-style:dashed}
   .legend span{margin-right:14px}
@@ -25,12 +26,9 @@
     </div>
     <div id="banners"></div>
     <section class="card">
-      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <h2 style="margin:0">净值 <span class="small mute">起点 = 1</span></h2>
-        <div class="seg" id="base" role="group" aria-label="起点"><button data-b="own" class="on">各自起点</button><button data-b="common">同一天起比</button></div>
-      </div>
-      <div class="small legend" id="legend" style="margin:8px 0"></div>
-      <div id="navc"></div>
+      <div class="card-h"><h2>净值 <span class="small mute">起点 = 1</span></h2>
+        <div class="seg" id="base" role="group" aria-label="起点"><button data-b="own" class="on">各自起点</button><button data-b="common">同一天起比</button></div></div>
+      <div class="pad"><div class="small legend" id="legend" style="margin-bottom:8px"></div><div id="navc"></div></div>
     </section>
     <section class="card">
       <h2>指标对比</h2>
@@ -48,7 +46,7 @@
 <script>
 const COL = { quant: "#D93025", dbl: "#1A73E8" };
 let D = null, base = "own", chart = null;
-const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: 0 }) + " 万";
+const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: Math.abs(x) < 1e5 ? 1 : 0 }) + " 万";
 const pctw = x => x === null || x === undefined ? "—" : (x * 100).toFixed(0) + "%";
 const num = (x, d = 2) => x === null || x === undefined ? "—" : x.toFixed(d);
 
@@ -85,7 +83,7 @@ async function load() {
     R("累计费用", a => wan(a.fees));
   document.getElementById("recent").innerHTML = A.map(a => `<section class="card"><h2><span style="color:${COL[a.key]}">${T.esc(a.name)}</span> <span class="small mute">最近结束的持仓</span></h2>
     ${a.recent.length ? `<div class="scroll"><table class="tight"><thead><tr><th>股票</th><th>持有</th><th class="r">收益</th><th class="r">盈亏</th></tr></thead><tbody>
-    ${a.recent.map(e => `<tr><td><a href="stock.html?s=${e.symbol}">${e.symbol}</a></td><td class="small num">${e.start.slice(5)} → ${e.end.slice(5)}</td><td class="r num">${T.pctc(e.ret, 2)}</td><td class="r num">${wan(e.pnl)}</td></tr>`).join("")}
+    ${a.recent.map(e => `<tr><td><a href="stock.html?s=${e.symbol}">${T.esc(e.name || e.symbol)}</a> <span class="small mute">${e.symbol.slice(0, 6)}</span></td><td class="small num">${e.start.slice(5)} → ${e.end.slice(5)}</td><td class="r num">${T.pctc(e.ret, 2)}</td><td class="r num">${wan(e.pnl)}</td></tr>`).join("")}
     </tbody></table></div>` : '<div class="empty">还没有结束的持仓</div>'}</section>`).join("");
   draw();
 }

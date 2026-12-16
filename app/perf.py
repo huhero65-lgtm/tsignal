@@ -157,19 +157,25 @@ def indicators(symbols=None):
     for k in INDICATORS:
         L = since_map[k]
         before = str(dt.date.fromisoformat(L) - dt.timedelta(days=1))
-        bt_ps = [p for p in board.pairs(syms, None, k, before) if p["status"] == "done"]
+        bt_all = board.pairs(syms, None, k, before)
+        bt_ps = [p for p in bt_all if p["status"] == "done"]
         lv_all = board.pairs(syms, L, k)
         lv_ps = [p for p in lv_all if p["status"] == "done"]
         bt = _stats(bt_ps, _stock_years(syms, first, before))
+        if bt["stock_years"]:
+            bt["rounds_py"] = len(bt_all) / bt["stock_years"]
         lv = _stats(lv_ps, _stock_years(syms, {s: L for s in syms}, today))
         lv["open_pairs"] = len(lv_all) - len(lv_ps)
+        sy = lv["stock_years"]
+        if sy:      # 频率按开过仓的对数算（上线时间短，很多还没平仓，只数平仓的会偏低）
+            lv["rounds_py"] = len(lv_all) / sy
         band = _band([p["spread"] for p in bt_ps], lv["pairs"])
         code, why = _verdict(lv, bt, band)
         by_sym = {}
         for p in lv_ps:
             by_sym.setdefault(p["symbol"], []).append((p["days"], p["direction"]))
         rnd = [x for x in board._random_spreads([(s, d, L) for s, d in by_sym.items()]) if x is not None]
-        freq_off = bool(lv["pairs"] >= MIN_LIVE and bt["rounds_py"] and lv["rounds_py"] is not None
+        freq_off = bool(len(lv_all) >= MIN_LIVE and bt["rounds_py"] and lv["rounds_py"] is not None
                         and not (0.5 <= lv["rounds_py"] / bt["rounds_py"] <= 2))
         fz = frozen_pairs(syms, k, L)
         rows.append({
@@ -224,6 +230,17 @@ def board_code():
     return sectors.HS300
 
 
+def _name(symbol):
+    for sql in ("SELECT name FROM stocks WHERE symbol=?", "SELECT name FROM instrument WHERE symbol=?"):
+        try:
+            r = db.q1(sql, (symbol,))
+        except Exception:       # noqa: BLE001
+            r = None
+        if r and r["name"]:
+            return r["name"]
+    return market.code_of(symbol)
+
+
 def _account_stats(key, name, page, acc, navs, trades, positions):
     if not acc:
         return {"key": key, "name": name, "page": page, "exists": False}
@@ -260,7 +277,7 @@ def _account_stats(key, name, page, acc, navs, trades, positions):
         "pf": gain / loss if loss > 0 else None, "realized": sum(e["pnl"] for e in eps),
         "hs300_ret": hs_ret, "excess": nav / init - 1 - hs_ret if hs_ret is not None else None,
         "series": [{"date": r["date"], "v": float(r["nav"]) / init} for r in navs],
-        "recent": [{"symbol": e["symbol"], "start": e["start"], "end": e["end"], "ret": e["ret"], "pnl": e["pnl"]}
+        "recent": [{"symbol": e["symbol"], "name": _name(e["symbol"]), "start": e["start"], "end": e["end"], "ret": e["ret"], "pnl": e["pnl"]}
                    for e in sorted(eps, key=lambda e: e["end"], reverse=True)[:8]],
     }
 

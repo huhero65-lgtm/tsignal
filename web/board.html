@@ -9,7 +9,7 @@
   #cumc{height:280px}
   th.grp{text-align:center;border-bottom:1px solid var(--line, #E8EAED)}
   td.sep, th.sep{border-left:1px solid var(--line, #E8EAED)}
-  .why{white-space:normal;min-width:180px;font-size:12.5px}
+  .why{white-space:normal;min-width:150px;max-width:220px;font-size:12.5px}
   .legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
   .legend i.dash{border-top-style:dashed}
   .legend span{margin-right:14px}
@@ -31,29 +31,26 @@
       <h2>上线后 vs 回测 <span class="small mute">同一批股票、同一套规则，只是按开仓日分成上线前 / 上线后两段</span></h2>
       <div class="scroll"><table class="tight">
         <thead>
-          <tr><th rowspan="2">指标</th><th rowspan="2">上线日</th>
-            <th class="grp sep" colspan="4">上线前回测</th><th class="grp sep" colspan="5">上线后</th>
-            <th class="sep r" rowspan="2">回测期望区间<br><span style="font-weight:400">按上线后对数抽样，10%–90%</span></th>
-            <th class="r" rowspan="2">同期随机<br><span style="font-weight:400">平均价差</span></th><th rowspan="2">结论</th></tr>
-          <tr><th class="r sep">对数</th><th class="r">平均价差</th><th class="r">有利比例</th><th class="r">年化超额</th>
-            <th class="r sep">对数</th><th class="r">平均价差</th><th class="r">有利比例</th><th class="r">年化超额</th><th class="r">频率</th></tr>
+          <tr><th rowspan="2">指标</th><th rowspan="2">结论</th>
+            <th class="grp sep" colspan="5">上线后（样本外）</th><th class="grp sep" colspan="4">上线前回测</th>
+            <th class="sep r" rowspan="2">回测期望区间<br><span style="font-weight:400">按上线后对数抽样</span></th>
+            <th class="r" rowspan="2">同期随机<br><span style="font-weight:400">平均价差</span></th></tr>
+          <tr><th class="r sep">对数</th><th class="r">平均价差</th><th class="r">有利比例</th><th class="r">年化超额</th><th class="r">频率</th>
+            <th class="r sep">对数</th><th class="r">平均价差</th><th class="r">有利比例</th><th class="r">年化超额</th></tr>
         </thead>
-        <tbody id="rows"><tr><td colspan="14" class="empty">加载中…</td></tr></tbody>
+        <tbody id="rows"><tr><td colspan="13" class="empty">加载中…</td></tr></tbody>
       </table></div>
       <div class="pad small mute" id="foot"></div>
     </section>
 
     <section class="card">
-      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <h2 style="margin:0">上线后累计价差 <span class="small mute">每对平仓时加上这一对的价差</span></h2>
-        <div class="seg" id="ind" role="group" aria-label="指标"></div>
-      </div>
-      <div class="small legend" id="legend" style="margin:8px 0"></div>
-      <div id="cumc"></div>
+      <div class="card-h"><h2>上线后累计价差 <span class="small mute">每对平仓时加上这一对的价差</span></h2>
+        <div class="seg" id="ind" role="group" aria-label="指标"></div></div>
+      <div class="pad"><div class="small legend" id="legend" style="margin-bottom:8px"></div><div id="cumc"></div></div>
     </section>
 
     <section class="card">
-      <h2>信号冻结记录 <span class="small mute">每天收盘把当天出的信号原样存下（12-16 起），以后改了规则也能对照“当时说了什么”</span></h2>
+      <h2>信号冻结记录 <span class="small mute">每天收盘把当天出的信号原样存下（12-17 收盘起），以后改了规则也能对照“当时说了什么”</span></h2>
       <div class="scroll"><table class="tight">
         <thead><tr><th>指标</th><th class="r">冻结的实盘信号</th><th>开始日</th><th class="r">完成的买卖对</th><th class="r">平均价差</th>
           <th class="r">现在重放里没有了</th><th class="r">后来才多出来</th></tr></thead>
@@ -63,10 +60,8 @@
     </section>
 
     <section class="card">
-      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <h2 style="margin:0">全部回放排行 <span class="small mute">含上线前回测段，看长期水平用</span></h2>
-        <div class="seg" id="period" role="group" aria-label="时间"><button data-p="all" class="on">全部回放</button><button data-p="3m">近 3 个月</button><button data-p="1y">近 1 年</button></div>
-      </div>
+      <div class="card-h"><h2>全部回放排行 <span class="small mute">含上线前回测段，看长期水平用</span></h2>
+        <div class="seg" id="period" role="group" aria-label="时间"><button data-p="all" class="on">全部回放</button><button data-p="3m">近 3 个月</button><button data-p="1y">近 1 年</button></div></div>
       <div class="scroll"><table>
         <thead><tr>
           <th>指标</th><th>状态</th><th class="r">完成的买卖对</th><th class="r">每对平均价差<br><span style="font-weight:400">卖价−买价</span></th>
@@ -98,17 +93,16 @@ async function loadPerf() {
     ? `<div class="banner warn">主指标${T.esc(main.short)}上线后平均价差 ${T.pct(main.live.avg, 2)}，低于回测期望区间下沿 ${T.pct(main.band[0], 2)}，规则可能在失效，建议复查。</div>` : "";
   document.getElementById("rows").innerHTML = P.rows.map(x => {
     const v = VERD[x.verdict] || VERD.na, b = x.bt, l = x.live;
-    return `<tr><td><b>${T.esc(x.short)}</b>${x.main ? ' <span class="pill dark">主指标</span>' : ""}<div class="small mute">${T.esc(x.name)}</div></td>
-      <td class="small num">${x.live_since}</td>
-      <td class="r num sep">${b.pairs}</td><td class="r num">${T.pctc(b.avg, 2)}</td><td class="r num">${pctw(b.win)}</td><td class="r num">${b.excess === null ? "—" : T.pctc(b.excess / 100, 2)}</td>
+    return `<tr><td><b>${T.esc(x.short)}</b>${x.main ? ' <span class="pill dark">主指标</span>' : ""}<div class="small mute">${T.esc(x.name)} · ${x.live_since.slice(5)} 上线</div></td>
+      <td class="why"><span class="pill ${v[0]}">${v[1]}</span><div class="small mute">${T.esc(x.why)}</div></td>
       <td class="r num sep"><b>${l.pairs}</b>${l.open_pairs ? ` <span class="small mute">+${l.open_pairs}</span>` : ""}</td><td class="r num"><b>${T.pctc(l.avg, 2)}</b></td><td class="r num">${pctw(l.win)}</td>
       <td class="r num">${l.excess === null ? "—" : T.pctc(l.excess / 100, 2)}</td>
-      <td class="r small">${yr(l.rounds_py)}${x.freq_off ? ` <span class="pill warn" title="回测 ${yr(b.rounds_py)}">偏离回测</span>` : `<div class="mute">回测 ${yr(b.rounds_py)}</div>`}</td>
+      <td class="r small">${yr(l.rounds_py)}${x.freq_off ? ` <span class="pill warn">偏离回测</span>` : ""}</td>
+      <td class="r num sep">${b.pairs}</td><td class="r num">${T.pctc(b.avg, 2)}</td><td class="r num">${pctw(b.win)}</td><td class="r num">${b.excess === null ? "—" : T.pctc(b.excess / 100, 2)}<div class="small mute">${yr(b.rounds_py)}</div></td>
       <td class="r num sep small">${x.band ? `${T.pct(x.band[0], 2)} ~ ${T.pct(x.band[1], 2)}` : "—"}</td>
-      <td class="r num">${T.pctc(x.random_avg, 2)}</td>
-      <td class="why"><span class="pill ${v[0]}">${v[1]}</span><div class="small mute">${T.esc(x.why)}</div></td></tr>`;
+      <td class="r num">${T.pctc(x.random_avg, 2)}</td></tr>`;
   }).join("");
-  document.getElementById("foot").textContent = `${P.stocks} 只股票 · 截至 ${P.today} · 上线后列里“+N”是还在跟踪、没平仓的对数`;
+  document.getElementById("foot").textContent = `${P.stocks} 只股票 · 截至 ${P.today} · 对数后面的“+N”是还在跟踪、没平仓的对数；频率按开过仓的对数（含跟踪中）算`;
   document.getElementById("frozen").innerHTML = P.rows.map(x => {
     const f = x.frozen;
     return `<tr><td><b>${T.esc(x.short)}</b></td><td class="r num">${f.live}</td><td class="small num">${f.since || "—"}</td>
