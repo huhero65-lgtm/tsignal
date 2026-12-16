@@ -25,7 +25,7 @@
 ## 架构
 
 - **行情**：默认取腾讯行情的前复权日 K（免 Key，交易时段最后一根是当天实时蜡烛；没有成交额字段，用成交量×均价近似）。最初方案是经 tick-stock-panel（TSP）取数，2026-11 部署时 TSP 的上游（TickFlow 免费档、fuyao）在这台服务器上都取不到数据，已放弃；代码里还留着 `TSPSource`，设 `TSIGNAL_SOURCE=tsp` 可以再接。
-- **证券列表**：添加自选时按代码、名称、拼音首字母（如 gzmt）联想。列表取自新浪全市场 A 股和 ETF（失败时改用东方财富），存在本地 `instrument` 表；为空或超过 7 天时在后台刷新，收盘任务也会顺带检查。列表还没下载好时，联想临时走腾讯的搜索接口。
+- **证券列表**：添加自选时按代码、名称、拼音首字母（如 gzmt）联想。列表取自新浪全市场 A 股和 ETF（失败时改用东方财富），存在本地 `instrument` 表；为空或超过 7 天时在后台刷新，15:35 的市场任务也会顺带检查。列表还没下载好时，联想临时走腾讯的搜索接口。
 - **算分与信号**：
   1. 指标包对所有用户自选股的并集计算分数。
   2. `app/signals.py` 从固定起点回放出每只股票 × 每个指标的买卖对，规则见策略文档第 3 节。研究回测引擎的交易轮数与回放结果逐一核对一致，见测试 `test_matches_research_engine`。
@@ -42,7 +42,8 @@ python -m pytest -q tests                                   # 全部测试
 export TSIGNAL_SOURCE=parquet TSIGNAL_PARQUET=/path/to/panel.parquet TSIGNAL_TODAY=2023-06-30 TSIGNAL_DB=/tmp/t.db
 ADMIN_PASSWORD=Test1234 python -m app.cli create-admin
 python -m app.cli add admin 600519 000001 000333
-python -m app.cli close --no-wait                           # 收盘任务（没配 Webhook 时推送一步会记为失败）
+python -m app.cli close --no-wait                           # 收盘任务：自选股算分、推送、日报（没配 Webhook 时推送一步会记为失败）
+python -m app.cli market                                    # 市场任务：板块日K、量化（热点主线 / 双涨停）结算、板块数据导出
 python -m app.cli serve                                     # http://127.0.0.1:8090
 ```
 

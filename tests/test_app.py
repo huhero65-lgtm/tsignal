@@ -891,3 +891,39 @@ def test_close_job_does_not_wait_for_halted(app_env, monkeypatch):
     rid = jobs.run_close(wait=True, deadline=(23, 59), interval=1)
     st = db.q1("SELECT * FROM run_step WHERE run_id=? AND step='等待数据'", (rid,))
     assert not slept and st["status"] == "ok" and "停牌" in st["note"], st
+
+
+def test_close_and_market_jobs_are_split(app_env, monkeypatch):
+    """收盘任务只管自选股（等数据、算分、推送、日报）；板块 / 量化结算在 15:35 的市场任务里，不等自选股数据。
+    算分写库时有忙碌标记（部署只等这一段），任务结束标记删除。"""
+    import os
+    from app import config, db, jobs, store
+    a = client(app_env, "admin", "Admin1234")
+    a.post("/api/watchlist", json={"code": "600519"})
+    monkeypatch.setenv("TSIGNAL_TODAY", app_env["today"])
+    config.reload()
+    seen = []
+    real = store.refresh
+    monkeypatch.setattr(store, "refresh", lambda s, **k: (seen.append(os.path.exists(jobs._busy_path())), real(s, **k))[1])
+    rid = jobs.run_close(wait=False)
+    steps = {r["step"] for r in db.q("SELECT step FROM run_step WHERE run_id=?", (rid,))}
+    assert "算分与信号" in steps and not steps & {"量化交易", "双涨停", "板块", "证券列表", "板块数据导出"}, steps
+    assert seen and all(seen) and not os.path.exists(jobs._busy_path())
+    mid = jobs.run_market()
+    run = db.q1("SELECT * FROM run WHERE id=?", (mid,))
+    assert run["task"] == "market" and run["status"] == "ok", run
+    assert not os.path.exists(jobs._busy_path())
+
+
+def test_restarted_job_takes_over_and_market_runs_once(app_env, monkeypatch):
+    """部署后重启的收盘任务把旧的 running 记录标成“被接替”；市场任务一天只跑一次（force 除外）。"""
+    from app import config, db, jobs
+    monkeypatch.setenv("TSIGNAL_TODAY", app_env["today"])
+    config.reload()
+    old = jobs.Run("close")
+    new = jobs.Run("close")
+    assert db.q1("SELECT status FROM run WHERE id=?", (old.id,))["status"] == "skipped"
+    assert db.q1("SELECT status FROM run WHERE id=?", (new.id,))["status"] == "running"
+    a = jobs.run_market()
+    assert jobs.run_market() == a
+    assert jobs.run_market(force=True) != a

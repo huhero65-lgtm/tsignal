@@ -48,7 +48,10 @@ def parse(text):
         ts = f[30]
         t = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]} {ts[8:10]}:{ts[10:12]}:{ts[12:14]}" if len(ts) >= 14 else ""
         sym = f"{key[2:]}.{key[:2].upper()}"
-        if price <= 0:                          # 停牌或集合竞价前没有成交价：用昨收，涨跌记空
+        # 停牌或集合竞价前没有成交价：用昨收，涨跌记空。
+        # 腾讯对停牌股有两种写法：现价 0；或者现价 = 昨收、今开 0、成交量 0（12-11 起停牌的珂玛科技就是这样，以前没认出来，收盘任务一直等它到 19:00）
+        if price <= 0 or ((_f(f[5]) or 0) <= 0 and (_f(f[6]) or 0) <= 0):
+            price = prev or price
             out[sym] = {"price": prev or None, "prev_close": prev or None, "chg": None, "time": t, "halted": True,
                         "float_shares": _f(f[72]) if len(f) > 72 else None}
             continue

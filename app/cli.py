@@ -1,7 +1,8 @@
 """命令行：python -m app.cli <命令>
 
   serve                 启动网页服务
-  close [--no-wait]     15:30 收盘确认（systemd 定时器调用）
+  close [--no-wait]     15:30 收盘确认：自选股算分、推送、日报、分钟线（systemd 定时器调用）
+  market                15:35 市场部分：板块日K、量化（热点主线 / 双涨停）结算、板块数据导出、证券列表（不等自选股数据）
   intraday              14:30 盘中预警
   rescore               手动重算（跳过等待，有变化时发更正）
   backup                备份数据库（保留 30 天）
@@ -33,6 +34,8 @@ def run(argv):
     elif cmd == "close":
         rid = jobs.run_close(wait="--no-wait" not in args)
         return _exit(rid)
+    elif cmd == "market":
+        return _exit(jobs.run_market())
     elif cmd == "intraday":
         return _exit(jobs.run_intraday())
     elif cmd == "rescore":

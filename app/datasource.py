@@ -117,7 +117,37 @@ class TencentSource:
         df["is_live"] = False
         if live:
             df.loc[df.index[-1], "is_live"] = True
-        return df, {"name": name, "list_date": None}
+        meta = {"name": name, "list_date": None}
+        if end is None:
+            df, meta["today_from_quote"] = self._today_from_quote(symbol, df, now)
+        return df, meta
+
+    @staticmethod
+    def _today_from_quote(symbol, df, now):
+        """备用来源：收盘后（15:05 起）腾讯日K还没有今天这根时，用收盘后的实时行情补上今天的日K。
+        只在这些条件都满足时补：今天是交易日、日K最后一根正好是上一个交易日、行情时间是今天且没停牌、
+        行情的昨收和日K最后收盘一致（不一致说明今天除权、前复权历史还没更新，补上去会多出一个假缺口）。
+        补的这根不标实时；下次取数腾讯有了正式日K会整段覆盖。"""
+        today = now.date()
+        if (now.time() < dt.time(15, 5) or not market.is_trading_day(today) or df.empty
+                or df["date"].iloc[-1] != str(market.prev_trading_day(today))):
+            return df, False
+        try:
+            from . import quotes
+            q = quotes.get([symbol]).get(symbol)
+        except Exception:      # noqa: BLE001  备用来源取不到就当没有
+            return df, False
+        if not q or q.get("halted") or str(q.get("time", ""))[:10] != str(today):
+            return df, False
+        o, h, l, c, pc = (q.get(k) for k in ("open", "high", "low", "price", "prev_close"))
+        if not all(isinstance(x, (int, float)) and x > 0 for x in (o, h, l, c, pc)):
+            return df, False
+        if abs(pc / float(df["close"].iloc[-1]) - 1) > 0.002:
+            return df, False
+        amt = q.get("amount") or 0.0
+        row = {"date": str(today), "open": o, "high": max(h, o, c), "low": min(l, o, c), "close": c,
+               "amount": float(amt), "is_live": False}
+        return pd.concat([df, pd.DataFrame([row])], ignore_index=True), True
 
     def search(self, q, limit=20):
         from . import instruments

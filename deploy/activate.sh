@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 启用一个新版本（root 执行）：装依赖 → 新版本目录里跑测试 → 合并密钥 → 建管理员 → 等收盘任务结束 → 切换 → 健康检查，失败自动回退。
+# 启用一个新版本（root 执行）：装依赖 → 新版本目录里跑测试 → 合并密钥 → 建管理员 → 等正在写库的任务写完 → 切换 → 健康检查，失败自动回退。
 #   sudo bash /srv/tsignal/releases/<版本>/deploy/activate.sh <版本>
 set -euo pipefail
 SHA="${1:?需要版本号}"
@@ -49,13 +49,16 @@ if [[ -f $D/incoming/.admin_pw ]]; then
   shred -u $D/incoming/.admin_pw 2>/dev/null || rm -f $D/incoming/.admin_pw
 fi
 
-echo "== 等收盘任务跑完再切换（最多等 60 分钟）"
-for i in $(seq 1 60); do
-  [[ $(systemctl is-active tsignal-close 2>/dev/null) =~ ^(active|activating|deactivating)$ ]] || break
-  [[ $i == 1 ]] && echo "收盘任务正在运行，等待中……"
-  sleep 60
+echo "== 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）"
+B=$D/db/job.busy
+for i in $(seq 1 90); do
+  [[ -f $B ]] || break
+  pid=$(cut -d' ' -f1 "$B" 2>/dev/null)
+  if [[ -z "$pid" ]] || ! kill -0 "$pid" 2>/dev/null; then rm -f "$B"; break; fi
+  [[ $i == 1 ]] && echo "任务正在写库（$(cut -d' ' -f2- "$B")），等待中……"
+  sleep 20
 done
-[[ $(systemctl is-active tsignal-close 2>/dev/null) =~ ^(active|activating|deactivating)$ ]] && { echo "✗ 收盘任务 60 分钟还没结束，这次不切换"; exit 1; }
+[[ -f $B ]] && { echo "✗ 任务 30 分钟还没写完（$(cat "$B")），这次不切换"; exit 1; }
 
 echo "== 切换版本"
 prev=""
@@ -81,7 +84,12 @@ if [[ "$code" != 200 ]]; then
   fi
   exit 1
 fi
-systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-backup.timer >/dev/null
+systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-market.timer tsignal-backup.timer >/dev/null
+# 收盘任务还在等数据（没有写库标记）：旧进程还是旧代码，重启一下用新版本接着等（新版本开头会把旧记录标成“被接替”）
+if [[ $(systemctl is-active tsignal-close 2>/dev/null) =~ ^(active|activating)$ && ! -f $B ]]; then
+  echo "收盘任务正在等数据，用新版本重新开始"
+  systemctl restart --no-block tsignal-close
+fi
 echo "$SHA $(date '+%F %T')" >> $D/releases/history.txt
 ls -1dt $D/releases/*/ | tail -n +6 | { grep -v "$(readlink -f $D/app)" || true; } | xargs -r rm -rf
 echo "✓ 已启用版本 $SHA"

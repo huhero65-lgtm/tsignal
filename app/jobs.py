@@ -16,12 +16,43 @@ CLOSE_STEPS = ["交易日检查", "等待数据", "算分与信号", "推送", "
 INTRADAY_STEPS = ["交易日检查", "取实时行情", "估算分", "推送"]
 
 
+BUSY = None
+
+
+def _busy_path():
+    import os
+    return os.path.join(os.path.dirname(os.path.abspath(config.S.db_path)), "job.busy")
+
+
+def busy_on(what):
+    """任务在写库 / 推送时写一个标记；部署脚本只在有这个标记时等待，别的时候（比如收盘任务在等数据）照常切换版本。"""
+    import os
+    try:
+        with open(_busy_path(), "w") as f:
+            f.write(f"{os.getpid()} {what} {market.now():%H:%M:%S}\n")
+    except OSError as e:
+        log.info("写忙碌标记失败：%s", e)
+
+
+def busy_off():
+    import os
+    try:
+        p = _busy_path()
+        if os.path.exists(p) and open(p).read().split(" ")[0] == str(os.getpid()):
+            os.remove(p)
+    except OSError:
+        pass
+
+
 class Run:
     def __init__(self, task, date=None):
         self.date = str(date or market.today())
         self.task = task
         db.ex("UPDATE run SET status='failed', note='任务中途退出', finished=datetime('now','localtime') "
               "WHERE status='running' AND task=? AND started < datetime('now','localtime','-6 hours')", (task,))
+        if task in ("close", "market"):     # systemd 同一任务不会并发：还挂着 running 的是被重启（多半是部署切换版本）替下的
+            db.ex("UPDATE run SET status='skipped', note='被重新启动的同一任务接替（部署切换版本后用新版本重跑）', "
+                  "finished=datetime('now','localtime') WHERE status='running' AND task=? AND date=?", (task, self.date))
         cur = db.ex("INSERT INTO run(date,task,status,started) VALUES(?,?,?,datetime('now','localtime'))",
                     (self.date, task, "running"))
         self.id = cur.lastrowid
@@ -46,13 +77,15 @@ def _alert(step, reason, affected=()):
 
 
 def _has_final_bar(symbol, date):
-    bars, _ = datasource.get().daily(symbol, market.prev_trading_day(market.today(), 5))
+    bars, meta = datasource.get().daily(symbol, market.prev_trading_day(market.today(), 5))
     if bars.empty:
         return "none"
     last = bars.iloc[-1]
     if str(last["date"]) < date:
         return "none"
-    return "live" if bool(last["is_live"]) else "final"
+    if bool(last["is_live"]):
+        return "live"
+    return "quote" if (meta or {}).get("today_from_quote") else "final"
 
 
 def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
@@ -76,6 +109,7 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         missing = list(syms)
         halted = []
         done_early = set()
+        from_quote = set()          # 腾讯日K没有今天、用收盘行情补的
         if not manual:
             R.step("等待数据", "running", f"0/{len(syms)}")
             while True:
@@ -86,14 +120,19 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                     except datasource.SourceError as e:
                         status[s] = "none"
                         last_err = str(e)
-                missing = [s for s, v in status.items() if v != "final"]
+                missing = [s for s, v in status.items() if v not in ("final", "quote")]
+                from_quote |= {s for s, v in status.items() if v == "quote"}
                 live_ok = {s for s, v in status.items() if v == "live"}
-                for s in [x for x in syms if x not in missing and x not in done_early and x not in halted]:
+                ready = [x for x in syms if x not in missing and x not in done_early and x not in halted]
+                if ready:
+                    busy_on("收盘任务·提前算分")
+                for s in ready:
                     try:
                         store.refresh(s)
                         done_early.add(s)
                     except Exception:      # noqa: BLE001  后面算分时会再试
                         log.exception("提前算分失败 %s", s)
+                busy_off()
                 if missing:
                     try:
                         qs = quotes.get(missing)
@@ -130,13 +169,17 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                     _alert("等待数据", f"到截止时间仍有 {len(none)} 只没有当天日K，其余照常算分", none)
                 health.mark("daily", "missing" if none else "fallback", note)
             else:
+                fq = [s for s in from_quote if s in syms]
                 R.step("等待数据", "ok", f"{len(syms) - len(halted)}/{len(syms) - len(halted)}" +
-                       (f"（{len(halted)} 只停牌：{'、'.join(store.name_of(s) for s in halted[:5])}）" if halted else ""))
-                health.mark("daily", "ok")
+                       (f"（{len(halted)} 只停牌：{'、'.join(store.name_of(s) for s in halted[:5])}）" if halted else "") +
+                       (f"，{len(fq)} 只腾讯日K还没出、用收盘行情补：{'、'.join(store.name_of(s) for s in fq[:5])}" if fq else ""))
+                health.mark("daily", "fallback" if fq else "ok",
+                            f"{len(fq)} 只用收盘行情补当天日K" if fq else "")
         else:
             R.step("等待数据", "skipped", "手动重算")
 
-        # 算分与信号
+        # 算分与信号（从这里到结束都在写库 / 推送，部署要等）
+        busy_on("收盘任务·算分推送")
         failed = []
         for s in syms:
             try:
@@ -177,6 +220,53 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("分钟线保存失败：%s", e)
             R.step("分钟线", "warn", type(e).__name__)
+        # 数据不全就提醒管理员（一天一次）
+        try:
+            bad = health.problems(["daily", "minutes"], at_least="est")
+            if bad:
+                health.alert_once("close", "收盘数据不全", [f"{n}：{lb}" + (f"（{nt}）" if nt else "") for n, lb, nt in bad])
+        except Exception as e:
+            log.warning("数据提醒失败：%s", e)
+        try:
+            free = shutil.disk_usage(config.S.db_path).free / 2**30
+            if free < 2:
+                health.alert_once("disk", "服务器磁盘快满了",
+                                  [f"剩余 {free:.1f} GB（不到 2 GB）。磁盘满了以后数据库写不进去，收盘、量化、复盘都会失败",
+                                   "去服务器看看哪些目录在变大（df -h / du -xsh /srv/* /home/*）"])
+        except Exception as e:      # noqa: BLE001
+            log.warning("数据提醒失败：%s", e)
+        R.finish("ok" if not failed else "warn")
+        # 兜底：15:35 的市场任务今天没跑（比如部署当天定时器还没装上、或任务被中断），收盘任务结束时补跑一次
+        if not manual and (market.now().hour, market.now().minute) >= (15, 40):
+            busy_off()
+            run_market(date)
+    except Exception as e:
+        log.exception("收盘任务失败")
+        R.finish("failed", f"{type(e).__name__}: {e}"[:200])
+        _alert("收盘任务", f"{type(e).__name__}")
+    finally:
+        busy_off()
+    return R.id
+
+
+def run_market(date=None, force=False):
+    """15:35 市场部分（不等自选股日K）：板块日K → 量化 · 热点主线 → 量化 · 双涨停 → 板块数据导出 → 证券列表。
+    以前放在收盘任务里，一只自选股缺数据就要跟着等到 19:00。今天已经跑过（或正在跑）就不再跑，除非 force。"""
+    done = db.q1("SELECT id FROM run WHERE task='market' AND date=? AND (status IN ('ok','warn') OR "
+                 "(status='running' AND started > datetime('now','localtime','-2 hours'))) ORDER BY id DESC LIMIT 1",
+                 (str(date or market.today()),))
+    if done and not force:
+        log.info("[market] 今天已经跑过（run %s），不重复跑", done["id"])
+        return done["id"]
+    R = Run("market", date)
+    date = R.date
+    try:
+        if not market.is_trading_day(market.today()):
+            R.step("交易日检查", "skipped", "非交易日")
+            R.finish("skipped", "非交易日")
+            return R.id
+        R.step("交易日检查", "ok")
+        busy_on("市场任务")
         # 板块热点：把跟踪的板块和沪深300 的日K补到最新（失败不影响信号）
         try:
             if config.S.data_source != "parquet":
@@ -229,21 +319,13 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
             R.step("板块数据导出", "warn", type(e).__name__)
         # 数据不全就提醒管理员（一天一次）
         try:
-            bad = health.problems(["daily", "minutes", "board_bar", "hs300", "hfq"], at_least="est")
+            bad = health.problems(["board_bar", "hs300", "hfq"], at_least="est")
             if bad:
                 lines = [f"{n}：{lb}" + (f"（{nt}）" if nt else "") for n, lb, nt in bad]
                 if any(n.startswith("板块日K") for n, _, _ in bad):
                     lines.append("板块日K是估算的：量化“板块在 10 日线上才买”今天按估算判断；缺失的板块明天不挂买单")
-                health.alert_once("close", "收盘数据不全", lines)
+                health.alert_once("market", "收盘数据不全（板块 / 量化）", lines)
         except Exception as e:
-            log.warning("数据提醒失败：%s", e)
-        try:
-            free = shutil.disk_usage(config.S.db_path).free / 2**30
-            if free < 2:
-                health.alert_once("disk", "服务器磁盘快满了",
-                                  [f"剩余 {free:.1f} GB（不到 2 GB）。磁盘满了以后数据库写不进去，收盘、量化、复盘都会失败",
-                                   "去服务器看看哪些目录在变大（df -h / du -xsh /srv/* /home/*）"])
-        except Exception as e:      # noqa: BLE001
             log.warning("数据提醒失败：%s", e)
         # 证券列表（超过 7 天才刷新；失败不影响信号）
         try:
@@ -252,11 +334,14 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("证券列表刷新失败：%s", e)
             R.step("证券列表", "warn", type(e).__name__)
-        R.finish("ok" if not failed else "warn")
+        steps = db.q("SELECT status FROM run_step WHERE run_id=?", (R.id,))
+        R.finish("warn" if any(x["status"] in ("warn", "failed") for x in steps) else "ok")
     except Exception as e:
-        log.exception("收盘任务失败")
+        log.exception("市场任务失败")
         R.finish("failed", f"{type(e).__name__}: {e}"[:200])
-        _alert("收盘任务", f"{type(e).__name__}")
+        _alert("市场任务", f"{type(e).__name__}")
+    finally:
+        busy_off()
     return R.id
 
 

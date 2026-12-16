@@ -1,5 +1,7 @@
 import os
+import socket
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +10,41 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+
+# 测试一律不联网：本地沙箱连不上外网、GitHub 上连得上，以前同一个测试两边结果不一样（12-16 收盘等待测试就是这样挂的）。
+# 连外网一律当“连不上”（OSError，和真断网一样走各模块自己的出错分支），并在测试结束时提示是哪个测试想联网。
+_LOCAL = {"localhost", "127.0.0.1", "::1", "testserver", "", None}
+_real_gai, _real_connect = socket.getaddrinfo, socket.socket.connect
+_tried = []
+
+
+def _gai(host, *a, **k):
+    h = host.decode() if isinstance(host, bytes) else host
+    if h in _LOCAL:
+        return _real_gai(host, *a, **k)
+    _tried.append(h)
+    raise socket.gaierror(f"测试不联网：{h}")
+
+
+def _connect(self, addr):
+    h = addr[0] if isinstance(addr, tuple) else None
+    if h is None or h in _LOCAL or self.family == getattr(socket, "AF_UNIX", -1):
+        return _real_connect(self, addr)
+    _tried.append(h)
+    raise ConnectionRefusedError(f"测试不联网：{h}")
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch, request):
+    for k in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"):
+        monkeypatch.delenv(k, raising=False)     # 走本机代理也算联网
+    monkeypatch.setattr(socket, "getaddrinfo", _gai)
+    monkeypatch.setattr(socket.socket, "connect", _connect)
+    _tried.clear()
+    yield
+    if _tried:
+        warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 
 def fake_bars(n=520, seed=3, start="2021-01-04"):

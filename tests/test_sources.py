@@ -154,8 +154,10 @@ def test_quotes_parse_and_api(env, monkeypatch):
     from app import quotes
     body = ('v_sh600519="1~贵州茅台~600519~1464.50~1469.00~1469.99~21173~1~1~1464.50~4~1~2~1~1~1~1~1~1~1~1~1~2~1~2~1~24~1~1~~'
             '20261127132757~-4.50~-0.31~1473.88~1452.99~x"; v_sz000002="51~万科A~000002~0.00~6.50~0.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~~'
-            '20261127132757~0~0~0~0~x";')
+            '20261127132757~0~0~0~0~x"; v_sz301611="51~珂玛科技~301611~78.42~78.42~0.00~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~0~~'
+            '20261216161442~0.00~0.00~0.00~0.00~x";')
     q = quotes.parse(body)
+    assert q["301611.SZ"]["halted"] and q["301611.SZ"]["price"] == 78.42       # 现价=昨收、今开 0、成交量 0 也是停牌
     assert q["600519.SH"]["price"] == 1464.5 and round(q["600519.SH"]["chg"], 5) == round(1464.5 / 1469 - 1, 5)
     assert q["600519.SH"]["time"] == "2026-11-27 13:27:57"
     assert q["000002.SZ"]["halted"] and q["000002.SZ"]["price"] == 6.5 and q["000002.SZ"]["chg"] is None
@@ -172,3 +174,40 @@ def test_minute_parse_units():
     assert r == [("603613.SH", "m1", "2026-11-30 15:00", 16.34, 16.36, 16.33, 16.35, 53400.0)]
     js2 = {"data": {"sh688228": {"m5": [["202611301500", "79.0", "79.1", "79.2", "78.9", "1000", {}, "1"]]}}}
     assert minutes.parse("688228.SH", "m5", js2)[0][-1] == 1000.0     # 科创板单位已是股
+
+
+def test_tencent_fills_today_from_quote_after_close(env, monkeypatch):
+    """备用来源：15:05 后腾讯日K还没有今天，用收盘行情补；昨收对不上（除权）、停牌、15:05 前都不补。"""
+    import datetime as dt
+    from app import quotes
+    today = env["today"]
+    d = dt.date.fromisoformat(today)
+    prev = str(market.prev_trading_day(d))
+    src = datasource.TencentSource()
+    rows = [["2000-01-04", "9", "9.5", "9.8", "8.9", "50"], [prev, "9.5", "10", "10.2", "9.4", "60"]]
+    src.http = httpx.Client(transport=httpx.MockTransport(_tencent_handler({"": rows, today: rows})))
+    q = {"price": 10.5, "prev_close": 10.0, "open": 10.1, "high": 10.8, "low": 9.9, "amount": 1.2e8,
+         "time": today + " 15:00:03", "halted": False}
+    monkeypatch.setattr(quotes, "get", lambda syms: {s: dict(q) for s in syms})
+    monkeypatch.setattr(market, "now", lambda: dt.datetime.combine(d, dt.time(15, 6)))
+    df, meta = src.daily("600519.SH", "2000-01-01")
+    assert meta["today_from_quote"] and df.date.tolist()[-1] == today and not df.is_live.any()
+    r = df.iloc[-1]
+    assert (r.open, r.high, r.low, r.close, r.amount) == (10.1, 10.8, 9.9, 10.5, 1.2e8)
+    # 15:05 前不补（腾讯日K一般 15:00 后就有）
+    monkeypatch.setattr(market, "now", lambda: dt.datetime.combine(d, dt.time(15, 1)))
+    df, meta = src.daily("600519.SH", "2000-01-01")
+    assert not meta["today_from_quote"] and df.date.tolist()[-1] == prev
+    monkeypatch.setattr(market, "now", lambda: dt.datetime.combine(d, dt.time(15, 6)))
+    # 昨收和日K最后收盘对不上（今天除权）不补
+    q["prev_close"] = 9.0
+    assert not src.daily("600519.SH", "2000-01-01")[1]["today_from_quote"]
+    # 停牌不补
+    q.update(prev_close=10.0, halted=True)
+    assert not src.daily("600519.SH", "2000-01-01")[1]["today_from_quote"]
+    # 行情还是昨天的不补
+    q.update(halted=False, time=prev + " 15:00:03")
+    assert not src.daily("600519.SH", "2000-01-01")[1]["today_from_quote"]
+    # 指定了 end（取历史区间）不补
+    q.update(time=today + " 15:00:03")
+    assert not src.daily("600519.SH", "2000-01-01", today)[1].get("today_from_quote")
