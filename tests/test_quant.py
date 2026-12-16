@@ -344,3 +344,17 @@ def test_select_fill_by_corr(app_env, monkeypatch):  # noqa: F811
     picks, info = quant.select("BK0001", D[-1], 1, set())
     assert [p["symbol"] for p in picks] == ["600010.SH", "600011.SH"]
     assert picks[0]["corr"] > picks[1]["corr"] >= 0.5 and picks[1]["r20"] > picks[0]["r20"]
+
+
+def test_board_snapshot_counts_bar_already_fetched(app_env, monkeypatch):  # noqa: F811
+    """收盘后东方财富断连：今天这根板块日K之前已经取到了（打开页面时补的），快照不算缺。"""
+    from app import db, sectors
+    day = str(sectors._expected_date())
+    db.ex("INSERT INTO board_bar(code,date,open,high,low,close,vol,amount,est) VALUES('BK0001',?,1,1,1,1,0,0,0)", (day,))
+    monkeypatch.setattr(sectors, "all_watched", lambda: ["BK0001"])
+    monkeypatch.setattr(sectors, "mood", lambda c: None)
+
+    def boom(code, lmt=60):
+        raise sectors.SectorError("东方财富不可用（kline）：RemoteProtocolError")
+    monkeypatch.setattr(sectors, "fetch_bars", boom)
+    assert sectors.snapshot() == (1, 1)

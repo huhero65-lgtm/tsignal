@@ -1250,7 +1250,13 @@ def snapshot():
             ok += code != HS300
         except SectorError as e:
             log.warning("板块日K失败 %s：%s", code, e)
-            if code != HS300 and not estimate_today(code, str(e)[:60]):
+            if code == HS300:
+                continue
+            have = db.q1("SELECT est FROM board_bar WHERE code=? AND date=?", (code, _expected_date()))
+            if have:                # 今天这根之前已经取到了（打开页面时补的），这次没刷新到不算缺
+                ok += 0 if have["est"] else 1
+                continue
+            if not estimate_today(code, str(e)[:60]):
                 health.mark("board_bar", "missing", f"{code}：{str(e)[:80]}")
     for code in codes:              # 顺手把情绪周期要用的成分股名单和涨停池缓存好，打开页面时不用等
         try:
