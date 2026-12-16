@@ -1,13 +1,13 @@
-# 部署 07df601e · 2026-12-16 16:40:06 · success
+# 部署 e89eb3a2 · 2026-12-16 16:50:04 · success
 
-提交：收盘拆分 + 日K备用来源 + 部署只等写库 + 测试不联网
+提交：板块快照：今天这根之前已取到时，东方财富断连不再记“缺失”
 
-- 新增 15:35 市场任务（tsignal-market）：板块日K、量化（热点主线 / 双涨停）结算、板块数据导出、证券列表，
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-.......................................................................  [100%]
+........................................................................ [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -15,7 +15,7 @@
 
 tests/test_app.py: 27 warnings
 tests/test_dbl.py: 3 warnings
-tests/test_quant.py: 11 warnings
+tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
@@ -28,7 +28,7 @@ tests/test_sources.py: 1 warning
 
 tests/test_app.py: 27 warnings
 tests/test_dbl.py: 3 warnings
-tests/test_quant.py: 11 warnings
+tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5037: DeprecationWarning: 
@@ -96,34 +96,32 @@ tests/test_restricted.py::test_watchlist_tags_restricted
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-71 passed, 105 warnings in 93.09s (0:01:33)
+72 passed, 107 warnings in 76.45s (0:01:16)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
 == Nginx（只新增一个 8444 端口的站点，不改其他站点）
 == systemd 服务与定时器
-Created symlink /etc/systemd/system/timers.target.wants/tsignal-market.timer → /etc/systemd/system/tsignal-market.timer.
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
 磁盘剩余 6.4G（已用 84%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-71 passed, 105 warnings in 111.33s (0:01:51)
+72 passed, 107 warnings in 108.76s (0:01:48)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-收盘任务正在等数据，用新版本重新开始
-✓ 已启用版本 07df601e2bd4372e0bf0fe6e2c2d294a8d6bc009
+✓ 已启用版本 e89eb3a259d3693b999bcabd1a5ddb5daf9b5f29
 ```
 
 ## 服务器状态
 
 ```
-版本：07df601e2bd4372e0bf0fe6e2c2d294a8d6bc009
+版本：e89eb3a259d3693b999bcabd1a5ddb5daf9b5f29
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -135,29 +133,29 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-16 17:10:00 CST    29min Tue 2026-12-15 17:40:00 CST      23h ago tsignal-sector-export.timer tsignal-sector-export.service
-Wed 2026-12-16 18:00:30 CST 1h 20min Tue 2026-12-15 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-16 20:30:00 CST 3h 49min Tue 2026-12-15 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Thu 2026-12-17 09:00:05 CST      16h Wed 2026-12-16 14:59:05 CST 1h 41min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-17 14:30:00 CST      21h Wed 2026-12-16 14:30:00 CST 2h 10min ago tsignal-intraday.timer      tsignal-intraday.service
+Wed 2026-12-16 17:10:00 CST    19min Tue 2026-12-15 17:40:00 CST      23h ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-16 18:00:30 CST 1h 10min Tue 2026-12-15 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-16 20:30:00 CST 3h 39min Tue 2026-12-15 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
+Thu 2026-12-17 09:00:05 CST      16h Wed 2026-12-16 14:59:05 CST 1h 51min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-17 14:30:00 CST      21h Wed 2026-12-16 14:30:00 CST 2h 20min ago tsignal-intraday.timer      tsignal-intraday.service
 
 最近任务日志：
+[close] 分钟线 ok 25/25 只，16000 行
+[market] 交易日检查 ok 
+板块日K失败 BK0655：东方财富不可用（kline）：RemoteProtocolError
+板块日K失败 BK0917：东方财富不可用（kline）：RemoteProtocolError
+[market] 板块 warn 0/2 个
+东方财富日K断连，10 分钟内改用新浪 / 腾讯日K
+[market] 量化交易 ok 净值 2,003 万，成交 0 笔，明日计划 0 条
+[market] 双涨停 ok 净值 1,995 万，持仓 4 只；今天涨停 29 只，新连板 4，进入观察 1，买 0 笔、卖 2 笔
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[market] 板块数据导出 ok 2 个板块，已写进 Supabase
 ok 
-[intraday] 交易日检查 ok 
-[intraday] 取实时行情 warn 24/25，缺 1 只
-[intraday] 估算分 ok 13 条预警，按现价收盘会出 7 个信号
-[intraday] 推送 ok 2 条
-ok 
-[close] 交易日检查 ok 
-[close] 等待数据 running 0/25
-[close] 等待数据 running 24/25 已有当天日K
-[close] 等待数据 running 24/25 已有当天日K
-[close] 等待数据 running 24/25 已有当天日K
-[close] 等待数据 running 24/25 已有当天日K
-[close] 等待数据 running 24/25 已有当天日K
-[close] 交易日检查 ok 
-[close] 等待数据 running 0/25
 
 /dev/vda2        40G   32G  6.4G  84% /
-Mem:            3723        1357        1241           3        1410        2365
+Mem:            3723        1245        1338           3        1425        2477
 ```
