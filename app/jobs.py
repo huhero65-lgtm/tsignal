@@ -197,9 +197,19 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         # 推送
         _push_close(R, date, failed, manual)
 
-        # 排行榜（含随机对照）
+        # 信号冻结记录（当天出的信号原样存下，之后规则改了也能对照“当时说了什么”）
+        try:
+            from . import perf
+            n = perf.freeze(date)
+            R.step("信号冻结", "ok", f"新存 {n} 条")
+        except Exception as e:
+            log.exception("信号冻结")
+            R.step("信号冻结", "warn", type(e).__name__)
+        # 排行榜（含随机对照）、指标上线后 vs 回测
         try:
             board.refresh_cache()
+            from . import perf
+            perf.refresh_cache()
             R.step("排行榜", "ok")
         except Exception as e:
             log.exception("排行榜")

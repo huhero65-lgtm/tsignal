@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>量化 · 账户对比 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css?v=20261202">
+<style>
+  #navc{height:300px}
+  table.cmp td:first-child{color:var(--mute, #5F6368);white-space:nowrap}
+  table.cmp td.r, table.cmp th.r{min-width:120px}
+  .legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+  .legend i.dash{border-top-style:dashed}
+  .legend span{margin-right:14px}
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / <a href="quant.html">量化交易</a> / 账户对比</div><h1>量化 · 账户对比 <span class="small mute">模拟账户放在一起看，对照沪深300</span></h1></div>
+      <div class="row"><span class="small mute" id="asof"></span></div>
+    </div>
+    <div id="banners"></div>
+    <section class="card">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <h2 style="margin:0">净值 <span class="small mute">起点 = 1</span></h2>
+        <div class="seg" id="base" role="group" aria-label="起点"><button data-b="own" class="on">各自起点</button><button data-b="common">同一天起比</button></div>
+      </div>
+      <div class="small legend" id="legend" style="margin:8px 0"></div>
+      <div id="navc"></div>
+    </section>
+    <section class="card">
+      <h2>指标对比</h2>
+      <div class="scroll"><table class="cmp tight">
+        <thead id="cmph"></thead><tbody id="cmp"><tr><td class="empty">加载中…</td></tr></tbody>
+      </table></div>
+      <div class="pad small mute">收益、回撤都按每天收盘净值算；年化收益满 60 个交易日、年化波动满 20 个交易日才显示。“一笔”= 一只股票从空仓买入到全部卖完；盈亏比 = 赚钱的几笔合计 ÷ 亏钱的几笔合计。同期沪深300 从账户开始前一天收盘算起。</div>
+    </section>
+    <div class="two" id="recent"></div>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js?v=20261216"></script>
+<script src="assets/lightweight-charts.js"></script>
+<script>
+const COL = { quant: "#D93025", dbl: "#1A73E8" };
+let D = null, base = "own", chart = null;
+const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: 0 }) + " 万";
+const pctw = x => x === null || x === undefined ? "—" : (x * 100).toFixed(0) + "%";
+const num = (x, d = 2) => x === null || x === undefined ? "—" : x.toFixed(d);
+
+async function load() {
+  D = await T.api("/api/perf/accounts");
+  const A = D.accounts.filter(a => a.exists);
+  document.getElementById("asof").textContent = `截至 ${D.today}`;
+  document.getElementById("banners").innerHTML = A.length ? "" : '<div class="banner info">还没有模拟账户。</div>';
+  document.getElementById("cmph").innerHTML = `<tr><th></th>${A.map(a => `<th class="r"><a href="${a.page}" style="color:${COL[a.key]}">${T.esc(a.name)}</a></th>`).join("")}</tr>`;
+  const R = (k, f) => `<tr><td>${k}</td>${A.map(a => `<td class="r num">${f(a)}</td>`).join("")}</tr>`;
+  const H = t => `<tr><td colspan="${A.length + 1}" class="small" style="font-weight:600;padding-top:14px">${t}</td></tr>`;
+  document.getElementById("cmp").innerHTML =
+    H("收益") +
+    R("开始日 / 交易日", a => `${a.start}<div class="small mute">${a.days} 天</div>`) +
+    R("净值", a => `${wan(a.nav)}<div class="small mute">初始 ${wan(a.init)}</div>`) +
+    R("累计收益", a => `<b>${T.pctc(a.ret, 2)}</b>`) +
+    R("同期沪深300", a => T.pctc(a.hs300_ret, 2)) +
+    R("超额（减沪深300）", a => `<b>${T.pctc(a.excess, 2)}</b>`) +
+    R("年化收益", a => T.pctc(a.ann, 1)) +
+    R("最新一天", a => T.pctc(a.day_ret, 2)) +
+    H("风险") +
+    R("最大回撤", a => T.pctc(a.mdd, 2)) +
+    R("年化波动", a => a.vol === null ? "—" : (a.vol * 100).toFixed(1) + "%") +
+    R("最好 / 最差一天", a => `${T.pctc(a.best_day, 2)} / ${T.pctc(a.worst_day, 2)}`) +
+    R("平均仓位", a => pctw(a.exposure)) +
+    R("当前持仓", a => `${a.n_pos} 只<div class="small mute">市值 ${wan(a.mv)} · 现金 ${wan(a.cash)}</div>`) +
+    H("交易") +
+    R("买入 / 卖出笔数", a => `${a.buys} / ${a.sells}`) +
+    R("已结束的持仓", a => `${a.closed} 笔`) +
+    R("赚钱比例", a => pctw(a.win)) +
+    R("每笔平均收益", a => T.pctc(a.avg_ret, 2)) +
+    R("盈亏比", a => num(a.pf)) +
+    R("已实现盈亏", a => `<span class="${a.realized > 0 ? "up" : a.realized < 0 ? "down" : ""}">${wan(a.realized)}</span>`) +
+    R("累计费用", a => wan(a.fees));
+  document.getElementById("recent").innerHTML = A.map(a => `<section class="card"><h2><span style="color:${COL[a.key]}">${T.esc(a.name)}</span> <span class="small mute">最近结束的持仓</span></h2>
+    ${a.recent.length ? `<div class="scroll"><table class="tight"><thead><tr><th>股票</th><th>持有</th><th class="r">收益</th><th class="r">盈亏</th></tr></thead><tbody>
+    ${a.recent.map(e => `<tr><td><a href="stock.html?s=${e.symbol}">${e.symbol}</a></td><td class="small num">${e.start.slice(5)} → ${e.end.slice(5)}</td><td class="r num">${T.pctc(e.ret, 2)}</td><td class="r num">${wan(e.pnl)}</td></tr>`).join("")}
+    </tbody></table></div>` : '<div class="empty">还没有结束的持仓</div>'}</section>`).join("");
+  draw();
+}
+
+function draw() {
+  const el = document.getElementById("navc");
+  if (chart) { chart.remove(); chart = null; }
+  el.innerHTML = "";
+  const A = D.accounts.filter(a => a.exists && a.series.length);
+  if (!window.LightweightCharts || !A.length) { el.innerHTML = '<div class="empty">还没有净值记录</div>'; return; }
+  // 同一天起比：从最晚开始的账户那天起，所有线都换算到 1
+  const t0 = base === "common" ? A.map(a => a.start).sort().slice(-1)[0] : null;
+  const rebase = pts => {
+    if (!t0) return pts;
+    const prev = pts.filter(p => p.time < t0).slice(-1)[0];
+    const rest = pts.filter(p => p.time >= t0);
+    const b = prev ? prev.value : 1;
+    return (prev ? [{ time: prev.time, value: 1 }] : []).concat(rest.map(p => ({ time: p.time, value: p.value / b })));
+  };
+  chart = LightweightCharts.createChart(el, { height: 300, layout: { background: { color: "transparent" }, textColor: "#5F6368", fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: "#F1F3F4" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false }, localization: { locale: "zh-CN" } });
+  const leg = [];
+  A.forEach(a => {
+    // 开始前一天记为 1（让每条线都从 1 出发）
+    const pts = [{ time: prevDay(a.start, a.series[0].date), value: 1 }].concat(a.series.map(p => ({ time: p.date, value: p.v })));
+    chart.addLineSeries({ color: COL[a.key], lineWidth: 2, title: a.name, priceLineVisible: false }).setData(dedupe(rebase(pts)));
+    leg.push(`<span><i style="border-color:${COL[a.key]}"></i>${T.esc(a.name)}</span>`);
+  });
+  if (D.hs300.length >= 2) {
+    const s0 = t0 || A.map(a => a.start).sort()[0];
+    const pre = D.hs300.filter(y => y.date < s0).slice(-1)[0];
+    const h = (pre ? [pre] : []).concat(D.hs300.filter(x => x.date >= s0));
+    const b = h[0].close;
+    chart.addLineSeries({ color: "#80868B", lineWidth: 1, lineStyle: 2, title: "沪深300", priceLineVisible: false })
+      .setData(dedupe(h.map(x => ({ time: x.date, value: x.close / b }))));
+    leg.push(`<span><i class="dash" style="border-color:#80868B"></i>沪深300</span>`);
+  }
+  document.getElementById("legend").innerHTML = leg.join("");
+  chart.timeScale().fitContent();
+  new ResizeObserver(() => chart && chart.applyOptions({ width: el.clientWidth })).observe(el);
+}
+function prevDay(start, first) {
+  // 用开始日前一个自然日当起点（只为画图，不影响数字）
+  const d = new Date((first < start ? first : start) + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+function dedupe(pts) { const m = {}; pts.forEach(p => m[p.time] = p); return Object.keys(m).sort().map(k => m[k]); }
+document.querySelectorAll("#base button").forEach(b => b.onclick = () => {
+  base = b.dataset.b; document.querySelectorAll("#base button").forEach(x => x.classList.toggle("on", x === b)); draw();
+});
+T.shell("accounts.html").then(me => {
+  if (!me) return;
+  if (me.role !== "admin") { document.getElementById("banners").innerHTML = '<div class="banner info">只有管理员能看量化账户。</div>'; return; }
+  load().catch(e => T.toast(e.message, true));
+});
+</script>
+</body>
+</html>

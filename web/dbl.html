@@ -21,9 +21,9 @@
   <main>
     <div class="head">
       <div><div class="crumb"><a href="index.html">我的自选</a> / <a href="quant.html">量化交易</a> / 双涨停</div><h1>量化交易 <span class="small mute">双涨停（模拟账户，和热点主线并行）</span></h1></div>
-      <div class="row"><a class="btn sm" href="quant.html">← 热点主线账户</a><span class="small mute" id="asof"></span>
+      <div class="row"><a class="btn sm" href="quant.html">← 热点主线账户</a><a class="btn sm" href="accounts.html">账户对比</a><span class="small mute" id="asof"></span>
         <button class="btn sm" id="boot" title="扫描全部主板最近一个月的连板，补齐观察名单（十几分钟）">回补观察名单</button>
-        <button class="btn sm" id="settle" title="收盘任务每天自动结算；这里可以手动补一次">手动结算</button></div>
+        <button class="btn sm" id="settle" title="每个交易日 15:35 自动结算；这里可以手动补一次">手动结算</button></div>
     </div>
     <div id="banners"></div>
     <div class="cards4" id="kpi"></div>
@@ -47,7 +47,7 @@
 </div>
 <nav class="tabbar" id="tabbar"></nav>
 <script src="assets/lightweight-charts.js"></script>
-<script src="assets/app.js?v=20261214"></script>
+<script src="assets/app.js?v=20261216"></script>
 <script>
 let D = null, chart = null;
 const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: 1 }) + " 万";

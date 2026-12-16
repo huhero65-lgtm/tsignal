@@ -581,6 +581,22 @@ def leaderboard(period: str = "all", scope: str = "mine", group: str = "", u=Dep
     return board.leaderboard(syms, period)
 
 
+@r.get("/perf/indicators")
+def perf_indicators(scope: str = "mine", u=Depends(current_user)):
+    """指标上线后（样本外）的表现 vs 上线前回测，同一批股票、同一套规则。"""
+    from . import perf
+    if scope == "all":
+        return db.get_cache("perf:all") or perf.indicators(None)
+    return perf.indicators(_my_symbols(u))
+
+
+@r.get("/perf/accounts")
+def perf_accounts(u=Depends(admin_user)):
+    """量化模拟账户对比（热点主线、双涨停）+ 沪深300。"""
+    from . import perf
+    return perf.accounts()
+
+
 # ---------------- 运行状态与设置 ----------------
 @r.get("/runs/today")
 def runs_today(u=Depends(admin_user)):
@@ -618,6 +634,8 @@ def recompute(u=Depends(admin_user)):
             failed.append({"symbol": s, "error": f"{type(e).__name__}: {e}"[:120]})
     try:
         board.refresh_cache()
+        from . import perf
+        perf.refresh_cache()
     except Exception:
         pass
     return {"ok": len(ok), "failed": failed}

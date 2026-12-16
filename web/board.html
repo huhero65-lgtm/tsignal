@@ -2,46 +2,150 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>信号排行榜 · 做T信号</title>
+<title>指标表现 · 做T信号</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="assets/app.css?v=20261201">
+<style>
+  #cumc{height:280px}
+  th.grp{text-align:center;border-bottom:1px solid var(--line, #E8EAED)}
+  td.sep, th.sep{border-left:1px solid var(--line, #E8EAED)}
+  .why{white-space:normal;min-width:180px;font-size:12.5px}
+  .legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+  .legend i.dash{border-top-style:dashed}
+  .legend span{margin-right:14px}
+</style>
 </head>
 <body>
 <div class="layout">
   <nav id="side" class="side" aria-label="主导航"></nav>
   <main>
     <div class="head">
-      <div><div class="crumb"><a href="index.html">我的自选</a> / 信号排行榜</div><h1>信号排行榜</h1></div>
+      <div><div class="crumb"><a href="index.html">我的自选</a> / 指标表现</div><h1>指标表现 <span class="small mute">上线后（样本外）和上线前回测比</span></h1></div>
       <div class="row">
-        <div class="seg" id="period" role="group" aria-label="时间"><button data-p="all" class="on">上线以来</button><button data-p="3m">近 3 个月</button><button data-p="1y">近 1 年</button></div>
         <select class="input" id="scope" aria-label="范围"><option value="mine">我的自选</option><option value="all">全部用户自选</option></select>
       </div>
     </div>
     <div id="banners"></div>
+
     <section class="card">
+      <h2>上线后 vs 回测 <span class="small mute">同一批股票、同一套规则，只是按开仓日分成上线前 / 上线后两段</span></h2>
+      <div class="scroll"><table class="tight">
+        <thead>
+          <tr><th rowspan="2">指标</th><th rowspan="2">上线日</th>
+            <th class="grp sep" colspan="4">上线前回测</th><th class="grp sep" colspan="5">上线后</th>
+            <th class="sep r" rowspan="2">回测期望区间<br><span style="font-weight:400">按上线后对数抽样，10%–90%</span></th>
+            <th class="r" rowspan="2">同期随机<br><span style="font-weight:400">平均价差</span></th><th rowspan="2">结论</th></tr>
+          <tr><th class="r sep">对数</th><th class="r">平均价差</th><th class="r">有利比例</th><th class="r">年化超额</th>
+            <th class="r sep">对数</th><th class="r">平均价差</th><th class="r">有利比例</th><th class="r">年化超额</th><th class="r">频率</th></tr>
+        </thead>
+        <tbody id="rows"><tr><td colspan="14" class="empty">加载中…</td></tr></tbody>
+      </table></div>
+      <div class="pad small mute" id="foot"></div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <h2 style="margin:0">上线后累计价差 <span class="small mute">每对平仓时加上这一对的价差</span></h2>
+        <div class="seg" id="ind" role="group" aria-label="指标"></div>
+      </div>
+      <div class="small legend" id="legend" style="margin:8px 0"></div>
+      <div id="cumc"></div>
+    </section>
+
+    <section class="card">
+      <h2>信号冻结记录 <span class="small mute">每天收盘把当天出的信号原样存下（12-16 起），以后改了规则也能对照“当时说了什么”</span></h2>
+      <div class="scroll"><table class="tight">
+        <thead><tr><th>指标</th><th class="r">冻结的实盘信号</th><th>开始日</th><th class="r">完成的买卖对</th><th class="r">平均价差</th>
+          <th class="r">现在重放里没有了</th><th class="r">后来才多出来</th></tr></thead>
+        <tbody id="frozen"></tbody>
+      </table></div>
+      <div class="pad small mute">“现在重放里没有了 / 后来才多出来”不为 0，说明冻结之后指标代码改过或历史行情被修正过：页面上的上线后成绩是按现在的规则重放的，不完全等于当时推送的。</div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <h2 style="margin:0">全部回放排行 <span class="small mute">含上线前回测段，看长期水平用</span></h2>
+        <div class="seg" id="period" role="group" aria-label="时间"><button data-p="all" class="on">全部回放</button><button data-p="3m">近 3 个月</button><button data-p="1y">近 1 年</button></div>
+      </div>
       <div class="scroll"><table>
         <thead><tr>
           <th>指标</th><th>状态</th><th class="r">完成的买卖对</th><th class="r">每对平均价差<br><span style="font-weight:400">卖价−买价</span></th>
           <th class="r">有利比例<br><span style="font-weight:400">价差为正</span></th><th class="r">按信号模拟超额<br><span style="font-weight:400">年化，相对持有</span></th>
-          <th class="r">同期随机</th><th>样本进度</th><th class="r">回测样本外</th><th>信号频率</th>
+          <th class="r">同期随机</th><th class="r">研究样本外</th><th>信号频率</th>
         </tr></thead>
-        <tbody id="rows"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
+        <tbody id="lb"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
       </table></div>
-      <div class="pad small mute" id="foot"></div>
+      <div class="pad small mute" id="lbfoot"></div>
     </section>
-    <p class="small mute">模拟口径：机动仓为持仓的 25%，双向做T（正T + 反T），次日开盘成交，每轮扣 0.2% 往返成本。随机对照 = 同一批股票、同样数量、方向和持续天数的随机做T，重复 20 次取平均。累计约 100 对后结果才有统计意义，在此之前不要因为几次输赢换主指标。</p>
+    <p class="small mute">口径：价差按信号次日开盘价算（正T 是卖价−买回价，反T 是卖出价−买入价，除以开仓价）。年化超额按机动仓 = 持仓的 25%、每轮扣 0.2% 往返成本，换算成相对一直持有的年化收益。
+      上线日 = 这个指标第一次出现 14:30 盘中估算的日子。回测期望区间：从回测段的价差里有放回地抽“上线后对数”那么多对，重复 2000 次，看平均价差落在哪；上线后低于区间下沿，说明比回测差得不像是运气。上线后不到 8 对不下结论。</p>
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261214"></script>
+<script src="assets/app.js?v=20261216"></script>
+<script src="assets/lightweight-charts.js"></script>
 <script>
-let period = "all";
-async function load() {
+let period = "all", P = null, cur = null, chart = null;
+const VERD = { same: ["ok", "和回测一致"], worse: ["bad", "低于回测"], better: ["buy-l", "好于回测"], few: ["gray", "样本太少"], na: ["gray", "没法比"] };
+const pctw = x => x === null || x === undefined ? "—" : (x * 100).toFixed(0) + "%";
+const yr = x => x === null || x === undefined ? "—" : x.toFixed(1) + " 次/年";
+
+async function loadPerf() {
+  const scope = document.getElementById("scope").value;
+  P = await T.api(`/api/perf/indicators?scope=${scope}`);
+  const main = P.rows.find(r => r.main);
+  document.getElementById("banners").innerHTML = main && main.verdict === "worse"
+    ? `<div class="banner warn">主指标${T.esc(main.short)}上线后平均价差 ${T.pct(main.live.avg, 2)}，低于回测期望区间下沿 ${T.pct(main.band[0], 2)}，规则可能在失效，建议复查。</div>` : "";
+  document.getElementById("rows").innerHTML = P.rows.map(x => {
+    const v = VERD[x.verdict] || VERD.na, b = x.bt, l = x.live;
+    return `<tr><td><b>${T.esc(x.short)}</b>${x.main ? ' <span class="pill dark">主指标</span>' : ""}<div class="small mute">${T.esc(x.name)}</div></td>
+      <td class="small num">${x.live_since}</td>
+      <td class="r num sep">${b.pairs}</td><td class="r num">${T.pctc(b.avg, 2)}</td><td class="r num">${pctw(b.win)}</td><td class="r num">${b.excess === null ? "—" : T.pctc(b.excess / 100, 2)}</td>
+      <td class="r num sep"><b>${l.pairs}</b>${l.open_pairs ? ` <span class="small mute">+${l.open_pairs}</span>` : ""}</td><td class="r num"><b>${T.pctc(l.avg, 2)}</b></td><td class="r num">${pctw(l.win)}</td>
+      <td class="r num">${l.excess === null ? "—" : T.pctc(l.excess / 100, 2)}</td>
+      <td class="r small">${yr(l.rounds_py)}${x.freq_off ? ` <span class="pill warn" title="回测 ${yr(b.rounds_py)}">偏离回测</span>` : `<div class="mute">回测 ${yr(b.rounds_py)}</div>`}</td>
+      <td class="r num sep small">${x.band ? `${T.pct(x.band[0], 2)} ~ ${T.pct(x.band[1], 2)}` : "—"}</td>
+      <td class="r num">${T.pctc(x.random_avg, 2)}</td>
+      <td class="why"><span class="pill ${v[0]}">${v[1]}</span><div class="small mute">${T.esc(x.why)}</div></td></tr>`;
+  }).join("");
+  document.getElementById("foot").textContent = `${P.stocks} 只股票 · 截至 ${P.today} · 上线后列里“+N”是还在跟踪、没平仓的对数`;
+  document.getElementById("frozen").innerHTML = P.rows.map(x => {
+    const f = x.frozen;
+    return `<tr><td><b>${T.esc(x.short)}</b></td><td class="r num">${f.live}</td><td class="small num">${f.since || "—"}</td>
+      <td class="r num">${f.pairs}</td><td class="r num">${T.pctc(f.avg, 2)}</td>
+      <td class="r num">${f.gone ? `<span class="pill warn">${f.gone}</span>` : 0}</td><td class="r num">${f.new ? `<span class="pill warn">${f.new}</span>` : 0}</td></tr>`;
+  }).join("");
+  const seg = document.getElementById("ind");
+  if (!cur || !P.rows.some(r => r.indicator === cur)) cur = (main || P.rows[0]).indicator;
+  seg.innerHTML = P.rows.map(r => `<button data-k="${r.indicator}" class="${r.indicator === cur ? "on" : ""}">${T.esc(r.short)}</button>`).join("");
+  seg.querySelectorAll("button").forEach(b => b.onclick = () => { cur = b.dataset.k; seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); drawCum(); });
+  drawCum();
+}
+
+function drawCum() {
+  const el = document.getElementById("cumc"), r = P.rows.find(x => x.indicator === cur);
+  if (chart) { chart.remove(); chart = null; }
+  el.innerHTML = "";
+  const pts = (P.series[cur] || []);
+  document.getElementById("legend").innerHTML = r ? `<span><i style="border-color:#D93025"></i>上线后实际</span><span><i class="dash" style="border-color:#80868B"></i>按回测平均价差（${T.pct(r.bt.avg, 2)} / 对）的期望</span>` : "";
+  if (!window.LightweightCharts || !pts.length) { el.innerHTML = '<div class="empty">上线后还没有平仓的买卖对</div>'; return; }
+  // 同一天平仓多对：取当天最后一个值（图表要求日期唯一）
+  const day = {};
+  pts.forEach(p => { day[p.date] = p; });
+  const ds = Object.keys(day).sort();
+  chart = LightweightCharts.createChart(el, { height: 280, layout: { background: { color: "transparent" }, textColor: "#5F6368", fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: "#F1F3F4" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false },
+    localization: { locale: "zh-CN", priceFormatter: v => (v >= 0 ? "+" : "") + v.toFixed(1) + "%" } });
+  chart.addLineSeries({ color: "#D93025", lineWidth: 2, title: "实际" }).setData(ds.map(d => ({ time: d, value: day[d].cum * 100 })));
+  if (r && r.bt.avg !== null) chart.addLineSeries({ color: "#80868B", lineWidth: 1, lineStyle: 2, title: "期望" }).setData(ds.map(d => ({ time: d, value: day[d].exp * 100 })));
+  chart.timeScale().fitContent();
+  new ResizeObserver(() => chart && chart.applyOptions({ width: el.clientWidth })).observe(el);
+}
+
+async function loadBoard() {
   const scope = document.getElementById("scope").value;
   const r = await T.api(`/api/leaderboard?period=${period}&scope=${scope}`);
-  document.getElementById("banners").innerHTML = r.main_pairs < 100
-    ? `<div class="banner info">主指标目前完成 ${r.main_pairs} 对，不足 100 对，排名仅供观察。</div>` : "";
-  document.getElementById("rows").innerHTML = r.rows.map(x => {
+  document.getElementById("lb").innerHTML = r.rows.map(x => {
     const st = { "主指标": "dark", "对照": "gray", "观察": "gray" }[x.status];
     return `<tr><td><b>${x.short}</b> <span class="small mute">${x.name}</span></td>
       <td><span class="pill ${st}">${x.status}</span>${x.mode === "board" ? ' <span class="small mute">只上排行榜</span>' : x.mode === "show" ? ' <span class="small mute">不推送</span>' : ' <span class="small mute">推送</span>'}</td>
@@ -49,17 +153,16 @@ async function load() {
       <td class="r num">${T.pctc(x.avg_spread, 2)}</td><td class="r num">${x.win_ratio === null ? "—" : (x.win_ratio * 100).toFixed(0) + "%"}</td>
       <td class="r num"><b>${x.excess === null ? "—" : T.pctc(x.excess / 100, 2)}</b></td>
       <td class="r num">${x.random_excess === null ? "—" : T.pctc(x.random_excess / 100, 2)}</td>
-      <td><span class="bar" style="width:80px"><i style="left:0;width:${x.progress}%;background:var(--ink)"></i></span> <span class="small mute">${x.progress}/100 对</span></td>
       <td class="r num">${x.oos === null ? "—" : T.pctc(x.oos / 100, 2)}</td>
       <td class="small">${x.freq_py === null ? "—" : x.freq_py.toFixed(1) + " 次/年"}${x.freq_alert ? ` <span class="pill warn" title="回测约 ${x.bt_rounds_py} 次/年">偏离回测</span>` : ""}</td></tr>`;
   }).join("");
-  document.getElementById("foot").textContent = `${r.stocks} 只股票 · 统计区间约 ${r.years} 年${r.since ? "（自 " + r.since + "）" : ""}`;
+  document.getElementById("lbfoot").textContent = `${r.stocks} 只股票 · 统计区间约 ${r.years} 年${r.since ? "（自 " + r.since + "）" : ""} · 同期随机 = 同一批股票、同样数量、方向和持续天数的随机做T，重复 20 次取平均 · 研究样本外 = docs/strategy.md 里的验证结果`;
 }
 document.querySelectorAll("#period button").forEach(b => b.onclick = () => {
-  period = b.dataset.p; document.querySelectorAll("#period button").forEach(x => x.classList.toggle("on", x === b)); load();
+  period = b.dataset.p; document.querySelectorAll("#period button").forEach(x => x.classList.toggle("on", x === b)); loadBoard().catch(e => T.toast(e.message, true));
 });
-document.getElementById("scope").onchange = load;
-T.shell("board.html").then(me => me && load().catch(e => T.toast(e.message, true)));
+document.getElementById("scope").onchange = () => Promise.all([loadPerf(), loadBoard()]).catch(e => T.toast(e.message, true));
+T.shell("board.html").then(me => me && Promise.all([loadPerf(), loadBoard()]).catch(e => T.toast(e.message, true)));
 </script>
 </body>
 </html>

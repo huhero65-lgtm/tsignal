@@ -156,6 +156,11 @@ CREATE TABLE IF NOT EXISTS signal (
   PRIMARY KEY (symbol, indicator, date, side)
 );
 CREATE INDEX IF NOT EXISTS signal_date ON signal(date);
+CREATE TABLE IF NOT EXISTS sig_live (          -- 信号冻结记录（2026-12-16 起，app/perf.py）：每天收盘把当时出的信号原样存下，之后规则改了也不变；src live = 当天收盘时出的，replay = 首次冻结时补的历史
+  symbol TEXT NOT NULL, indicator TEXT NOT NULL, date TEXT NOT NULL, side TEXT NOT NULL, role TEXT NOT NULL, direction TEXT NOT NULL,
+  pair_no INTEGER, close REAL, score REAL, version TEXT, src TEXT NOT NULL, frozen_at TEXT NOT NULL,
+  PRIMARY KEY (symbol, indicator, date, side)
+);
 CREATE TABLE IF NOT EXISTS track (
   symbol TEXT NOT NULL, indicator TEXT NOT NULL,
   state TEXT NOT NULL,                        -- idle | short（正T 等买回）| long（反T 等卖出）
