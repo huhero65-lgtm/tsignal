@@ -97,6 +97,7 @@ function drawCharts() {
   kchart = LightweightCharts.createChart(el, { ...opt, height: el.clientHeight });
   const cs = kchart.addCandlestickSeries({ upColor: "#D93025", downColor: "#188038", borderUpColor: "#D93025", borderDownColor: "#188038", wickUpColor: "#D93025", wickDownColor: "#188038" });
   cs.setData(bars.map(b => ({ time: b.date, open: b.open, high: b.high, low: b.low, close: b.close })));
+  window._kcs = cs; window._live = null;
   const byDate = Object.fromEntries(bars.map(b => [b.date, b]));
   const sig = D.signals.filter(s => s.indicator === IND && s.date >= first);
   const sh = D.names[IND].short;
@@ -181,6 +182,11 @@ function drawCharts() {
   const sigBy = {}; sig.forEach(s => { (sigBy[s.date] = sigBy[s.date] || []).push(s); });
   const tip = document.getElementById("tip");
   kchart.subscribeCrosshairMove(p => {
+    const lv = window._live;
+    if (p.time && lv && p.time === lv.time) {
+      tip.innerHTML = `<b>${p.time} 今天（实时，收盘任务确认后变成正式K线）</b><br>开 ${T.px(lv.open)} 高 ${T.px(lv.high)} 低 ${T.px(lv.low)} 现价 ${T.px(lv.close)}`;
+      tip.classList.remove("hide"); return;
+    }
     if (!p.time || !byDate[p.time]) { tip.classList.add("hide"); return; }
     const b = byDate[p.time];
     let h = `<b>${p.time}</b>　开 ${T.px(b.open)} 高 ${T.px(b.high)} 低 ${T.px(b.low)} 收 ${T.px(b.close)}<br>${sh}分 <b>${T.sc(scoreBy[p.time])}</b>`;
@@ -289,16 +295,31 @@ async function load() {
   sel.innerHTML = Object.keys(D.names).map(k => `<option value="${k}" ${k === IND ? "selected" : ""}>${D.names[k].short}的信号</option>`).join("");
   drawCharts(); renderTables(); renderChip(); quoteTick();
 }
+// 当天还没有正式日K时（盘中，或收盘后收盘任务还没算完），用实时行情补一根当天的K线（颜色浅一点）
+function applyLive(x) {
+  const cs = window._kcs;
+  if (!cs || !x || x.halted || !D || !D.bars.length) return;
+  const d = String(x.time || "").slice(0, 10), last = D.bars[D.bars.length - 1].date;
+  if (!d || d <= last || !(x.open > 0 && x.high > 0 && x.low > 0 && x.price > 0)) return;
+  const up = x.price >= x.open;
+  const c = up ? "rgba(217,48,37,0.45)" : "rgba(24,128,56,0.45)";
+  const bar = { time: d, open: x.open, high: Math.max(x.high, x.price), low: Math.min(x.low, x.price), close: x.price };
+  cs.update({ ...bar, color: c, borderColor: up ? "#D93025" : "#188038", wickColor: c });
+  window._live = bar;
+  const h = document.getElementById("h-k");
+  if (h) h.innerHTML = '日K（前复权）<span class="small mute" style="font-weight:400"> · 最后一根浅色的是今天的实时K线</span>';
+}
 const quoteTick = T.liveQuotes(() => SYM ? [SYM] : [], (q, live) => {
   const x = q[SYM]; if (!x || !document.getElementById("h-px")) return;
   document.getElementById("h-px").textContent = T.px(x.price);
   document.getElementById("h-chg").innerHTML = T.pctc(x.chg, 2);
   document.getElementById("h-qt").textContent = x.halted ? "停牌/未开盘" : live ? `实时 ${T.qtime(x)}` : `${x.time.slice(5, 10)} 收盘`;
+  window._lastQ = x; applyLive(x);
 });
-document.getElementById("ind").onchange = e => { IND = e.target.value; drawCharts(); renderTables(); };
+document.getElementById("ind").onchange = e => { IND = e.target.value; drawCharts(); applyLive(window._lastQ); renderTables(); };
 document.querySelectorAll(".seg [data-d]").forEach(b => b.classList.toggle("on", +b.dataset.d === DAYS));
 document.querySelectorAll(".seg [data-d]").forEach(b => b.onclick = () => {
-  DAYS = +b.dataset.d; document.querySelectorAll(".seg [data-d]").forEach(x => x.classList.toggle("on", x === b)); drawCharts();
+  DAYS = +b.dataset.d; document.querySelectorAll(".seg [data-d]").forEach(x => x.classList.toggle("on", x === b)); drawCharts(); applyLive(window._lastQ);
 });
 document.getElementById("reeval").onclick = async e => {
   e.target.disabled = true; T.toast("正在回测…");

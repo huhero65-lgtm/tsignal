@@ -870,3 +870,22 @@ def test_new_sector_synth_when_em_kline_down(app_env, monkeypatch):
     sectors.fetch_bars("BK1003", lmt=60)
     assert db.q1("SELECT COUNT(*) n FROM board_bar WHERE code='BK1003' AND est>0")["n"] == 0, db.q("SELECT date, est FROM board_bar WHERE code='BK1003' ORDER BY date DESC LIMIT 3")
     assert market  # noqa
+
+
+def test_close_job_does_not_wait_for_halted(app_env, monkeypatch):
+    """收盘等数据：当天停牌 / 没成交的股票不等（以前一只停牌会让所有人等到 19:00）；有数据的先算。"""
+    from app import config, db, jobs, quotes
+    a = client(app_env, "admin", "Admin1234")
+    for code in ("600519", "000001"):
+        a.post("/api/watchlist", json={"code": code})
+    day = app_env["today"]
+    monkeypatch.setenv("TSIGNAL_TODAY", day)
+    config.reload()
+    real = jobs._has_final_bar
+    monkeypatch.setattr(jobs, "_has_final_bar", lambda s, d: "none" if s == "000001.SZ" else real(s, d))
+    monkeypatch.setattr(quotes, "get", lambda syms: {s: {"price": 10, "time": day + " 15:00:00", "halted": s == "000001.SZ"} for s in syms})
+    slept = []
+    monkeypatch.setattr(jobs.time, "sleep", lambda x: slept.append(x))
+    rid = jobs.run_close(wait=True, deadline=(23, 59), interval=1)
+    st = db.q1("SELECT * FROM run_step WHERE run_id=? AND step='等待数据'", (rid,))
+    assert not slept and st["status"] == "ok" and "停牌" in st["note"], st

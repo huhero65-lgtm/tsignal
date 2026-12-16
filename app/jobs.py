@@ -8,7 +8,7 @@ from pathlib import Path
 
 import indicators as ind
 
-from . import board, config, datasource, db, engine, evaluate, feed, health, instruments, market, minutes, params, push, report, store
+from . import board, config, datasource, db, engine, evaluate, feed, health, instruments, market, minutes, params, push, quotes, report, store
 
 log = logging.getLogger("tsignal.jobs")
 
@@ -71,9 +71,11 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
             R.finish("ok", "没有自选股")
             return R.id
 
-        # 等待当天日K到位
+        # 等待当天日K到位。到一只先算一只（页面上马上能看到当天K线）；当天停牌 / 没成交的不等。
         live_ok = set()
         missing = list(syms)
+        halted = []
+        done_early = set()
         if not manual:
             R.step("等待数据", "running", f"0/{len(syms)}")
             while True:
@@ -86,7 +88,28 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                         last_err = str(e)
                 missing = [s for s, v in status.items() if v != "final"]
                 live_ok = {s for s, v in status.items() if v == "live"}
-                R.step("等待数据", "running", f"{len(syms) - len(missing)}/{len(syms)} 已有当天日K")
+                for s in [x for x in syms if x not in missing and x not in done_early and x not in halted]:
+                    try:
+                        store.refresh(s)
+                        done_early.add(s)
+                    except Exception:      # noqa: BLE001  后面算分时会再试
+                        log.exception("提前算分失败 %s", s)
+                if missing:
+                    try:
+                        qs = quotes.get(missing)
+                    except Exception:      # noqa: BLE001
+                        qs = {}
+                    for s in list(missing):
+                        q = qs.get(s)
+                        if q and (q.get("halted") or not str(q.get("time", "")).startswith(date)):
+                            missing.remove(s); live_ok.discard(s); halted.append(s)
+                wait_note = "、".join(store.name_of(s) for s in missing[:5])
+                note = f"{len(syms) - len(missing) - len(halted)}/{len(syms) - len(halted)} 已有当天日K"
+                if halted:
+                    note += f"（停牌不等：{'、'.join(store.name_of(s) for s in halted[:5])}）"
+                if missing:
+                    note += f"，还在等：{wait_note}"
+                R.step("等待数据", "running", note)
                 n = market.now()
                 if not missing or not wait or (n.hour, n.minute) >= deadline:
                     break
@@ -106,7 +129,8 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                     _alert("等待数据", f"到截止时间仍有 {len(none)} 只没有当天日K，其余照常算分", none)
                 health.mark("daily", "missing" if none else "fallback", note)
             else:
-                R.step("等待数据", "ok", f"{len(syms)}/{len(syms)}")
+                R.step("等待数据", "ok", f"{len(syms) - len(halted)}/{len(syms) - len(halted)}" +
+                       (f"（{len(halted)} 只停牌：{'、'.join(store.name_of(s) for s in halted[:5])}）" if halted else ""))
                 health.mark("daily", "ok")
         else:
             R.step("等待数据", "skipped", "手动重算")
