@@ -101,7 +101,8 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
                         qs = {}
                     for s in list(missing):
                         q = qs.get(s)
-                        if q and (q.get("halted") or not str(q.get("time", "")).startswith(date)):
+                        qd = str((q or {}).get("time", ""))[:10]
+                        if q and qd and ((q.get("halted") and qd == date) or qd < date):    # 当天停牌，或最新行情还是以前的
                             missing.remove(s); live_ok.discard(s); halted.append(s)
                 wait_note = "、".join(store.name_of(s) for s in missing[:5])
                 note = f"{len(syms) - len(missing) - len(halted)}/{len(syms) - len(halted)} 已有当天日K"

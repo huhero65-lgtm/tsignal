@@ -145,6 +145,8 @@ def test_close_job_waits_and_alerts_when_no_data(app_env, monkeypatch):
     nxt = (pd.Timestamp(last) + pd.offsets.BDay(1)).strftime("%Y-%m-%d")
     monkeypatch.setenv("TSIGNAL_TODAY", nxt)              # 数据源没有这天的K线
     config.reload()
+    from app import quotes      # 实时行情的日期比“今天”还新（测试里挪了日期）时，不能当成停牌跳过
+    monkeypatch.setattr(quotes, "get", lambda syms: {s: {"price": 10, "time": "2099-01-01 15:00:00", "halted": False} for s in syms})
     rid = jobs.run_close(wait=False)
     assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "failed"
     assert any("任务失败" in p.get("markdown", {}).get("content", "") for p in app_env["sent"])
