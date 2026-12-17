@@ -295,9 +295,9 @@ function fsSeries(k){
  for(let i=0;i<N;i++){const t=i/(N-1), n=(R()-0.5); let y, vol;
   if(k==='c1'){y=4.6-4.2*Math.pow(t,0.6)-1.6*t+0.35*Math.sin(i/9); vol=i<8?7-0.6*i:1.1+0.5*R(); mark=1; label='开盘先减仓'}
   else if(k==='c2'){y=i<3?0.3:(i<7?0.3+(i-2)*0.85:(i<20?3.7-0.16*(i-6):1.6-2.8*t+0.25*Math.sin(i/11))); vol=(i>=3&&i<8)?9:(i<20?2.2:0.9+0.5*R()); mark=6; label='旗杆冲高卖'; mark2=30}
-  else if(k==='c3'){y=1+3.2*Math.sin(i/6.5)*Math.exp(-t*0.9)-3.2*t; vol=1.5+2.2*Math.abs(Math.cos(i/6.5))*Math.exp(-t*0.5)+0.6*R(); mark=37; label='反弹卖'}
-  else if(k==='c4'){const st=Math.floor(i/36), f=(i%36)/36; y=0.2-0.55*st-0.45*Math.min(1,f*2.2)+0.3*Math.max(0,f-0.55); vol=f<0.35?2.4:1+0.4*R(); mark=118; label='站不上均价线，撤'}
-  else if(k==='c5'){y=i<60?0.4+0.2*Math.sin(i/8):(i<76?0.4+(i-60)*0.27:(i<90?4.6-0.04*(i-76):4.05-1.3*(i-90)/150)); vol=i<60?1:(i<66?7-0.4*(i-60):(i<76?3.2-0.25*(i-66):1+0.4*R())); mark=77; label='调头卖'}
+  else if(k==='c3'){y=1+3.2*Math.sin(i/6.5)*Math.exp(-t*0.9)-3.2*t; vol=1.5+2.2*Math.abs(Math.cos(i/6.5))*Math.exp(-t*0.5)+0.6*R(); mark=51; label='反弹卖'}
+  else if(k==='c4'){const st=Math.floor(i/40), f=(i%40)/40, lv=0.3-0.75*st; y=f<0.25?lv-0.75*f/0.25:(f<0.6?lv-0.75+0.4*(f-0.25)/0.35:lv-0.35-0.2*(f-0.6)/0.4); vol=f<0.25?2.6:1+0.4*R(); mark=103; label='反弹站不上均价线，撤'}
+  else if(k==='c5'){y=i<60?0.4+0.2*Math.sin(i/8):(i<76?0.4+(i-60)*0.27:(i<86?4.6-0.06*(i-76):4.0-1.9*(i-86)/154)); vol=i<60?1:(i<66?7-0.4*(i-60):(i<76?3.2-0.25*(i-66):1+0.4*R())); mark=77; label='调头卖'}
   else if(k==='c6'){y=i<4?-3:(i<34?-3+(i-4)*0.15:(i<44?1.5-0.02*(i-34):1.3-2.9*(i-44)/196)); vol=i<10?7-0.5*i:(i<34?2.6-0.06*(i-10):1+0.4*R()); mark=40; label='量缩离场'}
   else {y=0.6+1.2*Math.sin(i/30)+0.4*Math.sin(i/7)-0.6*t; vol=1.6+1.2*Math.abs(Math.sin(i/30))+0.5*R()}
   p.push(y+n*0.18); v.push(Math.max(0.2,vol*(0.8+0.4*R())))}
