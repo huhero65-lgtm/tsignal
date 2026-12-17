@@ -205,7 +205,7 @@ BOOK = {
   'keys': ['低开高走，看拉升过程的量。', '量越涨越小、接近昨收或前高，准备卖。', '数据上单独用没优势：当成低吸后卖回的位置。'],
   'do': '下次自选股低开时，记下开盘涨幅和低点；如果它拉起来，看量是越来越大还是越来越小，用右边的工具判断。',
   'side': '''<h3>低开高走，量够不够</h3>
-<div class="grid2"><label class="f">开盘涨幅（%）<input type="number" id="fs-l1" inputmode="decimal" value="-3" step="0.1"></label><label class="f">现在涨幅（%）<input type="number" id="fs-l2" inputmode="decimal" value="0.8" step="0.1"></label><label class="f">后半程量 ÷ 前半程量<input type="number" id="fs-l3" inputmode="decimal" value="0.5" step="0.1"></label></div>
+<div class="grid2"><label class="f">开盘涨幅（%）<input type="number" id="fs-l1" inputmode="decimal" value="-3" step="0.1"></label><label class="f">现在涨幅（%）<input type="number" id="fs-l2" inputmode="decimal" value="1.2" step="0.1"></label><label class="f">后半程量 ÷ 前半程量<input type="number" id="fs-l3" inputmode="decimal" value="0.5" step="0.1"></label></div>
 <div class="ckl" style="margin-top:8px"><label><input type="checkbox" id="fs-l4" checked><span>价格在均价线上方</span></label></div>
 <p class="tout" id="fs-lout" aria-live="polite"></p>'''},
 
