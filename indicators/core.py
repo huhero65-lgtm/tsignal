@@ -286,6 +286,72 @@ VP_NAMES = {"VP_climax_top": "高位天量", "VP_stall_top": "高位放量滞涨
             "VP_breakout": "后量超前量突破", "VP_minvol_low": "低位地量", "VP_top_break": "放量顶后跌破"}
 
 
+# ---------- 量价形态（线上标注用，2026-12-17；检验见 docs/strategy.md 4.32–4.34）----------
+# 统计：样本外 2022–2026（大盘股 / 类似股票 / 2024–26 大样本合并），信号后次日开盘买、相对同日同组平均的超额
+VP_INFO = {
+    "VP_rally_end": {"name": "放量拉升末端", "src": "图1/6 放量上涨会回落", "side": "top", "verdict": "成立",
+                     "x10": -1.4, "x20": -2.1, "rule": "10 日涨 ≥ 20%，近 5 日均额 ≥ 之前 20 日均额的 2 倍"},
+    "VP_wave_up": {"name": "量价同步放大上涨波", "src": "图1 放量上涨会回落", "side": "top", "verdict": "成立",
+                   "x10": -1.5, "x20": -1.9, "rule": "20 日涨 ≥ 25%，近 5 日均额 ≥ 波段开头 5 日的 2 倍"},
+    "VP_climax_top": {"name": "高位天量", "src": "图3 量大成头", "side": "top", "verdict": "成立",
+                      "x10": -1.0, "x20": -1.6, "rule": "20 日涨 ≥ 15%、在 60 日区间上部，成交额创 60 日新高"},
+    "VP_limit_consensus": {"name": "缩量涨停（一致）", "src": "养家心法 卖在一致", "side": "top", "verdict": "成立",
+                           "x10": -4.3, "x20": -5.8, "rule": "涨停且成交额 ≤ 前 5 日均额 0.6；统计只算次日不是一字开盘的"},
+    "VP_stall_top": {"name": "放量不涨", "src": "图4 放量不涨见顶", "side": "top", "verdict": "弱",
+                     "x10": -0.6, "x20": -0.4, "rule": "近 3 日均额 ≥ 2 倍、3 日涨跌在 ±2% 内、60 日区间上部"},
+    "VP_breakout2": {"name": "后量超前量突破", "src": "图7 后量超前量股价跟上", "side": "bottom", "verdict": "反了",
+                     "x10": -0.8, "x20": -1.2, "rule": "15–60 天前有放量阳线（前量），之后守住它的最低价；今天量超前量、阳线创新高"},
+    "VP_box_nodrop": {"name": "低位放量不跌", "src": "图4 放量不跌底部已现", "side": "bottom", "verdict": "反了",
+                      "x10": -0.4, "x20": -0.8, "rule": "60 日区间下部，近 5 日均额 ≥ 1.5 倍，5 日没跌"},
+    "VP_dump_bot": {"name": "低位放量大跌", "src": "图1 放量下跌会反弹", "side": "bottom", "verdict": "偏成立（少见）",
+                    "x10": 0.9, "x20": 1.3, "rule": "20 日跌 ≥ 15%、60 日区间下部，放量 2 倍的大阴线"},
+    "VP_dry_zone": {"name": "地量区", "src": "图3 量小成底", "side": "bottom", "verdict": "不稳定",
+                    "x10": 0.3, "x20": 0.4, "rule": "从 120 日高点跌 30% 以上，10 日均额 ≤ 120 日均额一半，10 日振幅 ≤ 8%"},
+}
+
+
+def vp_patterns(g, limit_pct=None):
+    """g 为 base_features 的结果。返回 {VP_*: bool 数组}。limit_pct（如 0.1 / 0.2）给了才判断缩量涨停。"""
+    o, h, l, c, v = (g[k].astype(float) for k in ("open", "high", "low", "close", "amount"))
+    pc = c.shift(1)
+    atr = g.atr
+    pos = g.pos60
+    v20 = v.rolling(20).mean().shift(1)
+    vr = v / v20
+    v5 = v.rolling(5).mean()
+    v20p5 = v.rolling(20).mean().shift(5)
+    r10 = c / c.shift(10) - 1
+    r20 = c / c.shift(20) - 1
+    S = {
+        "VP_rally_end": (r10 >= 0.20) & (v5 >= 2 * v20p5),
+        "VP_wave_up": (r20 >= 0.25) & (v5 >= 2 * v.shift(15).rolling(5).mean()),
+        "VP_climax_top": (v >= v.rolling(60).max().shift(1)) & (pos >= 0.8) & (r20 >= 0.15),
+        "VP_stall_top": (v.rolling(3).mean() >= 2 * v.rolling(20).mean().shift(3)) & ((c / c.shift(3) - 1).abs() <= 0.02) & (pos >= 0.8),
+        "VP_box_nodrop": (v5 / v20.shift(4) >= 1.5) & (c / c.shift(5) - 1 >= -0.01) & (pos <= 0.3),
+        "VP_dump_bot": (vr >= 2) & ((c - pc) / atr <= -1) & (pos <= 0.25) & (r20 <= -0.15),
+    }
+    hi120 = h.rolling(120).max()
+    rng10 = h.rolling(10).max() / l.rolling(10).min() - 1
+    S["VP_dry_zone"] = (c <= 0.7 * hi120) & (v.rolling(10).mean() <= 0.5 * v.rolling(120).mean()) & (rng10 <= 0.08)
+    if limit_pct:
+        S["VP_limit_consensus"] = (c / pc - 1 >= limit_pct - 0.003) & (c >= h * 0.999) & (v <= 0.6 * v.rolling(5).mean().shift(1))
+    # 后量超前量：15–60 天前的前量阳线，之后收盘守住它的最低价，今天量超过它、阳线、收盘创前量以来新高
+    vv, cc, ll, oo, pp = v.to_numpy(float), c.to_numpy(float), l.to_numpy(float), o.to_numpy(float), pc.to_numpy(float)
+    v20a = v20.to_numpy(float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        burst = np.flatnonzero((cc / pp - 1 >= 0.05) & (vv >= 2.5 * v20a))
+    out = np.zeros(len(cc), bool)
+    for i in range(60, len(cc)):
+        if not cc[i] > oo[i]:
+            continue
+        cand = burst[(burst <= i - 15) & (burst >= i - 60)]
+        if len(cand):
+            f = cand[-1]
+            out[i] = vv[i] > vv[f] and cc[f + 1:i].min() >= ll[f] and cc[i] >= cc[f:i].max()
+    S["VP_breakout2"] = out
+    return {k: pd.Series(x).fillna(False).astype(bool).to_numpy() for k, x in S.items()}
+
+
 # ---------- 指标1：综合分（数据拟合，2016-2020 训练）----------
 LIN_BIN = ["T_frac", "T_chan", "T_upshadow", "T_volfall", "T_engulf", "T_voldiv", "T_rsi", "T_macddiv", "T_maxvol",
            "B_frac", "B_chan", "B_dnshadow", "B_volrise", "B_engulf", "B_voldiv", "B_rsi", "B_macddiv", "B_minvol"]

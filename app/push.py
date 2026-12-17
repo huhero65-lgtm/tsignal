@@ -267,12 +267,42 @@ def _assemble(per_user, header, foot, empty_ok):
     return payloads, mobiles
 
 
+def vp_today(date):
+    """今天出现、检验成立的见顶类量价形态：{symbol: [key, ...]}（量价提醒用）。"""
+    from indicators import VP_INFO
+    keys = [k for k, x in VP_INFO.items() if x["side"] == "top" and x["verdict"] == "成立"]
+    out = {}
+    for r in db.q(f"SELECT symbol, key FROM vp_flag WHERE date=? AND key IN ({','.join('?' * len(keys))})", (date, *keys)):
+        out.setdefault(r["symbol"], []).append(r["key"])
+    return out
+
+
+def _vp_lines(vp, symbols):
+    """量价提醒：持仓出现见顶类形态，提示先高抛一部分（只提醒，不是信号）。"""
+    from indicators import VP_INFO
+    lines = []
+    for sym in symbols:
+        ks = vp.get(sym)
+        if not ks:
+            continue
+        ks = sorted(ks, key=lambda k: VP_INFO[k]["x10"])
+        names = "、".join(VP_INFO[k]["name"] for k in ks)
+        k0 = ks[0]
+        if k0 == "VP_limit_consensus":
+            tip = f"明天如果不是一字开盘，历史上之后 10 天平均少涨 {abs(VP_INFO[k0]['x10']):.1f}%"
+        else:
+            tip = f"历史上之后 10 天平均少涨 {abs(VP_INFO[k0]['x10']):.1f}%"
+        lines.append(f"> <font color=\"info\">**量价提醒**</font> {store.name_of(sym)}　{names}\n> 　<font color=\"comment\">{tip}，持仓可考虑先高抛一部分</font>")
+    return lines
+
+
 def build_close(date, failed_symbols=()):
     """15:30 收盘确认消息。返回 (payloads, mobiles, summary_lines)。summary 记全部用户的信号（用来判断重算后是否要更正）。"""
     sig = today_signals(date)
+    vp = vp_today(date)
     per_user, summary = [], []
     for u in _users():
-        lines = _signal_lines(sig, _user_symbols(u["id"]))
+        lines = _signal_lines(sig, _user_symbols(u["id"])) + _vp_lines(vp, _user_symbols(u["id"]))
         per_user.append((u, lines))
         summary += [f"{u['username']}|{x}" for x in lines]
     empty_ok = bool(params.push_switches().get("empty"))

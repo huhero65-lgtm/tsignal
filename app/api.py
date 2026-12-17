@@ -509,7 +509,16 @@ def stock_detail(symbol: str, days: int = 250, u=Depends(current_user)):
             "consensus": {"top": [params.short(k) for k in votes], "bottom": [params.short(k) for k in low],
                           "total": len(latest)},
             "names": {k: {"short": params.short(k), "full": params.full_name(k)} for k in INDICATORS},
-            "main": params.main_indicator(), "enabled": params.enabled_indicators(), "chip": _safe_chip(symbol)}
+            "main": params.main_indicator(), "enabled": params.enabled_indicators(), "chip": _safe_chip(symbol),
+            "vp": _vp_view(symbol, d0)}
+
+
+def _vp_view(symbol, since):
+    """量价形态：K 线范围内出现过的（按日期倒序），带检验结论和历史统计。"""
+    from indicators import VP_INFO
+    rows = db.q("SELECT date, key FROM vp_flag WHERE symbol=? AND date>=? ORDER BY date DESC", (symbol, since))
+    return {"items": [{"date": r["date"], "key": r["key"], **VP_INFO.get(r["key"], {"name": r["key"]})} for r in rows],
+            "info": VP_INFO}
 
 
 def _safe_chip(symbol):

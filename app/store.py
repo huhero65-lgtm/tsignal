@@ -1,5 +1,6 @@
 """把单只股票的计算结果写进数据库，以及按股票取数。"""
 import json
+import logging
 
 import pandas as pd
 
@@ -7,6 +8,8 @@ import indicators as ind
 from indicators import INDICATORS
 
 from . import datasource, db, engine, market, params
+
+log = logging.getLogger("tsignal.store")
 
 
 def ensure_stock(symbol, name=""):
@@ -93,6 +96,18 @@ def fetch(symbol, include_live=False):
     return bars.drop(columns=["is_live"]), meta, live
 
 
+def _vp_rows(symbol, g, dates, keep=250):
+    """量价形态（最近 keep 根）。算不出来不影响算分。"""
+    try:
+        from .moves import limit_pct
+        P = ind.vp_patterns(g, limit_pct(symbol, name_of(symbol)))
+    except Exception:       # noqa: BLE001
+        log.exception("量价形态 %s", symbol)
+        return []
+    lo = max(len(dates) - keep, 0)
+    return [(symbol, dates[i], k) for k, arr in P.items() for i in range(lo, len(dates)) if arr[i]]
+
+
 def persist(symbol, bars, res):
     """写分数（收盘口径）、全部信号、当前状态。信号按固定回放起点重算，结果稳定。"""
     g, start, version = res["g"], res["start"], ind.__version__
@@ -132,6 +147,8 @@ def persist(symbol, bars, res):
         c.executemany("INSERT OR REPLACE INTO track(symbol,indicator,state,sell_date,direction,base,atr,tp_price,sl_price,"
                       "days_used,max_days,params,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))",
                       track_rows)
+        c.execute("DELETE FROM vp_flag WHERE symbol=?", (symbol,))
+        c.executemany("INSERT OR IGNORE INTO vp_flag(symbol,date,key) VALUES(?,?,?)", _vp_rows(symbol, g, dates))
         c.execute("UPDATE stocks SET first_bar=COALESCE(first_bar,?), updated_at=datetime('now','localtime') "
                   "WHERE symbol=?", (dates[0] if dates else None, symbol))
 

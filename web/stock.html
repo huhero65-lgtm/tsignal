@@ -60,6 +60,15 @@ tr.hl td{background:#FFF8E1}
         </div>
         <div class="pad small mute">换手率按“成交额 ÷ 均价 ÷ 当前流通股本”估算，解禁、增发前后的历史换手会有偏差，筹码分布仅作参考。红色 = 获利盘（成本低于现价），灰色 = 套牢盘（成本高于现价），黄线 = 平均成本。</div>
       </section>
+      <section class="card" aria-labelledby="h-vp">
+        <div class="card-h"><h2 id="h-vp">量价形态 <span class="small mute" id="vp-sum"></span></h2><button class="btn sm" id="vp-all">全部形态说明</button></div>
+        <div class="scroll"><table class="tight">
+          <thead><tr><th>日期</th><th>形态</th><th>出处</th><th>检验结论</th><th class="r">历史：之后 10 天</th><th class="r">之后 20 天</th></tr></thead>
+          <tbody id="vp-rows"></tbody>
+        </table></div>
+        <div class="pad small mute" id="vp-note">“之后 N 天”是这个形态出现后、次日开盘买入，相对同一天全部股票平均多涨（+）或少涨（−）多少：2022–2026 年约 2300 只股票的样本外统计，不是这只票自己的。只作提示，不参与打分。</div>
+        <div id="vp-legend" class="pad hide"></div>
+      </section>
       <section class="card" aria-labelledby="h-rec">
         <h2 id="h-rec">信号记录 <span class="small mute" id="rec-ind"></span></h2>
         <div class="scroll"><table>
@@ -240,6 +249,23 @@ function renderTables() {
   }).join("") || `<tr><td colspan="8" class="empty">回放区间内还没有信号</td></tr>`;
 }
 
+const VPV = { "成立": "bad", "弱": "warn", "反了": "gray", "偏成立（少见）": "buy-l", "不稳定": "gray" };
+function vpPct(x) { return x === undefined || x === null ? "—" : `<span class="${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "+" : ""}${x.toFixed(1)}%</span>`; }
+function renderVP() {
+  const V = D.vp || { items: [], info: {} }, rows = V.items.slice(0, 40);
+  const recent = V.items.filter(x => D.bars.length && x.date >= D.bars[Math.max(D.bars.length - 10, 0)].date);
+  const tops = recent.filter(x => x.side === "top" && x.verdict === "成立");
+  document.getElementById("vp-sum").textContent = tops.length ? `近 10 天出现见顶类形态：${[...new Set(tops.map(x => x.name))].join("、")}` : (V.items.length ? `图上 ${V.items.length} 次` : "");
+  document.getElementById("vp-rows").innerHTML = rows.map(x => `<tr><td class="num small">${x.date}</td>
+    <td><b>${T.esc(x.name)}</b> <span class="small mute">${x.side === "top" ? "图说看跌" : "图说看涨"}</span></td><td class="small mute">${T.esc(x.src || "")}</td>
+    <td><span class="pill ${VPV[x.verdict] || "gray"}">${T.esc(x.verdict || "")}</span></td><td class="r num">${vpPct(x.x10)}</td><td class="r num">${vpPct(x.x20)}</td></tr>`).join("")
+    || '<tr><td colspan="6" class="empty">图上这段时间没有出现这些形态</td></tr>';
+  document.getElementById("vp-legend").innerHTML = '<table class="tight"><thead><tr><th>形态</th><th>出处</th><th>怎么算</th><th>检验结论</th><th class="r">10 天</th><th class="r">20 天</th></tr></thead><tbody>' +
+    Object.values(V.info).map(x => `<tr><td><b>${T.esc(x.name)}</b></td><td class="small mute">${T.esc(x.src)}</td><td class="small">${T.esc(x.rule)}</td>
+    <td><span class="pill ${VPV[x.verdict] || "gray"}">${T.esc(x.verdict)}</span></td><td class="r num">${vpPct(x.x10)}</td><td class="r num">${vpPct(x.x20)}</td></tr>`).join("") + "</tbody></table>";
+  document.getElementById("vp-all").onclick = () => document.getElementById("vp-legend").classList.toggle("hide");
+}
+
 function renderChip() {
   const C = D.chip, kv = document.getElementById("chip-kv"), svg = document.getElementById("chip-svg");
   if (!C) { kv.innerHTML = '<span class="mute">暂无筹码数据（缺流通股本或历史太短）</span>'; svg.innerHTML = ""; return; }
@@ -293,7 +319,7 @@ async function load() {
   const sel = document.getElementById("ind");
   if (!IND) IND = D.main;
   sel.innerHTML = Object.keys(D.names).map(k => `<option value="${k}" ${k === IND ? "selected" : ""}>${D.names[k].short}的信号</option>`).join("");
-  drawCharts(); renderTables(); renderChip(); quoteTick();
+  drawCharts(); renderTables(); renderChip(); renderVP(); quoteTick();
 }
 // 当天还没有正式日K时（盘中，或收盘后收盘任务还没算完），用实时行情补一根当天的K线（颜色浅一点）
 function applyLive(x) {
