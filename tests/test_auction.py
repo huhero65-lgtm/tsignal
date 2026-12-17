@@ -62,12 +62,15 @@ def test_auction_run_records_and_flags(env, monkeypatch):
     rid = auction.run(now=lambda: clock["t"], sleep=sleep)
     run = db.q1("SELECT * FROM run WHERE id=?", (rid,))
     assert run["status"] == "ok", (run, db.q("SELECT * FROM run_step WHERE run_id=?", (rid,)))
-    assert db.q1("SELECT COUNT(DISTINCT ts) n FROM auc_tick WHERE date=?", (day,))["n"] == 12        # 9:15–9:26
-    assert db.q1("SELECT COUNT(*) n FROM auc_raw WHERE date=? AND symbol='600519.SH'", (day,))["n"] == 12   # 自选股存原始字段
+    n_ts = lambda s: db.q1("SELECT COUNT(DISTINCT ts) n FROM auc_tick WHERE date=? AND symbol=?", (day, s))["n"]   # noqa: E731
+    assert n_ts("300750.SZ") == 12                      # 全市场：9:15–9:26 每分钟
+    assert n_ts("600519.SH") == 12 + 5 * 3              # 自选股：9:20–9:24 每分钟多拍 3 次
+    assert db.q1("SELECT COUNT(*) n FROM auc_raw WHERE date=? AND symbol='600519.SH'", (day,))["n"] == 27   # 自选股存原始字段
     rows = {r["symbol"]: r for r in auction.day_rows(day)}
     a, b, c = rows["600519.SH"], rows["000001.SZ"], rows["300750.SZ"]
     assert abs(a["gap"] - 0.05) < 1e-9 and abs(a["amt"] - 3e7) < 1 and abs(a["ratio"] - 0.15) < 1e-9
-    assert a["px920"] == 10.3 and a["vol_grow"] == 5.0 and a["tier"] == "强", a
+    assert a["px920"] == 10.3 and abs(a["vol_grow"] - 28.571) < 1e-9 and a["tier"] == "强", a
+    assert a["imb924"] == 200 * 100 and a["tier_v0"] == "强" and a["score"] >= 80 and any("未匹配买单增加" in x for x in a["reasons"])
     assert b["tier"] == "涨停抢筹" and abs(b["seal"] - 1e5 * 100 * 11.0) < 1
     assert c["tier"] is None
     # 首页统计：只算我的自选
@@ -75,6 +78,7 @@ def test_auction_run_records_and_flags(env, monkeypatch):
     assert s["n"] == 1 and s["items"][0]["tier"] == "强"
     v = auction.view(["600519.SH"])
     assert [r["symbol"] for r in v["mine"]] == ["600519.SH"] and [r["symbol"] for r in v["limit"]] == ["000001.SZ"]
+    assert len(v["mine"][0]["ticks"]) == 26 and v["mine"][0]["ticks"][-1][0] == "09:25:05"
     # 收盘结果：A 收 10.29（开盘买亏 2%）
     clock["t"] = dt.datetime.combine(d, dt.time(15, 36))
     db.ex("INSERT INTO auc_eod VALUES(?,?,?,?,?,?,?)", (day, "600519.SH", 10.5, 10.29, 10.8, 10.2, 5e8))
@@ -94,7 +98,7 @@ def test_auction_skips_non_trading_day_and_late_start(env, monkeypatch):
         clock["t"] += dt.timedelta(seconds=sec)
     monkeypatch.setattr(market, "now", lambda: clock["t"])
     auction.run(now=lambda: clock["t"], sleep=sleep)
-    assert db.q1("SELECT COUNT(DISTINCT ts) n FROM auc_tick WHERE date=?", (day,))["n"] == 3        # 9:24、9:25、9:26
+    assert db.q1("SELECT COUNT(DISTINCT ts) n FROM auc_tick WHERE date=? AND symbol='300750.SZ'", (day,))["n"] == 3   # 9:24、9:25、9:26
     monkeypatch.setattr(market, "is_trading_day", lambda x: False)
     rid = auction.run(now=lambda: clock["t"], sleep=sleep)
     assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "skipped"
@@ -116,3 +120,43 @@ def test_auction_eod_and_api(env, monkeypatch):
     assert c.get("/api/auction/summary").json()["n"] == 0
     assert c.get("/api/auction").status_code == 200
     assert c.get("/auction.html").status_code == 200
+
+
+def _r(**k):
+    base = dict(open=10.5, prev=10.0, amt=3e7, prev_amt=2e8, up=11.0, b1p=10.5, b1v=800, a1p=10.51, a1v=400,
+                px920=10.3, vol920=1e5, vol=5e5, px_pre_max=10.3, imb920=2e4, imb924=5e4)
+    base.update(k)
+    return base
+
+
+def test_imb_reads_both_auction_layouts():
+    # 买一量 = 卖一量 = 匹配量，未匹配的放在买二 / 卖二
+    assert auction._imb(dict(b1p=10, a1p=10, b1v=500, a1v=500, b2v=300, a2v=0)) == 30000
+    assert auction._imb(dict(b1p=10, a1p=10, b1v=500, a1v=500, b2v=0, a2v=120)) == -12000
+    # 买一量 − 卖一量 = 未匹配
+    assert auction._imb(dict(b1p=10, a1p=10, b1v=800, a1v=500, b2v=0, a2v=0)) == 30000
+    # 不是竞价状态
+    assert auction._imb(dict(b1p=10, a1p=10.01, b1v=800, a1v=500)) is None
+
+
+def test_classify_v1_strong_weak_fake():
+    t, why, reasons, sc = auction.classify(_r())
+    assert t == "强" and sc >= 80
+    # 抬价但未匹配买单在减少：被吃掉、没人接着买 → 弱（v0 仍算强）
+    r = _r(imb920=5e4, imb924=1e4)
+    assert auction.classify(r)[0] == "弱" and auction.classify_v0(r)[0] == "强"
+    # 未匹配的是卖单 → 弱
+    assert auction.classify(_r(imb924=-3e4))[0] == "弱"
+    # 9:20 后撮合价走低 → 弱
+    assert auction.classify(_r(px920=10.7))[0] == "弱"
+    # 9:20 前冲到 10.9（比开盘高 3.8%）又回落 → 降一档
+    t, why, reasons, _ = auction.classify(_r(px_pre_max=10.9))
+    assert t == "中" and "虚拉" in why and any("9:20 前冲高" in x for x in reasons)
+    # 匹配量放大不够 1.5 倍 → 中
+    assert auction.classify(_r(vol=1.2e5))[0] == "中"
+    # 没有未匹配量：退回 v0
+    t, why, _, _ = auction.classify(_r(imb920=None, imb924=None))
+    assert t == "强" and "v0" in why
+    # 门槛没过（高开 0.5%）：不标记，但仍给理由和分数
+    t, _, reasons, sc = auction.classify(_r(open=10.05, px920=10.0))
+    assert t is None and reasons and sc is not None

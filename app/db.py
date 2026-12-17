@@ -168,6 +168,7 @@ CREATE TABLE IF NOT EXISTS auc_day (
   date TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT, prev REAL, open REAL, vol REAL, amt REAL, up_limit REAL, float_sh REAL,
   b1p REAL, b1v REAL, a1p REAL, a1v REAL, px920 REAL, vol920 REAL, vol924 REAL, px_up INTEGER, px_steps INTEGER,
   prev_amt REAL, avg5_amt REAL,
+  px_pre_max REAL, px924 REAL, imb920 REAL, imb924 REAL, imb_max REAL, imb_up INTEGER, imb_steps INTEGER,
   PRIMARY KEY (date, symbol)
 );
 CREATE TABLE IF NOT EXISTS auc_meta (date TEXT NOT NULL, symbol TEXT NOT NULL, prev REAL, up REAL, float_sh REAL, PRIMARY KEY (date, symbol));
@@ -250,7 +251,11 @@ MIGRATIONS = [("signal", "direction", "TEXT NOT NULL DEFAULT 'short'"), ("signal
               ("track", "direction", "TEXT"), ("stocks", "float_shares", "REAL"),
               ("sector_watch", "tier", "INTEGER NOT NULL DEFAULT 2"),
               ("sector_watch", "leader", "TEXT"), ("sector_watch", "leader_at", "TEXT"), ("q_pos", "armed", "INTEGER NOT NULL DEFAULT 0"),
-              ("board_bar", "est", "INTEGER NOT NULL DEFAULT 0")]
+              ("board_bar", "est", "INTEGER NOT NULL DEFAULT 0"),
+              # 竞价抢筹 v1（2026-12-17）：9:20 前最高撮合价、9:24 撮合价、未匹配量（股，正 = 买单多、负 = 卖单多）及其走势
+              ("auc_day", "px_pre_max", "REAL"), ("auc_day", "px924", "REAL"), ("auc_day", "imb920", "REAL"),
+              ("auc_day", "imb924", "REAL"), ("auc_day", "imb_max", "REAL"), ("auc_day", "imb_up", "INTEGER"),
+              ("auc_day", "imb_steps", "INTEGER")]
 
 
 def _migrate(c):

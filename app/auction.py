@@ -7,7 +7,13 @@
 用来算“竞价额占昨天成交额”和事后结果（当天收盘、次日收盘）。
 
 “抢筹”判断规则在 classify()，规则只看存下来的指标、读的时候现算，改规则不用重新记录。
-当前规则 v0 是常见经验口径，还没验证；攒够 15 个交易日后在页面上看结果再定。
+v1（2026-12-17）在 v0 的“高开 + 竞价额”门槛上加了 9:20–9:25（不能撤单）的走势：撮合价、未匹配买单、匹配量
+三者一起往上才算抢筹；抬价但未匹配买单在减少（买单被吃掉、没人接着买）或未匹配的是卖单，记为“弱”；
+9:20 前（能撤单）冲高又回落的扣分。自选股 9:20–9:25 每 15 秒多拍一次，走势看得更细。
+v0 的结果留着做对照（tier_v0），攒够 15 个交易日后在页面上看两版的事后结果再定。
+
+未匹配量的取法见 _imb()：竞价期间买一价 = 卖一价 = 虚拟撮合价，没匹配上的量在买二 / 卖二量（价格为空）或
+买一量与卖一量之差里。两种显示口径都按“(买一量 − 卖一量) + (买二量 − 卖二量)”算，第一天的 auc_raw 用来核对。
 """
 import concurrent.futures as cf
 import datetime as dt
@@ -25,13 +31,18 @@ log = logging.getLogger(__name__)
 T_START, T_LAST = dt.time(9, 15), dt.time(9, 26)
 WORKERS = 4
 
-# v0 规则（经验口径，待验证）：金额单位元
+# 规则（经验口径，待验证）：金额单位元
 RULES = {
-    "version": "v0（经验口径，待验证）",
+    "version": "v1（v0 门槛 + 9:20 后走势，待验证）",
     "limit_seal": 3e7,          # 竞价涨停：没成交的买单 ≥ 3000 万
     "strong": {"gap": (0.02, 0.095), "ratio": 0.10, "amt": 2e7},
     "mid": {"gap": (0.01, 0.095), "ratio": 0.05, "amt": 1e7},
+    "px_flat": 0.003,           # 9:20→9:25 撮合价变动在 ±0.3% 内算“持平”
+    "vol_grow_strong": 1.5,     # 强：9:20→9:25 匹配量至少放大到 1.5 倍
+    "fake_spike": 0.02,         # 9:20 前最高撮合价比开盘价高 2% 以上 = 可撤单阶段冲高回落
 }
+FLAG_TIERS = ("涨停抢筹", "强", "中")
+WATCH_EXTRA = (20, 35, 50)      # 自选股 9:20–9:24 每分钟第 20/35/50 秒多拍一次
 
 
 def init():
@@ -43,6 +54,15 @@ def _f(x):
         return float(x)
     except (TypeError, ValueError):
         return None
+
+
+def _imb(t):
+    """未匹配量（股）：正 = 没成交的买单多，负 = 卖单多；不是竞价状态（买一价≠卖一价）返回 None。"""
+    b1p, a1p = t.get("b1p") or 0, t.get("a1p") or 0
+    if b1p <= 0 or a1p <= 0 or abs(b1p - a1p) > 1e-6:
+        return None
+    hand = (t.get("b1v") or 0) - (t.get("a1v") or 0) + (t.get("b2v") or 0) - (t.get("a2v") or 0)
+    return hand * 100
 
 
 def universe():
@@ -99,6 +119,8 @@ def snapshot(date, ts, uni=None, watch=None):
     watch = set(watch if watch is not None else watch_symbols())
     syms = sorted(set(uni) | watch)
     raw, bad = fetch_raw(syms)
+    want = set(syms)
+    raw = {s: f for s, f in raw.items() if s in want}
     rows = []
     for s, f in raw.items():
         r = _row(f)
@@ -158,21 +180,44 @@ def compute_day(date, names=None):
             continue
         f = fin[-1]
         pre = [t for t in ts if "09:20:00" <= t["ts"] < "09:25:00" and (t["px"] or 0) > 0]
+        early = [t["px"] for t in ts if t["ts"] < "09:20:00" and (t["px"] or 0) > 0]
         px = [t["px"] for t in pre]
+        imb = [x for x in (_imb(t) for t in pre) if x is not None]
         meta = dict(metas.get(s) or {})
-        rows.append((date, s, names.get(s) or _stock_name(s), meta.get("prev"), f["open"], f["vol"], f["amt"], meta.get("up"),
-                     meta.get("float_sh"), f["b1p"], f["b1v"], f["a1p"], f["a1v"],
-                     pre[0]["px"] if pre else None, pre[0]["vol"] if pre else None, pre[-1]["vol"] if pre else None,
-                     sum(1 for a, b in zip(px, px[1:]) if b >= a), max(len(px) - 1, 0), prev_amt.get(s), avg5.get(s)))
+        rows.append({"date": date, "symbol": s, "name": names.get(s) or _stock_name(s), "prev": meta.get("prev"),
+                     "open": f["open"], "vol": f["vol"], "amt": f["amt"], "up_limit": meta.get("up"), "float_sh": meta.get("float_sh"),
+                     "b1p": f["b1p"], "b1v": f["b1v"], "a1p": f["a1p"], "a1v": f["a1v"],
+                     "px920": pre[0]["px"] if pre else None, "vol920": pre[0]["vol"] if pre else None, "vol924": pre[-1]["vol"] if pre else None,
+                     "px_up": sum(1 for a, b in zip(px, px[1:]) if b >= a), "px_steps": max(len(px) - 1, 0),
+                     "prev_amt": prev_amt.get(s), "avg5_amt": avg5.get(s),
+                     "px_pre_max": max(early) if early else None, "px924": pre[-1]["px"] if pre else None,
+                     "imb920": imb[0] if imb else None, "imb924": imb[-1] if imb else None, "imb_max": max(imb) if imb else None,
+                     "imb_up": sum(1 for a, b in zip(imb, imb[1:]) if b >= a) if imb else None, "imb_steps": max(len(imb) - 1, 0) if imb else None})
     with db.tx() as cx:
         cx.execute("DELETE FROM auc_day WHERE date=?", (date,))
-        cx.executemany("INSERT INTO auc_day VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        if rows:
+            cols = list(rows[0])
+            cx.executemany(f"INSERT INTO auc_day ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                           [tuple(r[c] for c in cols) for r in rows])
     return len(rows)
 
 
 def _stock_name(symbol):
     r = db.q1("SELECT name FROM stocks WHERE symbol=?", (symbol,))
     return r["name"] if r else None
+
+
+def _schedule(day, has_watch):
+    """(时刻, 是否全市场)：9:15–9:26 每分钟第 5 秒全市场；有自选股时 9:20–9:24 每分钟第 20/35/50 秒只拍自选股。"""
+    out = []
+    cur = dt.datetime.combine(day, T_START).replace(second=5)
+    last = dt.datetime.combine(day, T_LAST).replace(second=5)
+    while cur <= last:
+        out.append((cur, True))
+        if has_watch and dt.time(9, 20) <= cur.time() < dt.time(9, 25):
+            out += [(cur.replace(second=x), False) for x in WATCH_EXTRA]
+        cur += dt.timedelta(minutes=1)
+    return out
 
 
 def run(now=None, sleep=time.sleep):
@@ -190,28 +235,29 @@ def run(now=None, sleep=time.sleep):
         uni, watch = universe(), watch_symbols()
         if not uni:
             R.step("证券列表", "warn", "证券列表是空的，只记自选股")
-        n_ok, n_bad, shots = 0, 0, 0
-        cur = dt.datetime.combine(market.today(), T_START).replace(second=5)
-        last = dt.datetime.combine(market.today(), T_LAST).replace(second=5)
-        while cur <= last:
+        n_ok, n_bad, shots, extra = 0, 0, 0, 0
+        for cur, full in _schedule(market.today(), bool(watch)):
             now_ = (now or market.now)()
             if now_ < cur:
                 sleep((cur - now_).total_seconds())
-            elif (now_ - cur).total_seconds() > 50:      # 启动晚了：错过的分钟不补
-                cur += dt.timedelta(minutes=1)
+            elif (now_ - cur).total_seconds() > (50 if full else 10):      # 启动晚了：错过的不补
                 continue
             try:
-                n, bad, _ = snapshot(date, cur.strftime("%H:%M:%S"), uni, watch)
-                n_ok, n_bad, shots = n_ok + n, n_bad + bad, shots + 1
-            except Exception as e:      # noqa: BLE001  一分钟失败不影响后面
+                n, bad, _ = snapshot(date, cur.strftime("%H:%M:%S"), uni if full else {}, watch)
+                if full:
+                    n_ok, n_bad, shots = n_ok + n, n_bad + bad, shots + 1
+                else:
+                    extra += 1
+            except Exception as e:      # noqa: BLE001  一次失败不影响后面
                 log.exception("竞价快照失败 %s", cur)
-                n_bad += 1
-                R.step(f"快照 {cur:%H:%M}", "warn", type(e).__name__)
-            cur += dt.timedelta(minutes=1)
+                n_bad += full
+                if full:
+                    R.step(f"快照 {cur:%H:%M}", "warn", type(e).__name__)
         R.step("竞价快照", "ok" if shots and not n_bad else ("warn" if shots else "failed"),
-               f"{shots} 次，平均每次 {n_ok // max(shots, 1)} 只" + (f"，{n_bad} 批取不到" if n_bad else ""))
+               f"{shots} 次，平均每次 {n_ok // max(shots, 1)} 只" + (f"，{n_bad} 批取不到" if n_bad else "")
+               + (f"；自选股 9:20 后加拍 {extra} 次" if extra else ""))
         n = compute_day(date, uni)
-        flagged = [r for r in day_rows(date) if r["tier"]]
+        flagged = [r for r in day_rows(date) if r["tier"] in FLAG_TIERS]
         mine = set(watch)
         fm = [r for r in flagged if r["symbol"] in mine]
         R.step("竞价指标", "ok" if n else "warn", f"{n} 只有竞价成交；按 {RULES['version']} 标记抢筹 {len(flagged)} 只"
@@ -243,8 +289,8 @@ def eod(date=None):
 
 
 # ---------------- 读 ----------------
-def classify(r):
-    """返回 (标记, 说明)。标记：涨停抢筹 / 强 / 中 / None。"""
+def classify_v0(r):
+    """v0（只看高开幅度和竞价额）：返回 (标记, 说明)，标记：涨停抢筹 / 强 / 中 / None。留着和 v1 对照。"""
     if not r.get("open") or not r.get("prev"):
         return None, ""
     gap = r["open"] / r["prev"] - 1
@@ -264,6 +310,104 @@ def classify(r):
     return None, ""
 
 
+def dynamics(r):
+    """9:20–9:25（不能撤单）的走势：撮合价、未匹配买单、匹配量；外加 9:20 前虚拉。返回 dict。"""
+    o = r.get("open")
+    d = {"px": None, "imb": None, "vol_grow": None, "fake": None}
+    if o and r.get("px920"):
+        ch = o / r["px920"] - 1
+        d["px_ch"] = ch
+        d["px"] = "升" if ch >= RULES["px_flat"] else ("平" if ch > -RULES["px_flat"] else "降")
+    i0, i1 = r.get("imb920"), r.get("imb924")
+    if i1 is not None:
+        if i1 <= 0:
+            d["imb"] = "卖单多"
+        elif i1 >= max(i0 or 0, 0):
+            d["imb"] = "买单增加"
+        else:
+            d["imb"] = "买单减少"
+    if r.get("vol920") and r.get("vol"):
+        d["vol_grow"] = r["vol"] / r["vol920"]
+    if o and r.get("px_pre_max") and r["px_pre_max"] >= o * (1 + RULES["fake_spike"]):
+        d["fake"] = r["px_pre_max"] / o - 1
+    return d
+
+
+def score(r, d, gap, ratio):
+    """0–100 的竞价强度，给自选股排序看：价 25 + 未匹配买单 35 + 匹配量 20 + 竞价额占比 20，9:20 前虚拉扣 15。"""
+    sc = {"升": 25, "平": 15, "降": 0}.get(d["px"], 10)
+    sc += {"买单增加": 35, "买单减少": 12, "卖单多": 0}.get(d["imb"], 15)
+    vg = d["vol_grow"]
+    sc += 20 if vg and vg >= 2 else (10 if vg and vg >= 1.3 else 0)
+    sc += 20 if ratio and ratio >= 0.10 else (10 if ratio and ratio >= 0.05 else 0)
+    if d["fake"]:
+        sc -= 15
+    if gap is not None and gap < 0:
+        sc = min(sc, 40)
+    # 走势不对的封顶：抬价但买单被吃掉、未匹配的是卖单、撮合价走低
+    if d["imb"] == "卖单多" or d["px"] == "降":
+        sc = min(sc, 40)
+    elif d["imb"] == "买单减少" and d["px"] == "升":
+        sc = min(sc, 50)
+    return max(0, min(100, sc))
+
+
+def classify(r):
+    """v1：返回 (标记, 说明, 理由列表, 强度分)。标记：涨停抢筹 / 强 / 中 / 弱 / None。
+    “弱”= 高开、竞价额也够，但 9:20 后撮合价走低、抬价时未匹配买单在减少、或未匹配的是卖单——抬价没人接着买。"""
+    if not r.get("open") or not r.get("prev"):
+        return None, "", [], None
+    gap = r["open"] / r["prev"] - 1
+    amt = r.get("amt") or 0
+    ratio = amt / r["prev_amt"] if r.get("prev_amt") else None
+    d = dynamics(r)
+    why = []
+    if d["px"]:
+        why.append({"升": f"9:20 后撮合价抬升 {d['px_ch'] * 100:.1f}%", "平": "9:20 后撮合价持平",
+                    "降": f"9:20 后撮合价走低 {d['px_ch'] * 100:.1f}%"}[d["px"]])
+    if d["imb"]:
+        i0, i1 = r.get("imb920") or 0, r.get("imb924") or 0
+        amt_ = lambda x: f"{abs(x) * r['open'] / 1e4:.0f} 万"      # noqa: E731
+        why.append({"买单增加": f"未匹配买单增加（{amt_(i0)} → {amt_(i1)}）",
+                    "买单减少": f"未匹配买单减少（{amt_(i0)} → {amt_(i1)}）",
+                    "卖单多": f"未匹配的是卖单（约 {amt_(i1)}）"}[d["imb"]])
+    else:
+        why.append("没取到未匹配量")
+    if d["vol_grow"]:
+        why.append(f"匹配量放大 {d['vol_grow']:.1f} 倍")
+    if d["fake"]:
+        why.append(f"9:20 前冲高 {d['fake'] * 100:.1f}% 又回落（可撤单阶段）")
+    sc = score(r, d, gap, ratio)
+
+    at_limit = bool(r.get("up")) and r["open"] >= r["up"] - 0.005
+    if at_limit:
+        seal = (r.get("b1v") or 0) * 100 * r["open"] if (r.get("b1p") or 0) >= r["up"] - 0.005 else 0
+        if seal >= RULES["limit_seal"]:
+            trend = "，9:20 后封单在加" if d["imb"] == "买单增加" else ("，但 9:20 后封单在减" if d["imb"] == "买单减少" else "")
+            return "涨停抢筹", f"竞价涨停，没成交的买单约 {seal / 1e8:.2f} 亿{trend}", why, max(sc, 80)
+        return None, "竞价涨停，但没成交的买单不多", why, sc
+
+    base = f"高开 {gap * 100:.1f}%，竞价额 {amt / 1e8:.2f} 亿" + (f" = 昨天成交额的 {ratio * 100:.0f}%" if ratio is not None else "")
+    gate = {}
+    for k in ("strong", "mid"):
+        c = RULES[k]
+        gate[k] = c["gap"][0] <= gap < c["gap"][1] and ratio is not None and ratio >= c["ratio"] and amt >= c["amt"]
+    if not gate["mid"]:
+        return None, "", why, sc
+    if d["imb"] is None:        # 没有未匹配量：退回 v0 判断，说明里写清楚
+        t, w = classify_v0(r)
+        return t, (w + "（未匹配量缺失，按 v0 判断）") if t else "", why, sc
+    weak = d["px"] == "降" or d["imb"] == "卖单多" or d["imb"] == "买单减少"
+    if weak:
+        reason = ("9:20 后撮合价走低" if d["px"] == "降" else
+                  "未匹配的是卖单" if d["imb"] == "卖单多" else "抬价时未匹配买单在减少，没人接着买")
+        return "弱", f"{base}；{reason}", why, sc
+    tier = "强" if gate["strong"] and (d["vol_grow"] or 0) >= RULES["vol_grow_strong"] else "中"
+    if d["fake"]:
+        tier = "中" if tier == "强" else "弱"
+    return tier, f"{base}；9:20 后价、买单、匹配量一起往上" + ("（但 9:20 前有虚拉，降一档）" if d["fake"] else ""), why, sc
+
+
 def _enrich(r, eod0, eod1, day1):
     r = dict(r)
     r["up"] = r.get("up_limit")
@@ -271,9 +415,13 @@ def _enrich(r, eod0, eod1, day1):
     r["ratio"] = r["amt"] / r["prev_amt"] if r.get("amt") and r.get("prev_amt") else None
     r["ratio5"] = r["amt"] / r["avg5_amt"] if r.get("amt") and r.get("avg5_amt") else None
     r["turnover"] = r["vol"] / r["float_sh"] if r.get("vol") and r.get("float_sh") else None
-    r["vol_grow"] = r["vol924"] / r["vol920"] if r.get("vol920") and r.get("vol924") else None
+    r["vol_grow"] = r["vol"] / r["vol920"] if r.get("vol920") and r.get("vol") else None      # 9:20 → 9:25 撮合完成
     r["seal"] = (r.get("b1v") or 0) * 100 * (r.get("b1p") or 0) if r.get("up") and (r.get("b1p") or 0) >= r["up"] - 0.005 else None
-    r["tier"], r["why"] = classify(r)
+    r["tier"], r["why"], r["reasons"], r["score"] = classify(r)
+    r["tier_v0"], _ = classify_v0(r)
+    r["imb924_amt"] = r["imb924"] * r["open"] if r.get("imb924") is not None and r.get("open") else None
+    r["imb920_amt"] = r["imb920"] * r["open"] if r.get("imb920") is not None and r.get("open") else None
+    r["px_ch"] = r["open"] / r["px920"] - 1 if r.get("open") and r.get("px920") else None
     e0, e1 = eod0.get(r["symbol"]), eod1.get(r["symbol"])
     r["close"] = e0["close"] if e0 else None
     r["ret_oc"] = r["close"] / r["open"] - 1 if r["close"] and r.get("open") else None      # 开盘买、当天收盘
@@ -313,7 +461,7 @@ def dates(limit=30):
     return [r["date"] for r in db.q("SELECT DISTINCT date FROM auc_day ORDER BY date DESC LIMIT ?", (limit,))]
 
 
-TIER_ORDER = {"涨停抢筹": 0, "强": 1, "中": 2, None: 9}
+TIER_ORDER = {"涨停抢筹": 0, "强": 1, "中": 2, "弱": 3, None: 9}
 
 
 def stats(limit_days=60):
@@ -327,15 +475,18 @@ def stats(limit_days=60):
             continue
         n_days += 1
         for r in rows:
-            k = r["tier"] or ("同样高开没标记" if r["gap"] is not None and 0.01 <= r["gap"] < 0.095 else None)
-            if not k:
-                continue
-            g = groups.setdefault(k, {"oc": [], "o1": []})
-            g["oc"].append(r["ret_oc"])
-            if r["ret_o1"] is not None:
-                g["o1"].append(r["ret_o1"])
+            ks = [r["tier"] or ("同样高开没标记" if r["gap"] is not None and 0.01 <= r["gap"] < 0.095 else None)]
+            if r["tier_v0"] in ("强", "中"):
+                ks.append("v0·" + r["tier_v0"])
+            for k in ks:
+                if not k:
+                    continue
+                g = groups.setdefault(k, {"oc": [], "o1": []})
+                g["oc"].append(r["ret_oc"])
+                if r["ret_o1"] is not None:
+                    g["o1"].append(r["ret_o1"])
     out = []
-    for k in ("涨停抢筹", "强", "中", "同样高开没标记"):
+    for k in ("涨停抢筹", "强", "中", "弱", "同样高开没标记", "v0·强", "v0·中"):
         g = groups.get(k)
         if not g:
             continue
@@ -354,7 +505,10 @@ def view(symbols, date=None):
     allr = day_rows(date)
     mine_set = set(symbols)
     key = lambda r: (TIER_ORDER.get(r["tier"], 9), -(r["ratio"] or 0))      # noqa: E731
-    mine = sorted([r for r in allr if r["symbol"] in mine_set], key=key)
+    mine = sorted([r for r in allr if r["symbol"] in mine_set], key=lambda r: (TIER_ORDER.get(r["tier"], 9), -(r["score"] or 0)))
+    tk = _ticks_many([r["symbol"] for r in mine], date)
+    for r in mine:
+        r["ticks"] = tk.get(r["symbol"], [])
     flagged = [r for r in allr if r["tier"] in ("强", "中")]
     lim = sorted([r for r in allr if r["tier"] == "涨停抢筹"], key=lambda r: -(r["seal"] or 0))
     return {"date": date, "dates": ds, "rules": RULES, "today": str(market.today()),
@@ -367,12 +521,25 @@ def summary(symbols):
     ds = dates(1)
     if not ds:
         return {"date": None, "n": 0, "items": []}
-    rows = [r for r in day_rows(ds[0], list(symbols)) if r["tier"]]
+    rows = [r for r in day_rows(ds[0], list(symbols)) if r["tier"] in FLAG_TIERS]
     rows.sort(key=lambda r: TIER_ORDER.get(r["tier"], 9))
     return {"date": ds[0], "today": str(market.today()), "n": len(rows),
             "items": [{"symbol": r["symbol"], "name": r["name"], "tier": r["tier"], "gap": r["gap"]} for r in rows]}
 
 
+def _ticks_many(symbols, date):
+    """自选股的竞价走势（画小图用）：[时刻, 撮合价, 匹配量, 未匹配量]。"""
+    if not symbols:
+        return {}
+    out = {}
+    for t in db.q(f"SELECT * FROM auc_tick WHERE date=? AND symbol IN ({','.join('?' * len(symbols))}) ORDER BY ts", (date, *symbols)):
+        t = dict(t)
+        if t["ts"] > "09:25:30":
+            continue
+        out.setdefault(t["symbol"], []).append([t["ts"], t["px"], t["vol"], _imb(t)])
+    return out
+
+
 def ticks(symbol, date):
     init()
-    return [dict(r) for r in db.q("SELECT * FROM auc_tick WHERE date=? AND symbol=? ORDER BY ts", (date, symbol))]
+    return [dict(r, imb=_imb(dict(r))) for r in db.q("SELECT * FROM auc_tick WHERE date=? AND symbol=? ORDER BY ts", (date, symbol))]
