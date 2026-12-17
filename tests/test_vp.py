@@ -59,6 +59,12 @@ def test_vp_flag_persist_api_and_push(env, monkeypatch):
     payloads, _, lines = push.build_close(day)
     txt = "\n".join(lines)
     assert "量价提醒" in txt and "放量拉升末端" in txt and "后量超前量" not in txt and payloads
+    # 前一个交易日已经出现过同一个形态：不重复提醒
+    import datetime as dt
+    from app import market
+    prev = str(market.prev_trading_day(dt.date.fromisoformat(day)))
+    db.ex("INSERT INTO vp_flag VALUES('600519.SH',?, 'VP_rally_end')", (prev,))
+    assert "量价提醒" not in "\n".join(push.build_close(day)[2])
     c = TestClient(main.create_app())
     assert c.post("/api/auth/login", json={"username": "lisi", "password": "Lisi12345"}).status_code == 200
     vp = c.get("/api/stocks/600519.SH").json()["vp"]

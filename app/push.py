@@ -271,9 +271,14 @@ def vp_today(date):
     """今天出现、检验成立的见顶类量价形态：{symbol: [key, ...]}（量价提醒用）。"""
     from indicators import VP_INFO
     keys = [k for k, x in VP_INFO.items() if x["side"] == "top" and x["verdict"] == "成立"]
+    import datetime as dt
+    prev = str(market.prev_trading_day(dt.date.fromisoformat(date)))
+    ph = ",".join("?" * len(keys))
+    seen = {(r["symbol"], r["key"]) for r in db.q(f"SELECT symbol, key FROM vp_flag WHERE date=? AND key IN ({ph})", (prev, *keys))}
     out = {}
-    for r in db.q(f"SELECT symbol, key FROM vp_flag WHERE date=? AND key IN ({','.join('?' * len(keys))})", (date, *keys)):
-        out.setdefault(r["symbol"], []).append(r["key"])
+    for r in db.q(f"SELECT symbol, key FROM vp_flag WHERE date=? AND key IN ({ph})", (date, *keys)):
+        if (r["symbol"], r["key"]) not in seen:      # 一段走势只在第一天提醒
+            out.setdefault(r["symbol"], []).append(r["key"])
     return out
 
 
