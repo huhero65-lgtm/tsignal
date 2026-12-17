@@ -21,6 +21,7 @@
     </div>
     <div id="banners"></div>
     <div class="cards4">
+      <a class="stat" href="auction.html"><div class="k" id="k-auc">竞价抢筹</div><div class="v num" id="c-auc" style="color:var(--sell)">—</div><div class="small mute" id="s-auc"></div></a>
       <a class="stat" href="signals.html#sell"><div class="k" id="k-sell">卖出信号</div><div class="v num" id="c-sell" style="color:var(--sell)">—</div><div class="small mute" id="s-sell"></div></a>
       <a class="stat" href="signals.html#buy"><div class="k" id="k-buy">买入信号</div><div class="v num" id="c-buy" style="color:var(--buy)">—</div><div class="small mute" id="s-buy"></div></a>
       <a class="stat" href="signals.html#track"><div class="k" id="k-track">做T进行中</div><div class="v num" id="c-track">—</div></a>
@@ -53,7 +54,7 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261216"></script>
+<script src="assets/app.js?v=20261217"></script>
 <script>
 let DATA = null, OV = null, basis = "close", sortDesc = null, QT = {}, LIVE = false;
 // 现价、涨跌优先用实时行情，取不到时用最近收盘
@@ -141,6 +142,14 @@ function rlTag(r) {        // TRS 股票限制名单：受限就标注（只有�
 
 async function load() {
   [OV, DATA] = await Promise.all([T.api("/api/overview"), T.api("/api/watchlist")]);
+  T.api("/api/auction/summary").then(A => {
+    const today = A.date && A.date === A.today;
+    document.getElementById("k-auc").textContent = A.date ? `${today ? "今日" : A.date.slice(5)}竞价抢筹（自选股）` : "竞价抢筹（自选股）";
+    document.getElementById("c-auc").textContent = A.date ? A.n : "—";
+    document.getElementById("s-auc").textContent = !A.date ? "交易日 9:26 后出结果" :
+      A.n ? A.items.slice(0, 4).map(x => `${x.name}${x.tier === "涨停抢筹" ? "（涨停）" : x.tier === "强" ? "（强）" : ""}`).join("、") + (A.n > 4 ? " 等" : "") :
+      (today ? "今天自选股没有抢筹" : "今天 9:26 后更新");
+  }).catch(() => { document.getElementById("s-auc").textContent = "暂时取不到"; });
   document.getElementById("crumb").textContent = `数据日期 ${OV.date}${OV.trading_day ? "" : " · 今天非交易日"}`;
   const cn = OV.counted.map(k => OV.short[k]).join("、");
   const dl = OV.date === OV.today ? "今日" : OV.date.slice(5);

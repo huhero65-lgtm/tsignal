@@ -2,6 +2,7 @@
 
   serve                 启动网页服务
   close [--no-wait]     15:30 收盘确认：自选股算分、推送、日报、分钟线（systemd 定时器调用）
+  auction               9:14 竞价抢筹记录：9:15–9:26 每分钟全市场竞价快照，9:26 算竞价指标
   market                15:35 市场部分：板块日K、量化（热点主线 / 双涨停）结算、板块数据导出、证券列表（不等自选股数据）
   intraday              14:30 盘中预警
   rescore               手动重算（跳过等待，有变化时发更正）
@@ -34,6 +35,9 @@ def run(argv):
     elif cmd == "close":
         rid = jobs.run_close(wait="--no-wait" not in args)
         return _exit(rid)
+    elif cmd == "auction":
+        from . import auction
+        return _exit(auction.run())
     elif cmd == "market":
         return _exit(jobs.run_market())
     elif cmd == "intraday":

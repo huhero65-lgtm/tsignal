@@ -581,6 +581,25 @@ def leaderboard(period: str = "all", scope: str = "mine", group: str = "", u=Dep
     return board.leaderboard(syms, period)
 
 
+@r.get("/auction")
+def auction_view(date: str | None = None, u=Depends(current_user)):
+    """竞价抢筹：我的自选 + 全市场标记 + 事后结果统计。"""
+    from . import auction
+    return auction.view(_my_symbols(u), date)
+
+
+@r.get("/auction/summary")
+def auction_summary(u=Depends(current_user)):
+    from . import auction
+    return auction.summary(_my_symbols(u))
+
+
+@r.get("/auction/ticks")
+def auction_ticks(symbol: str, date: str, u=Depends(current_user)):
+    from . import auction
+    return {"symbol": symbol, "date": date, "ticks": auction.ticks(symbol, date)}
+
+
 @r.get("/perf/indicators")
 def perf_indicators(scope: str = "mine", u=Depends(current_user)):
     """指标上线后（样本外）的表现 vs 上线前回测，同一批股票、同一套规则。"""

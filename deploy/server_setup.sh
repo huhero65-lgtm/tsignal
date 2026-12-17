@@ -148,6 +148,7 @@ C
 unit tsignal-intraday "做T信号 14:30 盘中预警" intraday
 unit tsignal-close "做T信号 15:30 收盘确认" close
 unit tsignal-market "做T信号 15:35 市场部分（板块、量化结算）" market
+unit tsignal-auction "做T信号 竞价抢筹记录（9:15–9:26 每分钟快照）" auction
 unit tsignal-backup "做T信号 数据库备份" backup
 unit tsignal-review-push "做T信号 大盘复盘推送（复盘同步后由 GitHub 工作流触发，无定时器）" push-review
 unit tsignal-sector-export "做T信号 板块数据导出（收盘任务也会做；供 Claude 写板块点评）" export-sectors
@@ -168,6 +169,7 @@ C
 timer tsignal-intraday "工作日 14:30 盘中预警（非交易日任务自动跳过）" "Mon..Fri 14:30"
 timer tsignal-close "工作日 15:30 收盘确认（等数据最晚到 19:00）" "Mon..Fri 15:30"
 timer tsignal-market "工作日 15:35 市场部分：板块、量化结算（不等自选股数据）" "Mon..Fri 15:35"
+timer tsignal-auction "工作日 9:14 启动竞价抢筹记录（跑到 9:26）" "Mon..Fri 09:14:00"
 timer tsignal-backup "每天 20:30 备份数据库" "*-*-* 20:30"
 timer tsignal-quant-tick "工作日 9:30–15:00 每分钟量化交易撮合（非交易时段自动跳过）" "Mon..Fri *-*-* 09..14:*:05"
 # 板块数据导出：17:10 / 17:40 各一次（收盘任务等个股日K最晚到 19:00 才导出，赶不上 18:47 的板块点评；GitHub 定时又常常晚几个小时）
@@ -175,6 +177,6 @@ timer tsignal-sector-export "工作日 17:10 / 17:40 导出跟踪板块数据给
 timer tsignal-feed "工作日 18:00–22:00 每 5 分钟取回复盘和板块点评（Supabase 中转）" "Mon..Fri *-*-* 18..21:00/5:30"
 systemctl daemon-reload
 if [[ -L $D/app ]]; then
-  systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-market.timer tsignal-backup.timer tsignal-quant-tick.timer tsignal-feed.timer tsignal-sector-export.timer >/dev/null
+  systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-market.timer tsignal-auction.timer tsignal-backup.timer tsignal-quant-tick.timer tsignal-feed.timer tsignal-sector-export.timer >/dev/null
 fi
 echo "✓ 服务器初始化完成"

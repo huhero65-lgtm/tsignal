@@ -260,7 +260,7 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
 
 
 def run_market(date=None, force=False):
-    """15:35 市场部分（不等自选股日K）：板块日K → 量化 · 热点主线 → 量化 · 双涨停 → 板块数据导出 → 证券列表。
+    """15:35 市场部分（不等自选股日K）：板块日K → 量化 · 热点主线 → 量化 · 双涨停 → 板块数据导出 → 竞价结果 → 证券列表。
     以前放在收盘任务里，一只自选股缺数据就要跟着等到 19:00。今天已经跑过（或正在跑）就不再跑，除非 force。"""
     done = db.q1("SELECT id FROM run WHERE task='market' AND date=? AND (status IN ('ok','warn') OR "
                  "(status='running' AND started > datetime('now','localtime','-2 hours'))) ORDER BY id DESC LIMIT 1",
@@ -327,6 +327,15 @@ def run_market(date=None, force=False):
         except Exception as e:
             log.warning("板块数据导出失败：%s", e)
             R.step("板块数据导出", "warn", type(e).__name__)
+        # 竞价抢筹：全市场收盘存下来（明天算竞价额占昨天成交额、看今天抢筹的结果）
+        try:
+            if config.S.data_source != "parquet":
+                from . import auction
+                n, bad_b = auction.eod(date)
+                R.step("竞价结果", "ok" if n and not bad_b else "warn", f"全市场收盘 {n} 只" + (f"，{bad_b} 批取不到" if bad_b else ""))
+        except Exception as e:
+            log.warning("竞价结果失败：%s", e)
+            R.step("竞价结果", "warn", type(e).__name__)
         # 数据不全就提醒管理员（一天一次）
         try:
             bad = health.problems(["board_bar", "hs300", "hfq"], at_least="est")

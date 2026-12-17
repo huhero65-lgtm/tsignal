@@ -84,7 +84,7 @@ if [[ "$code" != 200 ]]; then
   fi
   exit 1
 fi
-systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-market.timer tsignal-backup.timer >/dev/null
+systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-market.timer tsignal-auction.timer tsignal-backup.timer >/dev/null
 # 收盘任务还在等数据（没有写库标记）：旧进程还是旧代码，重启一下用新版本接着等（新版本开头会把旧记录标成“被接替”）
 if [[ $(systemctl is-active tsignal-close 2>/dev/null) =~ ^(active|activating)$ && ! -f $B ]]; then
   echo "收盘任务正在等数据，用新版本重新开始"

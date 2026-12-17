@@ -156,6 +156,23 @@ CREATE TABLE IF NOT EXISTS signal (
   PRIMARY KEY (symbol, indicator, date, side)
 );
 CREATE INDEX IF NOT EXISTS signal_date ON signal(date);
+-- 竞价抢筹记录（2026-12-17 起，app/auction.py）：auc_tick 全市场 9:15–9:26 每分钟快照（留 60 天），auc_raw 自选股原始字段（留 30 天），
+-- auc_meta 当天昨收 / 涨停价 / 流通股，auc_day 每只股票的竞价指标，auc_eod 全市场收盘（算竞价额比和事后结果）
+CREATE TABLE IF NOT EXISTS auc_tick (
+  date TEXT NOT NULL, ts TEXT NOT NULL, symbol TEXT NOT NULL,
+  px REAL, open REAL, vol REAL, amt REAL, b1p REAL, b1v REAL, a1p REAL, a1v REAL, b2v REAL, a2v REAL,
+  PRIMARY KEY (date, ts, symbol)
+);
+CREATE TABLE IF NOT EXISTS auc_raw (date TEXT NOT NULL, ts TEXT NOT NULL, symbol TEXT NOT NULL, raw TEXT, PRIMARY KEY (date, ts, symbol));
+CREATE TABLE IF NOT EXISTS auc_day (
+  date TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT, prev REAL, open REAL, vol REAL, amt REAL, up_limit REAL, float_sh REAL,
+  b1p REAL, b1v REAL, a1p REAL, a1v REAL, px920 REAL, vol920 REAL, vol924 REAL, px_up INTEGER, px_steps INTEGER,
+  prev_amt REAL, avg5_amt REAL,
+  PRIMARY KEY (date, symbol)
+);
+CREATE TABLE IF NOT EXISTS auc_meta (date TEXT NOT NULL, symbol TEXT NOT NULL, prev REAL, up REAL, float_sh REAL, PRIMARY KEY (date, symbol));
+CREATE TABLE IF NOT EXISTS auc_eod (date TEXT NOT NULL, symbol TEXT NOT NULL, open REAL, close REAL, high REAL, low REAL, amt REAL,
+  PRIMARY KEY (date, symbol));
 CREATE TABLE IF NOT EXISTS sig_live (          -- 信号冻结记录（2026-12-16 起，app/perf.py）：每天收盘把当时出的信号原样存下，之后规则改了也不变；src live = 当天收盘时出的，replay = 首次冻结时补的历史
   symbol TEXT NOT NULL, indicator TEXT NOT NULL, date TEXT NOT NULL, side TEXT NOT NULL, role TEXT NOT NULL, direction TEXT NOT NULL,
   pair_no INTEGER, close REAL, score REAL, version TEXT, src TEXT NOT NULL, frozen_at TEXT NOT NULL,

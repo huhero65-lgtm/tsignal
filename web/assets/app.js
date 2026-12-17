@@ -24,7 +24,7 @@ const T = {
   },
   me: null,
   async shell(active) {
-    const navs = [["index.html", "我的自选"], ["signals.html", "信号中心"], ["board.html", "指标表现"], ["report.html", "自选日报"], ["review.html", "每日大盘复盘"], ["sectors.html", "板块热点"]];
+    const navs = [["index.html", "我的自选"], ["auction.html", "竞价抢筹"], ["signals.html", "信号中心"], ["board.html", "指标表现"], ["report.html", "自选日报"], ["review.html", "每日大盘复盘"], ["sectors.html", "板块热点"]];
     let me;
     try { me = (await T.api("/api/me")).user; } catch (e) { return null; }
     T.me = me;
@@ -50,7 +50,7 @@ const T = {
     }
     const tb = document.getElementById("tabbar");
     if (tb) {
-      const mob = [["index.html", "自选"], ["signals.html", "信号"], ["board.html", "指标"], ["report.html", "日报"], ["review.html", "复盘"], ["sectors.html", "板块"], ...(admin ? [["quant.html", "量化"], ["dbl.html", "双涨停"], ["accounts.html", "对比"], ["restricted.html", "TRS"], ["settings.html", "设置"]] : []), ["account.html", "我的"]];
+      const mob = [["index.html", "自选"], ["auction.html", "竞价"], ["signals.html", "信号"], ["board.html", "指标"], ["report.html", "日报"], ["review.html", "复盘"], ["sectors.html", "板块"], ...(admin ? [["quant.html", "量化"], ["dbl.html", "双涨停"], ["accounts.html", "对比"], ["restricted.html", "TRS"], ["settings.html", "设置"]] : []), ["account.html", "我的"]];
       tb.innerHTML = mob.map(([h, n]) => `<a class="${active === h ? "on" : ""}" href="${h}">${n}</a>`).join("");
     }
     return me;

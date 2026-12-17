@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>竞价抢筹 · 做T信号</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/app.css?v=20261201">
+<style>
+  td.why{white-space:normal;min-width:160px;max-width:260px;font-size:12.5px}
+  tr.tk td{background:#FAFAF7;font-size:12px}
+  .tiny{font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav id="side" class="side" aria-label="主导航"></nav>
+  <main>
+    <div class="head">
+      <div><div class="crumb"><a href="index.html">我的自选</a> / 竞价抢筹</div><h1>竞价抢筹 <span class="small mute">每个交易日 9:15–9:26 记录全市场集合竞价</span></h1></div>
+      <div class="row"><select class="input" id="date" aria-label="日期"></select></div>
+    </div>
+    <div id="banners"></div>
+    <section class="card">
+      <div class="card-h"><h2>我的自选 <span class="small mute" id="mcnt"></span></h2></div>
+      <div class="scroll"><table class="tight">
+        <thead><tr><th>股票</th><th>标记</th><th class="r">竞价涨幅</th><th class="r">竞价成交额</th><th class="r">占昨天成交额</th><th class="r">占近 5 日均额</th>
+          <th class="r">竞价换手</th><th class="r">9:20→9:25<br><span style="font-weight:400">匹配量放大</span></th><th class="r">涨停未成交买单</th>
+          <th class="r">当天收盘<br><span style="font-weight:400">相对开盘</span></th><th class="r">次日收盘<br><span style="font-weight:400">相对今天开盘</span></th></tr></thead>
+        <tbody id="mine"><tr><td colspan="11" class="empty">加载中…</td></tr></tbody>
+      </table></div>
+      <div class="pad small mute">点股票名看这只票 9:15–9:26 每分钟的撮合价和匹配量。“标记”按下面的规则判断，规则还没验证，先只记录、不推送。</div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>全市场 · 竞价涨停抢筹 <span class="small mute">按没成交的买单金额排</span></h2></div>
+      <div class="scroll"><table class="tight">
+        <thead><tr><th>股票</th><th class="r">未成交买单</th><th class="r">竞价成交额</th><th class="r">占昨天成交额</th><th class="r">竞价换手</th><th class="r">当天收盘涨跌</th><th class="r">次日收盘<br><span style="font-weight:400">相对今天开盘</span></th></tr></thead>
+        <tbody id="limit"></tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>全市场 · 高开抢筹 <span class="small mute">强在前，同档按竞价额占昨天成交额排，最多 60 只</span></h2></div>
+      <div class="scroll"><table class="tight">
+        <thead><tr><th>股票</th><th>标记</th><th class="r">竞价涨幅</th><th class="r">竞价成交额</th><th class="r">占昨天成交额</th><th class="r">竞价换手</th><th class="r">9:20→9:25 匹配量</th>
+          <th class="r">当天收盘<br><span style="font-weight:400">相对开盘</span></th><th class="r">次日收盘<br><span style="font-weight:400">相对今天开盘</span></th></tr></thead>
+        <tbody id="market"></tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>事后结果 <span class="small mute" id="sdays"></span></h2></div>
+      <div class="scroll"><table class="tight">
+        <thead><tr><th>标记</th><th class="r">次数</th><th class="r">开盘买 → 当天收盘<br><span style="font-weight:400">平均</span></th><th class="r">赚钱比例</th>
+          <th class="r">开盘买 → 次日收盘<br><span style="font-weight:400">平均</span></th><th class="r">赚钱比例</th></tr></thead>
+        <tbody id="stats"></tbody>
+      </table></div>
+      <div class="pad small mute" id="rules"></div>
+    </section>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<script src="assets/app.js?v=20261217"></script>
+<script>
+let D = null;
+const yi = x => x === null || x === undefined ? "—" : (x >= 1e8 ? (x / 1e8).toFixed(2) + " 亿" : (x / 1e4).toFixed(0) + " 万");
+const pc = (x, d = 1) => x === null || x === undefined ? "—" : (x * 100).toFixed(d) + "%";
+const TIER = { "涨停抢筹": "bad", "强": "sell", "中": "warn" };
+const tierPill = t => t ? `<span class="pill ${TIER[t] || "gray"}">${t}</span>` : '<span class="small mute">—</span>';
+const nm = r => `<a href="#" data-s="${r.symbol}" class="tk"><b>${T.esc(r.name || r.symbol)}</b></a> <span class="small mute">${r.symbol.slice(0, 6)}</span>`;
+
+async function load(date) {
+  D = await T.api("/api/auction" + (date ? "?date=" + date : ""));
+  const sel = document.getElementById("date");
+  sel.innerHTML = D.dates.map(d => `<option ${d === D.date ? "selected" : ""}>${d}</option>`).join("") || "<option>还没有记录</option>";
+  const bn = [];
+  if (!D.date) bn.push('<div class="banner info">还没有竞价记录。每个交易日 9:14 自动开始，9:26 出结果。</div>');
+  else if (D.date !== D.today) bn.push(`<div class="banner info">显示的是 ${D.date} 的竞价。今天的记录 9:26 后出来。</div>`);
+  document.getElementById("banners").innerHTML = bn.join("");
+  const fm = D.mine.filter(r => r.tier).length;
+  document.getElementById("mcnt").textContent = D.date ? `${D.mine.length} 只有竞价成交，标记抢筹 ${fm} 只` : "";
+  document.getElementById("mine").innerHTML = D.mine.map(r => `<tr data-row="${r.symbol}"><td>${nm(r)}</td><td class="why">${tierPill(r.tier)}<div class="tiny mute">${T.esc(r.why || "")}</div></td>
+    <td class="r num">${T.pctc(r.gap, 2)}</td><td class="r num">${yi(r.amt)}</td><td class="r num">${pc(r.ratio)}</td><td class="r num">${pc(r.ratio5)}</td>
+    <td class="r num">${pc(r.turnover, 2)}</td><td class="r num">${r.vol_grow ? r.vol_grow.toFixed(1) + " 倍" : "—"}</td><td class="r num">${r.seal ? yi(r.seal) : "—"}</td>
+    <td class="r num">${T.pctc(r.ret_oc, 2)}</td><td class="r num">${T.pctc(r.ret_o1, 2)}</td></tr>`).join("") || `<tr><td colspan="11" class="empty">${D.date ? "自选股这天没有竞价记录" : "还没有记录"}</td></tr>`;
+  document.getElementById("limit").innerHTML = D.limit.map(r => `<tr data-row="${r.symbol}"><td>${nm(r)}</td><td class="r num"><b>${yi(r.seal)}</b></td><td class="r num">${yi(r.amt)}</td><td class="r num">${pc(r.ratio)}</td>
+    <td class="r num">${pc(r.turnover, 2)}</td><td class="r num">${T.pctc(r.ret_pc, 2)}</td><td class="r num">${T.pctc(r.ret_o1, 2)}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">没有</td></tr>';
+  document.getElementById("market").innerHTML = D.market.map(r => `<tr data-row="${r.symbol}"><td>${nm(r)}</td><td>${tierPill(r.tier)}</td><td class="r num">${T.pctc(r.gap, 2)}</td><td class="r num">${yi(r.amt)}</td>
+    <td class="r num">${pc(r.ratio)}</td><td class="r num">${pc(r.turnover, 2)}</td><td class="r num">${r.vol_grow ? r.vol_grow.toFixed(1) + " 倍" : "—"}</td>
+    <td class="r num">${T.pctc(r.ret_oc, 2)}</td><td class="r num">${T.pctc(r.ret_o1, 2)}</td></tr>`).join("") || '<tr><td colspan="9" class="empty">没有</td></tr>';
+  const S = D.stats;
+  document.getElementById("sdays").textContent = `已记录 ${S.days} 个交易日的结果` + (S.days < S.need_days ? `，满 ${S.need_days} 天再下结论` : "");
+  document.getElementById("stats").innerHTML = S.rows.map(x => `<tr><td>${x.tier === "同样高开没标记" ? '<span class="small">对照：同样高开 1%–9.5% 但没标记的</span>' : tierPill(x.tier)}</td><td class="r num">${x.n}</td>
+    <td class="r num">${T.pctc(x.oc_avg, 2)}</td><td class="r num">${pc(x.oc_win, 0)}</td><td class="r num">${T.pctc(x.o1_avg, 2)}</td><td class="r num">${pc(x.o1_win, 0)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">还没有结果（当天收盘后才有）</td></tr>';
+  const R = D.rules;
+  document.getElementById("rules").innerHTML = `规则 ${T.esc(R.version)}：<b>涨停抢筹</b> = 竞价开在涨停价、撮合后买一还挂着 ≥ ${R.limit_seal / 1e4} 万没成交；
+    <b>强</b> = 高开 ${R.strong.gap[0] * 100}%–${R.strong.gap[1] * 100}%、竞价额 ≥ ${R.strong.amt / 1e4} 万且 ≥ 昨天成交额的 ${R.strong.ratio * 100}%、9:25 撮合价不低于 9:20；
+    <b>中</b> = 高开 ${R.mid.gap[0] * 100}%–${R.mid.gap[1] * 100}%、竞价额 ≥ ${R.mid.amt / 1e4} 万且 ≥ 昨天成交额的 ${R.mid.ratio * 100}%、9:25 不低于 9:20。
+    “昨天成交额”来自前一天 15:35 记的全市场收盘（没有的用自选股日K）。“次日收盘”是今天开盘买、拿到下一个交易日收盘。`;
+  document.querySelectorAll("a.tk").forEach(a => a.onclick = e => { e.preventDefault(); toggleTicks(a.dataset.s, a.closest("tr")); });
+}
+
+async function toggleTicks(sym, tr) {
+  const nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains("tk")) { nx.remove(); return; }
+  const r = await T.api(`/api/auction/ticks?symbol=${sym}&date=${D.date}`);
+  const cols = tr.children.length;
+  const rows = r.ticks.map(t => `<span style="display:inline-block;margin:2px 12px 2px 0"><b>${t.ts.slice(0, 5)}</b> 撮合价 ${t.px ?? "—"} · 匹配量 ${t.vol ? (t.vol / 100).toFixed(0) + " 手" : "—"} · 买一 ${t.b1p ?? "—"}/${t.b1v ?? "—"} 卖一 ${t.a1p ?? "—"}/${t.a1v ?? "—"}</span>`).join("");
+  tr.insertAdjacentHTML("afterend", `<tr class="tk"><td colspan="${cols}">${rows || "没有分钟记录"} <a href="stock.html?s=${sym}">个股详情 →</a></td></tr>`);
+}
+document.getElementById("date").onchange = e => load(e.target.value).catch(x => T.toast(x.message, true));
+T.shell("auction.html").then(me => me && load().catch(e => T.toast(e.message, true)));
+</script>
+</body>
+</html>
