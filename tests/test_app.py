@@ -983,3 +983,22 @@ def test_perf_accounts_compare(app_env, monkeypatch):
     assert len(r["hs300"]) == 2
     assert client(app_env, "lisi", "Lisi12345").get("/api/perf/accounts").status_code == 403
     assert perf.episodes([{"symbol": "X", "side": "sell", "shares": 1, "pnl": 1, "date": "d", "amount": 1, "fee": 0}]) == []
+
+
+def test_intraday_halted_not_missing(app_env, monkeypatch):
+    """14:30：没有实时K线但行情显示今天停牌的，算停牌不算缺。"""
+    from app import config, db, jobs, quotes
+    a = client(app_env, "admin", "Admin1234")
+    a.post("/api/watchlist", json={"code": "600519"})
+    a.post("/api/watchlist", json={"code": "000001"})
+    last = app_env["today"]
+    nxt = (pd.Timestamp(last) + pd.offsets.BDay(1)).strftime("%Y-%m-%d")
+    monkeypatch.setenv("TSIGNAL_TODAY", nxt)
+    config.reload()
+    src = app_env["src"]
+    prev = src.bars("600519.SH").iloc[-1]
+    src.live["600519.SH"] = {"date": nxt, "open": prev.close, "high": prev.close, "low": prev.close, "close": prev.close, "amount": prev.amount}
+    monkeypatch.setattr(quotes, "get", lambda syms: {s: {"halted": True, "time": nxt + " 14:30:00"} for s in syms})
+    rid = jobs.run_intraday()
+    st = db.q1("SELECT status, note FROM run_step WHERE run_id=? AND step='取实时行情'", (rid,))
+    assert st["status"] == "ok" and "1/1" in st["note"] and "停牌" in st["note"], st

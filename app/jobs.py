@@ -477,13 +477,22 @@ def run_intraday():
                 c.execute("DELETE FROM est_signal WHERE date=?", (date,))
                 c.executemany("INSERT OR REPLACE INTO est_signal(date,symbol,indicator,side,direction,role,reason,score,price,created_at) "
                               "VALUES(?,?,?,?,?,?,?,?,?,datetime('now','localtime'))", est_sig)
-        if len(nolive) == len(syms) and syms:
+        halted = []
+        if nolive:      # 没有当天实时K线的，看行情是不是停牌（停牌不算缺）
+            try:
+                qs = quotes.get(nolive)
+            except Exception:       # noqa: BLE001
+                qs = {}
+            halted = [s for s in nolive if (qs.get(s) or {}).get("halted") and str((qs.get(s) or {}).get("time", ""))[:10] == date]
+            nolive = [s for s in nolive if s not in halted]
+        if syms and nolive and len(nolive) + len(halted) == len(syms):
             R.step("取实时行情", "failed", "没有拿到实时行情")
             R.finish("failed", "无实时行情")
             _alert("14:30 盘中预警", "没有拿到实时行情（TSP 行情服务未运行或非交易时段）")
             return R.id
         R.step("取实时行情", "ok" if not nolive else "warn",
-               f"{len(syms) - len(nolive)}/{len(syms)}" + (f"，缺 {len(nolive)} 只" if nolive else ""))
+               f"{len(syms) - len(nolive) - len(halted)}/{len(syms) - len(halted)}" + (f"，缺 {len(nolive)} 只" if nolive else "") +
+               (f"（{len(halted)} 只停牌：{'、'.join(store.name_of(s) for s in halted[:5])}）" if halted else ""))
         R.step("估算分", "ok", f"{sum(len(v) for v in est.values())} 条预警，按现价收盘会出 {len(est_sig)} 个信号")
         if not params.push_switches().get("intraday"):
             R.step("推送", "skipped", "推送开关已关")
