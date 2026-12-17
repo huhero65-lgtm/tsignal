@@ -1,14 +1,14 @@
-# 部署 a7227e26 · 2026-12-17 15:58:27 · success
+# 部署 cfcc59b5 · 2026-12-17 16:25:26 · success
 
-提交：14:30 盘中预警：停牌的自选股算停牌，不再记“缺 1 只”
+提交：量价形态：用户 7 张量价图 + 养家心法检验后上线为个股页标注和收盘量价提醒
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+- indicators.vp_patterns：9 个形态（放量拉升末端、量价同步放大上涨波、高位天量、缩量涨停、放量不涨、后量超前量突破、低位放量不跌、低位放量大跌、地量区），
 
 ## 部署输出
 
 ```
-........................................................................ [ 92%]
-......                                                                   [100%]
+........................................................................ [ 90%]
+........                                                                 [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -20,6 +20,7 @@ tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
+tests/test_vp.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan dependencies instead.
   
@@ -34,6 +35,7 @@ tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
+tests/test_vp.py: 1 warning
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5037: DeprecationWarning: 
           on_event is deprecated, use lifespan dependencies instead.
   
@@ -106,8 +108,12 @@ tests/test_restricted.py::test_watchlist_tags_restricted
   /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_watchlist_tags_restricted 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
+tests/test_vp.py::test_vp_flag_persist_api_and_push
+  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_vp_flag_persist_api_and_push 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
+    warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
+
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-78 passed, 117 warnings in 82.61s (0:01:22)
+80 passed, 120 warnings in 105.21s (0:01:45)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -116,23 +122,23 @@ tests/test_restricted.py::test_watchlist_tags_restricted
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 6.0G（已用 85%）
+磁盘剩余 6.1G（已用 84%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-78 passed, 117 warnings in 123.61s (0:02:03)
+80 passed, 120 warnings in 129.32s (0:02:09)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 a7227e264b70af32ec0db2f2cab2dbb5713ddbcb
+✓ 已启用版本 cfcc59b5592fa87ee0c7b98fcb107e557a76ffc9
 ```
 
 ## 服务器状态
 
 ```
-版本：a7227e264b70af32ec0db2f2cab2dbb5713ddbcb
+版本：cfcc59b5592fa87ee0c7b98fcb107e557a76ffc9
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -144,11 +150,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Thu 2026-12-17 17:10:00 CST 1h 11min Wed 2026-12-16 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
-Thu 2026-12-17 18:00:30 CST  2h 1min Wed 2026-12-16 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
-Thu 2026-12-17 20:30:00 CST 4h 31min Wed 2026-12-16 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
-Fri 2026-12-18 09:00:05 CST      17h Thu 2026-12-17 14:59:05 CST    59min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Fri 2026-12-18 09:14:00 CST      17h -                                      - tsignal-auction.timer       tsignal-auction.service
+Thu 2026-12-17 17:10:00 CST    44min Wed 2026-12-16 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
+Thu 2026-12-17 18:00:30 CST 1h 34min Wed 2026-12-16 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
+Thu 2026-12-17 20:30:00 CST  4h 4min Wed 2026-12-16 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
+Fri 2026-12-18 09:00:05 CST      16h Thu 2026-12-17 14:59:05 CST 1h 26min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Fri 2026-12-18 09:14:00 CST      16h -                                      - tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
 后复权日K失败 603919.SH：腾讯日K返回空内容（按不复权处理，当天不识别除权）
@@ -167,6 +173,6 @@ Fri 2026-12-18 09:14:00 CST      17h -                                      - ts
 [market] 竞价结果 ok 全市场收盘 5576 只
 ok 
 
-/dev/vda2        40G   32G  6.0G  85% /
-Mem:            3723        1259        1423           3        1346        2464
+/dev/vda2        40G   32G  6.1G  84% /
+Mem:            3723        1276        1455           3        1296        2446
 ```
