@@ -240,6 +240,52 @@ def base_features(df):
     return g
 
 
+# ---------- 量价图规则（2026-12-17，用户给的 7 张量价图量化）----------
+def vp_signals(g):
+    """g 为 base_features 的结果（含 amount、pos60、atr 等）。返回 {名字: bool 数组}，名字以 VP_ 开头。
+    位置用 60 日区间（pos60），量用成交额比 20 日均额；“前量”= 前 60 天（不含当天）最大成交额。"""
+    o, h, l, c, v = (g[k].astype(float) for k in ("open", "high", "low", "close", "amount"))
+    pc = c.shift(1)
+    atr = g.atr
+    v20 = v.rolling(20).mean().shift(1)                 # 不含当天的 20 日均额
+    vr = v / v20
+    v5r = v.rolling(5).mean() / v20.shift(4)            # 近 5 日均额 / 之前 20 日均额
+    vmax60 = v.rolling(60).max().shift(1)
+    pos = g.pos60
+    up20 = c / c.shift(20) - 1
+    ret_atr = (c - pc) / atr
+    r5 = (c - c.shift(5)) / atr
+    hh20c = h.rolling(20).max().shift(1)
+    rng60 = (h.rolling(60).max().shift(1) - l.rolling(60).min().shift(1)) / c
+    S = {
+        # 图1/3 放量上涨会回落、量大成头：高位（涨了 15% 以上、在 60 日区间上部）出 60 日天量
+        "VP_climax_top": (v >= vmax60) & (pos >= 0.8) & (up20 >= 0.15),
+        # 图4 放量不涨，头部必现：高位放量 2 倍，当天几乎不涨（±0.3 ATR）
+        "VP_stall_top": (vr >= 2) & (ret_atr.abs() <= 0.3) & (pos >= 0.7),
+        # 图1 放量下跌会反弹：低位（20 日跌 15% 以上、区间下部）放量 2 倍大跌
+        "VP_climax_bot": (vr >= 2) & (ret_atr <= -1) & (pos <= 0.25) & (up20 <= -0.15),
+        # 图4 放量不跌，底部已现：低位近 5 日均额 1.5 倍以上，5 日几乎不跌
+        "VP_stall_bot": (v5r >= 1.5) & (c / c.shift(5) - 1 >= -0.01) & (pos <= 0.3),
+        # 图2 缩量上涨还会涨 / 缩量下跌还会跌：5 日涨跌超过 1 个 ATR、近 5 日均额不到之前的 0.8
+        "VP_shrink_up": (r5 >= 1) & (v5r <= 0.8),
+        "VP_shrink_dn": (r5 <= -1) & (v5r <= 0.8),
+        # 图7 后量超前量，股价会跟上：盘整（60 日振幅 ≤ 40%）后放出超过前 60 天最大量的阳线，收盘创 20 日新高
+        "VP_breakout": (v > vmax60) & (c > o) & (c >= hh20c) & (rng60 <= 0.4),
+        # 图3 量小成底：低位 60 日地量
+        "VP_minvol_low": (v <= v.rolling(60).min()) & (pos <= 0.3),
+    }
+    top = S["VP_climax_top"] | S["VP_stall_top"]
+    # 图6 放量顶下跌，后市调整长：近 10 天出过高位天量 / 放量滞涨，今天跌破那天的最低价
+    last_low = l.where(top).ffill(limit=10)
+    S["VP_top_break"] = (c < last_low) & top.shift(1).rolling(10, min_periods=1).max().fillna(0).astype(bool)
+    return {k: pd.Series(x).fillna(False).astype(bool).to_numpy() for k, x in S.items()}
+
+
+VP_NAMES = {"VP_climax_top": "高位天量", "VP_stall_top": "高位放量滞涨", "VP_climax_bot": "低位放量大跌",
+            "VP_stall_bot": "低位放量不跌", "VP_shrink_up": "缩量上涨", "VP_shrink_dn": "缩量下跌",
+            "VP_breakout": "后量超前量突破", "VP_minvol_low": "低位地量", "VP_top_break": "放量顶后跌破"}
+
+
 # ---------- 指标1：综合分（数据拟合，2016-2020 训练）----------
 LIN_BIN = ["T_frac", "T_chan", "T_upshadow", "T_volfall", "T_engulf", "T_voldiv", "T_rsi", "T_macddiv", "T_maxvol",
            "B_frac", "B_chan", "B_dnshadow", "B_volrise", "B_engulf", "B_voldiv", "B_rsi", "B_macddiv", "B_minvol"]
