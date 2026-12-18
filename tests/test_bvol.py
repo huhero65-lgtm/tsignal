@@ -115,6 +115,85 @@ def test_bvol_full_cycle(app_env, monkeypatch):  # noqa: F811
     assert nav == pytest.approx(acc["cash"]) and nav < 20_000_000
 
 
+def test_bvol_manual_sell(app_env, monkeypatch):  # noqa: F811
+    """手动卖：T+1、现价全卖、指定价格卖一半（成本按比例）、次日开盘（开盘跌停撤）、日K补、破 5 日线清仓后卖单自动撤。"""
+    bvol, db, at, q, bar = _setup(monkeypatch)
+    bvol.tick(at(T0, "14:26"))
+    q(S, 10.2, 10.0, 10.0)
+    q(F, 20.0, 19.8, 19.8)
+    assert bvol.place(T0, S, "limit", 10.5, now=at(T0, "14:35"))["filled"] == 98000
+    nf = bvol.place(T0, F, "limit", 20.5, now=at(T0, "14:36"))["filled"]
+    assert nf > 0
+    # 买入当天：现价卖不了；指定价格挂到下一个交易日
+    with pytest.raises(bvol.BvolError, match="T\\+1"):
+        bvol.sell(S, "now", now=at(T0, "14:40"))
+    with pytest.raises(bvol.BvolError, match="100"):
+        bvol.sell(S, "limit", 11.0, shares=49950, now=at(T0, "14:41"))
+    o = bvol.sell(S, "limit", 11.0, shares=49000, now=at(T0, "14:41"))["order"]
+    assert (o["status"], o["start_date"], o["expire_date"], o["shares"]) == ("open", T1, T1, 49000)
+    with pytest.raises(bvol.BvolError, match="已经有卖单"):
+        bvol.sell(S, "open", now=at(T0, "14:42"))
+    assert bvol.cancel_sell(o["id"])["ok"]
+    with pytest.raises(bvol.BvolError):
+        bvol.cancel_sell(o["id"])
+    o = bvol.sell(S, "limit", 11.0, shares=49000, now=at(T0, "14:43"))["order"]
+    with pytest.raises(bvol.BvolError, match="交易时间"):
+        bvol.sell(F, "now", now=at(T0, "15:10"))
+    bar(S, T0, 10.0, 10.3, 9.9, 10.2)
+    bar(F, T0, 19.8, 20.1, 19.7, 20.0)
+    assert bvol.settle(T0, fetch=False)["sold"] == 0
+
+    # 第二天：开盘 10.5 没到 11；盘中涨到 11.2 → 按 11.00 卖 49000 股，成本扣一半
+    cost0 = db.q1("SELECT cost_total FROM bv_pos WHERE symbol=?", (S,))["cost_total"]
+    q(S, 10.6, 10.2, 10.5)
+    q(F, 20.6, 20.0, 20.2)
+    bvol.tick(at(T1, "09:31"))
+    assert db.q1("SELECT status FROM bv_sell WHERE id=?", (o["id"],))["status"] == "open"
+    q(S, 11.2, 10.2, 10.5)
+    assert bvol.tick(at(T1, "10:30"))["trades"] == 1
+    p = db.q1("SELECT * FROM bv_pos WHERE symbol=?", (S,))
+    assert p["shares"] == 49000 and p["cost_total"] == pytest.approx(cost0 / 2)
+    t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (S,))
+    amt = 49000 * 11.0
+    assert t["price"] == 11.0 and t["shares"] == 49000 and "手动卖出" in t["reason"]
+    assert t["pnl"] == pytest.approx(amt - bvol._fee(amt, True, True) - cost0 / 2, abs=0.01)
+    assert db.q1("SELECT * FROM bv_sell WHERE id=?", (o["id"],))["fill_shares"] == 49000
+    # 现价卖全部
+    r = bvol.sell(F, "now", now=at(T1, "10:31"))
+    assert r["filled"] == nf and r["order"]["status"] == "filled" and not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (F,))
+    # 次日开盘卖单挂着，盘中先破 5 日线 → 自动清仓，卖单自动撤
+    o2 = bvol.sell(S, "open", now=at(T1, "10:32"))["order"]
+    assert o2["start_date"] == T2
+    q(S, 9.9, 10.2, 10.5)
+    bvol.tick(at(T1, "13:05"))
+    assert not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (S,))
+    assert db.q1("SELECT status, note FROM bv_sell WHERE id=?", (o2["id"],))["note"] == "持仓已经卖完"
+
+    # G：指定价格 9.00 第三天收盘按日K补；H：次日开盘遇到开盘跌停 → 撤单
+    q(G, 8.0, 8.0)
+    q(H, 6.0, 6.0)
+    assert bvol.place(T0, G, "limit", 8.2, now=at(T1, "10:40"))["filled"] > 0
+    assert bvol.place(T0, H, "limit", 6.1, now=at(T1, "10:45"))["filled"] > 0
+    og = bvol.sell(G, "limit", 9.0, now=at(T1, "14:00"))["order"]
+    oh = bvol.sell(H, "open", now=at(T1, "14:01"))["order"]
+    bar(G, T1, 8.0, 8.1, 7.9, 8.0)
+    bar(H, T1, 6.0, 6.1, 5.9, 6.0)
+    bvol.settle(T1, fetch=False)
+    q(H, 5.4, 6.0, 5.4)
+    bvol.tick(at(T2, "09:31"))
+    assert db.q1("SELECT status, note FROM bv_sell WHERE id=?", (oh["id"],))["status"] == "cancelled"
+    assert db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (H,))
+    bar(G, T2, 8.5, 9.3, 8.4, 9.1)
+    bar(H, T2, 5.4, 5.6, 5.4, 5.5)
+    res = bvol.settle(T2, fetch=False)
+    assert res["sold"] == 1 and not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (G,))
+    t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (G,))
+    assert t["price"] == 9.0 and "日K补" in t["reason"]
+    assert db.q1("SELECT status FROM bv_sell WHERE id=?", (og["id"],))["status"] == "filled"
+    v = bvol.view(live=False)
+    assert len(v["sells"]) == 6 and next(x for x in v["positions"] if x["symbol"] == H)["sell"] is None
+
+
 def test_bvol_api(app_env, monkeypatch):  # noqa: F811
     bvol, db, at, q, bar = _setup(monkeypatch)
     at(T0, "14:30")
@@ -132,8 +211,12 @@ def test_bvol_api(app_env, monkeypatch):  # noqa: F811
     oid = r.json()["order"]["id"]
     assert c.post("/api/admin/bvol/cancel", json={"id": oid}).json()["ok"]
     assert c.post("/api/admin/bvol/cancel", json={"id": oid}).status_code == 400
+    r = c.post("/api/admin/bvol/sell", json={"symbol": S, "kind": "now"})
+    assert r.status_code == 400 and "没有持有" in r.json()["detail"]
+    assert c.post("/api/admin/bvol/sell_cancel", json={"id": 999}).status_code == 400
     v = c.get("/api/bvol").json()
-    assert v["account"]["init_cash"] == 20_000_000 and len(v["picks"]) == 4
+    assert v["account"]["init_cash"] == 20_000_000 and len(v["picks"]) == 4 and v["sells"] == []
     c2 = client(app_env, "lisi", "Lisi12345")
     assert c2.get("/api/bvol").status_code == 403
     assert c2.post("/api/admin/bvol/pull").status_code == 403
+    assert c2.post("/api/admin/bvol/sell", json={"symbol": S, "kind": "now"}).status_code == 403

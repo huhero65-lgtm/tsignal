@@ -16,6 +16,7 @@
   td.ops{white-space:nowrap}
   td.note{white-space:normal;min-width:160px;font-size:12.5px}
   .dlg .seg{align-self:flex-start}
+  .seg button:disabled{color:#BDC1C6;cursor:not-allowed}
   @media (max-width:860px){ table.tight td, table.tight th{padding:9px 6px} }
 </style>
 </head>
@@ -24,7 +25,7 @@
   <nav id="side" class="side" aria-label="主导航"></nav>
   <main>
     <div class="head">
-      <div><div class="crumb"><a href="index.html">我的自选</a> / <a href="quant.html">量化交易</a> / 底部放量</div><h1>量化交易 <span class="small mute">底部放量（模拟账户：每天选股，手动买入，破 5 日线清仓）</span></h1></div>
+      <div><div class="crumb"><a href="index.html">我的自选</a> / <a href="quant.html">量化交易</a> / 底部放量</div><h1>量化交易 <span class="small mute">底部放量（模拟账户：每天选股，手动买入；破 5 日线自动清仓，也可以手动卖）</span></h1></div>
       <div class="row"><a class="btn sm" href="quant.html">← 热点主线账户</a><span class="small mute" id="asof"></span>
         <button class="btn sm" id="pull" title="定时任务 14:30 前后写好选股，系统 14:25 起每 2 分钟自动取；这里可以马上取一次">取回选股</button>
         <button class="btn sm" id="settle" title="每个交易日 15:35 自动结算；这里可以手动补一次">手动结算</button></div>
@@ -38,10 +39,13 @@
     <section class="card"><h2>买单 <span class="small mute">指定价格挂到下一个交易日收盘，次日开盘只在下一个开盘成交</span></h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th>方式</th><th class="r">指定价</th><th class="r">现价</th><th class="desk">挂单时间</th><th>有效到</th><th>状态</th><th class="desk">说明</th><th></th></tr></thead>
       <tbody id="orders"></tbody></table></div></section>
-    <section class="card"><h2>当前持仓 <span class="small mute">买入第二天起，盘中跌破 5 日线按现价清仓（跌停卖不出就等打开）</span></h2><div class="scroll"><table class="tight">
+    <section class="card"><h2>当前持仓 <span class="small mute">买入第二天起，盘中跌破 5 日线按现价清仓（跌停卖不出就等打开）；也可以点"卖出"手动卖</span></h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th class="desk">买入日</th><th class="r desk">股数</th><th class="r">买入价</th><th class="r">现价</th><th class="r">盈亏</th>
-        <th class="r">今天破位价</th><th class="r">离破位</th></tr></thead>
+        <th class="r">今天破位价</th><th class="r">离破位</th><th></th></tr></thead>
       <tbody id="pos"></tbody></table></div></section>
+    <section class="card" id="sellcard" hidden><h2>卖单 <span class="small mute">手动卖出的记录：现价马上成交，指定价格挂到下一个交易日收盘，次日开盘只在下一个开盘成交</span></h2><div class="scroll"><table class="tight">
+      <thead><tr><th>股票</th><th>方式</th><th class="r">股数</th><th class="r">指定价</th><th class="r">现价 / 成交价</th><th class="desk">挂单时间</th><th>有效到</th><th>状态</th><th class="desk">说明</th><th></th></tr></thead>
+      <tbody id="sells"></tbody></table></div></section>
     <section class="card"><h2>净值 <span class="small mute">（初始 = 1，对比上证指数）</span></h2><div id="navc"></div></section>
     <section class="card"><h2>成交记录</h2><div class="scroll" style="max-height:420px"><table class="tight">
       <thead><tr><th>日期</th><th>股票</th><th>方向</th><th class="r">价格</th><th class="r desk">股数</th><th class="r">金额</th><th class="r">盈亏</th><th class="desk">原因</th></tr></thead>
@@ -61,6 +65,7 @@ const pctv = x => x === null || x === undefined || x === "" ? '<span class="mute
 const PS = { new: "待处理", removed: "已移除", ordered: "已挂单", bought: "已买入" };
 const OS = { open: "挂单中", filled: "已成交", cancelled: "已撤", expired: "已过期" };
 const KIND = { limit: "指定价格", open: "次日开盘" };
+const SKIND = { now: "现价", limit: "指定价格", open: "次日开盘" };
 const st = (m, s) => `<span class="st ${s}">${m[s] || s}</span>`;
 const nm = (n, s) => `<a href="stock.html?s=${s}"><b>${T.esc(n || s.slice(0, 6))}</b></a> <span class="small mute">${s.slice(0, 6)}</span>`;
 
@@ -74,7 +79,7 @@ async function load() {
   if (m) { const r = m.result || {}; bn.push(`<div class="banner ${m.error ? "bad" : "info"}">最近一次手动结算（${T.esc(m.at.slice(5, 16))}）：${T.esc(m.error || r.skipped || `结算到 ${r.date}，日K补买 ${r.bought}、补卖 ${r.sold}，过期挂单 ${r.expired}`)}</div>`); }
   document.getElementById("banners").innerHTML = bn.join("");
   renderRules(); renderPicks(); renderOrders();
-  if (!a) { ["kpi", "pos", "trades"].forEach(id => document.getElementById(id).innerHTML = ""); drawNav(); return; }
+  if (!a) { ["kpi", "pos", "trades"].forEach(id => document.getElementById(id).innerHTML = ""); document.getElementById("sellcard").hidden = true; drawNav(); return; }
   document.getElementById("asof").textContent = a.date ? `结算到 ${a.date}` : "";
   const kp = (k, v, sub) => `<div class="stat" style="cursor:default"><div class="k">${k}</div><div class="v">${v}</div><div class="small mute">${sub || ""}</div></div>`;
   document.getElementById("kpi").innerHTML =
@@ -82,7 +87,7 @@ async function load() {
     kp("累计收益", T.pctc(a.live_nav / a.init_cash - 1, 2), "按现价") +
     kp("现金", wan(a.cash), "") +
     kp("仓位", ((a.invested || 0) * 100).toFixed(0) + "%", `持仓 ${a.n_pos || 0} 只 · 已平仓 ${a.closed} 笔${a.closed ? `，赚钱 ${a.wins} 笔` : ""}`);
-  renderPos(); drawNav(); renderTrades();
+  renderPos(); renderSells(); drawNav(); renderTrades();
 }
 
 function renderPicks() {
@@ -118,8 +123,23 @@ function renderPos() {
     return `<tr><td>${nm(p.name, p.symbol)}<div class="small mute mob">${p.buy_date} 买 · ${p.shares} 股</div></td>
     <td class="small desk">${p.buy_date}</td><td class="r num desk">${p.shares}</td><td class="r num">${num(p.buy_px)}</td><td class="r num">${num(p.px)}</td>
     <td class="r num">${T.pctc(p.ret, 1)}<div class="small mute">${money(p.pnl)}</div></td>
-    <td class="r num">${p.t1 ? '<span class="small mute">明天起</span>' : num(p.line_today)}</td><td class="r num">${gap === null ? "—" : pctv(gap * 100)}</td></tr>`;
-  }).join("") || `<tr><td colspan="8" class="empty">空仓</td></tr>`;
+    <td class="r num">${p.t1 ? '<span class="small mute">明天起</span>' : num(p.line_today)}</td><td class="r num">${gap === null ? "—" : pctv(gap * 100)}</td>
+    <td class="ops">${p.sell ? `<span class="st open" title="${T.esc(sellDesc(p.sell))}">卖单挂着</span> <button class="btn sm" data-scancel="${p.sell.id}">撤单</button>`
+      : `<button class="btn sm" data-sell="${p.symbol}">卖出</button>`}</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="empty">空仓</td></tr>`;
+}
+
+const sellDesc = o => `${SKIND[o.kind]}${o.kind === "limit" ? " " + num(o.limit_px) : ""} · ${o.shares ? o.shares + " 股" : "全部"} · ${o.start_date.slice(5)}${o.expire_date !== o.start_date ? "–" + o.expire_date.slice(5) : ""}`;
+
+function renderSells() {
+  const S = D.sells || [];
+  document.getElementById("sellcard").hidden = !S.length;
+  document.getElementById("sells").innerHTML = S.map(o => `<tr class="${o.status === "open" ? "" : "gone"}"><td>${nm(o.name, o.symbol)}</td><td>${SKIND[o.kind]}</td>
+    <td class="r num">${o.status === "filled" ? o.fill_shares : o.shares || "全部"}</td><td class="r num">${o.kind === "limit" ? num(o.limit_px) : "—"}</td>
+    <td class="r num">${o.status === "filled" ? num(o.fill_px) : o.px ? num(o.px) : "—"}</td>
+    <td class="small desk">${T.esc(o.placed_at.slice(5, 16))}</td><td class="small">${o.kind === "now" ? "—" : o.expire_date.slice(5) + (o.kind === "limit" ? " 收盘" : " 开盘")}</td>
+    <td>${st(OS, o.status)}</td><td class="note desk">${T.esc(o.note)}</td>
+    <td class="ops">${o.status === "open" ? `<button class="btn sm" data-scancel="${o.id}">撤单</button>` : ""}</td></tr>`).join("");
 }
 
 function renderTrades() {
@@ -151,6 +171,7 @@ function renderRules() {
     "指定价格：挂单时现价不高于指定价就立刻按现价成交；否则挂到下一个交易日收盘，开盘就不高于指定价按开盘价，盘中跌到指定价按指定价成交，到期没成交自动撤。",
     "次日开盘：下一个开盘按开盘价成交；开盘涨停或停牌就自动撤。",
     "卖：买入第二天起，盘中现价跌破 5 日线就按现价全部卖出。破位价 = 前 4 天收盘的平均价（把现价算进 5 日线后，跌破 5 日线就等于跌破这个价），前一天收盘就能算出来。跌停卖不出就等打开再卖。",
+    "手动卖（持仓表点“卖出”，可以卖全部或按手卖一部分；买入当天不能卖）：现价 —— 交易时段内马上按现价成交；指定价格 —— 挂单时现价不低于指定价就立刻按现价成交，否则挂到下一个交易日收盘，开盘就不低于指定价按开盘价，盘中涨到指定价按指定价成交，到期没成交自动撤；次日开盘 —— 下一个开盘按开盘价卖，开盘跌停或停牌就撤。卖单挂着时，破 5 日线照样自动清仓，清仓后卖单自动撤。",
     "费用同其他两个账户：佣金万 2.5（最低 5 元）、过户费、卖出印花税 0.05%、卖出滑点 0.08%。模拟账户，不接实盘。",
   ].map(x => `<li>${T.esc(x)}</li>`).join("");
 }
@@ -197,11 +218,69 @@ function openBuy(date, sym) {
   };
 }
 
+function openSell(sym) {
+  const p = D.positions.find(x => x.symbol === sym);
+  if (!p) return;
+  const canNow = D.session === "open" && !p.t1;
+  let kind = canNow ? "now" : "limit";
+  const half = Math.floor(p.shares / 2 / 100) * 100;
+  const box = document.getElementById("dlg");
+  box.innerHTML = `<div class="dlg-back"><div class="dlg" role="dialog" aria-label="卖出">
+    <h3>卖出 ${T.esc(p.name)} <span class="small mute">${sym.slice(0, 6)} · 持有 ${p.shares} 股 · 现价 ${num(p.px)}</span></h3>
+    <div class="seg"><button data-k="now"${canNow ? "" : " disabled"}>现价卖出</button><button data-k="limit">指定价格</button><button data-k="open">次日开盘价</button></div>
+    <div id="lim" class="row"><input class="input" id="px" type="number" step="0.01" min="0" value="${p.px ? num(p.px) : ""}" style="width:140px"> <span class="small mute">元</span></div>
+    <div class="row"><input class="input" id="sh" type="number" step="100" min="100" max="${p.shares}" value="${p.shares}" style="width:140px"> <span class="small mute">股</span>
+      <button class="btn sm" data-q="${p.shares}">全部</button>${half >= 100 && half < p.shares ? `<button class="btn sm" data-q="${half}">一半</button>` : ""}</div>
+    <div class="small mute" id="hint"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" id="no">取消</button><button class="btn primary" id="yes">确认卖出</button></div></div></div>`;
+  const hint = () => {
+    const sh = Number(document.getElementById("sh").value) || 0, v = Number(document.getElementById("px").value);
+    const px = kind === "limit" ? v : p.px;
+    const est = sh > 0 && px > 0 ? `，约 ${wan(sh * px)}，按买入成本算${sh * px - p.cost_total * sh / p.shares >= 0 ? "赚" : "亏"} ${wan(Math.abs(sh * px - p.cost_total * sh / p.shares))}（未扣卖出费用）` : "";
+    const t1 = p.t1 ? "今天买入的明天才能卖：" : "";
+    document.getElementById("hint").textContent = (kind === "now" ? "马上按现价成交（跌停卖不了）"
+      : kind === "limit" ? `${t1}${p.t1 ? "挂到下一个交易日，开盘不低于指定价按开盘价，盘中涨到指定价成交，到收盘没成交就撤" : "现价不低于指定价就立刻成交；否则挂到下一个交易日收盘，到价成交"}`
+      : `${t1}下一个交易日开盘按开盘价卖，开盘跌停就撤`) + est + (canNow || p.t1 ? "" : "。现在不是交易时间，现价卖出要等开盘后") + "。";
+  };
+  const setKind = k => {
+    kind = k;
+    box.querySelectorAll(".seg button").forEach(x => x.classList.toggle("on", x.dataset.k === k));
+    document.getElementById("lim").style.display = kind === "limit" ? "" : "none";
+    hint();
+  };
+  box.querySelectorAll(".seg button").forEach(b => b.onclick = () => { if (!b.disabled) setKind(b.dataset.k); });
+  box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { document.getElementById("sh").value = b.dataset.q; hint(); });
+  document.getElementById("px").oninput = hint;
+  document.getElementById("sh").oninput = hint;
+  setKind(kind);
+  document.getElementById("no").onclick = () => box.innerHTML = "";
+  document.getElementById("yes").onclick = async e => {
+    e.target.disabled = true;
+    try {
+      const sh = Number(document.getElementById("sh").value) || 0;
+      const body = { symbol: sym, kind, shares: sh >= p.shares ? null : sh };
+      if (kind === "limit") body.price = Number(document.getElementById("px").value);
+      const r = await T.api("/api/admin/bvol/sell", { method: "POST", body });
+      T.toast(r.filled ? `已卖出 ${r.filled} 股` : "已挂卖单");
+      box.innerHTML = "";
+      await load();
+    } catch (x) { T.toast(x.message, true); e.target.disabled = false; }
+  };
+}
+
 document.addEventListener("click", async e => {
   const b = e.target.closest("button");
   if (!b) return;
   try {
     if (b.dataset.buy) { const [d, s] = b.dataset.buy.split("|"); openBuy(d, s); return; }
+    if (b.dataset.sell) { openSell(b.dataset.sell); return; }
+    if (b.dataset.scancel) {
+      b.disabled = true;
+      await T.api("/api/admin/bvol/sell_cancel", { method: "POST", body: { id: Number(b.dataset.scancel) } });
+      T.toast("卖单已撤");
+      await load();
+      return;
+    }
     if (b.dataset.rm || b.dataset.back) {
       const [d, s] = (b.dataset.rm || b.dataset.back).split("|");
       b.disabled = true;

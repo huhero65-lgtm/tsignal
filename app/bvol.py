@@ -1,4 +1,4 @@
-"""量化交易 · 底部放量（第三个模拟账户，2026-12-17 起；选股自动、买入手动、破 5 日线清仓）。
+"""量化交易 · 底部放量（第三个模拟账户，2026-12-17 起；选股自动、买入手动、破 5 日线自动清仓，也可以手动卖）。
 
 账户：归管理员，初始 2000 万，不接实盘、不推送。
 - 选股：Claude 定时任务每个交易日 14:24 左右在东方财富条件选股里筛"底部 + 最近几天突然放量 + 今天收阳、还没涨停"，
@@ -11,6 +11,12 @@
 - 卖：买入第二天起，盘中现价跌破 5 日线就按现价全部卖出。现价算进 5 日线以后，"现价 < 5 日线"等价于
   "现价 < 前 4 天收盘均价"，所以每天的破位价是固定的，前一天收盘就能算出来。跌停或停牌卖不出，等能卖时再卖。
   盘中撮合漏掉的，收盘结算按日K补：开盘就在破位价下面按开盘价，否则按破位价。
+- 手动卖（2026-12-18 起，持仓表点"卖出"；可以卖全部或按手卖一部分，T+1）：
+  现价：交易时段内马上按现价成交（跌停、停牌卖不了）。
+  指定价格：挂单时现价 ≥ 指定价 → 立刻按现价成交；否则挂到下一个交易日收盘：开盘就 ≥ 指定价按开盘价，盘中涨到指定价按指定价成交；
+           到期没成交自动撤。
+  次日开盘：下一个开盘按开盘价卖；开盘跌停或停牌卖不出，自动撤。
+  手动卖单挂着时，破 5 日线照样自动清仓（清仓后卖单自动撤）。
 - 记账：不复权真实价格，费用同热点主线账户（佣金万 2.5 最低 5 元、过户费、卖出印花税 0.05%、卖出滑点 0.08%）。
 
 盘中撮合：quant-tick（交易时段每分钟）调 tick()；收盘结算：market 任务 15:35 调 settle()。
@@ -43,6 +49,11 @@ CREATE TABLE IF NOT EXISTS bv_order (          -- 买单：kind = limit 指定�
   id INTEGER PRIMARY KEY AUTOINCREMENT, pick_date TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
   kind TEXT NOT NULL, limit_px REAL, placed_at TEXT NOT NULL, start_date TEXT NOT NULL, expire_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open', fill_date TEXT, fill_px REAL, shares INTEGER, note TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS bv_sell (           -- 手动卖单：kind = now 现价 / limit 指定价格 / open 次日开盘；shares 为空 = 全部；status 同买单
+  id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, limit_px REAL, shares INTEGER,
+  placed_at TEXT NOT NULL, start_date TEXT NOT NULL, expire_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open', fill_date TEXT, fill_px REAL, fill_shares INTEGER, note TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS bv_pos (            -- 持仓（真实股数、含费用的总成本）；line = line_date 那天的 5 日线破位价
   symbol TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', order_id INTEGER, shares INTEGER NOT NULL, cost_total REAL NOT NULL,
@@ -180,17 +191,38 @@ def _close_order(order, status, note):
         return cur.rowcount
 
 
-def _sell_all(pos, px, date, tm, reason):
+def _sell(symbol, px, date, tm, reason, shares=None, sell_id=None):
+    """按 px 卖出：shares 为空或不少于持股 = 全部卖，否则卖一部分（成本按股数比例扣）。sell_id = 手动卖单（只成交一次）。
+    返回卖出股数，0 = 没卖（没持仓或单子已经处理过）。全部卖完后，这只还挂着的手动卖单自动撤。"""
     with db.tx() as cx:
-        p = cx.execute("SELECT * FROM bv_pos WHERE symbol=?", (pos["symbol"],)).fetchone()
+        p = cx.execute("SELECT * FROM bv_pos WHERE symbol=?", (symbol,)).fetchone()
         if not p:
-            return 0.0
-        amt = p["shares"] * px
+            if sell_id:
+                cx.execute("UPDATE bv_sell SET status='cancelled', note='持仓已经卖完' WHERE id=? AND status='open'", (sell_id,))
+            return 0
+        sh = p["shares"] if not shares or shares >= p["shares"] else int(shares)
+        if sell_id and not cx.execute("UPDATE bv_sell SET status='filled', fill_date=?, fill_px=?, fill_shares=?, note=? WHERE id=? AND status='open'",
+                                      (date, round(px, 4), sh, reason, sell_id)).rowcount:
+            return 0
+        amt = sh * px
         fee = _fee(amt, True, True)
-        cx.execute("DELETE FROM bv_pos WHERE symbol=?", (p["symbol"],))
+        cost = p["cost_total"] * sh / p["shares"]
+        if sh >= p["shares"]:
+            cx.execute("DELETE FROM bv_pos WHERE symbol=?", (symbol,))
+            cx.execute("UPDATE bv_sell SET status='cancelled', note='持仓已经卖完' WHERE symbol=? AND status='open'", (symbol,))
+        else:
+            cx.execute("UPDATE bv_pos SET shares=shares-?, cost_total=cost_total-? WHERE symbol=?", (sh, cost, symbol))
         cx.execute("UPDATE bv_account SET cash=cash+? WHERE id=1", (amt - fee,))
-        _trade(cx, date, tm, p["symbol"], p["name"], "sell", p["shares"], px, fee, amt - fee - p["cost_total"], reason)
-    return amt - fee
+        _trade(cx, date, tm, symbol, p["name"], "sell", sh, px, fee, amt - fee - cost, reason)
+    return sh
+
+
+def _sell_all(pos, px, date, tm, reason):
+    return _sell(pos["symbol"], px, date, tm, reason)
+
+
+def _close_sell(order, status, note):
+    return db.ex("UPDATE bv_sell SET status=?, note=? WHERE id=? AND status='open'", (status, note, order["id"])).rowcount
 
 
 # ---------------- 选股：从 Supabase 取回 ----------------
@@ -319,9 +351,117 @@ def cancel(order_id):
     return {"ok": True}
 
 
+SELL_KIND = {"now": "现价", "limit": "指定价格", "open": "次日开盘"}
+
+
+def _sell_shares(pos, shares):
+    """要卖的股数：空 / 0 / 不少于持股 = 全部（返回 None）；卖一部分要按手。"""
+    if shares in (None, "", 0):
+        return None
+    try:
+        sh = int(shares)
+    except (TypeError, ValueError):
+        raise BvolError("卖出股数不对") from None
+    if sh <= 0:
+        raise BvolError("卖出股数要大于 0")
+    if sh >= pos["shares"]:
+        return None
+    if sh % LOT:
+        raise BvolError("不是全部卖出的话，股数要是 100 的整数倍")
+    return sh
+
+
+def sell(symbol, kind, price=None, shares=None, now=None):
+    """手动卖出一只持仓。kind = now（现价，交易时段内马上成交）/ limit（指定价格，需要 price）/ open（次日开盘）；
+    shares 为空 = 全部。返回 {"order": 卖单, "filled": 卖出股数}。"""
+    init()
+    now = now or _now()
+    today, tm = str(now.date()), now.strftime("%H:%M")
+    with _lock:
+        p = db.q1("SELECT * FROM bv_pos WHERE symbol=?", (symbol,))
+        if not p:
+            raise BvolError("没有持有这只")
+        if kind not in SELL_KIND:
+            raise BvolError("卖出方式只能是现价、指定价格或次日开盘")
+        if db.q1("SELECT 1 FROM bv_sell WHERE symbol=? AND status='open'", (symbol,)):
+            raise BvolError("这只已经有卖单挂着（先撤单）")
+        sh = _sell_shares(p, shares)
+        if kind == "limit" and not (price and float(price) > 0):
+            raise BvolError("请填卖出价格")
+        trading = market.is_trading_day(now.date())
+        can_today = trading and p["buy_date"] < today          # T+1：买入当天不能卖
+        session = _q()._session(now)
+        q = {}
+        if kind == "now" or (kind == "limit" and session == "open" and can_today):
+            q = quotes.get([symbol]).get(symbol) or {}
+        px, pc = q.get("price"), q.get("prev_close")
+        if kind == "now":
+            if session != "open":
+                raise BvolError("现在不是交易时间，只能挂指定价格或次日开盘")
+            if not can_today:
+                raise BvolError("今天买入的明天才能卖（T+1），可以挂指定价格或次日开盘")
+            if q.get("halted") or not px or not pc:
+                raise BvolError("停牌或取不到现价，卖不了")
+            if px <= _down(symbol, pc, p["name"]) + 0.005:
+                raise BvolError(f"现价 {px:.2f} 跌停，卖不出")
+            start = expire = today
+        elif kind == "open":
+            start = today if can_today and tm < "09:25" else _next_day(today)
+            expire = start
+        else:
+            start = today if can_today and tm < "15:00" else _next_day(today)
+            expire = _next_day(today) if trading and tm < "15:00" else start
+        with db.tx() as cx:
+            oid = cx.execute("INSERT INTO bv_sell(symbol,name,kind,limit_px,shares,placed_at,start_date,expire_date) VALUES(?,?,?,?,?,?,?,?)",
+                             (symbol, p["name"], kind, round(float(price), 3) if kind == "limit" else None, sh,
+                              f"{now:%Y-%m-%d %H:%M:%S}", start, expire)).lastrowid
+        filled = 0
+        if kind == "now":
+            filled = _sell(symbol, px, today, tm, f"手动卖出（现价）：{px:.2f}", sh, oid)
+        elif kind == "limit" and start == today and session == "open" and px and pc and not q.get("halted"):
+            lim = round(float(price), 3)
+            if px >= lim and px > _down(symbol, pc, p["name"]) + 0.005:
+                filled = _sell(symbol, px, today, tm, f"手动卖出（指定价格 {lim:.2f}）：挂单时现价 {px:.2f} ≥ 指定价，按现价成交", sh, oid)
+        return {"order": db.q1("SELECT * FROM bv_sell WHERE id=?", (oid,)), "filled": filled}
+
+
+def cancel_sell(order_id):
+    o = db.q1("SELECT * FROM bv_sell WHERE id=?", (int(order_id),))
+    if not o or o["status"] != "open":
+        raise BvolError("这张卖单已经成交或撤掉了")
+    _close_sell(o, "cancelled", "手动撤单")
+    return {"ok": True}
+
+
+def _tick_sells(sells, qs, T, tm):
+    """盘中撮合手动卖单。返回成交笔数。"""
+    n = 0
+    for o in sells:
+        q = qs.get(o["symbol"]) or {}
+        px, pc, op = q.get("price"), q.get("prev_close"), q.get("open")
+        if q.get("halted") or not px or not pc:
+            continue
+        down = _down(o["symbol"], pc, o["name"]) + 0.005
+        if o["kind"] == "open":
+            if not op:
+                continue
+            if op <= down:
+                _close_sell(o, "cancelled", f"开盘跌停 {op:.2f}，卖不出")
+            else:
+                n += 1 if _sell(o["symbol"], op, T, "09:30", f"手动卖出（次日开盘）：开盘价 {op:.2f}", o["shares"], o["id"]) else 0
+            continue
+        lim = o["limit_px"]
+        fresh = o["placed_at"][:10] == T and o["placed_at"][11:16] >= "09:30"    # 今天盘中才挂的单：开盘价不算
+        if not fresh and op and op >= lim and op > down:
+            n += 1 if _sell(o["symbol"], op, T, "09:30", f"手动卖出（指定价格 {lim:.2f}）：开盘价 {op:.2f} ≥ 指定价", o["shares"], o["id"]) else 0
+        elif px >= lim and px > down:
+            n += 1 if _sell(o["symbol"], lim if lim > down else px, T, tm, f"手动卖出（指定价格 {lim:.2f}）：盘中涨到指定价", o["shares"], o["id"]) else 0
+    return n
+
+
 # ---------------- 盘中撮合（每分钟） ----------------
 def tick(now=None):
-    """交易时段每分钟：取选股、撮合买单、破 5 日线卖出。返回 {"trades": 笔数, "pulled": ...}。"""
+    """交易时段每分钟：取选股、撮合买单、撮合手动卖单、破 5 日线卖出。返回 {"trades": 笔数, "pulled": ...}。"""
     init()
     now = now or _now()
     out = {"trades": 0, "pulled": _maybe_pull(now)}
@@ -330,11 +470,14 @@ def tick(now=None):
     T, tm = str(now.date()), now.strftime("%H:%M")
     orders = db.q("SELECT * FROM bv_order WHERE status='open' AND start_date<=? AND expire_date>=?", (T, T))
     pos = db.q("SELECT * FROM bv_pos")
+    sells = db.q("SELECT * FROM bv_sell WHERE status='open' AND start_date<=? AND expire_date>=?", (T, T))
     syms = sorted({o["symbol"] for o in orders} | {p["symbol"] for p in pos})
     if not syms:
         return out
     qs = quotes.get(syms)
     with _lock:
+        out["trades"] += _tick_sells(sells, qs, T, tm)
+        pos = db.q("SELECT * FROM bv_pos")
         for o in orders:
             q = qs.get(o["symbol"]) or {}
             px, pc, op = q.get("price"), q.get("prev_close"), q.get("open")
@@ -412,6 +555,34 @@ def _settle_orders(T):
     return n
 
 
+def _settle_sells(T):
+    """盘中撮合漏掉的手动卖单按当天日K补。"""
+    n = 0
+    for o in db.q("SELECT * FROM bv_sell WHERE status='open' AND start_date<=?", (T,)):
+        if not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (o["symbol"],)):
+            _close_sell(o, "cancelled", "持仓已经卖完")
+            continue
+        b, pc = _bar(o["symbol"], T), _prev_close(o["symbol"], T)
+        if not b or not pc or not b["open"]:
+            continue                                     # 停牌或没取到日K
+        down = _down(o["symbol"], pc, o["name"]) + 0.005
+        if o["kind"] == "open":
+            if b["open"] <= down:
+                _close_sell(o, "cancelled", f"开盘跌停 {b['open']:.2f}，卖不出")
+            else:
+                n += 1 if _sell(o["symbol"], b["open"], T, "09:30", f"手动卖出（次日开盘）：开盘价 {b['open']:.2f}（日K补）", o["shares"], o["id"]) else 0
+            continue
+        lim = o["limit_px"]
+        fresh = o["placed_at"][:10] == T and o["placed_at"][11:16] >= "09:30"
+        if b["high"] <= down:
+            continue                                     # 一字跌停
+        if not fresh and b["open"] >= lim and b["open"] > down:
+            n += 1 if _sell(o["symbol"], b["open"], T, "09:30", f"手动卖出（指定价格 {lim:.2f}）：开盘价 {b['open']:.2f} ≥ 指定价（日K补）", o["shares"], o["id"]) else 0
+        elif (b["close"] if fresh else b["high"]) >= lim:
+            n += 1 if _sell(o["symbol"], lim if lim > down else b["close"], T, "15:00", f"手动卖出（指定价格 {lim:.2f}）：涨到指定价（日K补）", o["shares"], o["id"]) else 0
+    return n
+
+
 def _settle_positions(T):
     """盘中撮合漏掉的破 5 日线按当天日K补卖。"""
     n = 0
@@ -449,10 +620,13 @@ def settle(T=None, fetch=True):
         if fetch and syms:
             _q().fetch_bars(sorted(syms), lmt=30)
         bought = _settle_orders(T)
-        sold = _settle_positions(T)
+        sold = _settle_sells(T)
+        sold += _settle_positions(T)
         expired = 0
         for o in db.q("SELECT * FROM bv_order WHERE status='open' AND expire_date<=?", (T,)):
             expired += _close_order(o, "expired", "到期没成交，自动撤")
+        for o in db.q("SELECT * FROM bv_sell WHERE status='open' AND expire_date<=?", (T,)):
+            expired += _close_sell(o, "expired", "到期没成交，自动撤")
         nxt = _next_day(T)
         for p in db.q("SELECT * FROM bv_pos"):
             b = _bar(p["symbol"], T)
@@ -481,6 +655,7 @@ def view(live=True):
     picks = db.q(f"SELECT * FROM bv_pick WHERE date IN ({','.join('?' * len(dates))}) ORDER BY date DESC, rank, symbol", dates) if dates else []
     orders = db.q("SELECT * FROM bv_order ORDER BY id DESC LIMIT 60")
     pos = db.q("SELECT * FROM bv_pos ORDER BY buy_date, symbol")
+    sells = db.q("SELECT * FROM bv_sell ORDER BY id DESC LIMIT 60")
     qs = {}
     if live:
         syms = sorted({p["symbol"] for p in picks if p["date"] == (dates[0] if dates else "")} | {p["symbol"] for p in pos}
@@ -493,10 +668,11 @@ def view(live=True):
         p["data"] = json.loads(p["data"] or "{}")
         q = qs.get(p["symbol"]) or {}
         p["px"], p["chg"] = q.get("price"), q.get("chg")
-    for o in orders:
+    for o in orders + sells:
         q = qs.get(o["symbol"]) or {}
         o["px"] = q.get("price")
     T = str(market.today())
+    open_sell = {o["symbol"]: o for o in sells if o["status"] == "open"}
     for p in pos:
         q = qs.get(p["symbol"]) or {}
         p["px"] = q.get("price") or p["last_px"] or p["buy_px"]
@@ -505,7 +681,8 @@ def view(live=True):
         p["ret"] = p["px"] / (p["cost_total"] / p["shares"]) - 1 if p["shares"] else None
         p["line_today"] = p["line"] if p["line_date"] == T else None
         p["t1"] = p["buy_date"] >= T
-    out = {"name": NAME, "params": P, "picks": picks, "pick_dates": dates, "orders": orders, "positions": pos,
+        p["sell"] = open_sell.get(p["symbol"])
+    out = {"name": NAME, "params": P, "picks": picks, "pick_dates": dates, "orders": orders, "sells": sells, "positions": pos,
            "pull": json.loads(db.get_setting("bvol_pull") or "null"), "session": _q()._session(_now())}
     if not acc:
         out.update(account=None, nav=[], trades=[])

@@ -933,6 +933,13 @@ class BvolCancel(BaseModel):
     id: int
 
 
+class BvolSell(BaseModel):
+    symbol: str
+    kind: str
+    price: float | None = None
+    shares: int | None = None
+
+
 def _bvol_call(fn, *a):
     from . import bvol
     try:
@@ -968,6 +975,19 @@ def bvol_order(body: BvolOrder, u=Depends(admin_user)):
 def bvol_cancel(body: BvolCancel, u=Depends(admin_user)):
     from . import bvol
     return _bvol_call(bvol.cancel, body.id)
+
+
+@r.post("/admin/bvol/sell")
+def bvol_sell(body: BvolSell, u=Depends(admin_user)):
+    """底部放量手动卖出：kind = now 现价 / limit 指定价格 / open 次日开盘；shares 不填 = 全部。"""
+    from . import bvol
+    return _bvol_call(bvol.sell, body.symbol, body.kind, body.price, body.shares)
+
+
+@r.post("/admin/bvol/sell_cancel")
+def bvol_sell_cancel(body: BvolCancel, u=Depends(admin_user)):
+    from . import bvol
+    return _bvol_call(bvol.cancel_sell, body.id)
 
 
 @r.post("/admin/bvol/pull")
