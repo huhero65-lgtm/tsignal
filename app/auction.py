@@ -238,6 +238,8 @@ def run(now=None, sleep=time.sleep):
         n_ok, n_bad, shots, extra = 0, 0, 0, 0
         for cur, full in _schedule(market.today(), bool(watch)):
             now_ = (now or market.now)()
+            if now_.tzinfo is not None:      # market.now() 带时区（上海），排程是不带时区的上海时间
+                now_ = now_.astimezone(market.TZ).replace(tzinfo=None)
             if now_ < cur:
                 sleep((cur - now_).total_seconds())
             elif (now_ - cur).total_seconds() > (50 if full else 10):      # 启动晚了：错过的不补

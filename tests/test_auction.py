@@ -54,7 +54,7 @@ def test_auction_run_records_and_flags(env, monkeypatch):
     clock = {"t": None}
     day = _setup(env, monkeypatch, clock)
     d = dt.date.fromisoformat(day)
-    clock["t"] = dt.datetime.combine(d, dt.time(9, 14, 0))
+    clock["t"] = dt.datetime.combine(d, dt.time(9, 14, 0), tzinfo=market.TZ)      # 和 market.now() 一样带时区
 
     def sleep(sec):
         clock["t"] += dt.timedelta(seconds=sec)
@@ -160,3 +160,15 @@ def test_classify_v1_strong_weak_fake():
     # 门槛没过（高开 0.5%）：不标记，但仍给理由和分数
     t, _, reasons, sc = auction.classify(_r(open=10.05, px920=10.0))
     assert t is None and reasons and sc is not None
+
+
+def test_run_accepts_tz_aware_clock(env, monkeypatch):
+    """market.now() 带时区：2026-12-18 第一次正式运行就因为比较带 / 不带时区的时间报错退出。"""
+    import datetime as dt
+    from app import market
+    monkeypatch.setattr(auction, "universe", lambda: {})
+    monkeypatch.setattr(auction, "watch_symbols", lambda: {})
+    monkeypatch.setattr(market, "is_trading_day", lambda d: True)
+    late = dt.datetime.combine(market.today(), dt.time(9, 40), tzinfo=market.TZ)   # 启动晚了：全部错过
+    rid = auction.run(now=lambda: late, sleep=lambda s: None)
+    assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] != "failed"
