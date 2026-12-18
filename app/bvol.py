@@ -399,7 +399,7 @@ def sell(symbol, kind, price=None, shares=None, now=None):
             if session != "open":
                 raise BvolError("现在不是交易时间，只能挂指定价格或次日开盘")
             if not can_today:
-                raise BvolError("今天买入的明天才能卖（T+1），可以挂指定价格或次日开盘")
+                raise BvolError("今天买入的要到下一个交易日才能卖（T+1），可以挂指定价格或次日开盘")
             if q.get("halted") or not px or not pc:
                 raise BvolError("停牌或取不到现价，卖不了")
             if px <= _down(symbol, pc, p["name"]) + 0.005:

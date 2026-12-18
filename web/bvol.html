@@ -237,7 +237,7 @@ function openSell(sym) {
     const sh = Number(document.getElementById("sh").value) || 0, v = Number(document.getElementById("px").value);
     const px = kind === "limit" ? v : p.px;
     const est = sh > 0 && px > 0 ? `，约 ${wan(sh * px)}，按买入成本算${sh * px - p.cost_total * sh / p.shares >= 0 ? "赚" : "亏"} ${wan(Math.abs(sh * px - p.cost_total * sh / p.shares))}（未扣卖出费用）` : "";
-    const t1 = p.t1 ? "今天买入的明天才能卖：" : "";
+    const t1 = p.t1 ? "今天买入的要到下一个交易日才能卖：" : "";
     document.getElementById("hint").textContent = (kind === "now" ? "马上按现价成交（跌停卖不了）"
       : kind === "limit" ? `${t1}${p.t1 ? "挂到下一个交易日，开盘不低于指定价按开盘价，盘中涨到指定价成交，到收盘没成交就撤" : "现价不低于指定价就立刻成交；否则挂到下一个交易日收盘，到价成交"}`
       : `${t1}下一个交易日开盘按开盘价卖，开盘跌停就撤`) + est + (canNow || p.t1 ? "" : "。现在不是交易时间，现价卖出要等开盘后") + "。";
