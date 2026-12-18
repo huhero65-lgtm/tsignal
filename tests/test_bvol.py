@@ -134,7 +134,6 @@ def test_bvol_api(app_env, monkeypatch):  # noqa: F811
     assert c.post("/api/admin/bvol/cancel", json={"id": oid}).status_code == 400
     v = c.get("/api/bvol").json()
     assert v["account"]["init_cash"] == 20_000_000 and len(v["picks"]) == 4
-    assert any(a["key"] == "bvol" and a["exists"] for a in c.get("/api/perf/accounts").json()["accounts"])
     c2 = client(app_env, "lisi", "Lisi12345")
     assert c2.get("/api/bvol").status_code == 403
     assert c2.post("/api/admin/bvol/pull").status_code == 403

@@ -618,14 +618,6 @@ def perf_indicators(scope: str = "mine", u=Depends(current_user)):
     return perf.indicators(_my_symbols(u))
 
 
-@r.get("/perf/accounts")
-def perf_accounts(u=Depends(admin_user)):
-    """量化模拟账户对比（热点主线、双涨停）+ 沪深300。"""
-    from . import perf
-    return perf.accounts()
-
-
-# ---------------- 运行状态与设置 ----------------
 @r.get("/runs/today")
 def runs_today(u=Depends(admin_user)):
     out = []

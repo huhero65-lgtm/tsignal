@@ -959,32 +959,6 @@ def test_perf_indicators_live_vs_backtest_and_freeze(app_env, monkeypatch):
     assert a.get("/board.html").status_code == 200
 
 
-def test_perf_accounts_compare(app_env, monkeypatch):
-    """账户对比：两个模拟账户的收益、回撤、一笔一笔的胜率；普通用户看不到。"""
-    from app import db, dbl, perf
-    a = client(app_env, "admin", "Admin1234")
-    db.ex("INSERT INTO q_account(user_id,name,start_date,init_cash,cash,params) VALUES(1,'热点主线','2022-12-01',1e7,1e7,'{}')")
-    for d, nav, mv in (("2022-12-01", 1.0e7, 0), ("2022-12-02", 1.02e7, 5e6), ("2022-12-05", 0.97e7, 5e6), ("2022-12-06", 1.05e7, 0)):
-        db.ex("INSERT INTO q_nav(account_id,date,nav,cash,mv,n_pos) VALUES(1,?,?,?,?,0)", (d, nav, nav - mv, mv))
-    trades = [("2022-12-01", "600519.SH", "buy", 100, 5e6, 500, 0), ("2022-12-02", "600519.SH", "sell", 50, 2.6e6, 300, 1e5),
-              ("2022-12-06", "600519.SH", "sell", 50, 2.7e6, 300, 2e5), ("2022-12-02", "000001.SZ", "buy", 100, 1e6, 100, 0),
-              ("2022-12-05", "000001.SZ", "sell", 100, 0.9e6, 100, -1e5)]
-    for t in trades:
-        db.ex("INSERT INTO q_trade(account_id,date,symbol,side,shares,amount,fee,pnl,price) VALUES(1,?,?,?,?,?,?,?,1)", t)
-    for d, c in (("2022-11-30", 4000), ("2022-12-06", 4200)):
-        db.ex("INSERT INTO board_bar(code,date,open,high,low,close) VALUES('IDX000300',?,?,?,?,?)", (d, c, c, c, c))
-    dbl.init()
-    r = a.get("/api/perf/accounts").json()
-    q = next(x for x in r["accounts"] if x["key"] == "quant")
-    assert q["exists"] and abs(q["ret"] - 0.05) < 1e-9 and abs(q["mdd"] - (0.97 / 1.02 - 1)) < 1e-9
-    assert q["closed"] == 2 and q["win"] == 0.5 and abs(q["realized"] - 2e5) < 1e-6
-    assert abs(q["hs300_ret"] - 0.05) < 1e-9 and abs(q["excess"]) < 1e-9
-    assert next(x for x in r["accounts"] if x["key"] == "dbl")["exists"] is False
-    assert len(r["hs300"]) == 2
-    assert client(app_env, "lisi", "Lisi12345").get("/api/perf/accounts").status_code == 403
-    assert perf.episodes([{"symbol": "X", "side": "sell", "shares": 1, "pnl": 1, "date": "d", "amount": 1, "fee": 0}]) == []
-
-
 def test_intraday_halted_not_missing(app_env, monkeypatch):
     """14:30：没有实时K线但行情显示今天停牌的，算停牌不算缺。"""
     from app import config, db, jobs, quotes

@@ -1,4 +1,4 @@
-"""指标实盘表现（上线后 vs 回测）、信号冻结记录、量化账户对比（2026-12-16）。
+"""指标实盘表现（上线后 vs 回测）、信号冻结记录。
 
 为什么要单独看“上线后”：排行榜的信号是每天按固定回放起点重算的，“全部”里绝大部分是上线前的回测段。
 指标的规则是在上线前的数据上定的，真正能说明问题的是上线以后（样本外）的表现是不是还和回测一样。
@@ -197,9 +197,9 @@ def refresh_cache():
     db.put_cache("perf:all", indicators(None))
 
 
-# ---------------- 量化账户对比 ----------------
+# ---------------- 成交记录切成持仓段（底部放量账户页用） ----------------
 def episodes(trades):
-    """把成交记录切成一段段持仓：从空仓买入开始，到卖完为止。返回 [{symbol, start, end, cost, pnl, ret, days}]。"""
+    """把成交记录切成一段段持仓：从空仓买入开始，到卖完为止。返回 [{symbol, start, end, cost, pnl, ret}]。"""
     held, cur, out = {}, {}, []
     for t in trades:
         s = t["symbol"]
@@ -218,100 +218,3 @@ def episodes(trades):
                 e["ret"] = e["pnl"] / e["cost"] if e["cost"] else None
                 out.append(e)
     return out
-
-
-def _hs300(start, end):
-    rows = db.q("SELECT date, close FROM board_bar WHERE code=? AND date>=? AND date<=? ORDER BY date", (board_code(), start, end))
-    return [(r["date"], r["close"]) for r in rows]
-
-
-def board_code():
-    from . import sectors
-    return sectors.HS300
-
-
-def _name(symbol):
-    for sql in ("SELECT name FROM stocks WHERE symbol=?", "SELECT name FROM instrument WHERE symbol=?"):
-        try:
-            r = db.q1(sql, (symbol,))
-        except Exception:       # noqa: BLE001
-            r = None
-        if r and r["name"]:
-            return r["name"]
-    return market.code_of(symbol)
-
-
-def _account_stats(key, name, page, acc, navs, trades, positions):
-    if not acc:
-        return {"key": key, "name": name, "page": page, "exists": False}
-    init = float(acc["init_cash"])
-    vals = [init] + [float(r["nav"]) for r in navs]
-    peak, mdd = vals[0], 0.0
-    for v in vals:
-        peak = max(peak, v)
-        mdd = min(mdd, v / peak - 1)
-    rets = np.diff(vals) / np.array(vals[:-1]) if len(vals) > 1 else np.array([])
-    last = navs[-1] if navs else None
-    start = acc["start_date"]
-    base_d = db.q1("SELECT MAX(date) d FROM board_bar WHERE code=? AND date<?", (board_code(), start))["d"]
-    hs = _hs300(base_d or start, last["date"] if last else start)
-    hs_ret = hs[-1][1] / hs[0][1] - 1 if len(hs) >= 2 and last else None
-    eps = episodes(trades)
-    wins = [e for e in eps if e["pnl"] > 0]
-    gain, loss = sum(e["pnl"] for e in wins), -sum(e["pnl"] for e in eps if e["pnl"] <= 0)
-    nav = float(last["nav"]) if last else init
-    td = len(navs)
-    return {
-        "key": key, "name": name, "page": page, "exists": True, "start": start, "init": init, "nav": nav,
-        "date": last["date"] if last else None, "days": td, "ret": nav / init - 1,
-        "ann": (nav / init) ** (TD_PER_YEAR / td) - 1 if td >= 60 else None,
-        "mdd": mdd, "vol": float(np.std(rets) * math.sqrt(TD_PER_YEAR)) if len(rets) >= 20 else None,
-        "best_day": float(rets.max()) if len(rets) else None, "worst_day": float(rets.min()) if len(rets) else None,
-        "day_ret": float(rets[-1]) if len(rets) else None,
-        "exposure": float(np.mean([r["mv"] / r["nav"] for r in navs if r["nav"]])) if navs else None,
-        "n_pos": len(positions), "mv": float(last["mv"]) if last else 0.0, "cash": float(last["cash"]) if last else init,
-        "buys": sum(1 for t in trades if t["side"] == "buy"), "sells": sum(1 for t in trades if t["side"] == "sell"),
-        "fees": sum(t["fee"] for t in trades),
-        "closed": len(eps), "win": len(wins) / len(eps) if eps else None,
-        "avg_ret": float(np.mean([e["ret"] for e in eps if e["ret"] is not None])) if eps else None,
-        "pf": gain / loss if loss > 0 else None, "realized": sum(e["pnl"] for e in eps),
-        "hs300_ret": hs_ret, "excess": nav / init - 1 - hs_ret if hs_ret is not None else None,
-        "series": [{"date": r["date"], "v": float(r["nav"]) / init} for r in navs],
-        "recent": [{"symbol": e["symbol"], "name": _name(e["symbol"]), "start": e["start"], "end": e["end"], "ret": e["ret"], "pnl": e["pnl"]}
-                   for e in sorted(eps, key=lambda e: e["end"], reverse=True)[:8]],
-    }
-
-
-def accounts():
-    out = []
-    qa = db.q1("SELECT * FROM q_account ORDER BY id LIMIT 1")
-    if qa:
-        navs = db.q("SELECT date, nav, cash, mv, n_pos FROM q_nav WHERE account_id=? ORDER BY date", (qa["id"],))
-        trades = db.q("SELECT date, symbol, side, shares, amount, fee, pnl FROM q_trade WHERE account_id=? ORDER BY date, id", (qa["id"],))
-        pos = db.q("SELECT symbol FROM q_pos WHERE account_id=?", (qa["id"],))
-    else:
-        navs, trades, pos = [], [], []
-    out.append(_account_stats("quant", "热点主线", "quant.html", qa, navs, trades, pos))
-    try:
-        da = db.q1("SELECT * FROM dbl_account ORDER BY id LIMIT 1")
-        navs = db.q("SELECT date, nav, cash, mv, n_pos FROM dbl_nav ORDER BY date") if da else []
-        trades = db.q("SELECT date, symbol, side, shares, amount, fee, pnl FROM dbl_trade ORDER BY date, id") if da else []
-        pos = db.q("SELECT symbol FROM dbl_pos") if da else []
-    except Exception:       # noqa: BLE001  双涨停表还没建（没打开过双涨停）
-        da, navs, trades, pos = None, [], [], []
-    out.append(_account_stats("dbl", "双涨停", "dbl.html", da, navs, trades, pos))
-    try:
-        ba = db.q1("SELECT * FROM bv_account ORDER BY id LIMIT 1")
-        navs = db.q("SELECT date, nav, cash, mv, n_pos FROM bv_nav ORDER BY date") if ba else []
-        trades = db.q("SELECT date, symbol, side, shares, amount, fee, pnl FROM bv_trade ORDER BY date, id") if ba else []
-        pos = db.q("SELECT symbol FROM bv_pos") if ba else []
-    except Exception:       # noqa: BLE001  底部放量表还没建
-        ba, navs, trades, pos = None, [], [], []
-    out.append(_account_stats("bvol", "底部放量", "bvol.html", ba, navs, trades, pos))
-    starts = [a["start"] for a in out if a.get("exists")]
-    hs = []
-    if starts:
-        s0 = min(starts)
-        base_d = db.q1("SELECT MAX(date) d FROM board_bar WHERE code=? AND date<?", (board_code(), s0))["d"]
-        hs = [{"date": d, "close": c} for d, c in _hs300(base_d or s0, str(market.today()))]
-    return {"accounts": out, "hs300": hs, "today": str(market.today())}

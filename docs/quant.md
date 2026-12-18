@@ -87,8 +87,3 @@
 - 表：bv_account / bv_pick / bv_order / bv_pos / bv_trade / bv_nav。接口：GET /api/bvol；POST /api/admin/bvol/{pick,order,cancel,pull,settle}。
 - 选股用的是 14:24 的盘中数据（当天量没走完、"收阳"按当时价格算），和收盘后筛的结果会略有出入。
 
-## 账户对比（2026-12-16 起，页面 accounts.html，GET /api/perf/accounts，app/perf.py）
-
-热点主线、双涨停、底部放量三个模拟账户放在一张表里比，对照沪深300（board_bar IDX000300，从账户开始前一天收盘算）：
-累计收益、超额、年化（满 60 个交易日才算）、最大回撤、年化波动（满 20 天）、平均仓位、买卖笔数、费用；
-“一笔”= 一只股票从空仓买入到全部卖完，算赚钱比例、每笔平均收益、盈亏比（赚钱合计 ÷ 亏钱合计）。净值图可以切“各自起点 / 同一天起比”。
