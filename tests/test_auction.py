@@ -104,6 +104,21 @@ def test_auction_skips_non_trading_day_and_late_start(env, monkeypatch):
     assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "skipped"
 
 
+def test_auction_run_with_real_clock_timezone(env, monkeypatch):
+    """线上 market.now() 带时区（2026-12-18 首日因比较带 / 不带时区的时间报 TypeError 没记上）。"""
+    clock = {"t": None}
+    day = _setup(env, monkeypatch, clock)
+    d = dt.date.fromisoformat(day)
+    clock["t"] = dt.datetime.combine(d, dt.time(9, 24, 30), tzinfo=market.TZ)
+
+    def sleep(sec):
+        clock["t"] += dt.timedelta(seconds=sec)
+    monkeypatch.setattr(market, "now", lambda: clock["t"])
+    rid = auction.run(sleep=sleep)
+    assert db.q1("SELECT status FROM run WHERE id=?", (rid,))["status"] == "ok"
+    assert db.q1("SELECT COUNT(DISTINCT ts) n FROM auc_tick WHERE date=? AND symbol='300750.SZ'", (day,))["n"] == 3
+
+
 def test_auction_eod_and_api(env, monkeypatch):
     from fastapi.testclient import TestClient
     from app import auth, main

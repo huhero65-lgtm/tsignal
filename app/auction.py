@@ -220,6 +220,11 @@ def _schedule(day, has_watch):
     return out
 
 
+def _local(t):
+    """market.now() 带时区，计划时刻是本地无时区的：统一成北京时间、去掉时区再比（2026-12-18 首日因此没记上）。"""
+    return t.astimezone(market.TZ).replace(tzinfo=None) if t.tzinfo else t
+
+
 def run(now=None, sleep=time.sleep):
     """9:14 由定时器启动，每分钟第 5 秒拍一次快照到 9:26，然后算当天指标。"""
     from .jobs import Run
@@ -237,7 +242,7 @@ def run(now=None, sleep=time.sleep):
             R.step("证券列表", "warn", "证券列表是空的，只记自选股")
         n_ok, n_bad, shots, extra = 0, 0, 0, 0
         for cur, full in _schedule(market.today(), bool(watch)):
-            now_ = (now or market.now)()
+            now_ = _local((now or market.now)())
             if now_ < cur:
                 sleep((cur - now_).total_seconds())
             elif (now_ - cur).total_seconds() > (50 if full else 10):      # 启动晚了：错过的不补
