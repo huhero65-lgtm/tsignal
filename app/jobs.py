@@ -318,7 +318,7 @@ def run_market(date=None, force=False):
         except Exception as e:
             log.exception("双涨停")
             R.step("双涨停", "warn", f"{type(e).__name__}: {e}"[:120])
-        # 量化交易 · 底部放量（第三个模拟账户：选股自动、买入手动、破 5 日线清仓）
+        # 量化交易 · 底部放量（第三个模拟账户：选股自动、观察回踩转强、买入手动、止损止盈自动）
         try:
             if config.S.data_source != "parquet":
                 from . import bvol
@@ -327,7 +327,7 @@ def run_market(date=None, force=False):
                     R.step("底部放量", "skipped", b["skipped"])
                 else:
                     R.step("底部放量", "ok", f"净值 {b['nav'] / 1e4:,.0f} 万，持仓 {b['n_pos']} 只；日K补买 {b['bought']}、补卖 {b['sold']}，"
-                           f"过期挂单 {b['expired']}")
+                           f"过期挂单 {b['expired']}" + (f"；观察名单：{b['watch']}" if b.get("watch") else ""))
         except Exception as e:
             log.exception("底部放量")
             R.step("底部放量", "warn", f"{type(e).__name__}: {e}"[:120])

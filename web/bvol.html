@@ -10,7 +10,10 @@
   #navc{height:240px}
   .st{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
   .st.new{background:#E8F0FE;color:#1967D2}.st.ordered,.st.open{background:#FEF7E0;color:#B06000}.st.bought,.st.filled{background:#FCE8E6;color:#C5221F}
-  .st.removed,.st.cancelled,.st.expired{background:#F1F3F4;color:#5F6368}
+  .st.removed,.st.cancelled,.st.expired,.st.skipped{background:#F1F3F4;color:#5F6368}
+  .st.watch{background:#E6F4EA;color:#137333}.st.signal{background:#D93025;color:#FFF}.st.rejected,.st.failed{background:#FEF7E0;color:#B06000}
+  tr.sig td{background:#FFF8F7}
+  details.more summary{cursor:pointer;font-size:13px;color:#5F6368;margin:10px 0 6px}
   tr.dh td{background:#FAFAF8;font-weight:600;font-size:12.5px}
   tr.gone td{opacity:.55}
   td.ops{white-space:nowrap}
@@ -32,16 +35,19 @@
     </div>
     <div id="banners"></div>
     <div class="cards4" id="kpi"></div>
-    <section class="card"><h2>选股 <span class="small mute">每个交易日 14:30 前后出 10 只：底部、最近几天突然放量、今天收阳还没涨停。点"买入"或"移除"</span></h2><div class="scroll"><table class="tight">
-      <thead><tr><th>股票</th><th class="r">现价</th><th class="r desk">选股时</th><th class="r">量能倍数</th><th class="r desk">近 5 日</th><th class="r desk">近 60 日</th>
-        <th class="r desk">距 120 日高</th><th class="r desk">流通市值</th><th>状态</th><th></th></tr></thead>
-      <tbody id="picks"></tbody></table></div></section>
+    <section class="card"><h2>观察名单 <span class="small mute">每天收盘后从候选里按形态分选前 10 只，观察 15 个交易日；缩量回踩后收阳站回 5 日线 = 回踩转强（14:30 起推送），建议这时再买</span></h2><div class="scroll"><table class="tight">
+      <thead><tr><th>股票</th><th class="r">现价</th><th>状态</th><th class="r">形态分</th><th class="r desk">放量天数</th><th class="r desk">横盘天数</th><th class="r desk">地量程度</th>
+        <th class="r desk">近 5 日</th><th class="r desk">流通市值</th><th class="r">止损位</th><th class="r desk">还剩</th><th></th></tr></thead>
+      <tbody id="picks"></tbody></table></div>
+      <details class="more"><summary id="othersum">没进观察名单的候选</summary><div class="scroll"><table class="tight">
+        <thead><tr><th>选股日</th><th>股票</th><th>状态</th><th class="desk">原因</th><th class="r">形态分</th><th class="r desk">放量天数</th><th class="r desk">横盘天数</th><th></th></tr></thead>
+        <tbody id="others"></tbody></table></div></details></section>
     <section class="card"><h2>买单 <span class="small mute">指定价格挂到下一个交易日收盘，次日开盘只在下一个开盘成交</span></h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th>方式</th><th class="r">指定价</th><th class="r">现价</th><th class="desk">挂单时间</th><th>有效到</th><th>状态</th><th class="desk">说明</th><th></th></tr></thead>
       <tbody id="orders"></tbody></table></div></section>
-    <section class="card"><h2>当前持仓 <span class="small mute">买入第二天起，盘中跌破 5 日线按现价清仓（跌停卖不出就等打开）；也可以点"卖出"手动卖</span></h2><div class="scroll"><table class="tight">
+    <section class="card"><h2>当前持仓 <span class="small mute">买入第二天起自动卖：收盘破放量区间低点次日开盘卖、盘中 −8% 硬止损、10 天没到 +10% 时间止损；+10% 卖一半，剩下破 5 日线卖。也可以点"卖出"手动卖</span></h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th class="desk">买入日</th><th class="r desk">股数</th><th class="r">买入价</th><th class="r">现价</th><th class="r">盈亏</th>
-        <th class="r">今天破位价</th><th class="r">离破位</th><th></th></tr></thead>
+        <th class="r">止损</th><th class="r">止盈 / 跟踪</th><th class="r desk">持有</th><th></th></tr></thead>
       <tbody id="pos"></tbody></table></div></section>
     <section class="card" id="sellcard" hidden><h2>卖单 <span class="small mute">手动卖出的记录：现价马上成交，指定价格挂到下一个交易日收盘，次日开盘只在下一个开盘成交</span></h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th>方式</th><th class="r">股数</th><th class="r">指定价</th><th class="r">现价 / 成交价</th><th class="desk">挂单时间</th><th>有效到</th><th>状态</th><th class="desk">说明</th><th></th></tr></thead>
@@ -62,7 +68,7 @@ const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleStrin
 const money = x => x === null || x === undefined ? "—" : Number(x).toLocaleString("zh-CN", { maximumFractionDigits: 0 });
 const num = (x, d = 2) => x === null || x === undefined || x === "" ? "—" : Number(x).toFixed(d);
 const pctv = x => x === null || x === undefined || x === "" ? '<span class="mute">—</span>' : `<span class="${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "+" : ""}${Number(x).toFixed(1)}%</span>`;
-const PS = { new: "待处理", removed: "已移除", ordered: "已挂单", bought: "已买入" };
+let PS = {};
 const OS = { open: "挂单中", filled: "已成交", cancelled: "已撤", expired: "已过期" };
 const KIND = { limit: "指定价格", open: "次日开盘" };
 const SKIND = { now: "现价", limit: "指定价格", open: "次日开盘" };
@@ -71,12 +77,15 @@ const nm = (n, s) => `<a href="stock.html?s=${s}"><b>${T.esc(n || s.slice(0, 6))
 
 async function load() {
   D = await T.api("/api/bvol");
+  PS = D.pick_st || {};
   const a = D.account, bn = [];
+  const rg = D.regime;
+  if (rg) bn.push(`<div class="banner ${rg.above ? "info" : "warn"}">上证 ${num(rg.close)}（${T.esc(rg.date.slice(5))}），20 日线 ${num(rg.ma20)}：${rg.above ? "在 20 日线上，回踩转强照常提示" : "在 20 日线下，暂停提示回踩转强（回测里这时候买跑输大盘）"}</div>`);
   const pl = D.pull;
   if (pl) bn.push(`<div class="banner ${pl.ok ? "info" : "bad"}">最近一次取选股（${T.esc(pl.at.slice(5))}）：${pl.ok ? `新增 ${pl.new} 只，今天共 ${pl.today} 只` : "失败：" + T.esc(pl.error || "")}</div>`);
   if (!a) bn.push(`<div class="banner info">账户还没建立：第一次下买单时自动建立，初始资金 ${wan(D.params.init_cash)}，每只买净值的 ${D.params.slot * 100}%。</div>`);
   const m = D.manual;
-  if (m) { const r = m.result || {}; bn.push(`<div class="banner ${m.error ? "bad" : "info"}">最近一次手动结算（${T.esc(m.at.slice(5, 16))}）：${T.esc(m.error || r.skipped || `结算到 ${r.date}，日K补买 ${r.bought}、补卖 ${r.sold}，过期挂单 ${r.expired}`)}</div>`); }
+  if (m) { const r = m.result || {}; bn.push(`<div class="banner ${m.error ? "bad" : "info"}">最近一次手动结算（${T.esc(m.at.slice(5, 16))}）：${T.esc(m.error || r.skipped || `结算到 ${r.date}，日K补买 ${r.bought}、补卖 ${r.sold}，过期挂单 ${r.expired}${r.watch ? "；观察名单：" + r.watch : ""}`)}</div>`); }
   document.getElementById("banners").innerHTML = bn.join("");
   renderRules(); renderPicks(); renderOrders();
   if (!a) { ["kpi", "pos", "trades"].forEach(id => document.getElementById(id).innerHTML = ""); document.getElementById("sellcard").hidden = true; drawNav(); return; }
@@ -91,21 +100,30 @@ async function load() {
 }
 
 function renderPicks() {
-  let last = null;
-  const rows = D.picks.map(p => {
-    const d = p.data || {};
-    const head = p.date !== last ? `<tr class="dh"><td colspan="10">${p.date}${p.date === D.pick_dates[0] ? "（最新）" : ""}</td></tr>` : "";
-    last = p.date;
-    const ops = p.status === "new" ? `<button class="btn sm primary" data-buy="${p.date}|${p.symbol}">买入</button> <button class="btn sm" data-rm="${p.date}|${p.symbol}">移除</button>`
-      : p.status === "removed" ? `<button class="btn sm" data-back="${p.date}|${p.symbol}">恢复</button>` : "";
-    return head + `<tr class="${p.status === "removed" ? "gone" : ""}"><td>${nm(p.name, p.symbol)}${d.yang === "假阳" ? ' <span class="pill gray" title="收盘价高于开盘价，但比昨天跌">假阳</span>' : ""}</td>
+  const W = D.watch || [], O = D.others || [];
+  const ops = p => ["new", "watch", "signal"].includes(p.status)
+      ? `<button class="btn sm ${p.status === "signal" ? "primary" : ""}" data-buy="${p.date}|${p.symbol}">买入</button> <button class="btn sm" data-rm="${p.date}|${p.symbol}">移除</button>`
+      : ["removed", "rejected", "skipped"].includes(p.status) ? `<button class="btn sm" data-back="${p.date}|${p.symbol}">${p.status === "removed" ? "恢复" : "放进观察"}</button>` : "";
+  const small = p => (p.mcap != null && p.mcap < D.params.small_cap) ? ' <span class="pill gray" title="流通市值小于 50 亿，回测里表现更好">小盘</span>' : "";
+  document.getElementById("picks").innerHTML = W.map(p => `<tr class="${p.status === "signal" ? "sig" : ""}">
+      <td>${nm(p.name, p.symbol)}${small(p)}<div class="small mute">${p.date.slice(5)} 选出${p.dried ? " · 已缩量回踩" : ""}</div></td>
       <td class="r num">${p.px ? num(p.px) : "—"}<div class="small">${p.chg != null ? pctv(p.chg * 100) : ""}</div></td>
-      <td class="r num desk">${num(d.price)}<div class="small">${pctv(d.pct)}</div></td>
-      <td class="r num">${num(d.vr)}</td><td class="r num desk">${pctv(d.r5)}</td><td class="r num desk">${pctv(d.r60)}</td>
-      <td class="r num desk">${pctv(d.dh120)}</td><td class="r num desk">${d.mcap != null ? num(d.mcap, 0) + " 亿" : "—"}</td>
-      <td>${st(PS, p.status)}</td><td class="ops">${ops}</td></tr>`;
-  }).join("");
-  document.getElementById("picks").innerHTML = rows || `<tr><td colspan="10" class="empty">还没有选股：每个交易日 14:30 前后出</td></tr>`;
+      <td>${st(PS, p.status)}${p.note ? `<div class="small mute" style="white-space:normal;max-width:240px">${T.esc(p.note)}</div>` : ""}</td>
+      <td class="r num">${p.score != null ? num(p.score, 0) : "—"}</td>
+      <td class="r num desk">${p.vdays != null ? p.vdays + " 天" : "—"}${p.vmax != null ? `<div class="small mute">单日最多 ${num(p.vmax * 100, 0)}%</div>` : ""}</td>
+      <td class="r num desk">${p.base_days != null ? p.base_days + " 天" : "—"}</td>
+      <td class="r num desk" title="放量前 20 日均量 ÷ 前 60 日均量，越小越是地量">${p.quiet != null ? num(p.quiet) : "—"}</td>
+      <td class="r num desk">${p.r5 != null ? pctv(p.r5 * 100) : "—"}</td>
+      <td class="r num desk">${p.mcap != null ? num(p.mcap, 0) + " 亿" : "—"}</td>
+      <td class="r num">${p.zone_low ? num(p.zone_low) : "—"}<div class="small">${p.dist != null ? "离 " + pctv(p.dist * 100) : ""}</div></td>
+      <td class="r num desk">${p.left != null ? p.left + " 天" : "—"}</td>
+      <td class="ops">${ops(p)}</td></tr>`).join("")
+    || `<tr><td colspan="12" class="empty">观察名单是空的：每个交易日 14:30 前后出候选，收盘后选出前 10 只</td></tr>`;
+  document.getElementById("othersum").textContent = `没进观察名单的候选（最近 ${D.pick_dates.length} 个选股日，${O.length} 只）`;
+  document.getElementById("others").innerHTML = O.map(p => `<tr class="gone"><td class="small">${p.date.slice(5)}</td><td>${nm(p.name, p.symbol)}</td>
+      <td>${st(PS, p.status)}</td><td class="note desk">${T.esc(p.note || "")}</td><td class="r num">${p.score != null ? num(p.score, 0) : "—"}</td>
+      <td class="r num desk">${p.vdays != null ? p.vdays + " 天" : "—"}</td><td class="r num desk">${p.base_days != null ? p.base_days + " 天" : "—"}</td>
+      <td class="ops">${ops(p)}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">没有</td></tr>`;
 }
 
 function renderOrders() {
@@ -119,14 +137,18 @@ function renderOrders() {
 
 function renderPos() {
   document.getElementById("pos").innerHTML = D.positions.map(p => {
-    const gap = p.line_today ? p.px / p.line_today - 1 : null;
-    return `<tr><td>${nm(p.name, p.symbol)}<div class="small mute mob">${p.buy_date} 买 · ${p.shares} 股</div></td>
+    const stop = p.act_date ? '<span class="small mute">卖过一半，不再止损</span>'
+      : `${p.zone_low ? num(p.zone_low) + '<div class="small mute">收盘破区间低点</div>' : ""}${num(p.hard)}<div class="small mute">盘中 −8%</div>`;
+    const tp = p.act_date ? `${p.t1 || !p.line_today ? "—" : num(p.line_today)}<div class="small mute">已卖一半，破 5 日线卖剩下的</div>`
+      : `${num(p.tp)}<div class="small mute">+10% 卖一半</div>`;
+    return `<tr><td>${nm(p.name, p.symbol)}${p.pend ? ' <span class="st failed" title="' + T.esc(p.pend) + '">明天开盘卖</span>' : ""}<div class="small mute mob">${p.buy_date} 买 · ${p.shares} 股</div></td>
     <td class="small desk">${p.buy_date}</td><td class="r num desk">${p.shares}</td><td class="r num">${num(p.buy_px)}</td><td class="r num">${num(p.px)}</td>
     <td class="r num">${T.pctc(p.ret, 1)}<div class="small mute">${money(p.pnl)}</div></td>
-    <td class="r num">${p.t1 ? '<span class="small mute">明天起</span>' : num(p.line_today)}</td><td class="r num">${gap === null ? "—" : pctv(gap * 100)}</td>
+    <td class="r num">${stop}</td><td class="r num">${tp}</td>
+    <td class="r num desk">${p.age} / ${D.params.time} 天</td>
     <td class="ops">${p.sell ? `<span class="st open" title="${T.esc(sellDesc(p.sell))}">卖单挂着</span> <button class="btn sm" data-scancel="${p.sell.id}">撤单</button>`
       : `<button class="btn sm" data-sell="${p.symbol}">卖出</button>`}</td></tr>`;
-  }).join("") || `<tr><td colspan="9" class="empty">空仓</td></tr>`;
+  }).join("") || `<tr><td colspan="10" class="empty">空仓</td></tr>`;
 }
 
 const sellDesc = o => `${SKIND[o.kind]}${o.kind === "limit" ? " " + num(o.limit_px) : ""} · ${o.shares ? o.shares + " 股" : "全部"} · ${o.start_date.slice(5)}${o.expire_date !== o.start_date ? "–" + o.expire_date.slice(5) : ""}`;
@@ -165,13 +187,15 @@ function drawNav() {
 function renderRules() {
   const p = D.params;
   document.getElementById("rules").innerHTML = [
-    "选股：Claude 定时任务每个交易日 14:24 左右在东方财富条件选股里筛，14:30 前后写好 10 只；系统 14:25 起每 2 分钟自动取一次（18:00 后取复盘时再补一次）。用的是盘中数据，和收盘后的结果会略有出入。",
-    "条件：非 ST、上市满 1 年、今天收阳、近 5 日没涨停；5 日均量 > 60 日均量 × 1.6 且 > 20 日均量 × 1.3；近 5 日涨跌 −3% ~ 10%、近 60 日涨幅 < 15%；离 120 日高点跌了 15% 以上、离 60 日低点涨不到 25%；流通市值 < 150 亿。按量能倍数（5 日均量 ÷ 60 日均量）排序。",
-    `买：每只买净值的 ${p.slot * 100}%（按手取整），同一只不重复持有；涨停价不成交。`,
-    "指定价格：挂单时现价不高于指定价就立刻按现价成交；否则挂到下一个交易日收盘，开盘就不高于指定价按开盘价，盘中跌到指定价按指定价成交，到期没成交自动撤。",
-    "次日开盘：下一个开盘按开盘价成交；开盘涨停或停牌就自动撤。",
-    "卖：买入第二天起，盘中现价跌破 5 日线就按现价全部卖出。破位价 = 前 4 天收盘的平均价（把现价算进 5 日线后，跌破 5 日线就等于跌破这个价），前一天收盘就能算出来。跌停卖不出就等打开再卖。",
-    "手动卖（持仓表点“卖出”，可以卖全部或按手卖一部分；买入当天不能卖）：现价 —— 交易时段内马上按现价成交；指定价格 —— 挂单时现价不低于指定价就立刻按现价成交，否则挂到下一个交易日收盘，开盘就不低于指定价按开盘价，盘中涨到指定价按指定价成交，到期没成交自动撤；次日开盘 —— 下一个开盘按开盘价卖，开盘跌停或停牌就撤。卖单挂着时，破 5 日线照样自动清仓，清仓后卖单自动撤。",
+    "选股：Claude 定时任务每个交易日 14:24 左右在东方财富条件选股里筛，把候选全部写进系统；系统 14:25 起每 2 分钟取一次。条件：非 ST、上市满 1 年、今天收阳、近 5 日没涨停；5 日均量 > 60 日均量 × 1.6 且 > 20 日均量 × 1.3；近 5 日涨跌 −3% ~ 10%、近 60 日涨幅 < 15%；离 120 日高点跌了 15% 以上、离 60 日低点涨不到 25%；流通市值 < 150 亿。",
+    "收盘复核：放量区间 = 选股日往前 5 天。5 天里至少 3 天成交量达到放量前 60 日均量的 1.5 倍，且没有哪天的量超过 5 天总量一半，否则“放量不合格”。合格的按形态分排序，前 10 只进观察名单，其余“没进前 10”（都可以手动放进观察）。",
+    "形态分（0–100）= 四项在当天候选里的排名百分位之和 × 25：放量前横盘天数（收盘价在 15% 区间内连续的天数，90 天封顶，越长越好）、放量前地量程度（前 20 日均量 ÷ 前 60 日均量，越小越好）、近 5 日涨幅（越小越好）、流通市值（越小越好）。",
+    "观察 15 个交易日：先缩量回踩（某天量不到放量期均量的 6 成、收盘在 5 日线下），之后某天收阳、站回 5 日线 = 回踩转强。盘中 14:30 起发现就标出来并推企业微信，收盘没站住自动取消；转强那天没买就回到观察，要再缩量回踩一次。收盘跌破放量区间最低价作废，满 15 天过期。上证在 20 日线下时不提示回踩转强。",
+    `买：建议在回踩转强时买（也可以随时买观察名单里的）。每只买净值的 ${p.slot * 100}%（按手取整），同一只不重复持有；涨停价不成交。`,
+    "指定价格：挂单时现价不高于指定价就立刻按现价成交；否则挂到下一个交易日收盘，开盘就不高于指定价按开盘价，盘中跌到指定价按指定价成交，到期没成交自动撤。次日开盘：下一个开盘按开盘价成交；开盘涨停或停牌就自动撤。",
+    "自动卖（买入第二天起）：收盘跌破放量区间最低价 → 下一个交易日开盘卖光；盘中跌到买入价 −8% → 卖光（硬止损）；10 个交易日没涨到过 +10% → 第 10 天 14:50 后卖光。涨到 +10% 先卖一半，之后不再止损，剩下的从第二天起盘中跌破 5 日线（破位价 = 前 4 天收盘均价）卖光。跌停卖不出就等打开。",
+    "手动卖（持仓表点“卖出”，可以卖全部或按手卖一部分；买入当天不能卖）：现价 —— 交易时段内马上按现价成交；指定价格 —— 挂单时现价不低于指定价就立刻按现价成交，否则挂到下一个交易日收盘，到价成交，到期自动撤；次日开盘 —— 下一个开盘按开盘价卖。卖单挂着时自动卖照样执行。",
+    "依据：research/exp_bvol2.py 回测（2022–2026，1600 只股票的样本，以沪市主板为主）。门槛是看了样本才定的，有拟合的风险，先在模拟账户里跑。",
     "费用同其他两个账户：佣金万 2.5（最低 5 元）、过户费、卖出印花税 0.05%、卖出滑点 0.08%。模拟账户，不接实盘。",
   ].map(x => `<li>${T.esc(x)}</li>`).join("");
 }

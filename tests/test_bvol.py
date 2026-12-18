@@ -1,4 +1,5 @@
-"""底部放量模拟账户（app/bvol.py）：取选股 → 移除 / 指定价格立刻成交 / 次日开盘 → 破 5 日线卖（跌停不卖）→ 挂单过期 → 日K补卖。"""
+"""底部放量模拟账户（app/bvol.py）：取选股 → 收盘复核放量、形态分前 10 进观察 → 缩量回踩后转强（上证 20 日线下不提示）→ 买单 →
+自动卖（区间低点 / 硬止损 / 时间止损 / +10% 卖一半后破 5 日线）→ 手动卖。"""
 import datetime as dt
 
 import pytest
@@ -6,7 +7,7 @@ import pytest
 from test_app import app_env, client  # noqa: F401
 
 S, F, G, H = "600810.SH", "002327.SZ", "603610.SH", "605268.SH"
-T0, T1, T2 = "2026-12-17", "2026-12-18", "2026-12-21"
+T0, T1, T2, T3, T4 = "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"
 
 
 def _setup(monkeypatch):
@@ -38,7 +39,7 @@ def _setup(monkeypatch):
     return bvol, db, at, q, bar
 
 
-def test_bvol_full_cycle(app_env, monkeypatch):  # noqa: F811
+def test_bvol_orders_and_stops(app_env, monkeypatch):  # noqa: F811
     bvol, db, at, q, bar = _setup(monkeypatch)
     # 14:20 还没到取选股的时间；14:26 取到 4 只（6 位代码也认）
     assert bvol.tick(at(T0, "14:20"))["pulled"] is None
@@ -76,10 +77,10 @@ def test_bvol_full_cycle(app_env, monkeypatch):  # noqa: F811
     assert p["line_date"] == T1 and p["line"] == pytest.approx((10.2 + 10 + 10 + 10) / 4)
     assert bvol.settle(T0, fetch=False)["skipped"]
 
-    # 第二天开盘：F 按开盘价买；G 开盘涨停撤单、选股回到待处理；S 跌停卖不出
+    # 第二天开盘：F 按开盘价买；G 开盘涨停撤单、选股回到待处理；S 开盘就跌停（低于硬止损 9.38）卖不出
     q(F, 20.0, 19.5, 20.0)
     q(G, 11.0, 10.0, 11.0)
-    q(S, 9.18, 10.2, 9.5)
+    q(S, 9.18, 10.2, 9.18)
     q(H, 5.5, 6.0, 5.6)
     out = bvol.tick(at(T1, "09:31"))
     assert out["trades"] == 1
@@ -89,12 +90,12 @@ def test_bvol_full_cycle(app_env, monkeypatch):  # noqa: F811
     assert db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (S,))           # 跌停，没卖
     assert db.q1("SELECT status FROM bv_order WHERE symbol=?", (H,))["status"] == "open"   # 5.5 > 5.0 没到价
 
-    # 跌停打开、还在 5 日线下 → 按现价全卖
-    q(S, 9.5, 10.2, 9.5)
+    # 跌停打开、还在硬止损下面 → 按现价全卖
+    q(S, 9.3, 10.2, 9.18)
     bvol.tick(at(T1, "10:00"))
     assert not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (S,))
     t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (S,))
-    assert t["price"] == 9.5 and t["shares"] == 98000 and t["pnl"] < 0 and "跌破 5 日线" in t["reason"]
+    assert t["price"] == 9.3 and t["shares"] == 98000 and t["pnl"] < 0 and "硬止损" in t["reason"]
 
     # 收盘：H 的指定价单到期撤掉；F 今天买的不卖
     bar(F, T1, 20.0, 20.5, 19.9, 20.2)
@@ -104,12 +105,12 @@ def test_bvol_full_cycle(app_env, monkeypatch):  # noqa: F811
     assert db.q1("SELECT status FROM bv_order WHERE symbol=?", (H,))["status"] == "expired"
     assert db.q1("SELECT line FROM bv_pos WHERE symbol=?", (F,))["line"] == pytest.approx((20.2 + 19.5 + 20 + 20) / 4)
 
-    # 第三天盘中撮合没跑：收盘按日K补卖（开盘就在破位价下面 → 按开盘价）
-    bar(F, T2, 19.0, 19.3, 18.5, 18.8)
+    # 第三天盘中撮合没跑：收盘按日K补卖（盘中跌到硬止损 20 × 0.92 = 18.40 → 按 18.40）
+    bar(F, T2, 19.0, 19.3, 18.2, 18.8)
     res = bvol.settle(T2, fetch=False)
     assert res["sold"] == 1 and res["n_pos"] == 0
     t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (F,))
-    assert t["price"] == 19.0 and "日K补" in t["reason"]
+    assert t["price"] == pytest.approx(18.4) and "硬止损" in t["reason"] and "日K补" in t["reason"]
     acc = bvol.account()
     nav = db.q1("SELECT nav FROM bv_nav WHERE date=?", (T2,))["nav"]
     assert nav == pytest.approx(acc["cash"]) and nav < 20_000_000
@@ -161,10 +162,10 @@ def test_bvol_manual_sell(app_env, monkeypatch):  # noqa: F811
     # 现价卖全部
     r = bvol.sell(F, "now", now=at(T1, "10:31"))
     assert r["filled"] == nf and r["order"]["status"] == "filled" and not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (F,))
-    # 次日开盘卖单挂着，盘中先破 5 日线 → 自动清仓，卖单自动撤
+    # 次日开盘卖单挂着，盘中先跌到硬止损（10.2 × 0.92）→ 自动清仓，卖单自动撤
     o2 = bvol.sell(S, "open", now=at(T1, "10:32"))["order"]
     assert o2["start_date"] == T2
-    q(S, 9.9, 10.2, 10.5)
+    q(S, 9.3, 10.2, 10.5)
     bvol.tick(at(T1, "13:05"))
     assert not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (S,))
     assert db.q1("SELECT status, note FROM bv_sell WHERE id=?", (o2["id"],))["note"] == "持仓已经卖完"
@@ -185,13 +186,15 @@ def test_bvol_manual_sell(app_env, monkeypatch):  # noqa: F811
     assert db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (H,))
     bar(G, T2, 8.5, 9.3, 8.4, 9.1)
     bar(H, T2, 5.4, 5.6, 5.4, 5.5)
-    res = bvol.settle(T2, fetch=False)
-    assert res["sold"] == 1 and not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (G,))
+    res = bvol.settle(T2, fetch=False)          # G 手动卖单按日K补；H 开盘跌停、打开后还在硬止损（6 × 0.92）下面 → 按收盘价自动卖
+    assert res["sold"] == 2 and not db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (G,))
     t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (G,))
     assert t["price"] == 9.0 and "日K补" in t["reason"]
     assert db.q1("SELECT status FROM bv_sell WHERE id=?", (og["id"],))["status"] == "filled"
+    t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (H,))
+    assert t["price"] == 5.5 and "硬止损" in t["reason"]
     v = bvol.view(live=False)
-    assert len(v["sells"]) == 6 and next(x for x in v["positions"] if x["symbol"] == H)["sell"] is None
+    assert len(v["sells"]) == 6 and not v["positions"]
 
 
 def test_bvol_api(app_env, monkeypatch):  # noqa: F811
@@ -220,3 +223,128 @@ def test_bvol_api(app_env, monkeypatch):  # noqa: F811
     assert c2.get("/api/bvol").status_code == 403
     assert c2.post("/api/admin/bvol/pull").status_code == 403
     assert c2.post("/api/admin/bvol/sell", json={"symbol": S, "kind": "now"}).status_code == 403
+
+
+def _hist(db, sym, days, vols, closes=None, low=None):
+    """日K历史：days 天，最后 5 天的量 = vols，其余量 1e6、收盘 10 附近横盘。"""
+    n = len(days)
+    for i, d in enumerate(days):
+        v = vols[i - (n - 5)] if i >= n - 5 else 1e6
+        c = closes[i - (n - 5)] if closes and i >= n - 5 else 10 + (i % 3) * 0.05
+        lo = low if (low and i >= n - 5) else c - 0.05
+        db.ex("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)",
+              (sym, d, c - 0.1, c + 0.05, lo, c, v, v * c, c))
+
+
+def _index(db, days, rising=True):
+    for i, d in enumerate(days[-25:]):
+        db.ex("INSERT OR REPLACE INTO board_bar(code,date,open,high,low,close,amount) VALUES(?,?,?,?,?,?,?)",
+              ("IDX000001", d, 3000, 3000, 3000, 3000 + (i if rising else -i) * 10, 1e9))
+
+
+def test_bvol_watch_flow(app_env, monkeypatch):  # noqa: F811
+    """收盘复核：放量 ≥ 3 天进观察、脉冲量不合格、形态分排不进前 N 的跳过 → 缩量回踩 → 盘中转强推送 → 买入 →
+    +10% 卖一半、剩下破 5 日线卖；另一只收盘破放量区间低点 → 次日开盘卖；时间止损。"""
+    import pandas as pd
+    bvol, db, at, q, bar = _setup(monkeypatch)
+    A, B, C = "600001.SH", "600002.SH", "600003.SH"
+    days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range(end=T0, periods=120)]
+    win = [10.0, 10.1, 10.2, 10.3, 10.4]
+    _hist(db, A, days, [2.0e6, 2.2e6, 1.0e6, 2.5e6, 2.4e6], win, low=9.8)
+    _hist(db, B, days, [1e6, 1e6, 1e6, 1e6, 8e6], win, low=9.8)
+    _hist(db, C, days, [2.0e6, 2.0e6, 2.0e6, 1.0e6, 2.0e6], [10.0, 10.3, 10.6, 10.9, 11.2], low=9.8)
+    _index(db, days + [T1, T2, T3, T4], rising=True)
+    sent = []
+    monkeypatch.setattr(bvol, "_notify", lambda title, lines: sent.append((title, lines)) or 1)
+    monkeypatch.setitem(bvol.P, "top", 1)
+    picks = [{"date": T0, "symbol": A, "name": "甲", "rank": 1, "data": {"mcap": 30}},
+             {"date": T0, "symbol": B, "name": "乙", "rank": 2, "data": {"mcap": 30}},
+             {"date": T0, "symbol": C, "name": "丙", "rank": 3, "data": {"mcap": 120}}]
+    from app import feed
+    monkeypatch.setattr(feed, "pull_picks", lambda days=3: picks)
+    bvol.tick(at(T0, "14:26"))
+    assert {r["status"] for r in db.q("SELECT status FROM bv_pick WHERE date=?", (T0,))} == {"new"}
+    r = bvol.settle(T0, fetch=False)               # 没下过单：账户不建，观察名单照样处理
+    assert "账户没建" in r["skipped"] and (r["watch_new"], r["rejected"], r["not_top"]) == (1, 1, 1)
+    pa, pb, pc = (db.q1("SELECT * FROM bv_pick WHERE symbol=?", (s,)) for s in (A, B, C))
+    assert pa["status"] == "watch" and pa["vdays"] == 4 and pa["zone_low"] == 9.8 and pa["base_days"] >= 90
+    assert pa["vs"] == pytest.approx(2.02e6) and pa["score"] > pc["score"]
+    assert pb["status"] == "rejected" and "放量只有 1 天" in pb["note"]
+    assert pc["status"] == "skipped" and "没进当天前 1" in pc["note"]
+    assert bvol.settle(T0, fetch=False)["skipped"]
+    # 第二天：缩量（< 2.02e6 × 0.6）且收盘在 5 日线下 → 记下缩量回踩，当天不算转强
+    db.ex("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)",
+          (A, T1, 10.3, 10.35, 10.0, 10.05, 1.0e6, 1e7, 10.05))
+    bvol.settle(T1, fetch=False)
+    pa = db.q1("SELECT * FROM bv_pick WHERE symbol=?", (A,))
+    assert pa["status"] == "watch" and pa["dried"] == 1
+    # 第三天 14:31：现价 10.40 > 前 4 天收盘均价、高于开盘 → 回踩转强并推送；14:20 还不看
+    q(A, 10.4, 10.05, 10.1)
+    assert bvol.tick(at(T2, "14:20"))["signals"] == 0
+    assert bvol.tick(at(T2, "14:31"))["signals"] == 1
+    assert db.q1("SELECT status FROM bv_pick WHERE symbol=?", (A,))["status"] == "signal" and "回踩转强" in sent[0][0]
+    # 买入：现价成交，持仓带上放量区间低点、硬止损、止盈价
+    assert bvol.place(T0, A, "limit", 10.5, now=at(T2, "14:35"))["filled"] == 96100
+    p = db.q1("SELECT * FROM bv_pos WHERE symbol=?", (A,))
+    assert (p["zone_low"], p["hard"], p["tp"]) == (9.8, pytest.approx(10.4 * 0.92, abs=1e-3), pytest.approx(11.44, abs=1e-3))
+    # C 手动放进观察后买入，后面测收盘破区间低点
+    bvol.set_pick(T0, C, "restore")
+    q(C, 10.3, 10.2, 10.2)
+    assert bvol.place(T0, C, "limit", 10.5, now=at(T2, "14:40"))["filled"] > 0
+    for s, b in ((A, (10.1, 10.5, 10.05, 10.45)), (C, (10.2, 10.4, 10.1, 10.3))):
+        db.ex("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", (s, T2, *b, 1e6, 1e7, b[3]))
+    if not db.q1("SELECT 1 FROM q_bar WHERE symbol=? AND date=?", (C, T1)):
+        db.ex("INSERT INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", (C, T1, 11, 11.1, 10.9, 11.0, 1e6, 1e7, 11))
+    bvol.settle(T2, fetch=False)
+    # 第四天：A 盘中涨到 +10% → 按 11.44 卖一半；C 收盘 9.70 跌破区间低点 9.80 → 记下明天开盘卖
+    q(A, 11.5, 10.45, 10.6)
+    assert bvol.tick(at(T3, "10:00"))["trades"] == 1
+    p = db.q1("SELECT * FROM bv_pos WHERE symbol=?", (A,))
+    assert p["shares"] == 48100 and p["act_date"] == T3 and p["half"] == 1
+    t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (A,))
+    assert t["price"] == pytest.approx(11.44, abs=1e-3) and t["shares"] == 48000 and "卖一半" in t["reason"]
+    db.ex("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", (A, T3, 10.6, 11.6, 10.5, 11.3, 1e6, 1e7, 11.3))
+    db.ex("INSERT OR REPLACE INTO q_bar(symbol,date,open,high,low,close,vol,amount,hfq) VALUES(?,?,?,?,?,?,?,?,?)", (C, T3, 10.2, 10.25, 9.6, 9.7, 1e6, 1e7, 9.7))
+    bvol.settle(T3, fetch=False)
+    assert db.q1("SELECT 1 FROM bv_pos WHERE symbol=?", (A,))                     # 当天卖了一半，剩下的明天才跟 5 日线
+    assert "跌破放量区间低点" in db.q1("SELECT pend FROM bv_pos WHERE symbol=?", (C,))["pend"]
+    line = db.q1("SELECT line FROM bv_pos WHERE symbol=?", (A,))["line"]
+    assert line == pytest.approx((10.05 + 10.45 + 11.3 + 10.4) / 4)
+    # 第五天：C 开盘就卖；A 跌破 5 日线 → 按破位价卖剩下的
+    q(C, 9.65, 9.7, 9.65)
+    q(A, line - 0.3, 11.3, 11.2)
+    assert bvol.tick(at(T4, "09:45"))["trades"] == 2
+    assert not db.q1("SELECT 1 FROM bv_pos WHERE symbol IN (?,?)", (A, C))
+    t = db.q("SELECT * FROM bv_trade WHERE symbol=? AND side='sell' ORDER BY id", (A,))[-1]
+    assert t["price"] == pytest.approx(line) and "跌破 5 日线" in t["reason"]
+    t = db.q("SELECT * FROM bv_trade WHERE symbol=? AND side='sell' ORDER BY id", (C,))[-1]
+    assert t["price"] == 9.65 and "跌破放量区间低点" in t["reason"]
+    v = bvol.view(live=False)
+    assert v["regime"]["above"] and {p["symbol"]: p["status"] for p in v["others"]} == {A: "bought", B: "rejected", C: "bought"} and v["pick_st"]["skipped"] == "没进前 10"
+
+
+def test_bvol_regime_and_time_stop(app_env, monkeypatch):  # noqa: F811
+    """上证在 20 日线下不标转强；买入满 10 个交易日没涨到 +10%，14:50 后时间止损。"""
+    import pandas as pd
+    bvol, db, at, q, bar = _setup(monkeypatch)
+    A = "600001.SH"
+    days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range(end=T2, periods=120)]
+    _hist(db, A, days, [2e6] * 5)
+    _index(db, days, rising=False)
+    db.ex("INSERT INTO bv_pick(date,symbol,name,rank,data,status,zone_low,vs,vdays,vmax,dried,until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+          (T0, A, "甲", 1, "{}", "watch", 9.0, 2e6, 3, 0.3, 1, "2027-01-10"))
+    q(A, 10.5, 10.0, 10.1)
+    assert bvol.regime(T2)["above"] is False
+    assert bvol.tick(at(T2, "14:31"))["signals"] == 0
+    _index(db, days, rising=True)
+    assert bvol.tick(at(T2, "14:32"))["signals"] == 1
+    # 时间止损：10 个交易日前买的，没到过 +10%
+    bvol.ensure_account(T0)
+    buy = days[-11]
+    db.ex("INSERT INTO bv_pos(symbol,name,shares,cost_total,buy_date,buy_px,last_px,zone_low,hard,tp) VALUES(?,?,?,?,?,?,?,?,?,?)",
+          (A, "甲", 1000, 10000, buy, 10.0, 10.0, 9.0, 9.2, 11.0))
+    q(A, 10.3, 10.2, 10.2)
+    assert bvol.tick(at(T2, "14:40"))["trades"] == 0
+    assert bvol.tick(at(T2, "14:51"))["trades"] == 1
+    t = db.q1("SELECT * FROM bv_trade WHERE symbol=? AND side='sell'", (A,))
+    assert t["price"] == 10.3 and "时间止损" in t["reason"]
