@@ -1,8 +1,8 @@
-# 部署 44bfd471 · 2026-12-18 11:46:22 · success
+# 部署 a5135739 · 2026-12-18 11:52:10 · success
 
-提交：底部放量：允许手动卖出（现价 / 指定价格 / 次日开盘，可卖全部或按手卖一部分）
+提交：底部放量：T+1 提示改成“下一个交易日”（周五买入要到周一才能卖）
 
-- 新表 bv_sell 记手动卖单；持仓表每行加“卖出”，挂着卖单的显示“卖单挂着 + 撤单”，另加“卖单”记录卡片
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
@@ -115,7 +115,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-85 passed, 124 warnings in 95.41s (0:01:35)
+85 passed, 124 warnings in 76.40s (0:01:16)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -127,20 +127,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 5.8G（已用 85%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-85 passed, 124 warnings in 129.86s (0:02:09)
+85 passed, 124 warnings in 128.18s (0:02:08)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 44bfd4718321bb143d6f41ae8fffe096e6864b84
+✓ 已启用版本 a513573963afae3d64a7e5cbfa462ddc3354bc0d
 ```
 
 ## 服务器状态
 
 ```
-版本：44bfd4718321bb143d6f41ae8fffe096e6864b84
+版本：a513573963afae3d64a7e5cbfa462ddc3354bc0d
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -152,11 +152,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Fri 2026-12-18 11:47:05 CST      38s Fri 2026-12-18 11:46:05 CST      21s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Fri 2026-12-18 14:30:00 CST 2h 43min Thu 2026-12-17 14:30:00 CST      21h ago tsignal-intraday.timer      tsignal-intraday.service
-Fri 2026-12-18 15:30:00 CST 3h 43min Thu 2026-12-17 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
-Fri 2026-12-18 15:35:00 CST 3h 48min Thu 2026-12-17 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
-Fri 2026-12-18 17:10:00 CST 5h 23min Thu 2026-12-17 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
+Fri 2026-12-18 11:53:05 CST      52s Fri 2026-12-18 11:52:05 CST       7s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Fri 2026-12-18 14:30:00 CST 2h 37min Thu 2026-12-17 14:30:00 CST      21h ago tsignal-intraday.timer      tsignal-intraday.service
+Fri 2026-12-18 15:30:00 CST 3h 37min Thu 2026-12-17 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
+Fri 2026-12-18 15:35:00 CST 3h 42min Thu 2026-12-17 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
+Fri 2026-12-18 17:10:00 CST 5h 17min Thu 2026-12-17 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
@@ -176,5 +176,5 @@ failed TypeError: can't compare offset-naive and offset-aware datetimes
 2026-12-18 10:24:06 quant-tick 成交 1 笔
 
 /dev/vda2        40G   32G  5.8G  85% /
-Mem:            3723        1177        1586           3        1227        2546
+Mem:            3723        1173        1587           3        1228        2549
 ```
