@@ -437,27 +437,26 @@ function qnCandles(id,K,opt){const el=document.getElementById(id); if(!el) retur
  el.innerHTML=qnSvg(W,H,g)}
 (function(){/* 双响炮 */ const K=[]; let p=10; for(let i=0;i<8;i++){const o=p, c=p*(1+(Math.sin(i)*0.01)); K.push([o,Math.max(o,c)*1.008,Math.min(o,c)*0.992,c]); p=c}
  const z1=p*1.1; K.push([p*1.01,z1,p*1.005,z1]); p=z1; const lo1=K[K.length-1][2];
- [-0.015,0.008,-0.012,-0.006,0.01,-0.009].forEach(r=>{const o=p, c=p*(1+r); K.push([o,Math.max(o,c)*1.01,Math.max(lo1*1.004,Math.min(o,c)*0.99),c]); p=c});
+ [-0.03,-0.018,0.008,-0.015,0.006,-0.01].forEach(r=>{const o=p, c=p*(1+r); K.push([o,Math.max(o,c)*1.01,Math.max(lo1*1.004,Math.min(o,c)*0.99),c]); p=c});
  const z2=p*1.1; K.push([p*1.02,z2,p*1.01,z2]); p=z2; [0.03,0.02].forEach(r=>{const o=p, c=p*(1+r); K.push([o,c*1.01,o*0.99,c]); p=c});
  qnCandles('qn-fig-c5a',K,{notes:[[8,'前炮'],[15,'后炮']],hline:[lo1,'前炮最低价']});
- /* 芙蓉出水 */ const F=[]; p=14; for(let i=0;i<14;i++){const o=p, c=p*(1-0.022+Math.sin(i)*0.006); F.push([o,o*1.006,c*0.994,c]); p=c}
- for(let i=0;i<22;i++){const o=p, c=p*(1+Math.sin(i*1.7)*0.006); F.push([o,Math.max(o,c)*1.006,Math.min(o,c)*0.994,c]); p=c}
+ /* 芙蓉出水 */ const F=[]; p=14; for(let i=0;i<9;i++){const o=p, c=p*(1-0.025+Math.sin(i)*0.006); F.push([o,o*1.006,c*0.994,c]); p=c}
+ for(let i=0;i<20;i++){const o=p, c=p*(1+Math.sin(i*1.7)*0.006); F.push([o,Math.max(o,c)*1.006,Math.min(o,c)*0.994,c]); p=c}
  const z=p*1.1; F.push([p*1.005,z,p,z]); p=z; [0.02,-0.01].forEach(r=>{const o=p,c=p*(1+r); F.push([o,Math.max(o,c)*1.01,Math.min(o,c)*0.99,c]); p=c});
- qnCandles('qn-fig-c5b',F,{ma:[[5,'#e8a317'],[10,'#7a5cff'],[20,'#1a73e8']],notes:[[36,'芙蓉出水']]});})();
-(function(){/* 六个等级 */ const el=document.getElementById('qn-fig-c3'); if(!el) return; const W=640,H=150,X=m=>30+m/240*(W-60);
+ qnCandles('qn-fig-c5b',F,{ma:[[5,'#e8a317'],[10,'#7a5cff'],[20,'#1a73e8']],notes:[[29,'芙蓉出水',12]]});})();
+(function(){/* 六个等级 */ const el=document.getElementById('qn-fig-c3'); if(!el) return; const W=640,H=130,X=i=>60+i*(W-120)/5;
  const G=[[0,'钻石','一字'],[5,'黄金','高开3%+，5分钟内'],[35,'白银','9:35–10:30'],[90,'翡翠','10:30–11:30'],[150,'青铜','13:00–14:00'],[210,'黑铁','14:00–15:00']];
- let g=`<line x1="30" x2="${W-30}" y1="70" y2="70" stroke="var(--line)" stroke-width="6" stroke-linecap="round"/>`;
- [[0,'9:30'],[60,'10:30'],[120,'11:30/13:00'],[180,'14:00'],[240,'15:00']].forEach(([m,t])=>g+=`<text x="${X(m)}" y="100" font-size="11" fill="var(--mute)" text-anchor="${m===0?'start':m===240?'end':'middle'}">${t}</text>`);
- G.forEach(([m,n,t],i)=>{const op=1-i*0.13; g+=`<circle cx="${X(m)}" cy="70" r="9" fill="var(--red)" opacity="${op}"/><text x="${X(m)+(i===0?4:0)}" y="${i%2?50:40}" font-size="13" font-weight="700" text-anchor="${i===0?'start':'middle'}" fill="var(--ink)">${n}</text><text x="${X(m)+(i===0?4:0)}" y="${i%2?128:138}" font-size="11" text-anchor="${i===0?'start':'middle'}" fill="var(--mute)">${t}</text>`});
+ let g=`<line x1="${X(0)}" x2="${X(5)}" y1="60" y2="60" stroke="var(--line)" stroke-width="6" stroke-linecap="round"/><text x="${X(0)}" y="122" font-size="11" fill="var(--mute)" text-anchor="middle">强</text><text x="${X(5)}" y="122" font-size="11" fill="var(--mute)" text-anchor="middle">弱</text>`;
+ G.forEach(([m,n,t],i)=>{const op=1-i*0.14; g+=`<circle cx="${X(i)}" cy="60" r="${12-i}" fill="var(--red)" opacity="${op}"/><text x="${X(i)}" y="34" font-size="14" font-weight="700" text-anchor="middle" fill="var(--ink)">${n}</text><text x="${X(i)}" y="92" font-size="11" text-anchor="middle" fill="var(--mute)">${t.replace('，5分钟内','')}</text>${i===1?`<text x="${X(i)}" y="106" font-size="11" text-anchor="middle" fill="var(--mute)">5 分钟内</text>`:''}`});
  el.innerHTML=qnSvg(W,H,g)})();
 (function(){/* 心电波 + 钓鱼波 */ const el=document.getElementById('qn-fig-c7'); if(!el) return; const W=640,H=300; let g='';
  const X=i=>30+i*(W-60)/240; let s='', y=0.3; for(let i=0;i<=240;i++){ if(i%9===0) y=0.3+((i*37)%7-3)*0.12; s+=(i?'L':'M')+X(i).toFixed(1)+' '+(70-y*30).toFixed(1); }
  g+=`<text x="30" y="18" font-size="13" font-weight="700" fill="var(--ink)">心电波</text><path d="${s}" fill="none" stroke="var(--ink)" stroke-width="1.3"/>`;
  for(let i=0;i<=240;i+=9) g+=`<rect x="${X(i)-1}" y="${118-((i*13)%5+1)*3}" width="2" height="${((i*13)%5+1)*3}" fill="var(--mute)"/>`;
  let f='', yy=0; const P=[]; for(let i=0;i<=240;i++){yy=i<8?i*0.9:(i<25?7.2-0.22*(i-8):3.5-3.2*(i-25)/215+0.4*Math.sin(i/6)); P.push(yy); f+=(i?'L':'M')+X(i).toFixed(1)+' '+(220-yy*9).toFixed(1)}
- g+=`<text x="30" y="150" font-size="13" font-weight="700" fill="var(--ink)">钓鱼波</text><line x1="30" x2="${W-30}" y1="220" y2="220" stroke="var(--mute)" stroke-dasharray="4 4"/><path d="${f}" fill="none" stroke="var(--ink)" stroke-width="1.3"/>`;
+ g+=`<text x="${W-30}" y="150" font-size="13" font-weight="700" text-anchor="end" fill="var(--ink)">钓鱼波</text><line x1="30" x2="${W-30}" y1="220" y2="220" stroke="var(--mute)" stroke-dasharray="4 4"/><path d="${f}" fill="none" stroke="var(--ink)" stroke-width="1.3"/>`;
  for(let i=0;i<=240;i+=2){const v=i<8?16:(i<40?9:3+((i*7)%4)); g+=`<rect x="${X(i)-0.8}" y="${290-v*2.2}" width="1.6" height="${v*2.2}" fill="${i<8?'var(--red)':'var(--green)'}" opacity=".8"/>`}
- g+=`<text x="${X(9)}" y="${220-7.2*9-8}" font-size="12" fill="var(--green)" font-weight="700">几笔大单拉高</text>`;
+ g+=`<text x="${X(12)}" y="${220-7.2*9+4}" font-size="12" fill="var(--red)" font-weight="700">几笔大单拉高，随后一路回落</text>`;
  el.innerHTML=qnSvg(W,H,g)})();
 /* c1 环境 + 基因 */
 const QNENV={bull:['可以做，仓位可到八成','牛市是涨停战法的最佳环境。','var(--red)'],flat:['可以做，控制仓位','平衡市也适用，形态好的多分配。','var(--red)'],dn45:['小仓位参与','下降斜率小于 45 度，小仓位试，三成以下。','var(--ink)'],dn60:['禁止参与','下降角度大于 60 度，学会等待。','var(--green)'],bear:['不做，等','单边熊市里涨停的概率远小于牛市，主力也会因系统风险杀跌出局。','var(--green)']};
