@@ -1,6 +1,6 @@
 """底部放量回测的数据（2026-12-18）：在 GitHub Actions 上跑（沙盒连不上行情网站），不带任何账号凭证。
 
-  python research/fetch_bvol.py 输出目录 [起始日期=2021-06-01]
+  python research/fetch_bvol.py 输出目录 [起始日期=2021-06-01] [分片 k/n，例如 0/4]
 
 输出：
 - universe.csv：现在的沪深 A 股列表（新浪）：symbol, name, price（最新价）, nmc（流通市值，万元）
@@ -81,13 +81,14 @@ def bars(sym, start):
     return out
 
 
-def main(out, start="2021-06-01"):
+def main(out, start="2021-06-01", shard="0/1"):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     uni = sina_list()
     uni.to_csv(out / "universe.csv", index=False)
-    print("股票", len(uni), flush=True)
-    syms = list(uni.symbol)
+    k0, n0 = (int(x) for x in shard.split("/"))
+    syms = [s for s in uni.symbol if int(s[:6]) % n0 == k0]
+    print("股票", len(uni), "本分片", len(syms), flush=True)
     got, bad = [], []
 
     def one(s):
@@ -110,9 +111,7 @@ def main(out, start="2021-06-01"):
     df = pd.DataFrame(got, columns=["symbol", "date", "open", "high", "low", "close", "vol"])
     for c in ["open", "high", "low", "close", "vol"]:
         df[c] = df[c].astype("float32")
-    df["k"] = df.symbol.map(lambda s: int(s[:6]) % 4)
-    for k, g in df.groupby("k"):
-        g.drop(columns="k").reset_index(drop=True).to_parquet(out / f"bars_{k}.parquet", compression="zstd")
+    df.to_parquet(out / f"bars_{k0}.parquet", compression="zstd")
     pd.DataFrame(bad, columns=["symbol", "err"]).to_csv(out / "failed.csv", index=False)
     print("行数", len(df), "日期", df.date.min(), df.date.max(), flush=True)
 
