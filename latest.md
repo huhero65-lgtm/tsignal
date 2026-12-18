@@ -1,14 +1,14 @@
-# 部署 f7ffa390 · 2026-12-18 10:20:45 · success
+# 部署 44bfd471 · 2026-12-18 11:46:22 · success
 
-提交：去掉“量化 · 账户对比”页面（用户不需要）
+提交：底部放量：允许手动卖出（现价 / 指定价格 / 次日开盘，可卖全部或按手卖一部分）
 
-- 删除 web/accounts.html、左侧菜单和手机底部菜单入口、三个量化账户页上的“账户对比”按钮
+- 新表 bv_sell 记手动卖单；持仓表每行加“卖出”，挂着卖单的显示“卖单挂着 + 撤单”，另加“卖单”记录卡片
 
 ## 部署输出
 
 ```
-........................................................................ [ 85%]
-............                                                             [100%]
+........................................................................ [ 84%]
+.............                                                            [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -16,7 +16,7 @@
 
 tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
-tests/test_bvol.py: 2 warnings
+tests/test_bvol.py: 3 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
@@ -32,7 +32,7 @@ tests/test_vp.py: 1 warning
 
 tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
-tests/test_bvol.py: 2 warnings
+tests/test_bvol.py: 3 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
@@ -115,7 +115,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-84 passed, 122 warnings in 105.30s (0:01:45)
+85 passed, 124 warnings in 95.41s (0:01:35)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -127,20 +127,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 5.8G（已用 85%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-84 passed, 122 warnings in 126.23s (0:02:06)
+85 passed, 124 warnings in 129.86s (0:02:09)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 f7ffa390a8ddb494b112c1dfec1cb5482df99894
+✓ 已启用版本 44bfd4718321bb143d6f41ae8fffe096e6864b84
 ```
 
 ## 服务器状态
 
 ```
-版本：f7ffa390a8ddb494b112c1dfec1cb5482df99894
+版本：44bfd4718321bb143d6f41ae8fffe096e6864b84
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -151,15 +151,14 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                             PASSED UNIT                        ACTIVATES
-Fri 2026-12-18 10:21:05 CST      14s Fri 2026-12-18 10:20:05 CST     44s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Fri 2026-12-18 14:30:00 CST  4h 9min Thu 2026-12-17 14:30:00 CST     19h ago tsignal-intraday.timer      tsignal-intraday.service
-Fri 2026-12-18 15:30:00 CST  5h 9min Thu 2026-12-17 15:30:00 CST     18h ago tsignal-close.timer         tsignal-close.service
-Fri 2026-12-18 15:35:00 CST 5h 14min Thu 2026-12-17 15:35:00 CST     18h ago tsignal-market.timer        tsignal-market.service
-Fri 2026-12-18 17:10:00 CST       6h Thu 2026-12-17 17:40:00 CST     16h ago tsignal-sector-export.timer tsignal-sector-export.service
+NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
+Fri 2026-12-18 11:47:05 CST      38s Fri 2026-12-18 11:46:05 CST      21s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Fri 2026-12-18 14:30:00 CST 2h 43min Thu 2026-12-17 14:30:00 CST      21h ago tsignal-intraday.timer      tsignal-intraday.service
+Fri 2026-12-18 15:30:00 CST 3h 43min Thu 2026-12-17 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
+Fri 2026-12-18 15:35:00 CST 3h 48min Thu 2026-12-17 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
+Fri 2026-12-18 17:10:00 CST 5h 23min Thu 2026-12-17 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
 [auction] 交易日检查 ok 
@@ -174,7 +173,8 @@ failed TypeError: can't compare offset-naive and offset-aware datetimes
 2026-12-18 09:30:06 quant-tick 成交 1 笔
 2026-12-18 09:51:06 到价提醒 1 条
 2026-12-18 10:11:06 quant-tick 成交 1 笔
+2026-12-18 10:24:06 quant-tick 成交 1 笔
 
 /dev/vda2        40G   32G  5.8G  85% /
-Mem:            3723        1305        1489           3        1195        2417
+Mem:            3723        1177        1586           3        1227        2546
 ```
