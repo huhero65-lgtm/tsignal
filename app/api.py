@@ -924,6 +924,87 @@ def dbl_bootstrap(u=Depends(admin_user)):
     return {"ok": dbl.bootstrap_async()}
 
 
+class BvolPick(BaseModel):
+    date: str
+    symbol: str
+    action: str = "remove"
+
+
+class BvolOrder(BaseModel):
+    date: str
+    symbol: str
+    kind: str
+    price: float | None = None
+
+
+class BvolCancel(BaseModel):
+    id: int
+
+
+def _bvol_call(fn, *a):
+    from . import bvol
+    try:
+        return fn(*a)
+    except bvol.BvolError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@r.get("/bvol")
+def bvol_view(u=Depends(admin_user)):
+    """量化交易 · 底部放量（第三个模拟账户：每天选股，手动买入，破 5 日线清仓）。"""
+    from . import bvol
+    v = bvol.view()
+    v["manual"] = json.loads(db.get_setting("bvol_last_manual") or "null")
+    return v
+
+
+@r.post("/admin/bvol/pick")
+def bvol_pick(body: BvolPick, u=Depends(admin_user)):
+    """移除（action=remove）或恢复（restore）一只选股。"""
+    from . import bvol
+    return _bvol_call(bvol.set_pick, body.date, body.symbol, body.action)
+
+
+@r.post("/admin/bvol/order")
+def bvol_order(body: BvolOrder, u=Depends(admin_user)):
+    """买入一只选股：kind = limit 指定价格（price）/ open 次日开盘。盘中挂单时现价不高于指定价立刻成交。"""
+    from . import bvol
+    return _bvol_call(bvol.place, body.date, body.symbol, body.kind, body.price)
+
+
+@r.post("/admin/bvol/cancel")
+def bvol_cancel(body: BvolCancel, u=Depends(admin_user)):
+    from . import bvol
+    return _bvol_call(bvol.cancel, body.id)
+
+
+@r.post("/admin/bvol/pull")
+def bvol_pull(u=Depends(admin_user)):
+    """马上从 Supabase 取一次选股。"""
+    from . import bvol, feed
+    try:
+        return bvol.pull()
+    except feed.FeedError as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@r.post("/admin/bvol/settle")
+def bvol_settle(u=Depends(admin_user)):
+    """底部放量手动结算（后台运行；结果看 /api/bvol）。"""
+    from . import bvol
+    import threading
+
+    def go():
+        try:
+            res = bvol.settle()
+            db.put_setting("bvol_last_manual", json.dumps({"at": str(market.now())[:19], "result": res}, ensure_ascii=False, default=str))
+        except Exception as e:      # noqa: BLE001
+            log.exception("底部放量手动结算失败")
+            db.put_setting("bvol_last_manual", json.dumps({"at": str(market.now())[:19], "error": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+    threading.Thread(target=go, daemon=True).start()
+    return {"ok": True}
+
+
 class FeedConf(BaseModel):
     url: str
     key: str

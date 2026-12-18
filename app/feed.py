@@ -3,6 +3,7 @@
 
 - 收盘后服务器把跟踪板块的数据（watch.json 同样内容）写进 Supabase 表 tsignal_watch，板块点评任务从那里读；
 - 盘后复盘、板块点评任务把文章写进 Supabase 表 tsignal_articles（kind = review / sector，每天一条）；
+- 底部放量选股任务（每个交易日 14:24 左右）把 10 只选股写进 tsignal_picks（date, symbol, name, rank, data），服务器盘中取回；
 - 服务器每 5 分钟（18:00–22:00）取回最近几天的文章，存成 reviews/YYYY-MM-DD.md、reviews/sectors/YYYY-MM-DD.md，
   页面照旧读服务器上的文件；当天的复盘第一次取到时推一次企业微信群。
 
@@ -110,6 +111,21 @@ def pull_mainlines(days=7):
         db.ex("INSERT OR REPLACE INTO claude_mainline(date, data, updated_at) VALUES(?,?,datetime('now','localtime'))", (d, text))
         got.append(d)
     return got
+
+
+def pull_picks(days=3):
+    """取回 Claude 定时任务（每个交易日 14:24 左右）写在 tsignal_picks 里的底部放量选股。返回 [{date, symbol, name, rank, data}]。"""
+    if not configured():
+        raise FeedError("没有配置 Supabase（SUPABASE_URL / SUPABASE_KEY）")
+    since = (market.today() - dt.timedelta(days=days)).isoformat()
+    try:
+        with _client() as c:
+            r = c.get("/tsignal_picks", params={"select": "date,symbol,name,rank,data", "date": f"gte.{since}", "order": "date.asc,rank.asc"})
+    except httpx.HTTPError as e:
+        raise FeedError(f"连不上 Supabase：{type(e).__name__}") from e
+    if r.status_code >= 300:
+        raise FeedError(f"Supabase 返回 HTTP {r.status_code}：{r.text[:120]}")
+    return r.json()
 
 
 def mainlines(limit=30):

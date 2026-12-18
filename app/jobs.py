@@ -318,6 +318,19 @@ def run_market(date=None, force=False):
         except Exception as e:
             log.exception("双涨停")
             R.step("双涨停", "warn", f"{type(e).__name__}: {e}"[:120])
+        # 量化交易 · 底部放量（第三个模拟账户：选股自动、买入手动、破 5 日线清仓）
+        try:
+            if config.S.data_source != "parquet":
+                from . import bvol
+                b = bvol.settle(date)
+                if b.get("skipped"):
+                    R.step("底部放量", "skipped", b["skipped"])
+                else:
+                    R.step("底部放量", "ok", f"净值 {b['nav'] / 1e4:,.0f} 万，持仓 {b['n_pos']} 只；日K补买 {b['bought']}、补卖 {b['sold']}，"
+                           f"过期挂单 {b['expired']}")
+        except Exception as e:
+            log.exception("底部放量")
+            R.step("底部放量", "warn", f"{type(e).__name__}: {e}"[:120])
         # 板块数据导出给板块点评任务（写进 Supabase；没配置就只存文件）
         try:
             if config.S.data_source != "parquet":
@@ -545,6 +558,11 @@ def run_feed_pull():
         if market.is_trading_day(market.today()) and market.now().strftime("%H:%M") >= "19:30" and not reviews._path(today).is_file():
             health.alert_once("review", "今天的大盘复盘还没同步过来", ["定时任务 18:30 开始写，正常 18:45 前会写进 Supabase",
                                                                         "可能任务失败了，看看邮箱里有没有失败说明"])
+        try:
+            from . import bvol
+            got["picks"] = bvol.pull()["new"]          # 底部放量选股：盘中没取到时这里补
+        except Exception as e:                       # noqa: BLE001  选股取不到不影响复盘
+            log.warning("底部放量选股没取回：%s", e)
         if got["review"] or got["sector"]:
             log.info("取回文章：复盘 %s，板块点评 %s", got["review"], got["sector"])
         if today in got["review"]:

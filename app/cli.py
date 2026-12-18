@@ -9,7 +9,7 @@
   backup                备份数据库（保留 30 天）
   push-review [日期]     推送当天（或指定日期）的大盘复盘到企业微信群（复盘同步后由 GitHub 工作流调用）
   quant-settle [日期] [--force]  量化交易（热点主线做T版）结算，默认最近一个已收盘的交易日
-  quant-tick            盘中到价提醒 + 量化交易撮合（交易时段每分钟由定时器调用；没事不输出）
+  quant-tick            盘中到价提醒 + 量化交易撮合 + 底部放量取选股 / 撮合（交易时段每分钟由定时器调用；没事不输出）
   feed-pull             从 Supabase 取回定时任务写的复盘和板块点评（每 5 分钟，18:00–22:00）
   export-sectors        导出跟踪的板块数据（reviews/sectors/watch.json），供 Claude 写板块点评
   create-admin          创建管理员（读环境变量 ADMIN_USERNAME / ADMIN_PASSWORD，已存在则跳过）
@@ -59,6 +59,14 @@ def run(argv):
             return 1
         if r.get("trades"):
             print(f"{market.now():%F %T} quant-tick 成交 {r['trades']} 笔")
+        try:
+            from . import bvol
+            b = bvol.tick()                          # 底部放量：取选股 + 撮合买单 + 破 5 日线卖
+            if b.get("trades") or (b.get("pulled") or {}).get("new"):
+                print(f"{market.now():%F %T} 底部放量 成交 {b['trades']} 笔，新选股 {(b.get('pulled') or {}).get('new', 0)} 只")
+        except Exception as e:      # noqa: BLE001
+            print(f"{market.now():%F %T} 底部放量 tick 失败：{type(e).__name__}: {e}")
+            return 1
         return 0
     elif cmd == "quant-settle":
         from . import quant

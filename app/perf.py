@@ -300,6 +300,14 @@ def accounts():
     except Exception:       # noqa: BLE001  双涨停表还没建（没打开过双涨停）
         da, navs, trades, pos = None, [], [], []
     out.append(_account_stats("dbl", "双涨停", "dbl.html", da, navs, trades, pos))
+    try:
+        ba = db.q1("SELECT * FROM bv_account ORDER BY id LIMIT 1")
+        navs = db.q("SELECT date, nav, cash, mv, n_pos FROM bv_nav ORDER BY date") if ba else []
+        trades = db.q("SELECT date, symbol, side, shares, amount, fee, pnl FROM bv_trade ORDER BY date, id") if ba else []
+        pos = db.q("SELECT symbol FROM bv_pos") if ba else []
+    except Exception:       # noqa: BLE001  底部放量表还没建
+        ba, navs, trades, pos = None, [], [], []
+    out.append(_account_stats("bvol", "底部放量", "bvol.html", ba, navs, trades, pos))
     starts = [a["start"] for a in out if a.get("exists")]
     hs = []
     if starts:

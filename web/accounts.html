@@ -41,10 +41,10 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261217"></script>
+<script src="assets/app.js?v=20261217b"></script>
 <script src="assets/lightweight-charts.js"></script>
 <script>
-const COL = { quant: "#D93025", dbl: "#1A73E8" };
+const COL = { quant: "#D93025", dbl: "#1A73E8", bvol: "#188038" };
 let D = null, base = "own", chart = null;
 const wan = x => x === null || x === undefined ? "—" : (x / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: Math.abs(x) < 1e5 ? 1 : 0 }) + " 万";
 const pctw = x => x === null || x === undefined ? "—" : (x * 100).toFixed(0) + "%";
