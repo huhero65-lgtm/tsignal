@@ -1,2 +1,3 @@
 set -e
-python research/fetch_bvol.py out 2021-06-01
+pip install -q baostock
+python research/fetch_bvol_bao.py out 2021-06-01 1/8
