@@ -1,14 +1,12 @@
-# 部署 c0533b7b · 2026-12-17 17:28:21 · success
+# 部署 e6ef68bd · 2026-12-18 09:21:03 · success
 
-提交：竞价抢筹 v1：看 9:20 后撮合价、未匹配买单、匹配量是否一起往上，自选股加密采样并画竞价走势小图
-
-- classify 升级为 v1：v0 门槛 + 9:20–9:25 走势；新增“弱”（抬价无买单跟进 / 卖单多 / 价走低），9:20 前虚拉降一档
+提交：底部放量：第三个模拟账户（14:30 盘中选股自动取回，手动买入：指定价格 / 次日开盘，每只 5%，盘中跌破 5 日线清仓）
 
 ## 部署输出
 
 ```
-........................................................................ [ 87%]
-..........                                                               [100%]
+........................................................................ [ 85%]
+............                                                             [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -16,6 +14,7 @@
 
 tests/test_app.py: 30 warnings
 tests/test_auction.py: 1 warning
+tests/test_bvol.py: 2 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
@@ -31,6 +30,7 @@ tests/test_vp.py: 1 warning
 
 tests/test_app.py: 30 warnings
 tests/test_auction.py: 1 warning
+tests/test_bvol.py: 2 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
@@ -77,7 +77,7 @@ tests/test_app.py::test_report_why_and_outlook
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 tests/test_app.py::test_market_review
-  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_market_review 想联网（已拦下，当作连不上）：['push2ex.eastmoney.com', 'web.ifzq.gtimg.cn']
+  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_market_review 想联网（已拦下，当作连不上）：['web.ifzq.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 tests/test_app.py::test_feed_conf_api
@@ -113,7 +113,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-82 passed, 120 warnings in 106.83s (0:01:46)
+84 passed, 124 warnings in 80.38s (0:01:20)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -122,23 +122,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 6.1G（已用 84%）
+磁盘剩余 5.8G（已用 85%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-82 passed, 120 warnings in 126.97s (0:02:06)
+84 passed, 124 warnings in 130.05s (0:02:10)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 c0533b7b33d339c6a3a9327d3a633629d179a16e
+✓ 已启用版本 e6ef68bdb21c2d31eb36307f1db277f3cffdde9b
 ```
 
 ## 服务器状态
 
 ```
-版本：c0533b7b33d339c6a3a9327d3a633629d179a16e
+版本：e6ef68bdb21c2d31eb36307f1db277f3cffdde9b
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -149,30 +149,30 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                           LEFT LAST                              PASSED UNIT                        ACTIVATES
-Thu 2026-12-17 17:40:00 CST   11min Thu 2026-12-17 17:10:00 CST    18min ago tsignal-sector-export.timer tsignal-sector-export.service
-Thu 2026-12-17 18:00:30 CST   31min Wed 2026-12-16 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
-Thu 2026-12-17 20:30:00 CST 3h 1min Wed 2026-12-16 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Fri 2026-12-18 09:00:05 CST     15h Thu 2026-12-17 14:59:05 CST 2h 29min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Fri 2026-12-18 09:14:00 CST     15h -                                      - tsignal-auction.timer       tsignal-auction.service
+NEXT                           LEFT LAST                          PASSED UNIT                        ACTIVATES
+Fri 2026-12-18 09:22:05 CST     58s Fri 2026-12-18 09:21:05 CST   1s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Fri 2026-12-18 14:30:00 CST 5h 8min Thu 2026-12-17 14:30:00 CST  18h ago tsignal-intraday.timer      tsignal-intraday.service
+Fri 2026-12-18 15:30:00 CST      6h Thu 2026-12-17 15:30:00 CST  17h ago tsignal-close.timer         tsignal-close.service
+Fri 2026-12-18 15:35:00 CST      6h Thu 2026-12-17 15:35:00 CST  17h ago tsignal-market.timer        tsignal-market.service
+Fri 2026-12-18 17:10:00 CST      7h Thu 2026-12-17 17:40:00 CST  15h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
-[market] 双涨停 ok 净值 1,993 万，持仓 3 只；今天涨停 43 只，新连板 5，进入观察 1，买 0 笔、卖 1 笔
-个股日K取不到 000409：腾讯行情连接失败：HTTPStatusError
-个股日K取不到 603316：腾讯行情连接失败：HTTPStatusError
-成分股失败，改用数据中心：东方财富不可用（clist）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[market] 板块数据导出 ok 2 个板块，已写进 Supabase
-[market] 竞价结果 ok 全市场收盘 5576 只
-ok 
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
+[auction] 交易日检查 ok 
+竞价记录失败
+Traceback (most recent call last):
+  File "/srv/tsignal/releases/c0533b7b33d339c6a3a9327d3a633629d179a16e/app/auction.py", line 241, in run
+    if now_ < cur:
+       ^^^^^^^^^^
+TypeError: can't compare offset-naive and offset-aware datetimes
+failed TypeError: can't compare offset-naive and offset-aware datetimes
 
-/dev/vda2        40G   32G  6.1G  84% /
-Mem:            3723        1254        1463           3        1310        2468
+/dev/vda2        40G   32G  5.8G  85% /
+Mem:            3723        1232         731           3        2028        2490
 ```
