@@ -55,7 +55,13 @@ def main(out, start, shard):
                 bs.login()
         if (i + 1) % 200 == 0:
             print("日K", i + 1, "/", len(basic), "失败", len(bad), f"{time.time() - t0:.0f}s", flush=True)
+            save(got, bad, out, k0)                      # 中途存一次：超时被停掉也有数据
     bs.logout()
+    df = save(got, bad, out, k0)
+    print("完成：行数", len(df), "股票", df.symbol.nunique(), "日期", df.date.min(), df.date.max(), "失败", len(bad), flush=True)
+
+
+def save(got, bad, out, k0):
     df = pd.DataFrame(got, columns=["symbol"] + F.split(","))
     df = df.rename(columns={"volume": "vol", "pctChg": "pct", "isST": "st", "tradestatus": "trade"})
     for c in ["open", "high", "low", "close", "vol", "amount", "turn", "pct"]:
@@ -64,9 +70,10 @@ def main(out, start, shard):
     df["st"] = df.st == "1"
     for c in ["open", "high", "low", "close", "turn", "pct"]:
         df[c] = df[c].astype("float32")
-    df.reset_index(drop=True).to_parquet(out / f"bars_{k0}.parquet", compression="zstd")
+    df = df.reset_index(drop=True)
+    df.to_parquet(out / f"bars_{k0}.parquet", compression="zstd")
     pd.DataFrame(bad, columns=["code", "err"]).to_csv(out / f"failed_{k0}.csv", index=False)
-    print("完成：行数", len(df), "股票", df.symbol.nunique(), "日期", df.date.min(), df.date.max(), "失败", len(bad), flush=True)
+    return df
 
 
 if __name__ == "__main__":
