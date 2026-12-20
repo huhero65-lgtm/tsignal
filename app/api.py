@@ -990,6 +990,28 @@ def bvol_sell_cancel(body: BvolCancel, u=Depends(admin_user)):
     return _bvol_call(bvol.cancel_sell, body.id)
 
 
+@r.get("/fx/track")
+def fx_track(account: str, u=Depends(current_user)):
+    """量化账户买入时的因子分和之后的涨跌（只标注，不拦截）。"""
+    from . import factors
+    if account not in factors.ACCOUNTS:
+        raise HTTPException(400, "没有这个账户")
+    return factors.track(account)
+
+
+@r.get("/fx/status")
+def fx_status(u=Depends(admin_user)):
+    from . import factors
+    return factors.status()
+
+
+@r.post("/admin/fx/rebuild")
+def fx_rebuild(u=Depends(admin_user)):
+    """重下同花顺全量日K、给最近 20 个交易日打分（后台跑）。"""
+    from . import factors
+    return {"started": factors.rebuild_async(), "state": factors.state}
+
+
 @r.post("/admin/hithink/probe")
 def hithink_probe(u=Depends(admin_user)):
     """检查同花顺数据服务：钥匙在不在、接口通不通、10 日数据包的样子（不返回钥匙和下载链接）。"""

@@ -132,3 +132,32 @@ T.liveQuotes = function (symbolsFn, onUpdate) {
   return tick;
 };
 T.qtime = function (q) { return q && q.time ? q.time.slice(11, 19) : ""; };
+
+// 因子分（2026-12-20 起）：全市场 49 个因子的 LightGBM 打分，股票池内百分位；≤ 20% 标“偏弱”。只标注，不拦截任何买入。
+T.fx = function (fx) {
+  if (!fx || fx.lgb == null) return "";
+  const v = Math.round(fx.lgb * 100);
+  const tip = `因子分 ${v}（${fx.date} 收盘，全市场排名百分位，越高越好）：49 个量价因子的模型打分。研究里最低 20% 之后几天平均跑输；只做参考，不影响买卖。`;
+  return ` <span class="pill ${fx.low ? "warn" : "gray"}" title="${T.esc(tip)}">因子 ${v}${fx.low ? " 偏弱" : ""}</span>`;
+};
+T.fxTrack = async function (el, account, note) {
+  if (!el) return;
+  let d;
+  try { d = await T.api("/api/fx/track?account=" + account); } catch (e) { el.hidden = true; return; }
+  const rows = d.rows || [];
+  const pct = v => v == null ? "—" : `<span class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${(v * 100).toFixed(2)}%</span>`;
+  const sm = d.summary || {};
+  const line = g => { const s = sm[g] || {}; return `<tr><td>${g === "偏弱" ? '<span class="pill warn">偏弱（≤ 20）</span>' : '<span class="pill gray">其他</span>'}</td><td class="r num">${s.n || 0}</td>
+    <td class="r num">${pct(s.r5)}<div class="small mute">${s.n5 || 0} 笔满 5 天</div></td><td class="r num">${pct(s.ex5)}</td>
+    <td class="r num">${pct(s.r10)}<div class="small mute">${s.n10 || 0} 笔满 10 天</div></td><td class="r num">${pct(s.ex10)}</td></tr>`; };
+  el.hidden = false;
+  el.innerHTML = `<h2>因子分跟踪 <span class="small mute">只标注、不拦截：每笔买入记下买入前一个交易日收盘的因子分，看之后 5 / 10 个交易日的涨跌${note ? "；" + T.esc(note) : ""}</span></h2>
+    ${rows.length ? `<div class="scroll"><table class="tight"><thead><tr><th>分组</th><th class="r">笔数</th><th class="r">5 日涨跌</th><th class="r">5 日比大盘</th><th class="r">10 日涨跌</th><th class="r">10 日比大盘</th></tr></thead>
+    <tbody>${line("偏弱")}${line("其他")}</tbody></table></div>
+    <details style="margin-top:8px"><summary class="small">逐笔（${rows.length} 笔）</summary><div class="scroll" style="max-height:320px"><table class="tight">
+    <thead><tr><th>买入日</th><th>股票</th><th class="r">因子分</th><th class="r">5 日</th><th class="r">10 日</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td class="small">${r.date.slice(5)}</td><td><a href="stock.html?s=${r.symbol}">${T.esc(r.name)}</a></td>
+      <td class="r num">${r.lgb == null ? "—" : `<span class="pill ${r.low ? "warn" : "gray"}">${Math.round(r.lgb * 100)}</span>`}</td><td class="r num">${pct(r.r5)}</td><td class="r num">${pct(r.r10)}</td></tr>`).join("")}
+    </tbody></table></div></details>` : '<p class="small mute">还没有记录：从开始打分那天起，账户每笔买入都会记下来。</p>'}
+    <p class="small mute" style="margin-top:6px">涨跌按买入价算到之后第 5 / 10 个交易日收盘（复权）；“比大盘”= 减去同期全市场股票平均涨跌。${d.at ? "更新于 " + T.esc(d.at.slice(5, 16)) : ""}</p>`;
+};

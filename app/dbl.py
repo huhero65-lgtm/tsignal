@@ -578,6 +578,17 @@ def _safe(fn):
 
 
 # ---------------- 页面 ----------------
+
+def _fx(*lists):
+    """给页面上的股票加因子分（只标注；取不到不影响页面）。"""
+    try:
+        from . import factors
+        for rows in lists:
+            factors.attach(rows)
+    except Exception as e:      # noqa: BLE001
+        log.info("因子分没加上：%s", e)
+
+
 def view():
     init()
     acc = account()
@@ -592,6 +603,7 @@ def view():
     recent = db.q("SELECT * FROM dbl_setup WHERE status NOT IN ('watch','boarding') ORDER BY COALESCE(e_date, d1) DESC, id DESC LIMIT 60")
     boarding = db.q("SELECT * FROM dbl_setup WHERE status='boarding' ORDER BY d1 DESC")
     counts = {r["status"]: r["n"] for r in db.q("SELECT status, COUNT(*) n FROM dbl_setup GROUP BY status")}
+    _fx(watch, boarding)
     out.update(watch=watch, recent=recent, boarding=boarding, counts=counts)
     if not acc:
         out.update(account=None, nav=[], positions=[], trades=[])
@@ -618,4 +630,5 @@ def view():
                         "closed": len(closed), "wins": wins},
                nav=[[n["date"], n["nav"] / acc["init_cash"], (n["sh"] / sh0) if (n["sh"] and sh0) else None] for n in navs],
                positions=pos, trades=trades)
+    _fx(pos)
     return out

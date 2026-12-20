@@ -3,6 +3,8 @@ pandas>=2.2
 numpy>=1.26
 numba>=0.60
 pyarrow>=14          # 读同花顺全市场数据包（Parquet）
+lightgbm>=4.5        # 因子分模型（app/models/fx_lgb.txt）
+py-alpha-lib==0.5.7  # 因子公式用的滚动 / 截面算子（Alpha191 公式按这个版本写的）
 fastapi>=0.115
 uvicorn>=0.30
 httpx>=0.27

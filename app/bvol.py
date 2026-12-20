@@ -944,6 +944,17 @@ def _mark(T):
 
 
 # ---------------- 页面 ----------------
+
+def _fx(*lists):
+    """给页面上的股票加因子分（只标注；取不到不影响页面）。"""
+    try:
+        from . import factors
+        for rows in lists:
+            factors.attach(rows)
+    except Exception as e:      # noqa: BLE001
+        log.info("因子分没加上：%s", e)
+
+
 def view(live=True):
     init()
     acc = account()
@@ -989,6 +1000,7 @@ def view(live=True):
         p["age"] = _tdays(p["buy_date"], T)
         p["hard"] = p["hard"] or p["buy_px"] * (1 - P["hard"])
         p["tp"] = p["tp"] or p["buy_px"] * (1 + P["tp"])
+    _fx(watch, pos)
     out = {"name": NAME, "params": P, "picks": picks, "watch": watch, "others": others, "pick_dates": dates, "pick_st": PICK_ST,
            "regime": regime(T), "orders": orders, "sells": sells, "positions": pos,
            "pull": json.loads(db.get_setting("bvol_pull") or "null"), "session": _q()._session(_now())}

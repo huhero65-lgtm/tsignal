@@ -38,6 +38,7 @@
     <section class="card"><h2>当前持仓</h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th class="desk">主线</th><th class="r desk">股数</th><th class="r desk">成本</th><th class="r">现价</th><th class="r desk">市值</th><th class="r">盈亏</th><th class="r">持有</th><th class="r">离 5 日线</th><th class="r">离 10 日线</th><th class="r desk">止损价</th></tr></thead>
       <tbody id="pos"></tbody></table></div></section>
+    <section class="card" id="fxtrack" hidden></section>
     <section class="card"><h2>成交记录</h2><div class="scroll"><table class="tight">
       <thead><tr><th>日期</th><th>方向</th><th>股票</th><th class="r desk">股数</th><th class="r">价格</th><th class="r desk">金额</th><th class="r desk">费用</th><th class="r">盈亏</th><th class="desk">原因</th></tr></thead>
       <tbody id="trades"></tbody></table></div></section>
@@ -57,6 +58,7 @@ const tierPill = t => `<span class="tier t${t}">${["", "一类", "二类", "三�
 
 async function load() {
   D = await T.api("/api/quant");
+  T.fxTrack(document.getElementById("fxtrack"), "quant", "热点主线买的多是热门股，大多会落在偏弱，研究里这条不适用，只做参考");
   const a = D.account;
   const bn = [];
   if (!a) bn.push(`<div class="banner info">账户还没建立：今天收盘任务（或点"手动结算"）会自动建立，初始资金 ${wan(D.params.init_cash)}，主线从那天开始算。</div>`);
@@ -123,7 +125,7 @@ function renderOrders() {
   const kind = o => o.side === "buy" ? "限价买" : o.kind === "half" ? "卖一半" : "清仓";
   const stat = { open: "待执行", filled: "已成交", expired: "未成交", cancelled: "已撤销", void: "作废" };
   document.getElementById("orders").innerHTML = os.map(o => `<tr><td><span class="pill ${o.side === "buy" ? "buy" : "sell"}">${kind(o)}</span></td>
-    <td><b>${T.esc(o.name)}</b> <span class="small mute">${o.symbol.slice(0, 6)}</span><div class="small mute mob">${o.exec_date} · ${T.esc(o.reason)}</div></td><td class="small desk">${o.exec_date}</td>
+    <td><b>${T.esc(o.name)}</b> <span class="small mute">${o.symbol.slice(0, 6)}</span>${o.side === "buy" ? T.fx(o.fx) : ""}<div class="small mute mob">${o.exec_date} · ${T.esc(o.reason)}</div></td><td class="small desk">${o.exec_date}</td>
     <td class="r num">${o.qty ?? "—"}</td><td class="r num">${o.side === "buy" ? T.px(o.lim_raw) : ({ vwap: "开盘价", open: "开盘价", pm_open: "13:00 后实时价" }[o.price_type] || "")}</td>
     <td class="r num desk">${o.budget ? wan(o.budget) : "—"}</td><td class="reason desk">${T.esc(o.reason)}</td>
     <td class="small">${stat[o.status] || o.status}${o.note ? `<div class="mute">${T.esc(o.note)}</div>` : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">没有计划</td></tr>`;
@@ -131,7 +133,7 @@ function renderOrders() {
 
 function renderPos() {
   const dist = (p, m) => m ? T.pctc(p / m - 1, 1) : "—";
-  document.getElementById("pos").innerHTML = D.positions.map(p => `<tr><td><a href="stock.html?s=${p.symbol}"><b>${T.esc(p.name)}</b></a> <span class="small mute">${p.symbol.slice(0, 6)}</span>${p.cut ? ' <span class="pill gray">已减半</span>' : !p.armed ? ' <span class="pill gray" title="买入后还没收盘站上过 5 日线；站上之后再跌破才减半">未站上 5 日线</span>' : ""}
+  document.getElementById("pos").innerHTML = D.positions.map(p => `<tr><td><a href="stock.html?s=${p.symbol}"><b>${T.esc(p.name)}</b></a> <span class="small mute">${p.symbol.slice(0, 6)}</span>${T.fx(p.fx)}${p.cut ? ' <span class="pill gray">已减半</span>' : !p.armed ? ' <span class="pill gray" title="买入后还没收盘站上过 5 日线；站上之后再跌破才减半">未站上 5 日线</span>' : ""}
     <div class="small mute mob">${T.esc(p.line)} · ${p.shares} 股 · 成本 ${T.px(p.cost)} · 止损 ${T.px(p.stop)}</div></td>
     <td class="small desk">${T.esc(p.line)}</td><td class="r num desk">${p.shares}</td><td class="r num desk">${T.px(p.cost)}</td><td class="r num">${T.px(p.price)}</td>
     <td class="r num desk">${wan(p.mv)}</td><td class="r num">${T.pctc(p.pnl_pct, 1)}<div class="small mute">${money(p.pnl)}</div></td>

@@ -52,6 +52,7 @@
     <section class="card" id="sellcard" hidden><h2>卖单 <span class="small mute">手动卖出的记录：现价马上成交，指定价格挂到下一个交易日收盘，次日开盘只在下一个开盘成交</span></h2><div class="scroll"><table class="tight">
       <thead><tr><th>股票</th><th>方式</th><th class="r">股数</th><th class="r">指定价</th><th class="r">现价 / 成交价</th><th class="desk">挂单时间</th><th>有效到</th><th>状态</th><th class="desk">说明</th><th></th></tr></thead>
       <tbody id="sells"></tbody></table></div></section>
+    <section class="card" id="fxtrack" hidden></section>
     <section class="card"><h2>净值 <span class="small mute">（初始 = 1，对比上证指数）</span></h2><div id="navc"></div></section>
     <section class="card"><h2>成交记录</h2><div class="scroll" style="max-height:420px"><table class="tight">
       <thead><tr><th>日期</th><th>股票</th><th>方向</th><th class="r">价格</th><th class="r desk">股数</th><th class="r">金额</th><th class="r">盈亏</th><th class="desk">原因</th></tr></thead>
@@ -77,6 +78,7 @@ const nm = (n, s) => `<a href="stock.html?s=${s}"><b>${T.esc(n || s.slice(0, 6))
 
 async function load() {
   D = await T.api("/api/bvol");
+  T.fxTrack(document.getElementById("fxtrack"), "bvol", "研究里底部放量被标偏弱的很少，分高的反而更好");
   PS = D.pick_st || {};
   const a = D.account, bn = [];
   const rg = D.regime;
@@ -106,7 +108,7 @@ function renderPicks() {
       : ["removed", "rejected", "skipped"].includes(p.status) ? `<button class="btn sm" data-back="${p.date}|${p.symbol}">${p.status === "removed" ? "恢复" : "放进观察"}</button>` : "";
   const small = p => (p.mcap != null && p.mcap < D.params.small_cap) ? ' <span class="pill gray" title="流通市值小于 50 亿，回测里表现更好">小盘</span>' : "";
   document.getElementById("picks").innerHTML = W.map(p => `<tr class="${p.status === "signal" ? "sig" : ""}">
-      <td>${nm(p.name, p.symbol)}${small(p)}<div class="small mute">${p.date.slice(5)} 选出${p.dried ? " · 已缩量回踩" : ""}</div></td>
+      <td>${nm(p.name, p.symbol)}${small(p)}${T.fx(p.fx)}<div class="small mute">${p.date.slice(5)} 选出${p.dried ? " · 已缩量回踩" : ""}</div></td>
       <td class="r num">${p.px ? num(p.px) : "—"}<div class="small">${p.chg != null ? pctv(p.chg * 100) : ""}</div></td>
       <td>${st(PS, p.status)}${p.note ? `<div class="small mute" style="white-space:normal;max-width:240px">${T.esc(p.note)}</div>` : ""}</td>
       <td class="r num">${p.score != null ? num(p.score, 0) : "—"}</td>
@@ -141,7 +143,7 @@ function renderPos() {
       : `${p.zone_low ? num(p.zone_low) + '<div class="small mute">收盘破区间低点</div>' : ""}${num(p.hard)}<div class="small mute">盘中 −8%</div>`;
     const tp = p.act_date ? `${p.t1 || !p.line_today ? "—" : num(p.line_today)}<div class="small mute">已卖一半，破 5 日线卖剩下的</div>`
       : `${num(p.tp)}<div class="small mute">+10% 卖一半</div>`;
-    return `<tr><td>${nm(p.name, p.symbol)}${p.pend ? ' <span class="st failed" title="' + T.esc(p.pend) + '">明天开盘卖</span>' : ""}<div class="small mute mob">${p.buy_date} 买 · ${p.shares} 股</div></td>
+    return `<tr><td>${nm(p.name, p.symbol)}${T.fx(p.fx)}${p.pend ? ' <span class="st failed" title="' + T.esc(p.pend) + '">明天开盘卖</span>' : ""}<div class="small mute mob">${p.buy_date} 买 · ${p.shares} 股</div></td>
     <td class="small desk">${p.buy_date}</td><td class="r num desk">${p.shares}</td><td class="r num">${num(p.buy_px)}</td><td class="r num">${num(p.px)}</td>
     <td class="r num">${T.pctc(p.ret, 1)}<div class="small mute">${money(p.pnl)}</div></td>
     <td class="r num">${stop}</td><td class="r num">${tp}</td>

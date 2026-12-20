@@ -36,6 +36,7 @@
       <thead><tr><th>股票</th><th class="r desk">连板</th><th class="desk">连板结束</th><th class="r">起涨点</th><th class="r">买入区上沿</th><th class="r desk">放弃线</th>
         <th class="r">现价</th><th>回到起涨点附近</th><th class="r">剩余天数</th><th class="r desk">板上最大换手</th><th class="r desk">市值</th><th class="r desk">1 年位置</th></tr></thead>
       <tbody id="watch"></tbody></table></div></section>
+    <section class="card" id="fxtrack" hidden></section>
     <section class="card"><h2>连板中 <span class="small mute">还在涨停，连板结束那天收盘做选股判断</span></h2><div id="boarding" class="small"></div></section>
     <section class="card"><h2>最近结果 <span class="small mute" id="counts">没通过选股、放弃、过期、满仓没买、已买入</span></h2><div class="scroll" style="max-height:420px"><table class="tight">
       <thead><tr><th>股票</th><th class="desk">第一个涨停</th><th class="r desk">连板</th><th>状态</th><th>说明</th></tr></thead><tbody id="recent"></tbody></table></div></section>
@@ -58,6 +59,7 @@ const nm = (n, s) => `<a href="stock.html?s=${s}"><b>${T.esc(n || s.slice(0, 6))
 
 async function load() {
   D = await T.api("/api/dbl");
+  T.fxTrack(document.getElementById("fxtrack"), "dbl", "研究里双涨停买在偏弱的票，之后明显更差（2022–2026，见策略文档 4.39）");
   const a = D.account, b = D.boot || {};
   const bn = [];
   if (!a) bn.push(`<div class="banner info">账户还没建立：今天收盘任务（或点"手动结算"）会自动建立，初始资金 ${wan(D.params.init_cash)}。建议先点"回补观察名单"，把最近一个月已经出现的连板补进来。</div>`);
@@ -92,7 +94,7 @@ function drawNav() {
 }
 
 function renderPos() {
-  document.getElementById("pos").innerHTML = D.positions.map(p => `<tr><td>${nm(p.name, p.symbol)}${p.t1 ? ' <span class="pill gray" title="已在 +8% 卖掉一半，剩下的止损提到成本价">已卖一半·保本</span>' : ""}${p.half ? ' <span class="pill gray">碰过前高</span>' : ""}${p.pend ? ' <span class="pill warn">明天开盘卖</span>' : ""}
+  document.getElementById("pos").innerHTML = D.positions.map(p => `<tr><td>${nm(p.name, p.symbol)}${T.fx(p.fx)}${p.t1 ? ' <span class="pill gray" title="已在 +8% 卖掉一半，剩下的止损提到成本价">已卖一半·保本</span>' : ""}${p.half ? ' <span class="pill gray">碰过前高</span>' : ""}${p.pend ? ' <span class="pill warn">明天开盘卖</span>' : ""}
       <div class="small mute mob">${p.buy_date} 买 · ${p.shares} 股</div></td>
     <td class="small desk">${p.buy_date}</td><td class="r num desk">${p.shares}</td><td class="r num">${T.px(p.buy_px)}</td><td class="r num">${T.px(p.px)}</td>
     <td class="r num">${T.pctc(p.ret, 1)}<div class="small mute">${money(p.pnl)}</div></td>
@@ -103,7 +105,7 @@ function renderPos() {
 function renderWatch() {
   document.getElementById("watch").innerHTML = D.watch.map(w => {
     const gap = w.px && w.p0 ? w.px / w.p0 - 1 : null;
-    return `<tr><td>${nm(w.name, w.symbol)}<div class="small mute mob">${w.boards} 连板 · ${w.e_date} 结束</div></td>
+    return `<tr><td>${nm(w.name, w.symbol)}${T.fx(w.fx)}<div class="small mute mob">${w.boards} 连板 · ${w.e_date} 结束</div></td>
       <td class="r num desk">${w.boards}</td><td class="small desk">${w.e_date || ""}</td><td class="r num">${T.px(w.p0)}</td><td class="r num">${T.px(w.zone)}</td><td class="r num desk">${T.px(w.abandon)}</td>
       <td class="r num">${T.px(w.px)}${gap != null ? `<div class="small mute">离起涨点 ${T.pctc(gap, 1)}</div>` : ""}</td>
       <td>${w.near ? '<span class="pill ok">已回到，等站回 5 日线</span>' : '<span class="pill gray">还没回到</span>'}</td>

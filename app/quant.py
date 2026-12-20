@@ -1034,6 +1034,17 @@ def _plan(acc, T):
 
 
 # ---------------- 页面数据 ----------------
+
+def _fx(*lists):
+    """给页面上的股票加因子分（只标注；取不到不影响页面）。"""
+    try:
+        from . import factors
+        for rows in lists:
+            factors.attach(rows)
+    except Exception as e:      # noqa: BLE001
+        log.info("因子分没加上：%s", e)
+
+
 def view():
     acc = account()
     if not acc:
@@ -1084,6 +1095,7 @@ def view():
         a.update(nav=last["nav"], mv=last["mv"], date=last["date"], ret=last["nav"] / acc["init_cash"] - 1,
                  day_pnl=last["nav"] - (prev["nav"] if prev else acc["init_cash"]), n_pos=last["n_pos"],
                  invested=last["mv"] / last["nav"] if last["nav"] else 0)
+    _fx(pos, orders)
     return {"account": a, "nav": nav_series, "bear": bear, "lines": lines, "positions": pos, "orders": orders,
             "trades": trades, "params": P, "manual": json.loads(db.get_setting("quant_last_manual") or "null"),
             "tick": json.loads(db.get_setting("quant_tick_last") or "null")}

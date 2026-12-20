@@ -331,6 +331,20 @@ def run_market(date=None, force=False):
         except Exception as e:
             log.exception("底部放量")
             R.step("底部放量", "warn", f"{type(e).__name__}: {e}"[:120])
+        # 因子分：全市场日K（同花顺数据包 + 腾讯补当天）→ 49 个因子打分 → 记三个量化账户的买入（只标注，不拦截）
+        try:
+            if config.S.data_source != "parquet":
+                from . import factors, hithink
+                if hithink.configured() or factors.fx_dir().joinpath("bars.parquet").exists():
+                    f = factors.daily(date)
+                    R.step("因子分", "warn" if f.get("stale") else "ok",
+                           f"打分 {f['scored']} 只（{f['score_date']}），日K {f['days']} 天 {f['symbols']} 只"
+                           + ("，当天用腾讯补" if f.get("tx_today") else "") + (f"，新记账户买入 {f['tagged']} 笔" if f.get("tagged") else ""))
+                else:
+                    R.step("因子分", "skipped", "没有配置同花顺 API Key")
+        except Exception as e:
+            log.exception("因子分")
+            R.step("因子分", "warn", f"{type(e).__name__}: {e}"[:120])
         # 板块数据导出给板块点评任务（写进 Supabase；没配置就只存文件）
         try:
             if config.S.data_source != "parquet":
