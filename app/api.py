@@ -1005,6 +1005,13 @@ def fx_status(u=Depends(admin_user)):
     return factors.status()
 
 
+@r.get("/fx/check")
+def fx_check(symbol: str, u=Depends(admin_user)):
+    """核对复权：本地前复权收盘和腾讯前复权比。"""
+    from . import factors
+    return factors.check(symbol)
+
+
 @r.post("/admin/fx/rebuild")
 def fx_rebuild(u=Depends(admin_user)):
     """重下同花顺全量日K、给最近 20 个交易日打分（后台跑）。"""

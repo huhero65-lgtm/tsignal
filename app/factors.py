@@ -388,7 +388,10 @@ def daily(T=None, full=False, back=1):
             P = FxPanel()
             n = score(list(P.dates[-back:]), P)
             state["step"] = "记账户买入、跟踪"
-            r.update(scored=n, score_date=str(P.dates[-1]), tagged=tag(T), stale=str(P.dates[-1]) < T)
+            last_td = dt.date.fromisoformat(T)
+            while not market.is_trading_day(last_td):
+                last_td -= dt.timedelta(days=1)
+            r.update(scored=n, score_date=str(P.dates[-1]), tagged=tag(T), stale=str(P.dates[-1]) < str(last_td))
             track_all(P)
             cut = P.dates[max(0, P.T - 120)]
             db.ex("DELETE FROM fx_score WHERE date<?", (str(cut),))
@@ -413,6 +416,35 @@ def rebuild_async():
             log.exception("因子分重建失败")
     threading.Thread(target=run, daemon=True).start()
     return True
+
+
+def check(symbol, lmt=120):
+    """管理员核对复权：本地（同花顺不复权 + 复权事件）算出的前复权收盘，和腾讯前复权收盘比（都按最后一天归一）。"""
+    import pyarrow.dataset as ds
+    from . import quant
+    b = ds.dataset(str(_f("bars.parquet"))).to_table(filter=ds.field("symbol") == symbol, columns=["date", "close"]).to_pandas()
+    b = b.sort_values("date").tail(lmt).reset_index(drop=True)
+    if b.empty:
+        return {"symbol": symbol, "rows": []}
+    k = np.ones(len(b))
+    ev = []
+    if _f("adj.parquet").exists():
+        adj = pd.read_parquet(_f("adj.parquet"))
+        for e in adj[(adj.symbol == symbol) & (adj.ex_date > b.date.iloc[0]) & (adj.ex_date <= b.date.iloc[-1])].itertuples():
+            i = int(np.searchsorted(b.date.to_numpy(), e.ex_date))
+            pc = b.close.iloc[i - 1]
+            d, bo, ar, ap = (float(np.nan_to_num(x)) for x in (e.dividend_per_share, e.per_share_bonus, e.allotment_ratio, e.allotment_price))
+            r = (pc - d + ar * ap) / (1 + bo + ar) / pc
+            ev.append({"ex_date": e.ex_date, "dividend": d, "bonus": bo, "allot": ar, "allot_px": ap, "ratio": round(r, 6)})
+            if 0.2 < r < 1.0001:
+                k[:i] *= r
+    adj_c = b.close.to_numpy() * k
+    tx = {d: c for d, _, c, _, _, _, _ in quant._tx_kline(quant._secid(symbol), 1, lmt + 5)}
+    rows = []
+    for d, raw, a in zip(b.date, b.close, adj_c):
+        rows.append({"date": d, "raw": raw, "ours": round(a / adj_c[-1], 6), "tencent": round(tx[d] / tx[b.date.iloc[-1]], 6) if d in tx and b.date.iloc[-1] in tx else None})
+    diffs = [abs(r["ours"] - r["tencent"]) for r in rows if r["tencent"] is not None]
+    return {"symbol": symbol, "events": ev, "max_diff": max(diffs) if diffs else None, "n": len(diffs), "rows": rows[-5:] + rows[:3]}
 
 
 # ---------------- 读 ----------------
