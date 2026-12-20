@@ -1,12 +1,14 @@
-# 部署 f85c9bcd · 2026-12-18 20:20:32 · success
+# 部署 c5ad786d · 2026-12-20 11:40:51 · success
 
-提交：底部放量 v2：收盘复核放量（≥3 天、无单日巨量）+ 形态分前 10 进观察；缩量回踩后转强才提示（14:30 推送，上证 20 日线下不提示）；自动卖改成区间低点 / −8% 硬止损 / 10 天时间止损 / +10% 卖一半后破 5 日线；附回测脚本
+提交：接入同花顺金融数据服务（第一步：钥匙和客户端）
+
+- GitHub Secret HITHINK_FINANCE_API_KEY 经部署流程合并进服务器 secrets.env，config.hithink_key 读取
 
 ## 部署输出
 
 ```
-........................................................................ [ 82%]
-...............                                                          [100%]
+........................................................................ [ 79%]
+...................                                                      [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -16,6 +18,7 @@ tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
 tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
+tests/test_hithink.py: 1 warning
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
@@ -32,6 +35,7 @@ tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
 tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
+tests/test_hithink.py: 1 warning
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
@@ -113,7 +117,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-87 passed, 128 warnings in 88.88s (0:01:28)
+91 passed, 130 warnings in 82.46s (0:01:22)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -122,23 +126,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 5.6G（已用 86%）
+磁盘剩余 5.4G（已用 86%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-87 passed, 128 warnings in 135.44s (0:02:15)
+91 passed, 130 warnings in 148.48s (0:02:28)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
-已更新：TSP_TOKEN WECOM_WEBHOOK 
+已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 f85c9bcd3378c2f075c339f66cff511dbc775a3e
+✓ 已启用版本 c5ad786d3a029fd3b9a5a4fa8cb6f5a8bb8d37f5
 ```
 
 ## 服务器状态
 
 ```
-版本：f85c9bcd3378c2f075c339f66cff511dbc775a3e
+版本：c5ad786d3a029fd3b9a5a4fa8cb6f5a8bb8d37f5
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -149,14 +153,17 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Fri 2026-12-18 20:25:30 CST 4min 53s Fri 2026-12-18 20:20:30 CST       5s ago tsignal-feed.timer          tsignal-feed.service
-Fri 2026-12-18 20:30:00 CST     9min Thu 2026-12-17 20:30:00 CST      23h ago tsignal-backup.timer        tsignal-backup.service
-Mon 2026-12-21 09:00:05 CST   2 days Fri 2026-12-18 14:59:05 CST 5h 21min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Mon 2026-12-21 09:14:00 CST   2 days Fri 2026-12-18 09:14:00 CST      11h ago tsignal-auction.timer       tsignal-auction.service
-Mon 2026-12-21 14:30:00 CST   2 days Fri 2026-12-18 14:30:00 CST 5h 50min ago tsignal-intraday.timer      tsignal-intraday.service
+NEXT                            LEFT LAST                               PASSED UNIT                        ACTIVATES
+Sun 2026-12-20 20:30:00 CST       8h Sat 2026-12-19 20:30:00 CST       15h ago tsignal-backup.timer        tsignal-backup.service
+Mon 2026-12-21 09:00:05 CST      21h Fri 2026-12-18 14:59:05 CST 1 day 20h ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Mon 2026-12-21 09:14:00 CST      21h Fri 2026-12-18 09:14:00 CST    2 days ago tsignal-auction.timer       tsignal-auction.service
+Mon 2026-12-21 14:30:00 CST 1 day 2h Fri 2026-12-18 14:30:00 CST 1 day 21h ago tsignal-intraday.timer      tsignal-intraday.service
+Mon 2026-12-21 15:30:00 CST 1 day 3h Fri 2026-12-18 15:30:00 CST 1 day 20h ago tsignal-close.timer         tsignal-close.service
 
 最近任务日志：
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
@@ -167,12 +174,9 @@ ok
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
-取回文章：复盘 ['2026-12-17']，板块点评 ['2026-12-18']
-取回文章：复盘 ['2026-12-18']，板块点评 []
-[review_push] 找文章 ok 全文发群
-[review_push] 推送 ok 1 条（文字）
-取回文章：复盘 []，板块点评 ['2026-12-18']
+skipped 非交易日
+/srv/tsignal/backup/tsignal-20261219.db
 
-/dev/vda2        40G   32G  5.6G  86% /
-Mem:            3723        1222        1779           3        1004        2500
+/dev/vda2        40G   33G  5.4G  86% /
+Mem:            3723        1318         524           3        2190        2404
 ```
