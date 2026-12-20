@@ -1025,6 +1025,13 @@ def fx_rebuild(u=Depends(admin_user)):
     return {"started": factors.rebuild_async(), "state": factors.state}
 
 
+@r.get("/admin/auction/check")
+def auction_check(u=Depends(admin_user)):
+    """竞价抢筹自检：最近几次记录任务、各表最新数据、同花顺官方竞价终态对比。"""
+    from . import auction
+    return auction.check()
+
+
 @r.post("/admin/hithink/probe")
 def hithink_probe(u=Depends(admin_user)):
     """检查同花顺数据服务：钥匙在不在、接口通不通、10 日数据包的样子（不返回钥匙和下载链接）。"""

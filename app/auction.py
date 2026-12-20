@@ -11,6 +11,8 @@ v1（2026-12-17）在 v0 的“高开 + 竞价额”门槛上加了 9:20–9:25�
 三者一起往上才算抢筹；抬价但未匹配买单在减少（买单被吃掉、没人接着买）或未匹配的是卖单，记为“弱”；
 9:20 前（能撤单）冲高又回落的扣分。自选股 9:20–9:25 每 15 秒多拍一次，走势看得更细。
 v0 的结果留着做对照（tier_v0），攒够 15 个交易日后在页面上看两版的事后结果再定。
+2026-12-20 起 9:26 拍完后再从同花顺官方接口取一次全市场竞价终态（竞价价、成交量、成交额、未匹配量、竞价换手、量比）存 auc_ths，
+用来核对腾讯字段；同花顺没配钥匙或取不到不影响记录。
 
 未匹配量的取法见 _imb()：竞价期间买一价 = 卖一价 = 虚拟撮合价，没匹配上的量在买二 / 卖二量（价格为空）或
 买一量与卖一量之差里。两种显示口径都按“(买一量 − 卖一量) + (买二量 − 卖二量)”算，第一天的 auc_raw 用来核对。
@@ -261,6 +263,12 @@ def run(now=None, sleep=time.sleep):
         R.step("竞价快照", "ok" if shots and not n_bad else ("warn" if shots else "failed"),
                f"{shots} 次，平均每次 {n_ok // max(shots, 1)} 只" + (f"，{n_bad} 批取不到" if n_bad else "")
                + (f"；自选股 9:20 后加拍 {extra} 次" if extra else ""))
+        try:
+            got, why = ths_final(date, sorted(set(uni) | set(watch)), sleep=sleep, now=now)
+            R.step("同花顺核对", "ok" if got else "skipped", f"官方竞价终态 {got} 只" if got else why)
+        except Exception as e:      # noqa: BLE001
+            log.warning("同花顺竞价终态没取到：%s", e)
+            R.step("同花顺核对", "warn", f"{type(e).__name__}: {e}"[:120])
         n = compute_day(date, uni)
         flagged = [r for r in day_rows(date) if r["tier"] in FLAG_TIERS]
         mine = set(watch)
@@ -272,6 +280,64 @@ def run(now=None, sleep=time.sleep):
         log.exception("竞价记录失败")
         R.finish("failed", f"{type(e).__name__}: {e}"[:200])
     return R.id
+
+
+def ths_final(date, symbols, sleep=time.sleep, now=None):
+    """同花顺官方竞价终态（每次最多 100 只）存 auc_ths。返回 (只数, 没取的原因)。数据还没准备好就隔 30 秒再试，最多 3 次。"""
+    from . import hithink
+    if not hithink.configured():
+        return 0, "没有配置同花顺 API Key"
+    syms = [s for s in symbols if s.split(".")[-1] in ("SH", "SZ")]
+    rows = []
+    for i in range(0, len(syms), 100):
+        part = syms[i:i + 100]
+        d = None
+        for k in range(3):
+            d = hithink.get("/api/a-share/auction/snapshot", {"thscodes": ",".join(part), "stage": "final"}) or {}
+            if d.get("data_status", "ready") == "ready":
+                break
+            sleep(30)
+        for x in d.get("item") or []:
+            if not x.get("thscode"):
+                continue
+            rows.append((date, x["thscode"], x.get("auction_price"), x.get("auction_pct"), x.get("auction_volume"), x.get("auction_amount"),
+                         x.get("auction_unmatched"), x.get("auction_turnover_pct"), x.get("auction_yesterday_ratio_pct"),
+                         x.get("auction_volume_ratio"), x.get("pre_close_price"), x.get("float_market_cap")))
+    with db.tx() as cx:
+        cx.executemany("INSERT OR REPLACE INTO auc_ths VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        cx.execute("DELETE FROM auc_ths WHERE date<?", (str(dt.date.fromisoformat(date) - dt.timedelta(days=60)),))
+    return len(rows), ""
+
+
+def check(symbols=None):
+    """管理员检查竞价记录：最近几次任务、各表最新日期和条数、同花顺官方竞价终态样例和腾讯记录的对比。"""
+    from . import hithink
+    runs = []
+    for r in db.q("SELECT * FROM run WHERE task='auction' ORDER BY id DESC LIMIT 5"):
+        r["steps"] = db.q("SELECT step,status,note,ts FROM run_step WHERE run_id=? ORDER BY rowid", (r["id"],))
+        runs.append(r)
+    tabs = {}
+    for t in ("auc_tick", "auc_day", "auc_meta", "auc_eod", "auc_ths"):
+        r = db.q1(f"SELECT MAX(date) d FROM {t}")
+        tabs[t] = {"last": r["d"], "rows": db.q1(f"SELECT COUNT(*) n FROM {t} WHERE date=?", (r["d"],))["n"] if r["d"] else 0}
+    nd = market.today() + dt.timedelta(days=1)
+    while not market.is_trading_day(nd):
+        nd += dt.timedelta(days=1)
+    out = {"runs": runs, "tables": tabs, "next_run": f"{nd} 09:14", "universe": len(universe()), "watch": len(watch_symbols())}
+    if hithink.configured():
+        syms = (symbols or watch_symbols() or ["600519.SH", "000001.SZ"])[:20]
+        try:
+            d = hithink.get("/api/a-share/auction/snapshot", {"thscodes": ",".join(syms), "stage": "final"}) or {}
+            items = d.get("item") or []
+            out["ths"] = {"phase": d.get("auction_phase"), "status": d.get("data_status"), "n": len(items), "sample": items[:3]}
+            day = tabs["auc_day"]["last"]
+            if day:
+                ours = {r["symbol"]: r for r in db.q(f"SELECT symbol, open, vol, amt FROM auc_day WHERE date=? AND symbol IN ({','.join('?' * len(syms))})", (day, *syms))}
+                ths = {r["symbol"]: r for r in db.q(f"SELECT * FROM auc_ths WHERE date=? AND symbol IN ({','.join('?' * len(syms))})", (day, *syms))}
+                out["compare"] = [{"symbol": s, "ours": ours.get(s), "ths": ths.get(s)} for s in syms if s in ours or s in ths][:10]
+        except hithink.HithinkError as e:
+            out["ths_error"] = str(e)
+    return out
 
 
 def eod(date=None):

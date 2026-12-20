@@ -175,3 +175,29 @@ def test_classify_v1_strong_weak_fake():
     # 门槛没过（高开 0.5%）：不标记，但仍给理由和分数
     t, _, reasons, sc = auction.classify(_r(open=10.05, px920=10.0))
     assert t is None and reasons and sc is not None
+
+
+def test_ths_final_and_check(env, monkeypatch):
+    """同花顺官方竞价终态：没配钥匙跳过；配了就分批取（每批最多 100 只）、没准备好隔一会儿再试；自检接口能看到。"""
+    from app import auction, config, db, hithink
+    day = env["today"]
+    assert auction.ths_final(day, ["600519.SH"]) == (0, "没有配置同花顺 API Key")
+    monkeypatch.setattr(config, "S", config.S.__class__(**{**config.S.__dict__, "hithink_key": "K"}))
+    calls = []
+
+    def get(path, params):
+        calls.append(params["thscodes"].count(",") + 1)
+        if len(calls) == 1:
+            return {"data_status": "not_ready", "item": []}
+        return {"data_status": "ready", "auction_phase": "final",
+                "item": [{"thscode": s, "auction_price": 10.0, "auction_pct": 1.2, "auction_volume": 1000, "auction_amount": 1e6,
+                          "auction_unmatched": 50, "pre_close_price": 9.88} for s in params["thscodes"].split(",")]}
+    monkeypatch.setattr(hithink, "get", get)
+    syms = [f"{600000 + i:06d}.SH" for i in range(150)] + ["830001.BJ"]
+    waits = []
+    n, why = auction.ths_final(day, syms, sleep=waits.append)
+    assert n == 150 and why == "" and calls == [100, 100, 50] and waits == [30]
+    r = db.q1("SELECT * FROM auc_ths WHERE date=? AND symbol='600000.SH'", (day,))
+    assert r["amt"] == 1e6 and r["unmatched"] == 50
+    c = auction.check(["600000.SH"])
+    assert c["tables"]["auc_ths"]["rows"] == 150 and c["ths"]["n"] == 1 and "next_run" in c

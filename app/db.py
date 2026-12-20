@@ -174,6 +174,9 @@ CREATE TABLE IF NOT EXISTS auc_day (
 CREATE TABLE IF NOT EXISTS auc_meta (date TEXT NOT NULL, symbol TEXT NOT NULL, prev REAL, up REAL, float_sh REAL, PRIMARY KEY (date, symbol));
 CREATE TABLE IF NOT EXISTS auc_eod (date TEXT NOT NULL, symbol TEXT NOT NULL, open REAL, close REAL, high REAL, low REAL, amt REAL,
   PRIMARY KEY (date, symbol));
+CREATE TABLE IF NOT EXISTS auc_ths (           -- 同花顺官方竞价终态（2026-12-20 起，9:26 后取一次；核对腾讯字段用）
+  date TEXT NOT NULL, symbol TEXT NOT NULL, price REAL, pct REAL, vol REAL, amt REAL, unmatched REAL, turnover_pct REAL,
+  yday_ratio_pct REAL, vol_ratio REAL, prev REAL, float_mcap REAL, PRIMARY KEY (date, symbol));
 CREATE TABLE IF NOT EXISTS vp_flag (           -- 量价形态（indicators.vp_patterns，2026-12-17）：每只股票最近 250 天出现过的形态，收盘算分时重写
   symbol TEXT NOT NULL, date TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (symbol, date, key)
 );
