@@ -990,6 +990,13 @@ def bvol_sell_cancel(body: BvolCancel, u=Depends(admin_user)):
     return _bvol_call(bvol.cancel_sell, body.id)
 
 
+@r.post("/admin/hithink/probe")
+def hithink_probe(u=Depends(admin_user)):
+    """检查同花顺数据服务：钥匙在不在、接口通不通、10 日数据包的样子（不返回钥匙和下载链接）。"""
+    from . import hithink
+    return hithink.probe()
+
+
 @r.post("/admin/bvol/pull")
 def bvol_pull(u=Depends(admin_user)):
     """马上从 Supabase 取一次选股。"""

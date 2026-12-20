@@ -9,6 +9,7 @@
 #   WECOM_CORP_ID / WECOM_AGENT_ID / WECOM_APP_SECRET   企业微信自建应用：按成员单独推送（每人只收到自己的）
 #   CRM_URL / CRM_TOKEN  CRM 持仓接口（可选，接入时再配）
 #   SUPABASE_URL / SUPABASE_KEY  Supabase 中转（定时任务写复盘和板块点评，服务器取回；公开密钥）
+#   HITHINK_FINANCE_API_KEY  同花顺金融数据服务（fuyao.aicubes.cn）的 API Key：全市场日K、复权事件、竞价、涨停池（2026-12-20 起）
 name: 部署到服务器
 on:
   push:
@@ -37,6 +38,7 @@ jobs:
       CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      HITHINK_FINANCE_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
       SHA: ${{ github.sha }}
       COMMIT_MSG: ${{ github.event.head_commit.message }}
     steps:
@@ -93,6 +95,7 @@ jobs:
             [ -n "$CRM_TOKEN" ] && printf 'CRM_TOKEN=%s\n' "$CRM_TOKEN"
             [ -n "$SUPABASE_URL" ] && printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
             [ -n "$SUPABASE_KEY" ] && printf 'SUPABASE_KEY=%s\n' "$SUPABASE_KEY"
+            [ -n "$HITHINK_FINANCE_API_KEY" ] && printf 'HITHINK_FINANCE_API_KEY=%s\n' "$HITHINK_FINANCE_API_KEY"
             true
           } | ssh srv 'sudo install -m 600 /dev/stdin /srv/tsignal/incoming/.secrets'
 

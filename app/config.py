@@ -32,6 +32,7 @@ class Settings:
     review_dir: str           # 每日大盘复盘文章（reviews/YYYY-MM-DD.md）
     supabase_url: str = ""    # Supabase 中转（定时任务写文章、服务器取回；2026-12-04 起）
     supabase_key: str = ""    # 公开（publishable）密钥，表有行级权限
+    hithink_key: str = ""     # 同花顺金融数据服务 API Key（2026-12-20 起；没配就不用这个数据源）
 
     @property
     def app_configured(self):
@@ -64,6 +65,7 @@ def load():
         review_dir=_env("TSIGNAL_REVIEW_DIR", str(ROOT / "data" / "reviews")),
         supabase_url=_env("SUPABASE_URL"),
         supabase_key=_env("SUPABASE_KEY"),
+        hithink_key=_env("HITHINK_FINANCE_API_KEY"),
     )
 
 
