@@ -1,14 +1,12 @@
-# 部署 c5ad786d · 2026-12-20 11:40:51 · success
+# 部署 bebeadcd · 2026-12-20 11:57:08 · success
 
-提交：接入同花顺金融数据服务（第一步：钥匙和客户端）
+提交：因子分上线（只标注，不拦截）：同花顺全市场日K → 49 个因子 → LightGBM 打分
 
-- GitHub Secret HITHINK_FINANCE_API_KEY 经部署流程合并进服务器 secrets.env，config.hithink_key 读取
+- app/factors.py：同花顺日K数据包（本地没有 / 落后 7 个交易日以上下 10 年全量，平时下 10 日增量）+ 复权事件包，
 
 ## 部署输出
 
 ```
-........................................................................ [ 79%]
-...................                                                      [100%]
 =============================== warnings summary ===============================
 ../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -18,6 +16,7 @@ tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
 tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
+tests/test_factors.py: 2 warnings
 tests/test_hithink.py: 1 warning
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
@@ -35,6 +34,7 @@ tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
 tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
+tests/test_factors.py: 2 warnings
 tests/test_hithink.py: 1 warning
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
@@ -104,6 +104,26 @@ tests/test_app.py::test_intraday_halted_not_missing
   /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_intraday_halted_not_missing 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
+tests/test_factors.py::test_refresh_panel_and_score
+tests/test_factors.py::test_daily_tag_track_and_api
+  /home/runner/work/tsignal/tsignal/app/factors.py:245: RuntimeWarning: Mean of empty slice
+    bc = 1000 * np.cumprod(1 + np.nan_to_num(np.nanmean(r, axis=1)))
+
+tests/test_factors.py::test_refresh_panel_and_score
+tests/test_factors.py::test_daily_tag_track_and_api
+  /home/runner/work/tsignal/tsignal/app/factors.py:246: RuntimeWarning: Mean of empty slice
+    bo = np.r_[1000, bc[:-1]] * (1 + np.nan_to_num(np.nanmean(on, axis=1)))
+
+tests/test_factors.py::test_refresh_panel_and_score
+tests/test_factors.py::test_daily_tag_track_and_api
+  /home/runner/work/tsignal/tsignal/app/factorlib.py:63: RuntimeWarning: Mean of empty slice
+    return np.nanmean(x, axis=1)
+
+tests/test_factors.py::test_daily_tag_track_and_api
+tests/test_factors.py::test_daily_tag_track_and_api
+  /home/runner/work/tsignal/tsignal/app/factors.py:348: RuntimeWarning: Mean of empty slice
+    mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
+
 tests/test_quant.py::test_hs300_live_row
   /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_hs300_live_row 想联网（已拦下，当作连不上）：['web.ifzq.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
@@ -117,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-91 passed, 130 warnings in 82.46s (0:01:22)
+93 passed, 142 warnings in 115.10s (0:01:55)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -126,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 5.4G（已用 86%）
+磁盘剩余 5.2G（已用 87%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-91 passed, 130 warnings in 148.48s (0:02:28)
+93 passed, 142 warnings in 154.48s (0:02:34)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 c5ad786d3a029fd3b9a5a4fa8cb6f5a8bb8d37f5
+✓ 已启用版本 bebeadcd0d3bfce89200728ab41993441c0ac3cf
 ```
 
 ## 服务器状态
 
 ```
-版本：c5ad786d3a029fd3b9a5a4fa8cb6f5a8bb8d37f5
+版本：bebeadcd0d3bfce89200728ab41993441c0ac3cf
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -177,6 +197,6 @@ ok
 skipped 非交易日
 /srv/tsignal/backup/tsignal-20261219.db
 
-/dev/vda2        40G   33G  5.4G  86% /
-Mem:            3723        1318         524           3        2190        2404
+/dev/vda2        40G   33G  5.2G  87% /
+Mem:            3723        1279         744           3        1968        2443
 ```
