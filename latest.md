@@ -1,8 +1,8 @@
-# 部署 bebeadcd · 2026-12-20 11:57:08 · success
+# 部署 ef6e7693 · 2026-12-20 12:24:43 · success
 
-提交：因子分上线（只标注，不拦截）：同花顺全市场日K → 49 个因子 → LightGBM 打分
+提交：因子分：管理员核对复权接口（本地前复权 vs 腾讯前复权）；“当天没出数据”只和最近一个交易日比
 
-- app/factors.py：同花顺日K数据包（本地没有 / 落后 7 个交易日以上下 10 年全量，平时下 10 日增量）+ 复权事件包，
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-93 passed, 142 warnings in 115.10s (0:01:55)
+93 passed, 142 warnings in 94.92s (0:01:34)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 5.2G（已用 87%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-93 passed, 142 warnings in 154.48s (0:02:34)
+93 passed, 142 warnings in 155.72s (0:02:35)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 bebeadcd0d3bfce89200728ab41993441c0ac3cf
+✓ 已启用版本 ef6e7693f4d2c003498d40a27bf2b6e23b69f8cf
 ```
 
 ## 服务器状态
 
 ```
-版本：bebeadcd0d3bfce89200728ab41993441c0ac3cf
+版本：ef6e7693f4d2c003498d40a27bf2b6e23b69f8cf
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -175,8 +175,8 @@ TSP Token                已配置
 下次定时任务：
 NEXT                            LEFT LAST                               PASSED UNIT                        ACTIVATES
 Sun 2026-12-20 20:30:00 CST       8h Sat 2026-12-19 20:30:00 CST       15h ago tsignal-backup.timer        tsignal-backup.service
-Mon 2026-12-21 09:00:05 CST      21h Fri 2026-12-18 14:59:05 CST 1 day 20h ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Mon 2026-12-21 09:14:00 CST      21h Fri 2026-12-18 09:14:00 CST    2 days ago tsignal-auction.timer       tsignal-auction.service
+Mon 2026-12-21 09:00:05 CST      20h Fri 2026-12-18 14:59:05 CST 1 day 21h ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Mon 2026-12-21 09:14:00 CST      20h Fri 2026-12-18 09:14:00 CST    2 days ago tsignal-auction.timer       tsignal-auction.service
 Mon 2026-12-21 14:30:00 CST 1 day 2h Fri 2026-12-18 14:30:00 CST 1 day 21h ago tsignal-intraday.timer      tsignal-intraday.service
 Mon 2026-12-21 15:30:00 CST 1 day 3h Fri 2026-12-18 15:30:00 CST 1 day 20h ago tsignal-close.timer         tsignal-close.service
 
@@ -198,5 +198,5 @@ skipped 非交易日
 /srv/tsignal/backup/tsignal-20261219.db
 
 /dev/vda2        40G   33G  5.2G  87% /
-Mem:            3723        1279         744           3        1968        2443
+Mem:            3723        1291        1438           3        1260        2431
 ```
