@@ -447,6 +447,17 @@ def check(symbol, lmt=120):
     return {"symbol": symbol, "events": ev, "max_diff": max(diffs) if diffs else None, "n": len(diffs), "rows": rows[-5:] + rows[:3]}
 
 
+def bonus_events(limit=20):
+    """管理员：本地窗口里有送转 / 配股的复权事件（核对口径用）。"""
+    if not _f("adj.parquet").exists() or not _f("bars.parquet").exists():
+        return []
+    import pyarrow.parquet as pq
+    dates = pq.read_table(_f("bars.parquet"), columns=["date"]).column("date").to_pandas()
+    adj = pd.read_parquet(_f("adj.parquet"))
+    adj = adj[(adj.ex_date > dates.min()) & (adj.ex_date <= dates.max()) & ((adj.per_share_bonus.fillna(0) > 0) | (adj.allotment_ratio.fillna(0) > 0))]
+    return adj.sort_values("ex_date", ascending=False).head(limit).to_dict("records")
+
+
 # ---------------- 读 ----------------
 def latest(symbols):
     """{symbol: {"date", "ew", "lgb", "low"}}，用最新一天的分。"""

@@ -1012,6 +1012,12 @@ def fx_check(symbol: str, u=Depends(admin_user)):
     return factors.check(symbol)
 
 
+@r.get("/fx/bonus")
+def fx_bonus(u=Depends(admin_user)):
+    from . import factors
+    return factors.bonus_events()
+
+
 @r.post("/admin/fx/rebuild")
 def fx_rebuild(u=Depends(admin_user)):
     """重下同花顺全量日K、给最近 20 个交易日打分（后台跑）。"""
