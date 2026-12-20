@@ -99,6 +99,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("TSIGNAL_TODAY", last)
     monkeypatch.setenv("TSIGNAL_SOURCE", "parquet")   # 测试不联网（证券列表也不下载）
     monkeypatch.setenv("WECOM_WEBHOOK", "https://example.invalid/hook")
+    monkeypatch.delenv("HITHINK_FINANCE_API_KEY", raising=False)   # 部署流程的测试步骤能看到真钥匙：测试一律当没配，不联网
     from app import config, datasource, db, push
     config.reload()
     db.reset_for_tests()
