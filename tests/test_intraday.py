@@ -124,3 +124,34 @@ def test_backtest_on_stored_bars(env):
     v1 = r["v1"]["summary"]
     assert v1["stock_days"] == 2 and v1["rounds"] >= 1 and v1["win_rate"] is not None and "v0" in r
     assert abs(v1["avg_stock_day_total"] - sum(x["pnl_total"] for x in r["v1"]["rows"]) / 2) < 1e-12
+
+
+def test_v1_trend_down_short_until_close():
+    """单边下跌日做反T：反弹量跟不上 + 收阴 → 高抛，不等反向信号，14:50 尾盘接回。关掉 trend_short 就不做。"""
+    cl = [10.0 - 0.02 * k for k in range(13)] + [9.78, 9.80, 9.81, 9.80] + [9.78 - 0.009 * k for k in range(31)]
+    vol = [5000] + [1500] * 12 + [500] * 4 + [1500] * 31
+    m5 = _history() + _day("2026-12-18", cl, vol, [None] * 16 + [9.82])
+    h = intraday.hints(m5, day="2026-12-18")
+    assert [x["kind"] for x in h["hints"]] == ["高抛", "尾盘接回"], h["hints"]
+    assert h["hints"][0]["trend"] and "单边下跌做反T" in h["hints"][0]["reason"] and h["hints"][1]["t"] == "14:50" and h["hints"][1]["pnl"] > 0
+    assert intraday.hints(m5, day="2026-12-18", opts={"trend_short": False})["hints"] == []
+    # 结构走坏：默认整天不做；broken_blocks=buy 时允许单边反T
+    assert intraday.hints(m5, day="2026-12-18", ctx={"broken": True})["hints"] == []
+    assert intraday.hints(m5, day="2026-12-18", ctx={"broken": True}, opts={"broken_blocks": "buy"})["hints"][0]["kind"] == "高抛"
+
+
+def test_data_check_and_cross_backtest(env):
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _today_sell_then_back()
+    m5.sort(key=lambda b: b["dt"])
+    with db.tx() as cx:
+        cx.executemany("INSERT INTO minute_bar(symbol,freq,dt,open,high,low,close,vol) VALUES(?,?,?,?,?,?,?,?)",
+                       [("600519.SH", "m5", b["dt"], b["open"], b["high"], b["low"], b["close"], b["vol"]) for b in m5])
+    last = _today_sell_then_back()
+    db.ex("INSERT INTO bars(symbol,date,open,high,low,close,amount) VALUES(?,?,?,?,?,?,?)",
+          ("600519.SH", "2026-12-18", 10, max(b["high"] for b in last), min(b["low"] for b in last), last[-1]["close"],
+           sum(b["close"] * b["vol"] for b in last)))
+    d = intraday.data_check(["600519.SH"])["m5"]
+    assert d["stock_days"] == 4 and d["full"] == 4 and d["compared"] == 1 and d["ohlc_off_05pct"] == 0 and abs(d["amt_ratio_median"] - 1) < 1e-9
+    r = intraday.cross_backtest(["600519.SH"], "m5", "kdj", "long")
+    assert r["stock_days"] == 2 and r["rounds"] >= 1 and abs(r["avg_round"] - (r["avg_round_gross"] - intraday.RULES["cost"])) < 1e-12
+    assert intraday.cross_backtest(["600519.SH"], "m5", "macd", "short")["side"] == "short"

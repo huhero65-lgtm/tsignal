@@ -353,6 +353,16 @@ def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     return intraday.backtest([s for s in syms if s])
 
 
+@r.get("/admin/intraday/cross")
+def intraday_cross(symbols: str = "", u=Depends(admin_user)):
+    """数据核对 + 单纯 KDJ / MACD 金叉死叉做T回测（1 / 5 分钟，先买后卖 / 先卖后买）。"""
+    from . import intraday
+    syms = [market.to_symbol(x) for x in symbols.split(",") if x.strip()] if symbols else store.universe()
+    syms = [s for s in syms if s]
+    return {"data": intraday.data_check(syms),
+            "cross": [intraday.cross_backtest(syms, f, i, sd) for f in ("m5", "m1") for i in ("kdj", "macd") for sd in ("long", "short")]}
+
+
 @r.delete("/holdings/{symbol}")
 def del_holding(symbol: str, u=Depends(current_user)):
     db.ex("DELETE FROM holding WHERE user_id=? AND symbol=?", (u["id"], symbol))
