@@ -284,3 +284,24 @@ def test_ths_hot_top10_by_score(env, monkeypatch):
     assert len(v["ths_hot"]) == 10 and v["counts"]["ths_hot"] == 15
     sc = [(r["score"] or 0, r["ratio"] or 0) for r in v["ths_hot"]]
     assert sc == sorted(sc, reverse=True)
+
+
+
+def test_rise3_recheck_ranks_ths_hot(env):
+    """复核同花顺竞价抢筹：9:20 后撮合价、未匹配买单、匹配量三项同升的排最前（不看高开门槛）。"""
+    n, tag, parts = auction.rise3({"px": "升", "imb": "买单增加", "vol_grow": 2.0, "fake": None})
+    assert (n, tag, parts) == (3, "三项同升", [True, True, True])
+    assert auction.rise3({"px": "升", "imb": "买单减少", "vol_grow": 2.0, "fake": None})[:2] == (2, "两项抬升")
+    assert auction.rise3({"px": "降", "imb": "卖单多", "vol_grow": 1.0, "fake": None})[:2] == (0, "不认可")
+    assert auction.rise3({"px": "升", "imb": "买单增加", "vol_grow": 3, "fake": 0.03})[1] == "三项同升（9:20 前虚拉）"
+    day = env["today"]
+    # A：平开、三项同升；B：高开 3%、强度高但未匹配是卖单
+    db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt,px920,vol920,imb920,imb924) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          (day, "600001.SH", "A", 10, 10.0, 3e5, 3e6, 9.9, 1e5, 1000, 5000))
+    db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt,px920,vol920,imb920,imb924) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          (day, "600002.SH", "B", 10, 10.3, 9e5, 9e6, 10.0, 1e5, 1000, -5000))
+    for s in ("600001.SH", "600002.SH"):
+        db.ex("INSERT INTO auc_opp(date,symbol,warn_type,warn_name) VALUES(?,?,?,?)", (day, s, "68713", "竞价抢筹"))
+    v = auction.view([], day)
+    assert [r["symbol"] for r in v["ths_hot"]] == ["600001.SH", "600002.SH"] and v["counts"]["ths_hot3"] == 1
+    assert v["ths_hot"][0]["rise_tag"] == "三项同升" and v["ths_hot"][0]["tier"] is None      # 平开过不了 v1 门槛，但复核认可

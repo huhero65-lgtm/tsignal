@@ -574,6 +574,15 @@ def dynamics(r):
     return d
 
 
+def rise3(d):
+    """复核同花顺竞价抢筹用：9:20 后（不能撤单）撮合价、未匹配买单、匹配量三项是不是同时抬升。
+    返回 (抬升项数, 结论, [各项是否抬升])。不看高开和竞价额门槛——那是 v1 标记的事。"""
+    parts = [d["px"] == "升", d["imb"] == "买单增加", (d["vol_grow"] or 0) >= RULES["vol_grow_strong"]]
+    n = sum(parts)
+    tag = ("三项同升" + ("（9:20 前虚拉）" if d["fake"] else "")) if n == 3 else ("两项抬升" if n == 2 else "不认可")
+    return n, tag, parts
+
+
 def score(r, d, gap, ratio):
     """0–100 的竞价强度，给自选股排序看：价 25 + 未匹配买单 35 + 匹配量 20 + 竞价额占比 20，9:20 前虚拉扣 15。"""
     sc = {"升": 25, "平": 15, "降": 0}.get(d["px"], 10)
@@ -660,6 +669,9 @@ def _enrich(r, eod0, eod1, day1):
     r["seal"] = (r.get("b1v") or 0) * 100 * (r.get("b1p") or 0) if r.get("up") and (r.get("b1p") or 0) >= r["up"] - 0.005 else None
     r["tier"], r["why"], r["reasons"], r["score"] = classify(r)
     r["tier_v0"], _ = classify_v0(r)
+    dd = dynamics(r)
+    r["rise_n"], r["rise_tag"], r["rise_parts"] = rise3(dd)
+    r["fake"] = dd["fake"]
     r["imb924_amt"] = r["imb924"] * r["open"] if r.get("imb924") is not None and r.get("open") else None
     r["imb920_amt"] = r["imb920"] * r["open"] if r.get("imb920") is not None and r.get("open") else None
     r["px_ch"] = r["open"] / r["px920"] - 1 if r.get("open") and r.get("px920") else None
@@ -722,6 +734,8 @@ def stats(limit_days=60):
                 ks.append("v0·" + r["tier_v0"])
             names = {x["warn_name"] for x in op.get(r["symbol"], [])}
             ks += ["同花顺·" + w for w in ("竞价抢筹", "竞价砸盘") if w in names]
+            if "竞价抢筹" in names:
+                ks.append("同花顺·竞价抢筹·复核三项同升" if r["rise_n"] == 3 else "同花顺·竞价抢筹·复核没过")
             for k in ks:
                 if not k:
                     continue
@@ -730,7 +744,7 @@ def stats(limit_days=60):
                 if r["ret_o1"] is not None:
                     g["o1"].append(r["ret_o1"])
     out = []
-    for k in ("涨停抢筹", "强", "中", "弱", "同样高开没标记", "同花顺·竞价抢筹", "同花顺·竞价砸盘", "v0·强", "v0·中"):
+    for k in ("涨停抢筹", "强", "中", "弱", "同样高开没标记", "同花顺·竞价抢筹", "同花顺·竞价抢筹·复核三项同升", "同花顺·竞价抢筹·复核没过", "同花顺·竞价砸盘", "v0·强", "v0·中"):
         g = groups.get(k)
         if not g:
             continue
@@ -758,11 +772,14 @@ def view(symbols, date=None):
         r["ths"] = [x["warn_name"] for x in op.get(r["symbol"], [])]
     flagged = [r for r in allr if r["tier"] in ("强", "中")]
     lim = sorted([r for r in allr if r["tier"] == "涨停抢筹"], key=lambda r: -(r["seal"] or 0))
-    # 同花顺竞价抢筹只放最强 10 只：同花顺的 grade 基本都是 0、不能排强弱，按我们的强度分排，同分看竞价额占昨天成交额
-    hot = sorted([r for r in allr if "竞价抢筹" in r["ths"]], key=lambda r: (-(r["score"] or 0), -(r["ratio"] or 0)))
+    # 同花顺竞价抢筹用我们的逻辑复核后只放最强 10 只（同花顺的 grade 基本都是 0、不能排强弱）：
+    # 9:20 后撮合价、未匹配买单、匹配量三项同时抬升的排前面（虚拉的靠后），再按强度分、竞价额占昨天成交额
+    hot = sorted([r for r in allr if "竞价抢筹" in r["ths"]],
+                 key=lambda r: (-r["rise_n"], bool(r["fake"]), -(r["score"] or 0), -(r["ratio"] or 0)))
     return {"date": date, "dates": ds, "rules": RULES, "today": str(market.today()),
             "mine": mine, "market": sorted(flagged, key=key)[:60], "limit": lim[:40], "ths_hot": hot[:10],
-            "counts": {"all": len(allr), "flagged": len(flagged) + len(lim), "ths_hot": len(hot), "ths_opp": sum(map(len, op.values()))},
+            "counts": {"all": len(allr), "flagged": len(flagged) + len(lim), "ths_hot": len(hot),
+                       "ths_hot3": sum(1 for r in hot if r["rise_n"] == 3), "ths_opp": sum(map(len, op.values()))},
             "stats": stats()}
 
 
