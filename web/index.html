@@ -54,6 +54,8 @@
       <div class="mcards pad" id="mrows"></div>
       </div>
       <div id="hold-pane" hidden>
+        <div class="row pad" style="padding-top:0"><span class="small mute">持仓票手动添加，和自选分开；可做T股数 = 持仓的三分之一。下面每只持仓票有分时 / 分钟K线和做T提示。</span>
+          <span class="spacer"></span><button class="btn primary" id="add-hold">＋ 添加持仓</button></div>
         <div class="scroll desk">
           <table>
             <thead><tr>
@@ -168,7 +170,7 @@ function setTab(t) {
   document.getElementById("watch-pane").hidden = t !== "watch";
   document.getElementById("hold-pane").hidden = t !== "hold";
   document.getElementById("watch-tools").style.visibility = t === "watch" ? "" : "hidden";
-  document.getElementById("add").textContent = t === "hold" ? "＋ 添加持仓" : "＋ 添加自选";
+  document.getElementById("add").hidden = t === "hold";        // 页头按钮只管自选；持仓页里有自己的“添加持仓”
   document.getElementById("intra").hidden = t !== "hold";
   if (t === "hold") loadHold().catch(e => T.toast(e.message, true)); else render();
 }
@@ -297,7 +299,8 @@ T.filterBox(document.getElementById("f-q"), render);
 document.addEventListener("keydown", e => { if ((e.key === "/" || e.code === "Slash") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector(".dlg-back")) { e.preventDefault(); document.getElementById("f-q").focus(); } });
 document.getElementById("f-label").onchange = render;
 document.getElementById("sort").onclick = () => { sortDesc = sortDesc === null ? true : !sortDesc; render(); };
-document.getElementById("add").onclick = () => openAdd(TAB);
+document.getElementById("add").onclick = () => openAdd("watch");
+document.getElementById("add-hold").onclick = () => openAdd("hold");
 document.getElementById("t-watch").onclick = () => setTab("watch");
 document.getElementById("t-hold").onclick = () => setTab("hold");
 
@@ -418,11 +421,12 @@ const Intra = (() => {
   const kindCls = h => h.side === "sell" ? "sell-l" : "buy-l";      // 页面配色：卖 = 绿（--sell）、买 = 红（--buy）
   function card(r) {
     return `<section class="card" id="intra-${r.symbol}">
-      <div class="card-h"><h2>${T.esc(r.name)} <span class="small mute">${r.code} · 当天分钟K · 做T提示</span></h2>
-        <div class="row"><span class="small" data-px2="${r.symbol}"></span><div class="seg"><button data-f="m1" class="on">1 分钟</button><button data-f="m5">5 分钟</button></div></div></div>
+      <div class="card-h"><h2>${T.esc(r.name)} <span class="small mute">${r.code} · 分时 / 分钟K · 做T提示</span></h2>
+        <div class="row"><span class="small" data-px2="${r.symbol}"></span><div class="seg"><button data-f="line" class="on">分时</button><button data-f="m1">1 分</button><button data-f="m5">5 分</button><button data-f="m15">15 分</button><button data-f="m30">30 分</button><button data-f="m60">60 分</button></div></div></div>
       <div class="pad" data-st></div>
       <div data-ch style="height:440px;position:relative"></div>
-      <div class="pad tiny mute">K 线下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）；黄线 = 当天均价线。
+      <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1、5 分钟K看当天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。
+        下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）；黄线 = 均价线（每天重新算）。
         箭头 = 做T提示（向下绿 = 卖，向上红 = 买），按 5 分钟K、只用走完的K线算，盘中每 30 秒刷新。<br>
         逻辑：冲到均价线上方、量却跟不上（缩量上涨）→ 高抛；在均价线上方运行、缩量回踩均价线不破，或跌到区间下沿、量缩到极致 → 低吸；
         结构走坏、平台突破日、量能极端、昨天止损过不做，单边上涨不高抛、单边下跌不低吸；一天只做一轮，做出去的当天必须还原。</div>
@@ -441,6 +445,7 @@ const Intra = (() => {
     const no = { lastValueVisible: false, priceLineVisible: false };
     c.chart = ch;
     c.k = ch.addCandlestickSeries({ upColor: UP, downColor: DN, borderUpColor: UP, borderDownColor: DN, wickUpColor: UP, wickDownColor: DN });
+    c.ln = ch.addLineSeries({ color: "#1A73E8", lineWidth: 2, priceLineVisible: false });
     c.vw = ch.addLineSeries({ color: "#E3A008", lineWidth: 1, ...no });
     c.vol = ch.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, ...no });
     ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.58, bottom: 0.30 } });
@@ -462,8 +467,12 @@ const Intra = (() => {
     if (!c.chart) build(sym);
     const day = D.day, B = D.bars || [];
     if (!day || !B.length) { c.el.querySelector("[data-st]").innerHTML = '<div class="banner info">还没有当天的分钟K（9:30 开盘后才有）。</div>'; return; }
-    const tt = B.map(b => ts(day, b.t));
-    c.k.setData(B.map((b, i) => ({ time: tt[i], open: b.o, high: b.h, low: b.l, close: b.c })));
+    const tt = B.map(b => ts(b.d || day, b.t));
+    const line = c.freq === "line";
+    c.k.applyOptions({ visible: !line }); c.ln.applyOptions({ visible: line });
+    c.k.setData(line ? [] : B.map((b, i) => ({ time: tt[i], open: b.o, high: b.h, low: b.l, close: b.c })));
+    c.ln.setData(line ? B.map((b, i) => ({ time: tt[i], value: b.c })) : []);
+    const main = line ? c.ln : c.k;
     c.vw.setData(D.vwap.map((v, i) => ({ time: tt[i], value: v })));
     c.vol.setData(B.map((b, i) => ({ time: tt[i], value: b.v, color: b.c >= b.o ? "rgba(217,48,37,.45)" : "rgba(24,128,56,.45)" })));
     c.mh.setData(D.hist.map((v, i) => ({ time: tt[i], value: v, color: v >= 0 ? "rgba(217,48,37,.6)" : "rgba(24,128,56,.6)" })));
@@ -472,16 +481,20 @@ const Intra = (() => {
     c.kk.setData(D.k.map((v, i) => ({ time: tt[i], value: v })));
     c.dd.setData(D.d.map((v, i) => ({ time: tt[i], value: v })));
     c.jj.setData(D.j.map((v, i) => ({ time: tt[i], value: v })));
-    const have = new Set(B.map(b => b.t));
-    c.k.setMarkers(D.hints.filter(h => have.has(h.t)).map(h => ({ time: ts(day, h.t), position: h.side === "sell" ? "aboveBar" : "belowBar",
-      color: h.side === "sell" ? SELL : BUY, shape: h.side === "sell" ? "arrowDown" : "arrowUp", text: h.kind })));
-    c.lines.forEach(l => c.k.removePriceLine(l)); c.lines = [];
+    // 提示按 5 分钟K出：画到当天第一根结束时间 ≥ 提示时间的K线上（分时 / 1 分钟正好对上）
+    const todayBars = B.filter(b => (b.d || day) === day);
+    const at = t => { const b = todayBars.find(x => x.t >= t); return b ? ts(day, b.t) : null; };
+    const mk = D.hints.map(h => ({ h, time: at(h.t) })).filter(x => x.time).map(({ h, time }) => ({ time, position: h.side === "sell" ? "aboveBar" : "belowBar",
+      color: h.side === "sell" ? SELL : BUY, shape: h.side === "sell" ? "arrowDown" : "arrowUp", text: h.kind }));
+    c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
+    c.lines.forEach(([s0, l]) => s0.removePriceLine(l)); c.lines = [];
     const O = D.open;
     if (O) {
       const short = O.side === "sell";
-      c.lines.push(c.k.createPriceLine({ price: O.price, color: "#5F6368", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: short ? "已抛" : "已吸" }));
-      c.lines.push(c.k.createPriceLine({ price: O.take, color: short ? BUY : SELL, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: short ? "接回目标" : "卖出目标" }));
-      c.lines.push(c.k.createPriceLine({ price: O.stop, color: "#B06000", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "止损" }));
+      const pl = o => c.lines.push([main, main.createPriceLine(o)]);
+      pl({ price: O.price, color: "#5F6368", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: short ? "已抛" : "已吸" });
+      if (O.take) pl({ price: O.take, color: short ? BUY : SELL, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: short ? "接回目标" : "卖出目标" });
+      pl({ price: O.stop, color: "#B06000", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "止损" });
     }
     if (!c.fitted) { c.chart.timeScale().fitContent(); c.fitted = true; }
     // 当前状态
@@ -492,7 +505,7 @@ const Intra = (() => {
     if (O) {
       const short = O.side === "sell";
       st = `<div class="banner warn"><b>${short ? "已高抛，等接回" : "已低吸，等卖出还原"}</b>：${O.t} ${short ? "卖出" : "买入"} ${fmtQty(D.t_cap)} @ ${T.px(O.price)}。
-        ${short ? "接回" : "卖出"}目标 ${short ? "≤" : "≥"} ${T.px(O.take)}（出反向信号时），止损 ${short ? "≥" : "≤"} ${T.px(O.stop)}，14:50 前一定还原。</div>`;
+        ${O.take ? `${short ? "接回" : "卖出"}目标 ${short ? "≤" : "≥"} ${T.px(O.take)}（出反向信号时），` : "单边下跌反T：按计划尾盘接回，"}止损 ${short ? "≥" : "≤"} ${T.px(O.stop)}，14:50 前一定还原。</div>`;
     } else if (last) {
       st = `<div class="banner info">今天 ${closed.length} 轮都已还原${closed.length ? `，合计净 ${T.pctc(net, 2)}（做T那部分，已扣 ${(D.rules.cost * 100).toFixed(1)}% 成本）` : ""}。现在没有要做的。</div>`;
     } else st = `<div class="small mute">今天还没有做T提示。带宽 ${D.band ? (D.band * 100).toFixed(1) + "%" : "—"}（偏离均价线超过这个幅度才算到了区间上沿 / 下沿）${D.amp ? `，前几天日内振幅中位数 ${(D.amp * 100).toFixed(1)}%` : ""}。</div>`;
@@ -524,7 +537,7 @@ const Intra = (() => {
         box.dataset.syms = list.map(r => r.symbol).join(",");
         for (const r of list) {
           const el = document.getElementById("intra-" + r.symbol);
-          C[r.symbol] = { el, freq: "m1" };
+          C[r.symbol] = { el, freq: "line" };
           el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
             el.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b));
             C[r.symbol].freq = b.dataset.f; C[r.symbol].fitted = false; refresh(r.symbol);

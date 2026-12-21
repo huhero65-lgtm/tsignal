@@ -102,13 +102,20 @@ def test_holdings_api_and_intraday(env, monkeypatch):
     # 持仓也算“我的股票”：全体用户的更新范围包含它，自选页不显示它
     from app import store
     assert "600519.SH" in store.universe() and c.get("/api/watchlist").json()["rows"] == []
-    m5 = _history() + _today_sell_then_back()
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _today_sell_then_back()
+    m5.sort(key=lambda b: b["dt"])
     m1 = [dict(b) for b in m5[-48:]]
     monkeypatch.setattr(intraday, "fetch", lambda s, f: m5 if f == "m5" else m1)
     monkeypatch.setattr(quotes, "get", lambda syms: {})
     d = c.get("/api/holdings/intraday?symbol=600519.SH&freq=m1").json()
     assert d["day"] == "2026-12-18" and len(d["bars"]) == 48 and d["hints"][0]["kind"] == "高抛" and d["hints"][0]["qty"] == 1000
     assert c.get("/api/holdings/intraday?symbol=000001.SZ").status_code == 404
+    # 分时 / 60 分钟：60 分钟显示多天（这里假数据只有 m1 一天），每根K线带日期；做T提示照样按 5 分钟K
+    monkeypatch.setattr(intraday, "fetch", lambda s, f: m5 if f in ("m5", "m60") else m1)
+    d60 = c.get("/api/holdings/intraday?symbol=600519.SH&freq=m60").json()
+    assert d60["days"][-1] == "2026-12-18" and len(d60["days"]) == 4 and d60["bars"][0]["d"] == "2026-12-15" and d60["hints"][0]["kind"] == "高抛"
+    assert c.get("/api/holdings/intraday?symbol=600519.SH&freq=line").json()["bars"][0]["d"] == "2026-12-18"
+    assert c.get("/api/holdings/intraday?symbol=600519.SH&freq=m3").status_code == 400
     assert c.delete("/api/holdings/600519.SH").json()["ok"] and c.get("/api/holdings").json()["rows"] == []
     assert db.q1("SELECT 1 FROM holding WHERE user_id=?", (uid,)) is None
 

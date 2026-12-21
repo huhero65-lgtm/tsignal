@@ -367,20 +367,27 @@ def hints_v0(m5, day=None, prev_close=None, up=None, down=None, closed_until=Non
     return {"hints": out, "open": opened, "band": band, "amp": amp, "stop": stop}
 
 
-def series(bars):
-    """画图用：当天的 K 线、均价线、成交量、MACD、KDJ（bars 含前几天，用来让指标先跑稳；只返回最后一天）。"""
+SHOW_DAYS = {"line": 1, "m1": 1, "m5": 1, "m15": 5, "m30": 10, "m60": 20}     # 画图显示几天
+
+
+def series(bars, ndays=1):
+    """画图用：最近 ndays 天的 K 线、均价线（每天重新算）、成交量、MACD、KDJ（bars 含更早的，用来让指标先跑稳）。"""
     if not bars:
         return {"day": None, "bars": []}
     days = split_days(bars)
     day = max(days)
+    show = set(sorted(days)[-ndays:])
     closes = [b["close"] for b in bars]
     dif, dea, mh = macd(closes)
     K, D, J = kdj(bars)
-    idx = [i for i, b in enumerate(bars) if b["dt"][:10] == day]
+    idx = [i for i, b in enumerate(bars) if b["dt"][:10] in show]
     tb = [bars[i] for i in idx]
-    vw = vwap(tb)
+    vw = []
+    for d in sorted(show):
+        vw += vwap([b for b in tb if b["dt"][:10] == d])
     r = lambda x: round(x, 4)      # noqa: E731
-    return {"day": day, "bars": [dict(t=b["dt"][11:16], o=b["open"], h=b["high"], l=b["low"], c=b["close"], v=b["vol"]) for b in tb],
+    return {"day": day, "days": sorted(show),
+            "bars": [dict(d=b["dt"][:10], t=b["dt"][11:16], o=b["open"], h=b["high"], l=b["low"], c=b["close"], v=b["vol"]) for b in tb],
             "vwap": [r(x) for x in vw], "dif": [r(dif[i]) for i in idx], "dea": [r(dea[i]) for i in idx], "hist": [r(mh[i]) for i in idx],
             "k": [round(K[i], 2) for i in idx], "d": [round(D[i], 2) for i in idx], "j": [round(J[i], 2) for i in idx]}
 
@@ -395,18 +402,21 @@ def _closed_until(day):
     return f"{end // 60:02d}:{end % 60:02d}"
 
 
+FREQS = ("line", "m1", "m5", "m15", "m30", "m60")
+
+
 def view(symbol, freq="m1", t_cap=0, quote=None):
-    """持仓页一只股票：当天分钟K（freq 画图）+ 5 分钟做T提示。"""
+    """持仓页一只股票：分时 / 1、5、15、30、60 分钟K（freq 画图）+ 5 分钟做T提示。"""
     m5 = fetch(symbol, "m5")
-    show = m5 if freq == "m5" else fetch(symbol, "m1")
+    show = m5 if freq == "m5" else fetch(symbol, "m1" if freq == "line" else freq)
     q = quote or {}
     prev = q.get("prev_close")
     up = dn = None
     if prev:
         lim = 0.2 if symbol[:3] in ("300", "301", "688", "689") else 0.1
         up, dn = round(prev * (1 + lim), 2), round(prev * (1 - lim), 2)
-    s = series(show)
-    day = s["day"]
+    s = series(show, SHOW_DAYS.get(freq, 1))
+    day = max(split_days(m5)) if m5 else s["day"]
     ctx = daily_ctx(symbol, day) if day else {}
     h = hints(m5, day=day, prev_close=prev, up=up, down=dn, closed_until=_closed_until(day) if day else None,
               ctx=ctx, paused=_paused(m5, day, symbol))

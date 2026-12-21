@@ -335,8 +335,8 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     h = db.q1("SELECT * FROM holding WHERE user_id=? AND symbol=?", (u["id"], symbol))
     if not h and u["role"] != "admin":
         raise HTTPException(404, "持仓里没有这只股票")
-    if freq not in ("m1", "m5"):
-        raise HTTPException(400, "freq 只能是 m1 或 m5")
+    if freq not in intraday.FREQS:
+        raise HTTPException(400, "freq 只能是 line（分时）、m1、m5、m15、m30、m60")
     try:
         out = intraday.view(symbol, freq, t_cap=t_cap(symbol, h["shares"]) if h else 0, quote=quotes.get([symbol]).get(symbol))
     except Exception as e:      # noqa: BLE001
