@@ -1046,6 +1046,19 @@ def hithink_probe(u=Depends(admin_user)):
     return hithink.probe()
 
 
+@r.get("/admin/hithink/get")
+def hithink_get(path: str, params: str = "{}", u=Depends(admin_user)):
+    """管理员只读查询同花顺公开接口（试接口字段用）。只放行 /api/a-share/、/api/index/、/api/news/ 下的 GET，不返回钥匙。"""
+    import json as _json
+    from . import hithink
+    if not path.startswith(("/api/a-share/", "/api/index/", "/api/news/")) or ".." in path or "dump" in path:
+        raise HTTPException(400, "只能查 /api/a-share/、/api/index/、/api/news/ 下的接口")
+    try:
+        return {"ok": True, "data": hithink.get(path, _json.loads(params or "{}"))}
+    except hithink.HithinkError as e:
+        return {"ok": False, "error": str(e)}
+
+
 @r.post("/admin/bvol/pull")
 def bvol_pull(u=Depends(admin_user)):
     """马上从 Supabase 取一次选股。"""
