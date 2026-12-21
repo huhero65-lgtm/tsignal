@@ -1,6 +1,6 @@
-# 部署 5773df86 · 2026-12-21 17:25:05 · success
+# 部署 8bf22f6d · 2026-12-21 17:41:37 · success
 
-提交：持仓页做T提示换成顺势版（试运行）：见底分 ≥ 5 先卖尾盘接回、见顶分 ≥ 5 先买尾盘卖出；每天收盘后自动复盘记账（t_forward），只统计 2026-12-22 起，持仓页显示试运行成绩
+提交：日内T v4：确认拐头的波段做T（回落 / 反弹一个带宽确认顶底，可加衰竭、均价线确认），一天最多两次；收盘任务开始存大盘指数分钟线
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-113 passed, 144 warnings in 128.59s (0:02:08)
+114 passed, 144 warnings in 101.57s (0:01:41)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.9G（已用 88%）
+磁盘剩余 4.8G（已用 88%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-113 passed, 144 warnings in 162.32s (0:02:42)
+114 passed, 144 warnings in 179.95s (0:02:59)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 5773df860ae0c5e6b03e2e4bbf5c6ac0b1b52eb3
+✓ 已启用版本 8bf22f6d2e5888914fc0ac215a22b8bd9b80d783
 ```
 
 ## 服务器状态
 
 ```
-版本：5773df860ae0c5e6b03e2e4bbf5c6ac0b1b52eb3
+版本：8bf22f6d2e5888914fc0ac215a22b8bd9b80d783
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,21 +173,21 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                           LEFT LAST                              PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 17:40:00 CST   14min Mon 2026-12-21 17:10:00 CST    15min ago tsignal-sector-export.timer tsignal-sector-export.service
-Mon 2026-12-21 18:00:30 CST   35min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
-Mon 2026-12-21 20:30:00 CST 3h 4min Sun 2026-12-20 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Tue 2026-12-22 09:00:05 CST     15h Mon 2026-12-21 14:59:05 CST 2h 26min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Tue 2026-12-22 09:14:00 CST     15h Mon 2026-12-21 09:14:00 CST       8h ago tsignal-auction.timer       tsignal-auction.service
+NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
+Mon 2026-12-21 18:00:30 CST    18min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
+Mon 2026-12-21 20:30:00 CST 2h 48min Sun 2026-12-20 20:30:00 CST      21h ago tsignal-backup.timer        tsignal-backup.service
+Tue 2026-12-22 09:00:05 CST      15h Mon 2026-12-21 14:59:05 CST 2h 42min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-22 09:14:00 CST      15h Mon 2026-12-21 09:14:00 CST       8h ago tsignal-auction.timer       tsignal-auction.service
+Tue 2026-12-22 14:30:00 CST      20h Mon 2026-12-21 14:30:00 CST 3h 11min ago tsignal-intraday.timer      tsignal-intraday.service
 
 最近任务日志：
-  mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
-[market] 因子分 ok 打分 4992 只（2026-12-21），日K 330 天 5583 只，当天用腾讯补，新记账户买入 2 笔
-个股日K取不到 600877：腾讯行情连接失败：HTTPStatusError
-成分股失败，改用数据中心：东方财富不可用（clist）：RemoteProtocolError
+ok 
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[market] 板块数据导出 ok 2 个板块，已写进 Supabase
-[market] 竞价结果 ok 全市场收盘 5574 只
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
 板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -197,6 +197,6 @@ ok
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
 
-/dev/vda2        40G   33G  4.9G  88% /
-Mem:            3723        1354        1280           3        1375        2368
+/dev/vda2        40G   33G  4.8G  88% /
+Mem:            3723        1564        1684           3         740        2158
 ```
