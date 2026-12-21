@@ -1,6 +1,6 @@
-# 部署 a7e70409 · 2026-12-21 11:43:36 · success
+# 部署 6f66e721 · 2026-12-21 11:50:23 · success
 
-提交：竞价抢筹页：全市场同花顺竞价抢筹只放强度分最高的 10 只
+提交：竞价抢筹：同花顺竞价抢筹用我们的逻辑复核（9:20 后撮合价、未匹配买单、匹配量三项同升），三项同升排前取最强 10 只；事后结果分复核过/没过对比
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-98 passed, 142 warnings in 75.79s (0:01:15)
+99 passed, 142 warnings in 86.91s (0:01:26)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 5.0G（已用 87%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-98 passed, 142 warnings in 157.77s (0:02:37)
+99 passed, 142 warnings in 158.45s (0:02:38)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 a7e70409684e650044ce95110611a59aef8abeaf
+✓ 已启用版本 6f66e721ec7799a0182f18929ffde9346a24fbfd
 ```
 
 ## 服务器状态
 
 ```
-版本：a7e70409684e650044ce95110611a59aef8abeaf
+版本：6f66e721ec7799a0182f18929ffde9346a24fbfd
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,11 +174,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 11:44:05 CST      24s Mon 2026-12-21 11:43:05 CST      34s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Mon 2026-12-21 14:30:00 CST 2h 46min Fri 2026-12-18 14:30:00 CST   2 days ago tsignal-intraday.timer      tsignal-intraday.service
-Mon 2026-12-21 15:30:00 CST 3h 46min Fri 2026-12-18 15:30:00 CST   2 days ago tsignal-close.timer         tsignal-close.service
-Mon 2026-12-21 15:35:00 CST 3h 51min Fri 2026-12-18 15:35:00 CST   2 days ago tsignal-market.timer        tsignal-market.service
-Mon 2026-12-21 17:10:00 CST 5h 26min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
+Mon 2026-12-21 11:51:05 CST      37s Mon 2026-12-21 11:50:05 CST      21s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Mon 2026-12-21 14:30:00 CST 2h 39min Fri 2026-12-18 14:30:00 CST   2 days ago tsignal-intraday.timer      tsignal-intraday.service
+Mon 2026-12-21 15:30:00 CST 3h 39min Fri 2026-12-18 15:30:00 CST   2 days ago tsignal-close.timer         tsignal-close.service
+Mon 2026-12-21 15:35:00 CST 3h 44min Fri 2026-12-18 15:35:00 CST   2 days ago tsignal-market.timer        tsignal-market.service
+Mon 2026-12-21 17:10:00 CST 5h 19min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -198,5 +198,5 @@ skipped 非交易日
 ok 
 
 /dev/vda2        40G   33G  5.0G  87% /
-Mem:            3723        1360        1385           3        1263        2362
+Mem:            3723        1362        1379           3        1268        2361
 ```
