@@ -266,7 +266,7 @@ MIGRATIONS = [("signal", "direction", "TEXT NOT NULL DEFAULT 'short'"), ("signal
               # 竞价抢筹 v1（2026-12-17）：9:20 前最高撮合价、9:24 撮合价、未匹配量（股，正 = 买单多、负 = 卖单多）及其走势
               ("auc_day", "px_pre_max", "REAL"), ("auc_day", "px924", "REAL"), ("auc_day", "imb920", "REAL"),
               ("auc_day", "imb924", "REAL"), ("auc_day", "imb_max", "REAL"), ("auc_day", "imb_up", "INTEGER"),
-              ("auc_day", "imb_steps", "INTEGER"), ("auc_day", "imb_fin", "REAL")]
+              ("auc_day", "imb_steps", "INTEGER"), ("auc_day", "imb_fin", "REAL"), ("auc_day", "vg_pct", "REAL")]
 
 
 def _migrate(c):

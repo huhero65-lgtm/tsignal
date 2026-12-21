@@ -39,12 +39,14 @@ WORKERS = 4
 
 # 规则（经验口径，待验证）：金额单位元
 RULES = {
-    "version": "v1（v0 门槛 + 9:20 后走势，待验证）",
+    "version": "v2（v1 + 匹配量按全市场前 30%、未匹配买单 ≥ 100 万，待验证）",
     "limit_seal": 3e7,          # 竞价涨停：没成交的买单 ≥ 3000 万
     "strong": {"gap": (0.02, 0.095), "ratio": 0.10, "amt": 2e7},
     "mid": {"gap": (0.01, 0.095), "ratio": 0.05, "amt": 1e7},
     "px_flat": 0.003,           # 9:20→9:25 撮合价变动在 ±0.3% 内算“持平”
-    "vol_grow_strong": 1.5,     # 强：9:20→9:25 匹配量至少放大到 1.5 倍
+    "vol_grow_strong": 1.5,     # 只给没有全市场排名的旧数据用：匹配量至少放大到 1.5 倍
+    "vol_up_pct": 0.70,         # v2：9:20→9:25 匹配量放大倍数排进当天全市场前 30% 才算“匹配量抬升”（几乎每只都会放大几倍，绝对倍数分不开）
+    "imb_min_amt": 1e6,         # v2：9:24 未匹配买单至少 100 万才算“未匹配买单增加”
     "fake_spike": 0.02,         # 9:20 前最高撮合价比开盘价高 2% 以上 = 可撤单阶段冲高回落
 }
 FLAG_TIERS = ("涨停抢筹", "强", "中")
@@ -203,6 +205,12 @@ def compute_day(date, names=None):
                      "px_pre_max": max(early) if early else None, "px924": pre[-1]["px"] if pre else None,
                      "imb920": imb[0] if imb else None, "imb924": imb[-1] if imb else None, "imb_max": max(imb) if imb else None,
                      "imb_up": sum(1 for a, b in zip(imb, imb[1:]) if b >= a) if imb else None, "imb_steps": max(len(imb) - 1, 0) if imb else None})
+    # 匹配量放大倍数（9:20 → 9:25）在当天全市场的百分位：1.0 = 最大
+    vg = sorted((r["vol"] / r["vol920"], i) for i, r in enumerate(rows) if r.get("vol920") and r.get("vol"))
+    for k, (_, i) in enumerate(vg):
+        rows[i]["vg_pct"] = (k + 1) / len(vg)
+    for r in rows:
+        r.setdefault("vg_pct", None)
     with db.tx() as cx:
         cx.execute("DELETE FROM auc_day WHERE date=?", (date,))
         if rows:
@@ -563,12 +571,16 @@ def dynamics(r):
     if i1 is not None:
         if i1 <= 0:
             d["imb"] = "卖单多"
+        elif o and i1 * o < RULES["imb_min_amt"]:
+            d["imb"] = "买单太少"
         elif i1 >= max(i0 or 0, 0):
             d["imb"] = "买单增加"
         else:
             d["imb"] = "买单减少"
     if r.get("vol920") and r.get("vol"):
         d["vol_grow"] = r["vol"] / r["vol920"]
+    d["vg_pct"] = r.get("vg_pct")
+    d["vol_up"] = (d["vg_pct"] >= RULES["vol_up_pct"]) if d["vg_pct"] is not None else (d["vol_grow"] or 0) >= RULES["vol_grow_strong"]
     if o and r.get("px_pre_max") and r["px_pre_max"] >= o * (1 + RULES["fake_spike"]):
         d["fake"] = r["px_pre_max"] / o - 1
     return d
@@ -577,7 +589,7 @@ def dynamics(r):
 def rise3(d):
     """复核同花顺竞价抢筹用：9:20 后（不能撤单）撮合价、未匹配买单、匹配量三项是不是同时抬升。
     返回 (抬升项数, 结论, [各项是否抬升])。不看高开和竞价额门槛——那是 v1 标记的事。"""
-    parts = [d["px"] == "升", d["imb"] == "买单增加", (d["vol_grow"] or 0) >= RULES["vol_grow_strong"]]
+    parts = [d["px"] == "升", d["imb"] == "买单增加", bool(d.get("vol_up"))]
     n = sum(parts)
     tag = ("三项同升" + ("（9:20 前虚拉）" if d["fake"] else "")) if n == 3 else ("两项抬升" if n == 2 else "不认可")
     return n, tag, parts
@@ -586,9 +598,12 @@ def rise3(d):
 def score(r, d, gap, ratio):
     """0–100 的竞价强度，给自选股排序看：价 25 + 未匹配买单 35 + 匹配量 20 + 竞价额占比 20，9:20 前虚拉扣 15。"""
     sc = {"升": 25, "平": 15, "降": 0}.get(d["px"], 10)
-    sc += {"买单增加": 35, "买单减少": 12, "卖单多": 0}.get(d["imb"], 15)
-    vg = d["vol_grow"]
-    sc += 20 if vg and vg >= 2 else (10 if vg and vg >= 1.3 else 0)
+    sc += {"买单增加": 35, "买单太少": 12, "买单减少": 12, "卖单多": 0}.get(d["imb"], 15)
+    if d.get("vg_pct") is not None:      # v2：匹配量看全市场排名
+        sc += 20 if d["vg_pct"] >= RULES["vol_up_pct"] else (10 if d["vg_pct"] >= 0.5 else 0)
+    else:
+        vg = d["vol_grow"]
+        sc += 20 if vg and vg >= 2 else (10 if vg and vg >= 1.3 else 0)
     sc += 20 if ratio and ratio >= 0.10 else (10 if ratio and ratio >= 0.05 else 0)
     if d["fake"]:
         sc -= 15
@@ -597,7 +612,7 @@ def score(r, d, gap, ratio):
     # 走势不对的封顶：抬价但买单被吃掉、未匹配的是卖单、撮合价走低
     if d["imb"] == "卖单多" or d["px"] == "降":
         sc = min(sc, 40)
-    elif d["imb"] == "买单减少" and d["px"] == "升":
+    elif d["imb"] in ("买单减少", "买单太少") and d["px"] == "升":
         sc = min(sc, 50)
     return max(0, min(100, sc))
 
@@ -619,12 +634,13 @@ def classify(r):
         i0, i1 = r.get("imb920") or 0, r.get("imb924") or 0
         amt_ = lambda x: f"{abs(x) * r['open'] / 1e4:.0f} 万"      # noqa: E731
         why.append({"买单增加": f"未匹配买单增加（{amt_(i0)} → {amt_(i1)}）",
+                    "买单太少": f"未匹配买单只有 {amt_(i1)}（不到 {RULES['imb_min_amt'] / 1e4:.0f} 万）",
                     "买单减少": f"未匹配买单减少（{amt_(i0)} → {amt_(i1)}）",
                     "卖单多": f"未匹配的是卖单（约 {amt_(i1)}）"}[d["imb"]])
     else:
         why.append("没取到未匹配量")
     if d["vol_grow"]:
-        why.append(f"匹配量放大 {d['vol_grow']:.1f} 倍")
+        why.append(f"匹配量放大 {d['vol_grow']:.1f} 倍" + (f"（全市场前 {max(1, round((1 - d['vg_pct']) * 100))}%）" if d.get("vg_pct") is not None else ""))
     if d["fake"]:
         why.append(f"9:20 前冲高 {d['fake'] * 100:.1f}% 又回落（可撤单阶段）")
     sc = score(r, d, gap, ratio)
@@ -647,12 +663,13 @@ def classify(r):
     if d["imb"] is None:        # 没有未匹配量：退回 v0 判断，说明里写清楚
         t, w = classify_v0(r)
         return t, (w + "（未匹配量缺失，按 v0 判断）") if t else "", why, sc
-    weak = d["px"] == "降" or d["imb"] == "卖单多" or d["imb"] == "买单减少"
+    weak = d["px"] == "降" or d["imb"] in ("卖单多", "买单减少", "买单太少")
     if weak:
         reason = ("9:20 后撮合价走低" if d["px"] == "降" else
-                  "未匹配的是卖单" if d["imb"] == "卖单多" else "抬价时未匹配买单在减少，没人接着买")
+                  "未匹配的是卖单" if d["imb"] == "卖单多" else
+                  f"未匹配买单不到 {RULES['imb_min_amt'] / 1e4:.0f} 万" if d["imb"] == "买单太少" else "抬价时未匹配买单在减少，没人接着买")
         return "弱", f"{base}；{reason}", why, sc
-    tier = "强" if gate["strong"] and (d["vol_grow"] or 0) >= RULES["vol_grow_strong"] else "中"
+    tier = "强" if gate["strong"] and d["vol_up"] else "中"
     if d["fake"]:
         tier = "中" if tier == "强" else "弱"
     return tier, f"{base}；9:20 后价、买单、匹配量一起往上" + ("（但 9:20 前有虚拉，降一档）" if d["fake"] else ""), why, sc

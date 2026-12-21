@@ -22,7 +22,7 @@ def _market(day):
         hm = t.strftime("%H%M%S")
         if t < dt.time(9, 25):
             k = max(0, (t.hour * 60 + t.minute) - (9 * 60 + 20))
-            a = _v("600519.SH", 10.3 + 0.04 * k, 10.0, 0, 1000 * (k + 1), 0, 10.3 + 0.04 * k, 500, 10.3 + 0.04 * k, 300, d + hm, 11.0)
+            a = _v("600519.SH", 10.3 + 0.04 * k, 10.0, 0, 1000 * (k + 1), 0, 10.3 + 0.04 * k, 2000 + 100 * k, 10.3 + 0.04 * k, 300, d + hm, 11.0)
             b = _v("000001.SZ", 11.0, 10.0, 0, 5000, 0, 11.0, 200000, 0, 0, d + hm, 11.0)
         else:
             a = _v("600519.SH", 10.5, 10.0, 10.5, 28571, 3000, 10.5, 800, 10.51, 400, d + hm, 11.0)
@@ -75,7 +75,7 @@ def test_auction_run_records_and_flags(env, monkeypatch):
     assert abs(a["gap"] - 0.05) < 1e-9 and a["amt"] == 28571 * 100 * 10.5 and abs(a["ratio"] - a["amt"] / 2e8) < 1e-9   # 成交额 = 量 × 竞价价
     assert a["imb_fin"] == 800 * 100 and b_imb_fin(rows) == 100000 * 100 and rows["300750.SZ"]["imb_fin"] == 10 * 100
     assert a["px920"] == 10.3 and abs(a["vol_grow"] - 28.571) < 1e-9 and a["tier"] == "强", a
-    assert a["imb924"] == 200 * 100 and a["tier_v0"] == "强" and a["score"] >= 80 and any("未匹配买单增加" in x for x in a["reasons"])
+    assert a["imb924"] == (2000 + 400 - 300) * 100 and a["vg_pct"] == 1.0 and a["tier_v0"] == "强" and a["score"] >= 80 and any("未匹配买单增加" in x for x in a["reasons"])
     assert b["tier"] == "涨停抢筹" and abs(b["seal"] - 1e5 * 100 * 11.0) < 1
     assert c["tier"] is None
     # 首页统计：只算我的自选
@@ -144,7 +144,7 @@ def test_auction_eod_and_api(env, monkeypatch):
 
 def _r(**k):
     base = dict(open=10.5, prev=10.0, amt=3e7, prev_amt=2e8, up=11.0, b1p=10.5, b1v=800, a1p=10.51, a1v=400,
-                px920=10.3, vol920=1e5, vol=5e5, px_pre_max=10.3, imb920=2e4, imb924=5e4)
+                px920=10.3, vol920=1e5, vol=5e5, px_pre_max=10.3, imb920=1e5, imb924=1.5e5)
     base.update(k)
     return base
 
@@ -163,8 +163,13 @@ def test_classify_v1_strong_weak_fake():
     t, why, reasons, sc = auction.classify(_r())
     assert t == "强" and sc >= 80
     # 抬价但未匹配买单在减少：被吃掉、没人接着买 → 弱（v0 仍算强）
-    r = _r(imb920=5e4, imb924=1e4)
+    r = _r(imb920=3e5, imb924=1.5e5)
     assert auction.classify(r)[0] == "弱" and auction.classify_v0(r)[0] == "强"
+    # v2：未匹配买单在增加但 9:24 不到 100 万 → 弱
+    t, why, _, _ = auction.classify(_r(imb920=2e4, imb924=5e4))
+    assert t == "弱" and "不到 100 万" in why
+    # v2：匹配量放大倍数没排进全市场前 30% → 中；排进了 → 强
+    assert auction.classify(_r(vg_pct=0.6))[0] == "中" and auction.classify(_r(vg_pct=0.9))[0] == "强"
     # 未匹配的是卖单 → 弱
     assert auction.classify(_r(imb924=-3e4))[0] == "弱"
     # 9:20 后撮合价走低 → 弱
@@ -289,15 +294,20 @@ def test_ths_hot_top10_by_score(env, monkeypatch):
 
 def test_rise3_recheck_ranks_ths_hot(env):
     """复核同花顺竞价抢筹：9:20 后撮合价、未匹配买单、匹配量三项同升的排最前（不看高开门槛）。"""
-    n, tag, parts = auction.rise3({"px": "升", "imb": "买单增加", "vol_grow": 2.0, "fake": None})
+    n, tag, parts = auction.rise3({"px": "升", "imb": "买单增加", "vol_up": True, "fake": None})
     assert (n, tag, parts) == (3, "三项同升", [True, True, True])
-    assert auction.rise3({"px": "升", "imb": "买单减少", "vol_grow": 2.0, "fake": None})[:2] == (2, "两项抬升")
-    assert auction.rise3({"px": "降", "imb": "卖单多", "vol_grow": 1.0, "fake": None})[:2] == (0, "不认可")
-    assert auction.rise3({"px": "升", "imb": "买单增加", "vol_grow": 3, "fake": 0.03})[1] == "三项同升（9:20 前虚拉）"
+    assert auction.rise3({"px": "升", "imb": "买单太少", "vol_up": True, "fake": None})[:2] == (2, "两项抬升")
+    assert auction.rise3({"px": "降", "imb": "卖单多", "vol_up": False, "fake": None})[:2] == (0, "不认可")
+    assert auction.rise3({"px": "升", "imb": "买单增加", "vol_up": True, "fake": 0.03})[1] == "三项同升（9:20 前虚拉）"
+    # v2：未匹配买单不到 100 万不算增加；匹配量按全市场百分位
+    d = auction.dynamics({"open": 10, "px920": 9.9, "imb920": 1000, "imb924": 5000, "vol": 3e5, "vol920": 1e5, "vg_pct": 0.5})
+    assert d["imb"] == "买单太少" and d["vol_up"] is False
+    d = auction.dynamics({"open": 10, "px920": 9.9, "imb920": 1000, "imb924": 2e5, "vol": 3e5, "vol920": 1e5, "vg_pct": 0.8})
+    assert d["imb"] == "买单增加" and d["vol_up"] is True
     day = env["today"]
     # A：平开、三项同升；B：高开 3%、强度高但未匹配是卖单
     db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt,px920,vol920,imb920,imb924) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-          (day, "600001.SH", "A", 10, 10.0, 3e5, 3e6, 9.9, 1e5, 1000, 5000))
+          (day, "600001.SH", "A", 10, 10.0, 3e5, 3e6, 9.9, 1e5, 1e5, 2e5))
     db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt,px920,vol920,imb920,imb924) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
           (day, "600002.SH", "B", 10, 10.3, 9e5, 9e6, 10.0, 1e5, 1000, -5000))
     for s in ("600001.SH", "600002.SH"):

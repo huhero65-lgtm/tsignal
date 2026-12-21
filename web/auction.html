@@ -33,7 +33,7 @@
         <tbody id="mine"><tr><td colspan="14" class="empty">加载中…</td></tr></tbody>
       </table></div>
       <div class="pad small mute">竞价走势小图：黑线 = 撮合价，中间红 / 绿柱 = 没匹配上的买单 / 卖单，底部灰柱 = 已匹配量，虚线 = 9:20（之后不能撤单）。
-        自选股 9:20–9:24 每 15 秒记一次。强度分 0–100：撮合价走势 25、未匹配买单走势 35、匹配量放大 20、竞价额占昨天成交额 20，9:20 前虚拉扣 15。
+        自选股 9:20–9:24 每 15 秒记一次。强度分 0–100：撮合价走势 25、未匹配买单走势 35（9:24 不到 100 万不算增加）、匹配量放大 20（倍数排进当天全市场前 30% 才给满分）、竞价额占昨天成交额 20，9:20 前虚拉扣 15。
         点股票名看逐笔记录。规则还没验证，先只记录、不推送。
         “同花顺异动标签”来自同花顺“集合竞价个股机会筛选”（竞价抢筹、竞价砸盘、涨停试盘、大买单试盘等），每天 9:26 存下来，2026-12-21 起有。</div>
     </section>
@@ -170,8 +170,8 @@ async function load(date) {
     <td class="r num">${T.pctc(x.oc_avg, 2)}</td><td class="r num">${pc(x.oc_win, 0)}</td><td class="r num">${T.pctc(x.o1_avg, 2)}</td><td class="r num">${pc(x.o1_win, 0)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">还没有结果（当天收盘后才有）</td></tr>';
   const R = D.rules;
   document.getElementById("rules").innerHTML = `规则 ${T.esc(R.version)}。先过门槛：高开 ${R.mid.gap[0] * 100}%–${R.mid.gap[1] * 100}%、竞价额 ≥ ${R.mid.amt / 1e4} 万且 ≥ 昨天成交额的 ${R.mid.ratio * 100}%。
-    再看 9:20–9:25（不能撤单）的走势：<b>强</b> = 撮合价不降、未匹配买单在增加、匹配量放大 ≥ ${R.vol_grow_strong} 倍，且高开 ≥ ${R.strong.gap[0] * 100}%、竞价额 ≥ ${R.strong.amt / 1e4} 万、≥ 昨天成交额 ${R.strong.ratio * 100}%；
-    <b>中</b> = 撮合价不降、未匹配买单在增加，其余没到强；<b>弱</b> = 过了门槛，但撮合价走低、抬价时未匹配买单在减少（买单被吃掉、没人接着买）或未匹配的是卖单。
+    再看 9:20–9:25（不能撤单）的走势：<b>强</b> = 撮合价不降、未匹配买单在增加（9:24 至少 ${R.imb_min_amt / 1e4} 万）、匹配量放大倍数排进当天全市场前 ${Math.round((1 - R.vol_up_pct) * 100)}%，且高开 ≥ ${R.strong.gap[0] * 100}%、竞价额 ≥ ${R.strong.amt / 1e4} 万、≥ 昨天成交额 ${R.strong.ratio * 100}%；
+    <b>中</b> = 撮合价不降、未匹配买单在增加，其余没到强；<b>弱</b> = 过了门槛，但撮合价走低、抬价时未匹配买单在减少（买单被吃掉、没人接着买）、未匹配买单不到 ${R.imb_min_amt / 1e4} 万或未匹配的是卖单。
     9:20 前（能撤单）冲到比开盘高 ${R.fake_spike * 100}% 以上又回落的降一档。<b>涨停抢筹</b> = 竞价开在涨停价、撮合后买一还挂着 ≥ ${R.limit_seal / 1e4} 万没成交。
     取不到未匹配量时按 v0（只看高开和竞价额）判断。“事后结果”里同时列出 v0 的结果做对照。“次日收盘”是今天开盘买、拿到下一个交易日收盘。`;
   document.querySelectorAll("a.tk").forEach(a => a.onclick = e => { e.preventDefault(); toggleTicks(a.dataset.s, a.closest("tr")); });
