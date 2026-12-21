@@ -1,14 +1,12 @@
-# 部署 7434ea04 · 2026-12-21 12:46:00 · success
+# 部署 9df3f9d2 · 2026-12-21 16:07:25 · success
 
-提交：竞价抢筹 v2：匹配量放大按当天全市场前 30% 才算抬升，9:24 未匹配买单不到 100 万不算增加（同花顺复核、强/中标记、强度分统一）
+提交：我的持仓：自选页加“我的持仓”标签（手动添加，和自选分开，可做T股数 = 1/3）；持仓票当天 1/5 分钟K（均价线、量、MACD、KDJ）+ 做T提示
+做T提示 v1 按文章《把做T当成一项技能反复练习》：冲高量跟不上抛、缩量回踩均价线不破吸；结构坏 / 突破日 / 量能极端 / 单边 / 昨天止损不做；一天一轮、14:50 强制还原。v0（KDJ/MACD）留作对照；管理员回测接口
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-=============================== warnings summary ===============================
-../../../../../opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1
   /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
@@ -18,6 +16,7 @@ tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_factors.py: 2 warnings
 tests/test_hithink.py: 1 warning
+tests/test_intraday.py: 1 warning
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
@@ -36,6 +35,7 @@ tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_factors.py: 2 warnings
 tests/test_hithink.py: 1 warning
+tests/test_intraday.py: 1 warning
 tests/test_quant.py: 12 warnings
 tests/test_restricted.py: 3 warnings
 tests/test_sources.py: 1 warning
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-101 passed, 142 warnings in 126.78s (0:02:06)
+107 passed, 144 warnings in 128.56s (0:02:08)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 5.0G（已用 87%）
+磁盘剩余 4.9G（已用 87%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-101 passed, 142 warnings in 156.07s (0:02:36)
+107 passed, 144 warnings in 161.64s (0:02:41)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 7434ea0473aee5eb89e5cc30dbfed0bbf32091b7
+✓ 已启用版本 9df3f9d262898c7b9691ce58dc2e0e3a80d7ae98
 ```
 
 ## 服务器状态
 
 ```
-版本：7434ea0473aee5eb89e5cc30dbfed0bbf32091b7
+版本：9df3f9d262898c7b9691ce58dc2e0e3a80d7ae98
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,29 +174,29 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 12:46:05 CST    625ms Mon 2026-12-21 12:45:05 CST      59s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Mon 2026-12-21 14:30:00 CST 1h 43min Fri 2026-12-18 14:30:00 CST   2 days ago tsignal-intraday.timer      tsignal-intraday.service
-Mon 2026-12-21 15:30:00 CST 2h 43min Fri 2026-12-18 15:30:00 CST   2 days ago tsignal-close.timer         tsignal-close.service
-Mon 2026-12-21 15:35:00 CST 2h 48min Fri 2026-12-18 15:35:00 CST   2 days ago tsignal-market.timer        tsignal-market.service
-Mon 2026-12-21 17:10:00 CST 4h 23min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
+Mon 2026-12-21 17:10:00 CST  1h 2min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
+Mon 2026-12-21 18:00:30 CST 1h 53min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
+Mon 2026-12-21 20:30:00 CST 4h 22min Sun 2026-12-20 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
+Tue 2026-12-22 09:00:05 CST      16h Mon 2026-12-21 14:59:05 CST  1h 8min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-22 09:14:00 CST      17h Mon 2026-12-21 09:14:00 CST       6h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
+/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/vendor/gtja191.py:776: RuntimeWarning: invalid value encountered in divide
+  return (ctx.SMA((_HIGH - _LOW), 10, 2) / ctx.SMA(ctx.SMA((_HIGH - _LOW), 10, 2), 10, 2))
+/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/vendor/gtja191.py:434: RuntimeWarning: invalid value encountered in divide
+  return ctx.SUM((((_CLOSE - _LOW) - (_HIGH - _CLOSE)) / (_HIGH - _LOW) * ctx('VOLUME')), 20)
+/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/factorlib.py:63: RuntimeWarning: Mean of empty slice
+  return np.nanmean(x, axis=1)
+/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/factors.py:348: RuntimeWarning: Mean of empty slice
+  mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
+[market] 因子分 ok 打分 4992 只（2026-12-21），日K 330 天 5583 只，当天用腾讯补，新记账户买入 2 笔
+个股日K取不到 600877：腾讯行情连接失败：HTTPStatusError
+成分股失败，改用数据中心：东方财富不可用（clist）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[sector_export] 导出 ok 2 个板块，已写进 Supabase
-ok 
-skipped 非交易日
-/srv/tsignal/backup/tsignal-20261219.db
-/srv/tsignal/backup/tsignal-20261220.db
-[auction] 交易日检查 ok 
-[auction] 竞价快照 ok 12 次，平均每次 5582 只；自选股 9:20 后加拍 15 次
-2026-12-21 09:30:06 到价提醒 1 条
-2026-12-21 09:31:08 到价提醒 1 条
-2026-12-21 09:44:06 到价提醒 1 条
-2026-12-21 10:11:06 到价提醒 1 条
-[auction] 同花顺核对 ok 官方竞价终态 5222 只
-[auction] 竞价指标 ok 5474 只有竞价成交；按 v1（v0 门槛 + 9:20 后走势，待验证） 标记抢筹 7 只，自选股没有
+[market] 板块数据导出 ok 2 个板块，已写进 Supabase
+[market] 竞价结果 ok 全市场收盘 5574 只
 ok 
 
-/dev/vda2        40G   33G  5.0G  87% /
-Mem:            3723        1376        1348           3        1284        2346
+/dev/vda2        40G   33G  4.9G  87% /
+Mem:            3723        1350        1319           3        1339        2372
 ```
