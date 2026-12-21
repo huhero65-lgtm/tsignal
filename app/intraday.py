@@ -558,7 +558,7 @@ def backtest(symbols, t_share=1 / 3, variants=None, freq="m5"):
 def _backtest(symbols, t_share=1 / 3, mode="v1", opts=None, freq="m5"):
     """用库里存的 5 分钟K，逐只、逐天按提示规则做T（成交价 = 提示那根K线的收盘价，成本按 RULES['cost'] 一来一回扣）。
     返回每只股票每天的结果，以及汇总：每天在总仓位上的净收益（= 做T仓位占比 × 每轮净收益之和）、胜率、最差一天。"""
-    per, prev_stop = [], {}
+    per, prev_stop, errors = [], {}, []
     need = 200 if freq == "m1" else 40
     for s in symbols:
         m5 = stored(s, freq)
@@ -573,9 +573,15 @@ def _backtest(symbols, t_share=1 / 3, mode="v1", opts=None, freq="m5"):
             prev_close = days[ds[k - 1]][-1]["close"]
             up, dn = _limits(s, prev_close)
             win = [b for x in ds[max(0, k - 6):k + 1] for b in days[x]]
-            ctx = (ctx_from_days(days, d) if freq == "b5" else daily_ctx(s, d)) if mode in ("v1", "v2") else None
-            paused = mode in ("v1", "v2") and bool(prev_stop.get((s, ds[k - 1])))
-            h = hints(win, day=d, prev_close=prev_close, up=up, down=dn, mode=mode, ctx=ctx, paused=paused, opts=opts)
+            try:
+                ctx = (ctx_from_days(days, d) if freq == "b5" else daily_ctx(s, d)) if mode in ("v1", "v2") else None
+                paused = mode in ("v1", "v2") and bool(prev_stop.get((s, ds[k - 1])))
+                h = hints(win, day=d, prev_close=prev_close, up=up, down=dn, mode=mode, ctx=ctx, paused=paused, opts=opts)
+            except Exception as e:      # noqa: BLE001  单只单天出错记下来，不让整个回测停掉
+                import traceback
+                tb_ = traceback.extract_tb(e.__traceback__)[-1]
+                errors.append(f"{s} {d}：{type(e).__name__} {e}（{tb_.name}:{tb_.lineno}）"[:160])
+                continue
             prev_stop[(s, d)] = any(x["kind"].startswith("止损") for x in h["hints"])
             rounds = [x for x in h["hints"] if "pnl" in x]
             amp = max(b["high"] for b in bs) / min(b["low"] for b in bs) - 1
@@ -606,6 +612,7 @@ def _backtest(symbols, t_share=1 / 3, mode="v1", opts=None, freq="m5"):
         "worst_day_avg": min(day_avg.values(), default=None), "best_day_avg": max(day_avg.values(), default=None),
         "kinds": kinds, "cost": RULES["cost"], "t_share": t_share, "version": (RULES_V1 if mode == "v1" else RULES)["version"],
         "no_trade_days": sum(1 for x in rs if not x["rounds"]),
+        "errors": len(errors), "error_samples": errors[:5],
         "halves": _halves(rs),
     }
     return {"summary": summary, "by_day": [{"day": d, "avg_total": v, "n": len(by_day[d])} for d, v in sorted(day_avg.items())], "rows": per}

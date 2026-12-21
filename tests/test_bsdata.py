@@ -77,3 +77,19 @@ def test_download_backtest(env, monkeypatch):
     bsdata.run_backtest(variants=["v1", "v4_S3"])
     out = bsdata.backtest_result()
     assert out["result"]["_meta"]["symbols"] == 4 and "v1" in out["result"] and out["state"]["msg"].startswith("完成")
+
+
+def test_zero_price_rows_dropped_and_errors_kept(env, monkeypatch):
+    r = bsdata.parse_rows([["2026-12-18", "20261218093500000", "0.0000", "0.0000", "0.0000", "0.0000", "0", "0"]])
+    assert r == []
+    import pandas as pd
+    pd.DataFrame([{"dt": "2026-12-18 09:35", "open": 0.0, "high": 0.0, "low": 0.0, "close": 0.0, "vol": 0.0, "amt": 0.0}]).to_parquet(bsdata.folder() / "000001.SZ.parquet")
+    assert bsdata.load("000001.SZ") == []
+    # 单天出错不停：让 hints 抛错，回测照样跑完并记下错误
+    raw = []
+    for d in ("2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"):
+        raw += _raw(d, [10.0] * 48, [1000] * 48)
+    bsdata.save("600519.SH", bsdata.parse_rows(raw))
+    monkeypatch.setattr(intraday, "hints", lambda *a, **k: 1 / 0)
+    s = intraday.backtest(["600519.SH"], variants=["v1"], freq="b5")["v1"]["summary"]
+    assert s["errors"] == 2 and "ZeroDivisionError" in s["error_samples"][0]

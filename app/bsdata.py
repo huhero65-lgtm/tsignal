@@ -39,7 +39,10 @@ def parse_rows(raw):
     out = []
     for r in raw:
         d, t, o, h, lo, c, v, a = r[:8]
-        if not o or not c:
+        try:
+            if min(float(o), float(h), float(lo), float(c)) <= 0:     # 停牌 / 缺数据的K线价格是 0
+                continue
+        except ValueError:
             continue
         out.append({"dt": f"{d} {t[8:10]}:{t[10:12]}", "open": float(o), "high": float(h), "low": float(lo), "close": float(c),
                     "vol": float(v or 0), "amt": float(a or 0)})
@@ -71,6 +74,7 @@ def load(symbol):
     if not p.exists():
         return []
     df = pd.read_parquet(p)
+    df = df[(df.open > 0) & (df.high > 0) & (df.low > 0) & (df.close > 0)]
     return [{"dt": r.dt, "open": r.open, "high": r.high, "low": r.low, "close": r.close, "vol": r.vol}
             for r in df.itertuples(index=False)]
 
