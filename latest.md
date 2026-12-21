@@ -1,6 +1,6 @@
-# 部署 c1e3b661 · 2026-12-21 10:05:12 · success
+# 部署 a7e70409 · 2026-12-21 11:43:36 · success
 
-提交：竞价抢筹解析：科创板成交量本来是股不再×100；竞价期间匹配量取买一量=卖一量（原来取成交量恒为0，匹配量放大从没算出来）；成交额按腾讯万元额核单位
+提交：竞价抢筹页：全市场同花顺竞价抢筹只放强度分最高的 10 只
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-97 passed, 142 warnings in 98.60s (0:01:38)
+98 passed, 142 warnings in 75.79s (0:01:15)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 5.0G（已用 87%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-97 passed, 142 warnings in 160.64s (0:02:40)
+98 passed, 142 warnings in 157.77s (0:02:37)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 c1e3b661036836e1ea6dd24eb25fe114f69388ad
+✓ 已启用版本 a7e70409684e650044ce95110611a59aef8abeaf
 ```
 
 ## 服务器状态
 
 ```
-版本：c1e3b661036836e1ea6dd24eb25fe114f69388ad
+版本：a7e70409684e650044ce95110611a59aef8abeaf
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,18 +173,14 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                            PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 10:06:05 CST      48s Mon 2026-12-21 10:05:05 CST    10s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Mon 2026-12-21 14:30:00 CST 4h 24min Fri 2026-12-18 14:30:00 CST 2 days ago tsignal-intraday.timer      tsignal-intraday.service
-Mon 2026-12-21 15:30:00 CST 5h 24min Fri 2026-12-18 15:30:00 CST 2 days ago tsignal-close.timer         tsignal-close.service
-Mon 2026-12-21 15:35:00 CST 5h 29min Fri 2026-12-18 15:35:00 CST 2 days ago tsignal-market.timer        tsignal-market.service
-Mon 2026-12-21 17:10:00 CST       7h Fri 2026-12-18 17:40:00 CST 2 days ago tsignal-sector-export.timer tsignal-sector-export.service
+NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
+Mon 2026-12-21 11:44:05 CST      24s Mon 2026-12-21 11:43:05 CST      34s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Mon 2026-12-21 14:30:00 CST 2h 46min Fri 2026-12-18 14:30:00 CST   2 days ago tsignal-intraday.timer      tsignal-intraday.service
+Mon 2026-12-21 15:30:00 CST 3h 46min Fri 2026-12-18 15:30:00 CST   2 days ago tsignal-close.timer         tsignal-close.service
+Mon 2026-12-21 15:35:00 CST 3h 51min Fri 2026-12-18 15:35:00 CST   2 days ago tsignal-market.timer        tsignal-market.service
+Mon 2026-12-21 17:10:00 CST 5h 26min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
@@ -196,7 +192,11 @@ skipped 非交易日
 2026-12-21 09:30:06 到价提醒 1 条
 2026-12-21 09:31:08 到价提醒 1 条
 2026-12-21 09:44:06 到价提醒 1 条
+2026-12-21 10:11:06 到价提醒 1 条
+[auction] 同花顺核对 ok 官方竞价终态 5222 只
+[auction] 竞价指标 ok 5474 只有竞价成交；按 v1（v0 门槛 + 9:20 后走势，待验证） 标记抢筹 7 只，自选股没有
+ok 
 
 /dev/vda2        40G   33G  5.0G  87% /
-Mem:            3723        1636        1204           3        1153        2086
+Mem:            3723        1360        1385           3        1263        2362
 ```
