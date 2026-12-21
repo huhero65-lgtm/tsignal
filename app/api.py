@@ -345,6 +345,13 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     return out
 
 
+@r.get("/holdings/trial")
+def holding_trial(u=Depends(current_user)):
+    """做T提示试运行成绩：全部自选 + 持仓，以及我的持仓（只算 2026-12-22 起）。"""
+    from . import intraday
+    return {"all": intraday.forward_stats(), "mine": intraday.forward_stats(_hold_symbols(u))}
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""

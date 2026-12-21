@@ -69,6 +69,7 @@
         <div class="mcards pad" id="hmrows"></div>
       </div>
     </section>
+    <section class="card" id="trial" hidden></section>
     <section id="intra" hidden></section>
     <p class="small mute" id="note">只显示你自己的自选股；信号所有人共用一份，别人关注同一只股票看到的信号相同。分数 ≥ 卖出阈值为顶部区域、≤ 底部阈值为底部区域；买卖信号按“先卖后买”在每个指标内成对产生。</p>
   </main>
@@ -172,12 +173,14 @@ function setTab(t) {
   document.getElementById("watch-tools").style.visibility = t === "watch" ? "" : "hidden";
   document.getElementById("add").hidden = t === "hold";        // 页头按钮只管自选；持仓页里有自己的“添加持仓”
   document.getElementById("intra").hidden = t !== "hold";
+  document.getElementById("trial").hidden = t !== "hold";
   if (t === "hold") loadHold().catch(e => T.toast(e.message, true)); else render();
 }
 
 async function loadHold() {
   HOLD = await T.api("/api/holdings");
   renderHold();
+  T.api("/api/holdings/trial").then(renderTrial).catch(() => { document.getElementById("trial").hidden = true; });
   if (typeof Intra !== "undefined") Intra.load(HOLD.rows);
   quoteTick();
 }
@@ -212,6 +215,19 @@ function renderHold() {
     T.toast("已移除"); loadHold();
   });
   document.querySelectorAll("[data-hedit]").forEach(b => b.onclick = () => editHold(rows.find(x => x.symbol === b.dataset.hedit)));
+}
+
+function renderTrial(D) {
+  const el = document.getElementById("trial"), A = D.all, M = D.mine;
+  const pc = v => v == null ? "—" : T.pctc(v, 2);
+  const line = (name, x) => `<tr><td>${name}</td><td class="r num">${x.days || 0}</td><td class="r num">${x.traded || 0} / ${x.stock_days || 0}</td><td class="r num">${x.rounds || 0}</td>
+    <td class="r num">${x.win_rate == null ? "—" : (x.win_rate * 100).toFixed(0) + "%"}</td><td class="r num">${pc(x.avg_round)}</td><td class="r num">${pc(x.avg_day_total)}</td><td class="r num">${pc(x.worst_stock_day_total)}</td></tr>`;
+  el.innerHTML = `<div class="card-h"><h2>顺势做T · 试运行成绩 <span class="small mute">只算 ${A.start} 起（规则定下来之后才有的日子），每天收盘后自动复盘记账；攒够 ${A.need_days} 个交易日再决定能不能照着做</span></h2></div>
+    ${A.days ? "" : `<div class="pad small mute">还没有数据：${A.start} 收盘后出第一天。</div>`}
+    <div class="scroll"><table class="tight"><thead><tr><th>范围</th><th class="r">交易日</th><th class="r">做了的股票·天</th><th class="r">轮数</th><th class="r">胜率</th>
+      <th class="r">每轮净收益<br><span style="font-weight:400">做T那部分，已扣 0.2%</span></th><th class="r">每天摊到总仓位</th><th class="r">最差一只一天</th></tr></thead>
+      <tbody>${line("全部自选 + 持仓", A)}${line("我的持仓", M)}</tbody></table></div>
+    <div class="pad tiny mute">${A.days && A.days < A.need_days ? `已攒 ${A.days} / ${A.need_days} 个交易日。` : ""}回测（11/24–12/21，看过数据之后定的，打折看）：57 轮、胜率 72%、每轮净 +0.82%，后半段只有 +0.17%。</div>`;
 }
 
 function editHold(r) {
@@ -428,8 +444,9 @@ const Intra = (() => {
       <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1、5 分钟K看当天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。
         下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）；黄线 = 均价线（每天重新算）。
         箭头 = 做T提示（向下绿 = 卖，向上红 = 买），按 5 分钟K、只用走完的K线算，盘中每 30 秒刷新。<br>
-        逻辑：冲到均价线上方、量却跟不上（缩量上涨）→ 高抛；在均价线上方运行、缩量回踩均价线不破，或跌到区间下沿、量缩到极致 → 低吸；
-        结构走坏、平台突破日、量能极端、昨天止损过不做，单边上涨不高抛、单边下跌不低吸；一天只做一轮，做出去的当天必须还原。</div>
+        现在用的是<b>顺势版（试运行）</b>：每根 5 分钟K按偏离均价线、量价背离、MACD 背离、KDJ 高低位交叉、顶底分型打“见顶分 / 见底分”。
+        回测里分数高的地方多半不是转折、而是波段还在走，所以见底分 ≥ 5 → 先卖、尾盘接回；见顶分 ≥ 5 → 先买、尾盘卖出；中间只看止损，14:50 一定还原。
+        结构走坏、平台突破日、量能极端、昨天止损过不做；一天最多一轮。成绩只算 2026-12-22 起，攒够 20 个交易日再决定能不能照着做。</div>
       <div class="scroll"><table class="tight"><thead><tr><th>时间</th><th>提示</th><th class="r">价格</th><th class="r">数量</th><th>理由</th><th class="r">这一轮净收益</th></tr></thead><tbody data-hl></tbody></table></div>
     </section>`;
   }
@@ -504,8 +521,8 @@ const Intra = (() => {
     let st;
     if (O) {
       const short = O.side === "sell";
-      st = `<div class="banner warn"><b>${short ? "已高抛，等接回" : "已低吸，等卖出还原"}</b>：${O.t} ${short ? "卖出" : "买入"} ${fmtQty(D.t_cap)} @ ${T.px(O.price)}。
-        ${O.take ? `${short ? "接回" : "卖出"}目标 ${short ? "≤" : "≥"} ${T.px(O.take)}（出反向信号时），` : "单边下跌反T：按计划尾盘接回，"}止损 ${short ? "≥" : "≤"} ${T.px(O.stop)}，14:50 前一定还原。</div>`;
+      st = `<div class="banner warn"><b>${short ? "已先卖，等接回" : "已先买，等卖出还原"}</b>：${O.t} ${short ? "卖出" : "买入"} ${fmtQty(D.t_cap)} @ ${T.px(O.price)}。
+        ${O.take ? `${short ? "接回" : "卖出"}目标 ${short ? "≤" : "≥"} ${T.px(O.take)}（出反向信号时），` : `顺势：拿到尾盘再${short ? "接回" : "卖出"}，`}止损 ${short ? "≥" : "≤"} ${T.px(O.stop)}，14:50 前一定还原。</div>`;
     } else if (last) {
       st = `<div class="banner info">今天 ${closed.length} 轮都已还原${closed.length ? `，合计净 ${T.pctc(net, 2)}（做T那部分，已扣 ${(D.rules.cost * 100).toFixed(1)}% 成本）` : ""}。现在没有要做的。</div>`;
     } else st = `<div class="small mute">今天还没有做T提示。带宽 ${D.band ? (D.band * 100).toFixed(1) + "%" : "—"}（偏离均价线超过这个幅度才算到了区间上沿 / 下沿）${D.amp ? `，前几天日内振幅中位数 ${(D.amp * 100).toFixed(1)}%` : ""}。</div>`;

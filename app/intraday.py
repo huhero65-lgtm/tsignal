@@ -406,6 +406,14 @@ def _closed_until(day):
 
 FREQS = ("line", "m1", "m5", "m15", "m30", "m60")
 
+# 持仓页现在用的做T提示（2026-12-21 用户同意：换成顺势版试运行，只统计 2026-12-22 起的结果，攒够 20 个交易日再决定）
+LIVE = {
+    "mode": "v2", "opts": {"flip": True, "min_score": 5}, "key": "v3",
+    "version": "v3 顺势（试运行）：见底分 ≥ 5 = 下跌波段还在走 → 先卖、尾盘接回；见顶分 ≥ 5 = 上涨波段还在走 → 先买、尾盘卖出；"
+               "中间只看止损，14:50 一定还原；结构走坏 / 突破日 / 量能极端 / 昨天止损不做；一天最多一轮",
+    "start": "2026-12-22", "need_days": 20,
+}
+
 
 def view(symbol, freq="m1", t_cap=0, quote=None):
     """持仓页一只股票：分时 / 1、5、15、30、60 分钟K（freq 画图）+ 5 分钟做T提示。"""
@@ -421,11 +429,11 @@ def view(symbol, freq="m1", t_cap=0, quote=None):
     day = max(split_days(m5)) if m5 else s["day"]
     ctx = daily_ctx(symbol, day) if day else {}
     h = hints(m5, day=day, prev_close=prev, up=up, down=dn, closed_until=_closed_until(day) if day else None,
-              ctx=ctx, paused=_paused(m5, day, symbol))
+              ctx=ctx, paused=_paused(m5, day, symbol), mode=LIVE["mode"], opts=LIVE["opts"])
     for x in h["hints"]:
         x["qty"] = t_cap
     return {"symbol": symbol, "freq": freq, **s, **h, "t_cap": t_cap, "prev_close": prev, "ctx": ctx,
-            "rules": dict(RULES, **RULES_V1)}
+            "rules": {**RULES, **RULES_V1, "version": LIVE["version"], "trial": True, "start": LIVE["start"]}}
 
 
 def _limits(symbol, prev):
@@ -434,15 +442,64 @@ def _limits(symbol, prev):
 
 
 def _paused(m5, day, symbol):
-    """昨天（m5 里 day 之前的最后一天）按 v1 做T止损过 → 今天停一天。"""
+    """昨天（m5 里 day 之前的最后一天）按现在的规则（LIVE）做T止损过 → 今天停一天。有试运行记录就用记录。"""
     ds = sorted(d for d in split_days(m5) if d < day) if day else []
     if not ds:
         return False
     y = ds[-1]
+    rec = db.q1("SELECT kinds FROM t_forward WHERE date=? AND symbol=? AND model=?", (y, symbol, LIVE["key"]))
+    if rec:
+        return "止损" in (rec["kinds"] or "")
     ctx = daily_ctx(symbol, y)
     up, dn = _limits(symbol, ctx["prev_close"]) if ctx.get("prev_close") else (None, None)
-    h = hints_v1([b for b in m5 if b["dt"][:10] <= y], day=y, up=up, down=dn, ctx=ctx)
+    h = hints([b for b in m5 if b["dt"][:10] <= y], day=y, up=up, down=dn, ctx=ctx, mode=LIVE["mode"], opts=LIVE["opts"])
     return any(x["kind"].startswith("止损") for x in h["hints"])
+
+
+# ---------------- 试运行记账（2026-12-22 起每天收盘后记，只算没见过的日子） ----------------
+def record_forward(day, symbols):
+    """收盘任务调用：用库里刚存的 5 分钟K，按现在的规则（LIVE）复盘当天每只股票的做T提示，记到 t_forward。返回 (只数, 做了几轮)。"""
+    import json
+    n_sym, n_rounds = 0, 0
+    for s in symbols:
+        m5 = [b for b in stored(s, "m5") if b["dt"][:10] <= day]
+        days = split_days(m5)
+        if day not in days or len(days[day]) < 40:
+            continue
+        ctx = daily_ctx(s, day)
+        up, dn = _limits(s, ctx["prev_close"]) if ctx.get("prev_close") else (None, None)
+        win = [b for d in sorted(days)[-7:] for b in days[d]]
+        h = hints(win, day=day, up=up, down=dn, ctx=ctx, paused=_paused(win, day, s), mode=LIVE["mode"], opts=LIVE["opts"])
+        closes = [x for x in h["hints"] if "pnl" in x]
+        db.ex("INSERT OR REPLACE INTO t_forward(date,symbol,model,rounds,pnl_t,wins,kinds,hints) VALUES(?,?,?,?,?,?,?,?)",
+              (day, s, LIVE["key"], len(closes), sum(x["pnl"] for x in closes), sum(1 for x in closes if x["pnl"] > 0),
+               ",".join(x["kind"] for x in h["hints"]), json.dumps(h["hints"], ensure_ascii=False)))
+        n_sym += 1
+        n_rounds += len(closes)
+    return n_sym, n_rounds
+
+
+def forward_stats(symbols=None, t_share=1 / 3):
+    """试运行成绩：只算 LIVE['start'] 起。symbols 给了就只算这些股票（比如我的持仓）。"""
+    q, a = "SELECT * FROM t_forward WHERE model=? AND date>=?", [LIVE["key"], LIVE["start"]]
+    if symbols is not None:
+        if not symbols:
+            return {"start": LIVE["start"], "need_days": LIVE["need_days"], "days": 0, "rounds": 0}
+        q += f" AND symbol IN ({','.join('?' * len(symbols))})"
+        a += list(symbols)
+    rows = db.q(q + " ORDER BY date", a)
+    n = sum(r["rounds"] for r in rows)
+    by_day = {}
+    for r in rows:
+        by_day.setdefault(r["date"], []).append(t_share * (r["pnl_t"] or 0))
+    da = [sum(v) / len(v) for v in by_day.values()]
+    return {"start": LIVE["start"], "need_days": LIVE["need_days"], "version": LIVE["version"],
+            "days": len(by_day), "stock_days": len(rows), "traded": sum(1 for r in rows if r["rounds"]), "rounds": n,
+            "win_rate": sum(r["wins"] for r in rows) / n if n else None,
+            "avg_round": sum(r["pnl_t"] or 0 for r in rows) / n if n else None,
+            "avg_day_total": sum(da) / len(da) if da else None,
+            "worst_stock_day_total": min((t_share * (r["pnl_t"] or 0) for r in rows if r["rounds"]), default=None),
+            "last": [{"date": d, "avg_total": sum(v) / len(v)} for d, v in sorted(by_day.items())][-10:]}
 
 
 # ---------------- 回测 ----------------
@@ -808,13 +865,13 @@ def hints_v2(m5, day=None, up=None, down=None, closed_until=None, ctx=None, paus
         if o["flip"]:
             if x["bot"] >= o["min_score"] and x["bot_ok"] and not side_block["sell"] and not trend_up:
                 pos = {"t": t, "side": "sell", "price": c, "score": x["bot"]}
-                out.append({"t": t, "kind": "高抛", "side": "sell", "price": c, "score": x["bot"],
-                            "reason": f"下跌波段还在延续（{x['bot']} 分：{'、'.join(x['bot_why'])}），先卖、尾盘接回"})
+                out.append({"t": t, "kind": "顺势先卖", "side": "sell", "price": c, "score": x["bot"],
+                            "reason": f"下跌波段还在走（{x['bot']} 分：{'、'.join(x['bot_why'])}），先卖、尾盘接回"})
                 rounds += 1
             elif x["top"] >= o["min_score"] and x["top_ok"] and not side_block["buy"] and not trend_down:
                 pos = {"t": t, "side": "buy", "price": c, "score": x["top"]}
-                out.append({"t": t, "kind": "低吸", "side": "buy", "price": c, "score": x["top"],
-                            "reason": f"上涨波段还在延续（{x['top']} 分：{'、'.join(x['top_why'])}），先买、尾盘卖出"})
+                out.append({"t": t, "kind": "顺势先买", "side": "buy", "price": c, "score": x["top"],
+                            "reason": f"上涨波段还在走（{x['top']} 分：{'、'.join(x['top_why'])}），先买、尾盘卖出"})
                 rounds += 1
             continue
         if x["top"] >= o["min_score"] and x["top_ok"] and not side_block["sell"]:

@@ -108,12 +108,13 @@ def test_holdings_api_and_intraday(env, monkeypatch):
     monkeypatch.setattr(intraday, "fetch", lambda s, f: m5 if f == "m5" else m1)
     monkeypatch.setattr(quotes, "get", lambda syms: {})
     d = c.get("/api/holdings/intraday?symbol=600519.SH&freq=m1").json()
-    assert d["day"] == "2026-12-18" and len(d["bars"]) == 48 and d["hints"][0]["kind"] == "高抛" and d["hints"][0]["qty"] == 1000
+    assert d["day"] == "2026-12-18" and len(d["bars"]) == 48 and d["rules"]["trial"] and "顺势" in d["rules"]["version"]
+    assert all(x["qty"] == 1000 for x in d["hints"])
     assert c.get("/api/holdings/intraday?symbol=000001.SZ").status_code == 404
     # 分时 / 60 分钟：60 分钟显示多天（这里假数据只有 m1 一天），每根K线带日期；做T提示照样按 5 分钟K
     monkeypatch.setattr(intraday, "fetch", lambda s, f: m5 if f in ("m5", "m60") else m1)
     d60 = c.get("/api/holdings/intraday?symbol=600519.SH&freq=m60").json()
-    assert d60["days"][-1] == "2026-12-18" and len(d60["days"]) == 4 and d60["bars"][0]["d"] == "2026-12-15" and d60["hints"][0]["kind"] == "高抛"
+    assert d60["days"][-1] == "2026-12-18" and len(d60["days"]) == 4 and d60["bars"][0]["d"] == "2026-12-15"
     assert c.get("/api/holdings/intraday?symbol=600519.SH&freq=line").json()["bars"][0]["d"] == "2026-12-18"
     assert c.get("/api/holdings/intraday?symbol=600519.SH&freq=m3").status_code == 400
     assert c.delete("/api/holdings/600519.SH").json()["ok"] and c.get("/api/holdings").json()["rows"] == []
@@ -198,4 +199,26 @@ def test_v2_flip_follows_swing():
     m5.sort(key=lambda b: b["dt"])
     best = max(x["top"] for x in intraday.score_bars(m5, "2026-12-18")["bars"])
     h = intraday.hints(m5, day="2026-12-18", mode="v2", opts={"flip": True, "min_score": min(best, 4)})
-    assert h["hints"][0]["kind"] in ("低吸", "高抛") and h["hints"][-1]["kind"] in ("收盘前卖出", "收盘前接回", "止损卖出", "止损接回")
+    assert h["hints"][0]["kind"] in ("顺势先买", "顺势先卖") and h["hints"][-1]["kind"] in ("收盘前卖出", "收盘前接回", "止损卖出", "止损接回")
+
+
+
+def test_forward_record_and_stats(env, monkeypatch):
+    """试运行记账：收盘后按 LIVE 规则复盘当天，只统计 start 起；我的持仓单独统计。"""
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _today_sell_then_back()
+    m5.sort(key=lambda b: b["dt"])
+    with db.tx() as cx:
+        cx.executemany("INSERT INTO minute_bar(symbol,freq,dt,open,high,low,close,vol) VALUES(?,?,?,?,?,?,?,?)",
+                       [("600519.SH", "m5", b["dt"], b["open"], b["high"], b["low"], b["close"], b["vol"]) for b in m5])
+    monkeypatch.setitem(intraday.LIVE, "start", "2026-12-17")
+    monkeypatch.setitem(intraday.LIVE, "opts", {"flip": False, "min_score": 4, "exit": "A"})    # 让假数据出一轮
+    assert intraday.record_forward("2026-12-18", ["600519.SH", "000001.SZ"]) [0] == 1
+    assert intraday.record_forward("2026-12-16", ["600519.SH"])[0] == 1
+    r = db.q1("SELECT * FROM t_forward WHERE date='2026-12-18'")
+    st = intraday.forward_stats()
+    assert st["days"] == 1 and st["stock_days"] == 1 and st["rounds"] == r["rounds"]       # 12-16 在 start 之前，不算
+    assert intraday.forward_stats([])["days"] == 0 and intraday.forward_stats(["600519.SH"])["days"] == 1
+    # 昨天止损过 → 有记录就按记录判断“停一天”
+    db.ex("UPDATE t_forward SET kinds='高抛,止损接回' WHERE date='2026-12-18'")
+    nxt = m5 + _day("2026-12-21", [10.0] * 48, [1000] * 48)
+    assert intraday._paused(nxt, "2026-12-21", "600519.SH") is True

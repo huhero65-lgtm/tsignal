@@ -230,6 +230,15 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("分钟线保存失败：%s", e)
             R.step("分钟线", "warn", type(e).__name__)
+        # 做T提示试运行记账（2026-12-22 起；只用刚存的分钟线复盘，失败不影响别的）
+        try:
+            from . import intraday
+            if syms and str(market.today()) >= intraday.LIVE["start"]:
+                ns, nr = intraday.record_forward(str(market.today()), syms)
+                R.step("做T试运行", "ok", f"复盘 {ns} 只，按 {intraday.LIVE['key']} 做了 {nr} 轮")
+        except Exception as e:
+            log.warning("做T试运行记账失败：%s", e)
+            R.step("做T试运行", "warn", type(e).__name__)
         # 数据不全就提醒管理员（一天一次）
         try:
             bad = health.problems(["daily", "minutes"], at_least="est")
