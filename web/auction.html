@@ -38,9 +38,9 @@
         “同花顺异动标签”来自同花顺“集合竞价个股机会筛选”（竞价抢筹、竞价砸盘、涨停试盘、大买单试盘等），每天 9:26 存下来，2026-12-21 起有。</div>
     </section>
     <section class="card">
-      <div class="card-h"><h2>全市场 · 同花顺竞价抢筹 <span class="small mute" id="hcnt"></span></h2></div>
+      <div class="card-h"><h2>全市场 · 同花顺竞价抢筹 · 最强 10 只 <span class="small mute" id="hcnt"></span></h2></div>
       <div class="scroll"><table class="tight">
-        <thead><tr><th>股票</th><th>其他标签</th><th>我们的判断</th><th class="r">竞价涨幅</th><th class="r">竞价成交额</th><th class="r">占昨天成交额</th><th class="r">竞价换手</th>
+        <thead><tr><th>股票</th><th class="r">强度</th><th>其他标签</th><th>我们的判断</th><th class="r">竞价涨幅</th><th class="r">竞价成交额</th><th class="r">占昨天成交额</th><th class="r">竞价换手</th>
           <th class="r">当天收盘<br><span style="font-weight:400">相对开盘</span></th><th class="r">次日收盘<br><span style="font-weight:400">相对今天开盘</span></th></tr></thead>
         <tbody id="thshot"></tbody>
       </table></div>
@@ -129,10 +129,10 @@ async function load(date) {
     <td class="r num">${r.vol_grow ? r.vol_grow.toFixed(1) + " 倍" : "—"}</td><td class="r num">${r.seal ? yi(r.seal) : "—"}</td>
     <td class="r num">${T.pctc(r.ret_oc, 2)}</td><td class="r num">${T.pctc(r.ret_o1, 2)}</td></tr>`).join("") || `<tr><td colspan="13" class="empty">${D.date ? "自选股这天没有竞价记录" : "还没有记录"}</td></tr>`;
   const C = D.counts || {};
-  document.getElementById("hcnt").textContent = C.ths_opp ? `同花顺当天异动 ${C.ths_opp} 条，竞价抢筹 ${C.ths_hot} 只（有竞价成交的），按竞价成交额排，最多 60 只` : "";
-  document.getElementById("thshot").innerHTML = (D.ths_hot || []).map(r => `<tr data-row="${r.symbol}"><td>${nm(r)}</td><td>${thsPills(r.ths.filter(x => x !== "竞价抢筹"))}</td><td>${r.tier ? tierPill(r.tier) : '<span class="small mute">没标记</span>'}</td>
+  document.getElementById("hcnt").textContent = C.ths_opp ? `同花顺标了竞价抢筹 ${C.ths_hot} 只，放强度分最高的 10 只（同分看竞价额占昨天成交额）` : "";
+  document.getElementById("thshot").innerHTML = (D.ths_hot || []).map(r => `<tr data-row="${r.symbol}"><td>${nm(r)}</td><td class="r num"><b>${r.score ?? "—"}</b></td><td>${thsPills(r.ths.filter(x => x !== "竞价抢筹"))}</td><td>${r.tier ? tierPill(r.tier) : '<span class="small mute">没标记</span>'}</td>
     <td class="r num">${T.pctc(r.gap, 2)}</td><td class="r num">${yi(r.amt)}</td><td class="r num">${pc(r.ratio)}</td><td class="r num">${pc(r.turnover, 2)}</td>
-    <td class="r num">${T.pctc(r.ret_oc, 2)}</td><td class="r num">${T.pctc(r.ret_o1, 2)}</td></tr>`).join("") || `<tr><td colspan="9" class="empty">${C.ths_opp === 0 ? "这天还没有同花顺异动标签（2026-12-21 起记录）" : "没有"}</td></tr>`;
+    <td class="r num">${T.pctc(r.ret_oc, 2)}</td><td class="r num">${T.pctc(r.ret_o1, 2)}</td></tr>`).join("") || `<tr><td colspan="10" class="empty">${C.ths_opp === 0 ? "这天还没有同花顺异动标签（2026-12-21 起记录）" : "没有"}</td></tr>`;
   document.getElementById("limit").innerHTML = D.limit.map(r => `<tr data-row="${r.symbol}"><td>${nm(r)}</td><td class="r num"><b>${yi(r.seal)}</b></td><td class="r num">${yi(r.amt)}</td><td class="r num">${pc(r.ratio)}</td>
     <td class="r num">${pc(r.turnover, 2)}</td><td class="r num">${T.pctc(r.ret_pc, 2)}</td><td class="r num">${T.pctc(r.ret_o1, 2)}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">没有</td></tr>';
   document.getElementById("market").innerHTML = D.market.map(r => `<tr data-row="${r.symbol}"><td>${nm(r)}</td><td title="${T.esc((r.reasons || []).join("；"))}">${tierPill(r.tier)}</td><td class="r num">${r.score ?? "—"}</td><td class="r num">${T.pctc(r.gap, 2)}</td><td class="r num">${yi(r.amt)}</td>

@@ -270,3 +270,17 @@ def test_star_units_and_auction_matched_volume():
     # 9:24 腾讯：成交量 0，买一价 = 卖一价 = 撮合价，买一量 = 卖一量 = 匹配量（手）
     assert auction._imb_vol({"vol": 0, "b1p": 450, "a1p": 450, "b1v": 349, "a1v": 349}) == 34900
     assert auction._imb_vol({"vol": 0, "b1p": 0, "a1p": 0, "b1v": 0, "a1v": 0}) is None
+
+
+
+def test_ths_hot_top10_by_score(env, monkeypatch):
+    """全市场同花顺竞价抢筹只放强度分最高的 10 只。"""
+    day = env["today"]
+    for i in range(15):
+        s = f"{600100 + i:06d}.SH"
+        db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt) VALUES(?,?,?,?,?,?,?)", (day, s, s, 10, 10.1, 1e5, 1e6 * (i + 1)))
+        db.ex("INSERT INTO auc_opp(date,symbol,warn_type,warn_name) VALUES(?,?,?,?)", (day, s, "68713", "竞价抢筹"))
+    v = auction.view([], day)
+    assert len(v["ths_hot"]) == 10 and v["counts"]["ths_hot"] == 15
+    sc = [(r["score"] or 0, r["ratio"] or 0) for r in v["ths_hot"]]
+    assert sc == sorted(sc, reverse=True)

@@ -758,9 +758,10 @@ def view(symbols, date=None):
         r["ths"] = [x["warn_name"] for x in op.get(r["symbol"], [])]
     flagged = [r for r in allr if r["tier"] in ("强", "中")]
     lim = sorted([r for r in allr if r["tier"] == "涨停抢筹"], key=lambda r: -(r["seal"] or 0))
-    hot = sorted([r for r in allr if "竞价抢筹" in r["ths"]], key=lambda r: -(r["amt"] or 0))
+    # 同花顺竞价抢筹只放最强 10 只：同花顺的 grade 基本都是 0、不能排强弱，按我们的强度分排，同分看竞价额占昨天成交额
+    hot = sorted([r for r in allr if "竞价抢筹" in r["ths"]], key=lambda r: (-(r["score"] or 0), -(r["ratio"] or 0)))
     return {"date": date, "dates": ds, "rules": RULES, "today": str(market.today()),
-            "mine": mine, "market": sorted(flagged, key=key)[:60], "limit": lim[:40], "ths_hot": hot[:60],
+            "mine": mine, "market": sorted(flagged, key=key)[:60], "limit": lim[:40], "ths_hot": hot[:10],
             "counts": {"all": len(allr), "flagged": len(flagged) + len(lim), "ths_hot": len(hot), "ths_opp": sum(map(len, op.values()))},
             "stats": stats()}
 
