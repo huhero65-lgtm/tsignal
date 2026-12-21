@@ -455,6 +455,9 @@ VARIANTS = {
     "v2_A6": ("v2", {"exit": "A", "min_score": 6}, "v2 明显见顶见底 ≥ 6 分，回到均价线还原"),
     "v2_B5": ("v2", {"exit": "B", "min_score": 5}, "v2 明显见顶见底 ≥ 5 分，拿到反向信号（≥ 4 分）"),
     "v2_B6": ("v2", {"exit": "B", "min_score": 6}, "v2 明显见顶见底 ≥ 6 分，拿到反向信号（≥ 4 分）"),
+    "v2_F3": ("v2", {"flip": True, "min_score": 3}, "对照：把见顶 / 见底当波段延续（顺势），≥ 3 分，拿到 14:50"),
+    "v2_F4": ("v2", {"flip": True, "min_score": 4}, "对照：同上，≥ 4 分"),
+    "v2_F5": ("v2", {"flip": True, "min_score": 5}, "对照：同上，≥ 5 分"),
     # 1 分钟版：按“几根K线”算的参数换成同样的时长
     "v1_m1": ("v1", {"push_bars": 5, "min_bars": 15, "trend_win": 30, "_freq": "m1"}, "同一套规则按 1 分钟K算"),
 }
@@ -745,7 +748,8 @@ def hints_v2(m5, day=None, up=None, down=None, closed_until=None, ctx=None, paus
           B = 拿到反向信号（≥ 4 分）才还原）、opp（B 的反向信号分数）。都有止损和 14:50 强制还原。
     不做的日子同 v1（结构走坏、突破日、量能极端、昨天止损）；单边日只做顺势那一边（单边下跌只高抛、单边上涨只低吸）。"""
     R0, R1 = RULES, RULES_V1
-    o = dict({"min_score": RULES_V2["min_score"], "exit": "B", "opp": 4}, **(opts or {}))
+    o = dict({"min_score": RULES_V2["min_score"], "exit": "B", "opp": 4, "flip": False}, **(opts or {}))
+    # flip（2026-12-21 事件研究后加的对照）：把“见顶 / 见底”当成波段还在延续——见底分高 → 先卖后买、见顶分高 → 先买后卖，拿到 14:50（只有止损）
     ctx = ctx or {}
     if not m5:
         return {"hints": [], "open": None, "band": None, "amp": None, "mode": "v2", "blocks": []}
@@ -786,6 +790,8 @@ def hints_v2(m5, day=None, up=None, down=None, closed_until=None, ctx=None, paus
                 kind, reason = ("止损接回" if short else "止损卖出"), f"反向走了 {-gain * 100:.1f}%（止损 {stop * 100:.1f}%）"
             elif t >= R0["force"]:
                 kind, reason = ("收盘前接回" if short else "收盘前卖出"), f"14:50 按计划还原，{'赚' if gain >= 0 else '亏'} {abs(gain) * 100:.1f}%"
+            elif o["flip"]:
+                pass
             elif o["exit"] == "A" and gain >= R0["take_min"] and ((c <= x["vwap"] * 1.001) if short else (c >= x["vwap"] * 0.999)):
                 kind, reason = ("接回" if short else "卖出还原"), f"回到均价线，赚 {gain * 100:.1f}%"
             elif o["exit"] == "A" and gain >= R0["take_min"] and opp >= 3:
@@ -798,6 +804,18 @@ def hints_v2(m5, day=None, up=None, down=None, closed_until=None, ctx=None, paus
                 pos = None
             continue
         if blocks or t >= R0["last_open"] or rounds >= R1["max_rounds"] or j < R1["min_bars"]:
+            continue
+        if o["flip"]:
+            if x["bot"] >= o["min_score"] and x["bot_ok"] and not side_block["sell"] and not trend_up:
+                pos = {"t": t, "side": "sell", "price": c, "score": x["bot"]}
+                out.append({"t": t, "kind": "高抛", "side": "sell", "price": c, "score": x["bot"],
+                            "reason": f"下跌波段还在延续（{x['bot']} 分：{'、'.join(x['bot_why'])}），先卖、尾盘接回"})
+                rounds += 1
+            elif x["top"] >= o["min_score"] and x["top_ok"] and not side_block["buy"] and not trend_down:
+                pos = {"t": t, "side": "buy", "price": c, "score": x["top"]}
+                out.append({"t": t, "kind": "低吸", "side": "buy", "price": c, "score": x["top"],
+                            "reason": f"上涨波段还在延续（{x['top']} 分：{'、'.join(x['top_why'])}），先买、尾盘卖出"})
+                rounds += 1
             continue
         if x["top"] >= o["min_score"] and x["top_ok"] and not side_block["sell"]:
             pos = {"t": t, "side": "sell", "price": c, "score": x["top"]}

@@ -191,3 +191,11 @@ def test_v2_obvious_top_and_exits():
     r = intraday._halves([{"day": "2026-12-01", "rounds": 1, "wins": 1, "pnl_t": 0.01, "pnl_total": 0.003},
                           {"day": "2026-12-02", "rounds": 1, "wins": 0, "pnl_t": -0.01, "pnl_total": -0.003}])
     assert [x["rounds"] for x in r] == [1, 1] and r[0]["avg_round"] == 0.01
+
+
+def test_v2_flip_follows_swing():
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _today_sell_then_back()
+    m5.sort(key=lambda b: b["dt"])
+    best = max(x["top"] for x in intraday.score_bars(m5, "2026-12-18")["bars"])
+    h = intraday.hints(m5, day="2026-12-18", mode="v2", opts={"flip": True, "min_score": min(best, 4)})
+    assert h["hints"][0]["kind"] in ("低吸", "高抛") and h["hints"][-1]["kind"] in ("收盘前卖出", "收盘前接回", "止损卖出", "止损接回")
