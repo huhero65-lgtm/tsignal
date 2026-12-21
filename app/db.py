@@ -174,6 +174,14 @@ CREATE TABLE IF NOT EXISTS auc_day (
 CREATE TABLE IF NOT EXISTS auc_meta (date TEXT NOT NULL, symbol TEXT NOT NULL, prev REAL, up REAL, float_sh REAL, PRIMARY KEY (date, symbol));
 CREATE TABLE IF NOT EXISTS auc_eod (date TEXT NOT NULL, symbol TEXT NOT NULL, open REAL, close REAL, high REAL, low REAL, amt REAL,
   PRIMARY KEY (date, symbol));
+CREATE TABLE IF NOT EXISTS auc_opp (           -- 同花顺“集合竞价个股机会筛选”异动标签（竞价抢筹 / 竞价砸盘 / 涨停试盘 …，2026-12-21 起每天 9:26 存）
+  date TEXT NOT NULL, symbol TEXT NOT NULL, warn_type TEXT NOT NULL, warn_name TEXT, name TEXT, ts TEXT,
+  bid_price REAL, bid_change_ratio REAL, bid_amount REAL, previous_amount REAL, bid_volume REAL, previous_volume REAL,
+  explain TEXT, grade TEXT, PRIMARY KEY (date, symbol, warn_type));
+CREATE INDEX IF NOT EXISTS ix_auc_opp_name ON auc_opp(warn_name, date);
+CREATE TABLE IF NOT EXISTS auc_ths_live (      -- 自选股 9:15–9:25 每分钟同时取一份同花顺实时竞价，核对腾讯竞价期间数据是否及时
+  date TEXT NOT NULL, ts TEXT NOT NULL, symbol TEXT NOT NULL, price REAL, vol REAL, amt REAL, unmatched REAL,
+  PRIMARY KEY (date, ts, symbol));
 CREATE TABLE IF NOT EXISTS auc_ths (           -- 同花顺官方竞价终态（2026-12-20 起，9:26 后取一次；核对腾讯字段用）
   date TEXT NOT NULL, symbol TEXT NOT NULL, price REAL, pct REAL, vol REAL, amt REAL, unmatched REAL, turnover_pct REAL,
   yday_ratio_pct REAL, vol_ratio REAL, prev REAL, float_mcap REAL, PRIMARY KEY (date, symbol));
@@ -258,7 +266,7 @@ MIGRATIONS = [("signal", "direction", "TEXT NOT NULL DEFAULT 'short'"), ("signal
               # 竞价抢筹 v1（2026-12-17）：9:20 前最高撮合价、9:24 撮合价、未匹配量（股，正 = 买单多、负 = 卖单多）及其走势
               ("auc_day", "px_pre_max", "REAL"), ("auc_day", "px924", "REAL"), ("auc_day", "imb920", "REAL"),
               ("auc_day", "imb924", "REAL"), ("auc_day", "imb_max", "REAL"), ("auc_day", "imb_up", "INTEGER"),
-              ("auc_day", "imb_steps", "INTEGER")]
+              ("auc_day", "imb_steps", "INTEGER"), ("auc_day", "imb_fin", "REAL")]
 
 
 def _migrate(c):

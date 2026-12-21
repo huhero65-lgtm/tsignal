@@ -50,6 +50,10 @@ def _setup(env, monkeypatch, clock):
     return day
 
 
+def b_imb_fin(rows):
+    return rows["000001.SZ"]["imb_fin"]
+
+
 def test_auction_run_records_and_flags(env, monkeypatch):
     clock = {"t": None}
     day = _setup(env, monkeypatch, clock)
@@ -68,7 +72,8 @@ def test_auction_run_records_and_flags(env, monkeypatch):
     assert db.q1("SELECT COUNT(*) n FROM auc_raw WHERE date=? AND symbol='600519.SH'", (day,))["n"] == 27   # 自选股存原始字段
     rows = {r["symbol"]: r for r in auction.day_rows(day)}
     a, b, c = rows["600519.SH"], rows["000001.SZ"], rows["300750.SZ"]
-    assert abs(a["gap"] - 0.05) < 1e-9 and abs(a["amt"] - 3e7) < 1 and abs(a["ratio"] - 0.15) < 1e-9
+    assert abs(a["gap"] - 0.05) < 1e-9 and a["amt"] == 28571 * 100 * 10.5 and abs(a["ratio"] - a["amt"] / 2e8) < 1e-9   # 成交额 = 量 × 竞价价
+    assert a["imb_fin"] == 800 * 100 and b_imb_fin(rows) == 100000 * 100 and rows["300750.SZ"]["imb_fin"] == 10 * 100
     assert a["px920"] == 10.3 and abs(a["vol_grow"] - 28.571) < 1e-9 and a["tier"] == "强", a
     assert a["imb924"] == 200 * 100 and a["tier_v0"] == "强" and a["score"] >= 80 and any("未匹配买单增加" in x for x in a["reasons"])
     assert b["tier"] == "涨停抢筹" and abs(b["seal"] - 1e5 * 100 * 11.0) < 1
@@ -213,3 +218,38 @@ def test_ths_final_gives_up_and_recompute(env, monkeypatch):
     n, _ = auction.ths_final(env["today"], [f"{600000 + i:06d}.SH" for i in range(450)], sleep=waits.append)
     assert n == 0 and len(waits) == 3
     assert auction.recompute("2001-01-02")["ok"] is False
+
+
+
+def test_ths_opps_live_and_view(env, monkeypatch):
+    """同花顺异动标签：翻页取全、日期对不上不存；页面自选股带标签、全市场竞价抢筹列表、事后结果分组；实时竞价对照。"""
+    from app import config, hithink
+    day = env["today"]
+    db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt) VALUES(?,?,?,?,?,?,?)", (day, "600519.SH", "茅台", 10, 10.5, 1e6, 1.05e7))
+    db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt) VALUES(?,?,?,?,?,?,?)", (day, "000001.SZ", "平安", 10, 9.8, 1e6, 9.8e6))
+    monkeypatch.setattr(config, "S", config.S.__class__(**{**config.S.__dict__, "hithink_key": "K"}))
+    pages = {1: [("600519.SH", "68713", "竞价抢筹"), ("000001.SZ", "68714", "竞价砸盘")], 2: [("600519.SH", "68710", "涨停试盘")]}
+    seen = []
+
+    def get(path, params):
+        if path == auction.OPP_PATH:
+            seen.append(params)
+            if params["date"] != day:
+                return {"trade_date": day, "item": [{"thscode": "X", "warn_type": "1"}], "pagination": {"has_next": False}}
+            p = params["page"]
+            return {"trade_date": day, "pagination": {"has_next": p < 2},
+                    "item": [{"thscode": s, "warn_type": w, "warn_name": n, "name": s, "warn_timestamp": 1797816302000, "bid_amount": "100"} for s, w, n in pages[p]]}
+        return {"item": [{"thscode": "600519.SH", "auction_price": 10.4, "auction_volume": 50, "auction_amount": 52000, "auction_unmatched": 7}]}
+    monkeypatch.setattr(hithink, "get", get)
+    assert auction.ths_opps(day) == 3 and [p["page"] for p in seen] == [1, 2]
+    assert auction.ths_opps("2001-01-02") == 0 and not db.q("SELECT 1 FROM auc_opp WHERE date='2001-01-02'")
+    r = db.q1("SELECT * FROM auc_opp WHERE symbol='600519.SH' AND warn_type='68713'")
+    assert r["ts"] == "09:25:02" and r["bid_amount"] == 100.0
+    v = auction.view(["600519.SH"], day)
+    assert v["mine"][0]["ths"] == ["竞价抢筹", "涨停试盘"] or sorted(v["mine"][0]["ths"]) == ["涨停试盘", "竞价抢筹"]
+    assert [x["symbol"] for x in v["ths_hot"]] == ["600519.SH"] and v["counts"]["ths_hot"] == 1 and v["counts"]["ths_opp"] == 3
+    db.ex("INSERT INTO auc_tick(date,ts,symbol,px,open,vol,amt,b1p,b1v,a1p,a1v,b2v,a2v) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          (day, "09:21:05", "600519.SH", 10.3, 0, 0, 0, 10.3, 40, 10.3, 40, 5, 0))
+    assert auction.ths_live(day, "09:21:05", ["600519.SH"]) == 1
+    lv = auction.check(["600519.SH"])["live"]
+    assert lv["n"] == 1 and lv["px_diff"] == 1 and lv["sample"][0]["qq_vol"] == 4000 and lv["sample"][0]["ths_vol"] == 5000 and lv["sample"][0]["ths_imb"] == 700

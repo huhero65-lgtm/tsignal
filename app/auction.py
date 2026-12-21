@@ -11,6 +11,10 @@ v1（2026-12-17）在 v0 的“高开 + 竞价额”门槛上加了 9:20–9:25�
 三者一起往上才算抢筹；抬价但未匹配买单在减少（买单被吃掉、没人接着买）或未匹配的是卖单，记为“弱”；
 9:20 前（能撤单）冲高又回落的扣分。自选股 9:20–9:25 每 15 秒多拍一次，走势看得更细。
 v0 的结果留着做对照（tier_v0），攒够 15 个交易日后在页面上看两版的事后结果再定。
+2026-12-21 起每天 9:26 存同花顺“集合竞价个股机会筛选”的异动标签（auc_opp，其中有现成的“竞价抢筹”），页面上自选股旁边显示，
+事后结果里和我们自己的规则对比；自选股 9:15–9:25 每分钟同时取一份同花顺实时竞价（auc_ths_live），核对腾讯竞价期间的数据是否及时。
+竞价成交额用 成交量 × 竞价价（单一价格撮合，和同花顺一分不差；腾讯给的是万元取整，小票误差大）；
+imb_fin = 撮合后挂在竞价价上没成交的量（买一价 = 竞价价取 +买一量，卖一价 = 竞价价取 −卖一量，股数），和同花顺 auction_unmatched 同口径。
 2026-12-20 起 9:26 拍完后再从同花顺官方接口取一次全市场竞价终态（竞价价、成交量、成交额、未匹配量、竞价换手、量比）存 auc_ths，
 用来核对腾讯字段；同花顺没配钥匙或取不到不影响记录。
 
@@ -186,8 +190,9 @@ def compute_day(date, names=None):
         px = [t["px"] for t in pre]
         imb = [x for x in (_imb(t) for t in pre) if x is not None]
         meta = dict(metas.get(s) or {})
+        amt = round(f["vol"] * f["open"], 2) if f["vol"] else f["amt"]
         rows.append({"date": date, "symbol": s, "name": names.get(s) or _stock_name(s), "prev": meta.get("prev"),
-                     "open": f["open"], "vol": f["vol"], "amt": f["amt"], "up_limit": meta.get("up"), "float_sh": meta.get("float_sh"),
+                     "open": f["open"], "vol": f["vol"], "amt": amt, "imb_fin": _imb_fin(f), "up_limit": meta.get("up"), "float_sh": meta.get("float_sh"),
                      "b1p": f["b1p"], "b1v": f["b1v"], "a1p": f["a1p"], "a1v": f["a1v"],
                      "px920": pre[0]["px"] if pre else None, "vol920": pre[0]["vol"] if pre else None, "vol924": pre[-1]["vol"] if pre else None,
                      "px_up": sum(1 for a, b in zip(px, px[1:]) if b >= a), "px_steps": max(len(px) - 1, 0),
@@ -202,6 +207,18 @@ def compute_day(date, names=None):
             cx.executemany(f"INSERT INTO auc_day ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
                            [tuple(r[c] for c in cols) for r in rows])
     return len(rows)
+
+
+def _imb_fin(f):
+    """撮合后挂在竞价价上没成交的量（股）：买一价 = 竞价价 → +买一量；卖一价 = 竞价价 → −卖一量；都不是 → 0。和同花顺 auction_unmatched 同口径（它按手）。"""
+    o = f.get("open") or 0
+    if not o:
+        return None
+    if f.get("b1p") and abs(f["b1p"] - o) < 1e-6 and f.get("b1v"):
+        return f["b1v"] * 100
+    if f.get("a1p") and abs(f["a1p"] - o) < 1e-6 and f.get("a1v"):
+        return -f["a1v"] * 100
+    return 0
 
 
 def _stock_name(symbol):
@@ -242,7 +259,7 @@ def run(now=None, sleep=time.sleep):
         uni, watch = universe(), watch_symbols()
         if not uni:
             R.step("证券列表", "warn", "证券列表是空的，只记自选股")
-        n_ok, n_bad, shots, extra = 0, 0, 0, 0
+        n_ok, n_bad, shots, extra, n_live = 0, 0, 0, 0, 0
         for cur, full in _schedule(market.today(), bool(watch)):
             now_ = _local((now or market.now)())
             if now_ < cur:
@@ -251,6 +268,8 @@ def run(now=None, sleep=time.sleep):
                 continue
             try:
                 n, bad, _ = snapshot(date, cur.strftime("%H:%M:%S"), uni if full else {}, watch)
+                if full and watch and cur.time() < dt.time(9, 26):
+                    n_live += ths_live(date, cur.strftime("%H:%M:%S"), watch)
                 if full:
                     n_ok, n_bad, shots = n_ok + n, n_bad + bad, shots + 1
                 else:
@@ -262,19 +281,99 @@ def run(now=None, sleep=time.sleep):
                     R.step(f"快照 {cur:%H:%M}", "warn", type(e).__name__)
         R.step("竞价快照", "ok" if shots and not n_bad else ("warn" if shots else "failed"),
                f"{shots} 次，平均每次 {n_ok // max(shots, 1)} 只" + (f"，{n_bad} 批取不到" if n_bad else "")
-               + (f"；自选股 9:20 后加拍 {extra} 次" if extra else ""))
+               + (f"；自选股 9:20 后加拍 {extra} 次" if extra else "") + (f"；同花顺实时竞价对照 {n_live} 条" if n_live else ""))
         n = compute_day(date, uni)
         flagged = [r for r in day_rows(date) if r["tier"] in FLAG_TIERS]
         mine = set(watch)
         fm = [r for r in flagged if r["symbol"] in mine]
         R.step("竞价指标", "ok" if n else "warn", f"{n} 只有竞价成交；按 {RULES['version']} 标记抢筹 {len(flagged)} 只"
                + (f"，自选股 {len(fm)} 只：{'、'.join(r['name'] or r['symbol'] for r in fm[:6])}" if fm else "，自选股没有"))
+        opp_step(R, date, watch)
         ths_step(R, date, sorted(set(uni) | set(watch)), sleep=sleep)     # 指标先算完再核对，同花顺慢或取不到都不耽误页面
         R.finish("ok" if n else "warn")
     except Exception as e:      # noqa: BLE001
         log.exception("竞价记录失败")
         R.finish("failed", f"{type(e).__name__}: {e}"[:200])
     return R.id
+
+
+def ths_live(date, ts, watch):
+    """自选股这一分钟的同花顺实时竞价（一次请求），存 auc_ths_live；取不到返回 0，不影响腾讯快照。"""
+    from . import hithink
+    if not hithink.configured():
+        return 0
+    syms = [s for s in sorted(watch) if s.split(".")[-1] in ("SH", "SZ")][:100]
+    try:
+        d = hithink.get("/api/a-share/auction/snapshot", {"thscodes": ",".join(syms), "stage": "live"}) or {}
+    except Exception as e:      # noqa: BLE001
+        log.info("同花顺实时竞价没取到 %s：%s", ts, e)
+        return 0
+    rows = [(date, ts, x["thscode"], x.get("auction_price"), x.get("auction_volume"), x.get("auction_amount"), x.get("auction_unmatched"))
+            for x in d.get("item") or [] if x.get("thscode")]
+    with db.tx() as cx:
+        cx.executemany("INSERT OR REPLACE INTO auc_ths_live VALUES (?,?,?,?,?,?,?)", rows)
+        cx.execute("DELETE FROM auc_ths_live WHERE date<?", (str(dt.date.fromisoformat(date) - dt.timedelta(days=30)),))
+    return len(rows)
+
+
+OPP_PATH = "/api/a-share/special-data/auction-stock-opportunities"
+
+
+def ths_opps(date, max_pages=80):
+    """同花顺“集合竞价个股机会筛选”某天的全部异动标签（每页 20 条，翻到底）存 auc_opp。返回条数。"""
+    from . import hithink
+    rows, page = [], 1
+    while page <= max_pages:
+        d = hithink.get(OPP_PATH, {"date": date, "page": page}) or {}
+        if d.get("trade_date") and d["trade_date"] != date:
+            break                               # 这天没有数据时接口会回最近一天，不能存错日期
+        for x in d.get("item") or []:
+            if not x.get("thscode") or not x.get("warn_type"):
+                continue
+            ts = x.get("warn_timestamp")
+            ts = dt.datetime.fromtimestamp(ts / 1000, market.TZ).strftime("%H:%M:%S") if ts else None
+            num = lambda k: float(x[k]) if x.get(k) not in (None, "") else None      # noqa: E731
+            rows.append((date, x["thscode"], str(x["warn_type"]), x.get("warn_name"), x.get("name"), ts,
+                         num("bid_price"), num("bid_change_ratio"), num("bid_amount"), num("previous_amount"),
+                         num("bid_volume"), num("previous_volume"), x.get("explain"), x.get("grade")))
+        if not (d.get("pagination") or {}).get("has_next"):
+            break
+        page += 1
+    if rows:
+        with db.tx() as cx:
+            cx.execute("DELETE FROM auc_opp WHERE date=?", (date,))
+            cx.executemany("INSERT OR REPLACE INTO auc_opp VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    return len(rows)
+
+
+def opp_step(R, date, watch):
+    from . import hithink
+    if not hithink.configured():
+        R.step("同花顺异动标签", "skipped", "没有配置同花顺 API Key")
+        return
+    try:
+        n = ths_opps(date)
+        hot = db.q("SELECT symbol, name FROM auc_opp WHERE date=? AND warn_name='竞价抢筹'", (date,))
+        mine = [r["name"] or r["symbol"] for r in hot if r["symbol"] in set(watch)]
+        R.step("同花顺异动标签", "ok" if n else "warn", f"{n} 条，其中竞价抢筹 {len(hot)} 只"
+               + (f"，自选股 {len(mine)} 只：{'、'.join(mine[:6])}" if mine else "，自选股没有"))
+    except Exception as e:      # noqa: BLE001
+        log.warning("同花顺异动标签没取到：%s", e)
+        R.step("同花顺异动标签", "warn", f"{type(e).__name__}: {e}"[:120])
+
+
+def opps(date, symbols=None):
+    """{symbol: [标签, …]}（同一只可能有几个标签，按时间排）。"""
+    q, args = "SELECT * FROM auc_opp WHERE date=?", [date]
+    if symbols is not None:
+        if not symbols:
+            return {}
+        q += f" AND symbol IN ({','.join('?' * len(symbols))})"
+        args += list(symbols)
+    out = {}
+    for r in db.q(q + " ORDER BY ts", args):
+        out.setdefault(r["symbol"], []).append(dict(r))
+    return out
 
 
 def ths_step(R, date, symbols, sleep=time.sleep):
@@ -329,6 +428,7 @@ def recompute(date=None):
             n = compute_day(date)
             flagged = [r for r in day_rows(date) if r["tier"] in FLAG_TIERS]
             R.step("竞价指标（补算）", "ok" if n else "warn", f"{n} 只有竞价成交；标记抢筹 {len(flagged)} 只")
+            opp_step(R, date, watch_symbols())
             ths_step(R, date, sorted(set(universe()) | set(watch_symbols())))
             R.finish("ok" if n else "warn")
         except Exception as e:      # noqa: BLE001
@@ -352,7 +452,21 @@ def check(symbols=None):
     nd = market.today() + dt.timedelta(days=1)
     while not market.is_trading_day(nd):
         nd += dt.timedelta(days=1)
+    for t in ("auc_opp", "auc_ths_live"):
+        r = db.q1(f"SELECT MAX(date) d FROM {t}")
+        tabs[t] = {"last": r["d"], "rows": db.q1(f"SELECT COUNT(*) n FROM {t} WHERE date=?", (r["d"],))["n"] if r["d"] else 0}
     out = {"runs": runs, "tables": tabs, "next_run": f"{nd} 09:14", "universe": len(universe()), "watch": len(watch_symbols())}
+    ld = tabs["auc_ths_live"]["last"]
+    if ld:      # 腾讯 vs 同花顺 竞价期间每分钟：撮合价、匹配量（股）、未匹配量（股）
+        tk = {(r["ts"], r["symbol"]): r for r in db.q("SELECT * FROM auc_tick WHERE date=?", (ld,))}
+        cmp_ = []
+        for r in db.q("SELECT * FROM auc_ths_live WHERE date=? ORDER BY symbol, ts", (ld,)):
+            t = tk.get((r["ts"], r["symbol"]))
+            if t:
+                cmp_.append({"ts": r["ts"], "symbol": r["symbol"], "qq_px": t["px"], "ths_px": r["price"],
+                             "qq_vol": _imb_vol(t), "ths_vol": (r["vol"] or 0) * 100, "qq_imb": _imb(dict(t)), "ths_imb": (r["unmatched"] or 0) * 100})
+        out["live"] = {"date": ld, "n": len(cmp_), "px_diff": sum(1 for x in cmp_ if x["qq_px"] and x["ths_px"] and abs(x["qq_px"] - x["ths_px"]) > 1e-6),
+                       "sample": cmp_[:24]}
     if hithink.configured():
         syms = (symbols or watch_symbols() or ["600519.SH", "000001.SZ"])[:20]
         try:
@@ -367,6 +481,15 @@ def check(symbols=None):
         except hithink.HithinkError as e:
             out["ths_error"] = str(e)
     return out
+
+
+def _imb_vol(t):
+    """竞价期间腾讯的匹配量（股）：9:25 前 vol 是 0，匹配量在买一量 = 卖一量（手）。"""
+    if t.get("vol"):
+        return t["vol"]
+    if t.get("b1p") and t.get("a1p") and abs(t["b1p"] - t["a1p"]) < 1e-6:
+        return min(t.get("b1v") or 0, t.get("a1v") or 0) * 100
+    return None
 
 
 def eod(date=None):
@@ -574,10 +697,13 @@ def stats(limit_days=60):
         if not rows:
             continue
         n_days += 1
+        op = opps(d)
         for r in rows:
             ks = [r["tier"] or ("同样高开没标记" if r["gap"] is not None and 0.01 <= r["gap"] < 0.095 else None)]
             if r["tier_v0"] in ("强", "中"):
                 ks.append("v0·" + r["tier_v0"])
+            names = {x["warn_name"] for x in op.get(r["symbol"], [])}
+            ks += ["同花顺·" + w for w in ("竞价抢筹", "竞价砸盘") if w in names]
             for k in ks:
                 if not k:
                     continue
@@ -586,7 +712,7 @@ def stats(limit_days=60):
                 if r["ret_o1"] is not None:
                     g["o1"].append(r["ret_o1"])
     out = []
-    for k in ("涨停抢筹", "强", "中", "弱", "同样高开没标记", "v0·强", "v0·中"):
+    for k in ("涨停抢筹", "强", "中", "弱", "同样高开没标记", "同花顺·竞价抢筹", "同花顺·竞价砸盘", "v0·强", "v0·中"):
         g = groups.get(k)
         if not g:
             continue
@@ -607,13 +733,18 @@ def view(symbols, date=None):
     key = lambda r: (TIER_ORDER.get(r["tier"], 9), -(r["ratio"] or 0))      # noqa: E731
     mine = sorted([r for r in allr if r["symbol"] in mine_set], key=lambda r: (TIER_ORDER.get(r["tier"], 9), -(r["score"] or 0)))
     tk = _ticks_many([r["symbol"] for r in mine], date)
+    op = opps(date)
     for r in mine:
         r["ticks"] = tk.get(r["symbol"], [])
+    for r in allr:
+        r["ths"] = [x["warn_name"] for x in op.get(r["symbol"], [])]
     flagged = [r for r in allr if r["tier"] in ("强", "中")]
     lim = sorted([r for r in allr if r["tier"] == "涨停抢筹"], key=lambda r: -(r["seal"] or 0))
+    hot = sorted([r for r in allr if "竞价抢筹" in r["ths"]], key=lambda r: -(r["amt"] or 0))
     return {"date": date, "dates": ds, "rules": RULES, "today": str(market.today()),
-            "mine": mine, "market": sorted(flagged, key=key)[:60], "limit": lim[:40],
-            "counts": {"all": len(allr), "flagged": len(flagged) + len(lim)}, "stats": stats()}
+            "mine": mine, "market": sorted(flagged, key=key)[:60], "limit": lim[:40], "ths_hot": hot[:60],
+            "counts": {"all": len(allr), "flagged": len(flagged) + len(lim), "ths_hot": len(hot), "ths_opp": sum(map(len, op.values()))},
+            "stats": stats()}
 
 
 def summary(symbols):
