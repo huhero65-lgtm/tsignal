@@ -1,8 +1,8 @@
-# 部署 9df3f9d2 · 2026-12-21 16:07:25 · success
+# 部署 7ce90ce5 · 2026-12-21 16:32:09 · success
 
-提交：我的持仓：自选页加“我的持仓”标签（手动添加，和自选分开，可做T股数 = 1/3）；持仓票当天 1/5 分钟K（均价线、量、MACD、KDJ）+ 做T提示
-做T提示 v1 按文章《把做T当成一项技能反复练习》：冲高量跟不上抛、缩量回踩均价线不破吸；结构坏 / 突破日 / 量能极端 / 单边 / 昨天止损不做；一天一轮、14:50 强制还原。v0（KDJ/MACD）留作对照；管理员回测接口
+提交：做T提示：单边下跌日做反T（反弹量跟不上高抛、尾盘接回）；分钟线数据核对；单纯 KDJ/MACD 金叉死叉回测（1/5 分钟、两个方向）；规则也按 1 分钟K回测
 
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-107 passed, 144 warnings in 128.56s (0:02:08)
+109 passed, 144 warnings in 127.69s (0:02:07)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.9G（已用 87%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-107 passed, 144 warnings in 161.64s (0:02:41)
+109 passed, 144 warnings in 160.41s (0:02:40)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 9df3f9d262898c7b9691ce58dc2e0e3a80d7ae98
+✓ 已启用版本 7ce90ce5bd21c8711bbc29e1f4afb73088c8198c
 ```
 
 ## 服务器状态
 
 ```
-版本：9df3f9d262898c7b9691ce58dc2e0e3a80d7ae98
+版本：7ce90ce5bd21c8711bbc29e1f4afb73088c8198c
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,11 +174,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 17:10:00 CST  1h 2min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
-Mon 2026-12-21 18:00:30 CST 1h 53min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
-Mon 2026-12-21 20:30:00 CST 4h 22min Sun 2026-12-20 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
-Tue 2026-12-22 09:00:05 CST      16h Mon 2026-12-21 14:59:05 CST  1h 8min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Tue 2026-12-22 09:14:00 CST      17h Mon 2026-12-21 09:14:00 CST       6h ago tsignal-auction.timer       tsignal-auction.service
+Mon 2026-12-21 17:10:00 CST    37min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
+Mon 2026-12-21 18:00:30 CST 1h 28min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
+Mon 2026-12-21 20:30:00 CST 3h 57min Sun 2026-12-20 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
+Tue 2026-12-22 09:00:05 CST      16h Mon 2026-12-21 14:59:05 CST 1h 33min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-22 09:14:00 CST      16h Mon 2026-12-21 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
 /srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/vendor/gtja191.py:776: RuntimeWarning: invalid value encountered in divide
@@ -198,5 +198,5 @@ Tue 2026-12-22 09:14:00 CST      17h Mon 2026-12-21 09:14:00 CST       6h ago ts
 ok 
 
 /dev/vda2        40G   33G  4.9G  87% /
-Mem:            3723        1350        1319           3        1339        2372
+Mem:            3723        1370        1288           3        1351        2353
 ```
