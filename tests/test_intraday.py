@@ -1,0 +1,126 @@
+"""持仓页：持仓增删改、日内做T提示（v1 按文章逻辑：冲高量跟不上抛、缩量回踩均价线吸；结构坏 / 单边 / 昨天止损不做）、回测。"""
+from app import db, intraday
+
+def _times():
+    out = []
+    for start, end in (((9, 35), (11, 30)), ((13, 5), (15, 0))):
+        h, m = start
+        while (h, m) <= end:
+            out.append(f"{h:02d}:{m:02d}")
+            m += 5
+            if m >= 60:
+                h, m = h + 1, m - 60
+    return out
+
+
+def _day(day, closes, vols, opens=None):
+    ts = _times()
+    out, prev = [], closes[0]
+    for k, t in enumerate(ts):
+        c = closes[k] if k < len(closes) else closes[-1]
+        o = opens[k] if opens and k < len(opens) and opens[k] is not None else prev
+        v = vols[k] if k < len(vols) else vols[-1]
+        out.append({"dt": f"{day} {t}", "open": o, "high": max(o, c) + 0.01, "low": min(o, c) - 0.01, "close": c, "vol": v})
+        prev = c
+    return out
+
+
+def _history():
+    """前两天：10 元上下来回 ±2%，量 1000 → 带宽 ≈ 1%。"""
+    out = []
+    for d in ("2026-12-16", "2026-12-17"):
+        cl = [10.0 + (0.2 if (k // 6) % 2 else -0.2) for k in range(48)]
+        out += _day(d, cl, [1000] * 48)
+    return out
+
+
+def _today_sell_then_back():
+    # 0–5 平在 10.0；6–11 放量涨到 10.25；12–14 缩量继续冲到 10.33；15 冲高收阴；之后回落到 10.05，再走平
+    cl = [10.0] * 6 + [10.04, 10.08, 10.12, 10.16, 10.20, 10.25] + [10.28, 10.31, 10.33, 10.32] + [10.25, 10.18, 10.12, 10.08, 10.05] + [10.05] * 23
+    vol = [5000] + [1000] * 5 + [1500] * 6 + [400] * 4 + [800] * 5 + [900] * 23
+    opens = [None] * 15 + [10.34]
+    return _day("2026-12-18", cl, vol, opens)
+
+
+def test_v1_sell_on_weak_volume_then_buy_back_at_vwap():
+    m5 = _history() + _today_sell_then_back()
+    h = intraday.hints(m5, day="2026-12-18", ctx={"avg_amt": 1e12})
+    kinds = [x["kind"] for x in h["hints"]]
+    assert kinds[:2] == ["高抛", "接回"], h["hints"]
+    sell, back = h["hints"][0], h["hints"][1]
+    assert sell["t"] == "10:50" and "量跟不上" in sell["reason"] and "冲高收阴" in sell["reason"]
+    assert back["pnl"] > 0 and h["open"] is None
+    assert len([x for x in h["hints"] if x["kind"] in ("高抛", "低吸")]) == 1      # 一天只做一轮
+    assert any("这一轮已做完" in x for x in h["blocks"])
+
+
+def test_v1_blocks_structure_paused_and_closed_until():
+    m5 = _history() + _today_sell_then_back()
+    assert intraday.hints(m5, day="2026-12-18", ctx={"broken": True})["hints"] == []
+    h = intraday.hints(m5, day="2026-12-18", paused=True)
+    assert h["hints"] == [] and any("停一天" in x for x in h["blocks"])
+    # 盘中：10:45 之后的K线还没走完 → 还没有高抛
+    assert intraday.hints(m5, day="2026-12-18", closed_until="10:45")["hints"] == []
+
+
+def test_v1_no_sell_on_strong_volume_and_forced_restore():
+    # 放量冲高（量是中位数 2 倍）→ 不抛
+    cl = [10.0] * 6 + [10.04, 10.08, 10.12, 10.16, 10.20, 10.25, 10.28, 10.31, 10.33, 10.32] + [10.32] * 32
+    vol = [5000] + [1000] * 5 + [2500] * 10 + [1000] * 32
+    m5 = _history() + _day("2026-12-18", cl, vol, [None] * 15 + [10.34])
+    assert not [x for x in intraday.hints(m5, day="2026-12-18")["hints"] if x["kind"] == "高抛"]
+    # 抛了之后一直不回来 → 14:50 收盘前接回
+    cl = [10.0] * 6 + [10.04, 10.08, 10.12, 10.16, 10.20, 10.25, 10.28, 10.31, 10.33, 10.32] + [10.32] * 32
+    vol = [5000] + [1000] * 5 + [1500] * 6 + [400] * 4 + [1000] * 32
+    h = intraday.hints(_history() + _day("2026-12-18", cl, vol, [None] * 15 + [10.34]), day="2026-12-18")
+    assert [x["kind"] for x in h["hints"]] == ["高抛", "收盘前接回"] and h["hints"][1]["t"] == "14:50"
+
+
+def test_v0_still_available_and_indicators():
+    m5 = _history() + _today_sell_then_back()
+    h = intraday.hints(m5, day="2026-12-18", mode="v0")
+    assert h["mode"] == "v0" and isinstance(h["hints"], list)
+    s = intraday.series(m5)
+    assert s["day"] == "2026-12-18" and len(s["bars"]) == 48 and len(s["k"]) == 48 and abs(s["vwap"][0] - 10.0) < 1e-9
+
+
+def test_holdings_api_and_intraday(env, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import auth, main, quotes
+    auth.create_user("wang", "王", "user", "Wang12345", must_change=False)
+    uid = db.q1("SELECT id FROM users WHERE username='wang'")["id"]
+    db.ex("INSERT INTO bars(symbol,date,open,high,low,close,amount) VALUES('600519.SH','2026-12-17',10,10.2,9.8,10,1e8)")
+    monkeypatch.setattr("app.jobs.ensure_data", lambda s: None)
+    c = TestClient(main.create_app())
+    assert c.post("/api/auth/login", json={"username": "wang", "password": "Wang12345"}).status_code == 200
+    r = c.post("/api/holdings", json={"code": "600519", "shares": 10000, "cost": 9.5})
+    assert r.status_code == 200 and r.json()["t_cap"] == 3300
+    assert c.post("/api/holdings", json={"code": "600519", "shares": 100}).status_code == 409
+    assert c.put("/api/holdings/600519.SH", json={"shares": 3000, "cost": 9.6, "note": "底仓"}).json()["t_cap"] == 1000
+    rows = c.get("/api/holdings").json()["rows"]
+    assert rows[0]["symbol"] == "600519.SH" and rows[0]["shares"] == 3000 and rows[0]["t_cap"] == 1000 and rows[0]["in_watch"] is False
+    # 持仓也算“我的股票”：全体用户的更新范围包含它，自选页不显示它
+    from app import store
+    assert "600519.SH" in store.universe() and c.get("/api/watchlist").json()["rows"] == []
+    m5 = _history() + _today_sell_then_back()
+    m1 = [dict(b) for b in m5[-48:]]
+    monkeypatch.setattr(intraday, "fetch", lambda s, f: m5 if f == "m5" else m1)
+    monkeypatch.setattr(quotes, "get", lambda syms: {})
+    d = c.get("/api/holdings/intraday?symbol=600519.SH&freq=m1").json()
+    assert d["day"] == "2026-12-18" and len(d["bars"]) == 48 and d["hints"][0]["kind"] == "高抛" and d["hints"][0]["qty"] == 1000
+    assert c.get("/api/holdings/intraday?symbol=000001.SZ").status_code == 404
+    assert c.delete("/api/holdings/600519.SH").json()["ok"] and c.get("/api/holdings").json()["rows"] == []
+    assert db.q1("SELECT 1 FROM holding WHERE user_id=?", (uid,)) is None
+
+
+def test_backtest_on_stored_bars(env):
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _today_sell_then_back()
+    m5.sort(key=lambda b: b["dt"])
+    db.ex("INSERT INTO bars(symbol,date,open,high,low,close,amount) VALUES('600519.SH','2026-12-17',10,10.2,9.8,10,1e12)")
+    with db.tx() as cx:
+        cx.executemany("INSERT INTO minute_bar(symbol,freq,dt,open,high,low,close,vol) VALUES(?,?,?,?,?,?,?,?)",
+                       [("600519.SH", "m5", b["dt"], b["open"], b["high"], b["low"], b["close"], b["vol"]) for b in m5])
+    r = intraday.backtest(["600519.SH"])
+    v1 = r["v1"]["summary"]
+    assert v1["stock_days"] == 2 and v1["rounds"] >= 1 and v1["win_rate"] is not None and "v0" in r
+    assert abs(v1["avg_stock_day_total"] - sum(x["pnl_total"] for x in r["v1"]["rows"]) / 2) < 1e-12

@@ -79,7 +79,7 @@ def universe():
 
 
 def watch_symbols():
-    return [r["symbol"] for r in db.q("SELECT DISTINCT symbol FROM watchlist")]
+    return [r["symbol"] for r in db.q("SELECT symbol FROM watchlist UNION SELECT symbol FROM holding")]
 
 
 def _fetch(chunk):

@@ -170,7 +170,7 @@ def _users():
 
 
 def _user_symbols(uid):
-    return [r["symbol"] for r in db.q("SELECT symbol FROM watchlist WHERE user_id=?", (uid,))]
+    return [r["symbol"] for r in db.q("SELECT symbol FROM watchlist WHERE user_id=? UNION SELECT symbol FROM holding WHERE user_id=?", (uid, uid))]
 
 
 def chunk(sections, header, footer, limit=MAX_BYTES):

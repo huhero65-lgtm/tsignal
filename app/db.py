@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS stocks (
   float_shares REAL,                          -- 流通股本（股，腾讯行情当前值；算换手率 / 筹码用）
   updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS holding (          -- 我的持仓（2026-12-21 起，手动维护，和自选分开；做T分析用）
+  user_id INTEGER NOT NULL, symbol TEXT NOT NULL,
+  shares REAL NOT NULL DEFAULT 0, cost REAL, note TEXT NOT NULL DEFAULT '',
+  added_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), updated_at TEXT,
+  PRIMARY KEY (user_id, symbol)
+);
 CREATE TABLE IF NOT EXISTS watchlist (
   user_id INTEGER NOT NULL,
   symbol TEXT NOT NULL,

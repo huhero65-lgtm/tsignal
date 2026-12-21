@@ -637,8 +637,8 @@ def run_review_push(date=None):
     return R.id
 
 
-def add_stock(user_id, symbol, group=""):
-    """加自选：补齐日K、回放信号、跑历史评估。已被别人关注的股票直接用现有结果。"""
+def ensure_data(symbol):
+    """补齐日K、回放信号、跑历史评估（加自选、加持仓共用）。已被别人关注的股票直接用现有结果。"""
     st = store.ensure_stock(symbol)
     exists = db.q1("SELECT 1 FROM signal WHERE symbol=? LIMIT 1", (symbol,)) or db.q1(
         "SELECT 1 FROM bars WHERE symbol=? LIMIT 1", (symbol,))
@@ -649,6 +649,12 @@ def add_stock(user_id, symbol, group=""):
             evaluate.evaluate(symbol)
         except Exception:
             log.exception("评估失败 %s", symbol)
+    return st
+
+
+def add_stock(user_id, symbol, group=""):
+    """加自选。"""
+    st = ensure_data(symbol)
     db.ex("INSERT OR IGNORE INTO watchlist(user_id,symbol,group_name) VALUES(?,?,?)", (user_id, symbol, group))
     return st
 

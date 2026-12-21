@@ -1,0 +1,472 @@
+"""持仓票日内做T提示（2026-12-21 起，v0，待验证）。
+
+数据：腾讯 mkline 当天分钟K（1 分钟画图；5 分钟算提示，取最近 320 根 ≈ 6.7 天，前几天的K线用来让 MACD / KDJ 先跑稳）。
+提示只用已经走完的 5 分钟K线算，同一根K线的结论不会变；最后一根正在走的K线只画、不参与判断。
+
+规则（经验口径，先显示、不推送，用 backtest() 拿已存的分钟线检验）：
+- 高抛（先卖后买开仓）：价格高于均价线一个“带宽”以上，且动能转弱——KDJ 高位死叉（死叉前 K ≥ 70）或 MACD 红柱开始缩短。
+- 低吸（先买后卖开仓）：价格低于均价线一个带宽以上，且 KDJ 低位金叉（金叉前 K ≤ 30）或 MACD 绿柱开始缩短。
+- 带宽 = max(0.6%, 前几天日内振幅中位数的 1/4)：振幅大的票要求偏离更多。
+- 开了一笔之后：
+  - 反方向出信号（不要求偏离均价线），且比开仓价有利 0.5% 以上 → 接回 / 卖出还原；
+  - 反向走了“止损幅度”（= max(1%, 带宽 × 1.5)）→ 止损还原；
+  - 14:50 还没还原 → 收盘前还原。
+- 14:30 后不再开新的一笔；一天最多 3 轮；离涨停 / 跌停 1% 以内不提示（流动性和走势都特殊）。
+- 数量：可做T股数 = 持仓的三分之一，按 100 股取整（api.t_cap）。
+
+v1（2026-12-21，按用户给的文章《把做T当成一项技能反复练习》（大策）的逻辑，默认用这一版；v0 留着做对照）：
+- 相对高点 = 冲到均价线上方一个带宽以上，但“量跟不上”：最近 3 根 5 分钟K在涨、平均量却低于当天 5 分钟量的中位数（缩量上涨是虚的）；
+  再要一个转弱确认（KDJ 高位死叉 / MACD 红柱缩短 / 冲高收阴）。放量上涨（≥ 中位数 1.5 倍）不抛。
+- 相对低点 = ①价格在均价线上方运行（当天六成以上K线收在均价线上），回踩均价线不破、缩量；或 ②跌到区间下沿（低于均价线一个带宽）、
+  量缩到极致（≤ 中位数 0.6 倍），并且 KDJ 低位金叉或 MACD 绿柱缩短。放量急跌时观望。
+- 不做T的日子：结构走坏（昨收在 20 日线下、20 日线向下）；平台突破日（盘中创 20 日新高且量能放大）；量能极端（成交额节奏 ≥ 平时 2.5 倍）；
+  单边上涨日不高抛（会卖飞），单边下跌日不低吸（是接刀）；昨天止损过 → 今天停一天。
+- 纪律：一天只做一轮（做T最忌连做）；做出去的当天必须还原（14:50 强制）；只动三分之一，不动底仓。
+"""
+import datetime as dt
+import logging
+import threading
+import time
+
+import httpx
+
+from . import db, market, minutes
+
+log = logging.getLogger("tsignal.intraday")
+
+RULES = {
+    "version": "v0（均价线偏离 + KDJ / MACD 转向，待验证）",
+    "band_min": 0.006, "band_amp": 0.25,          # 带宽 = max(0.6%, 日内振幅中位数 × 1/4)
+    "kdj_hi": 70, "kdj_lo": 30,
+    "take_min": 0.005,                            # 还原至少比开仓价有利 0.5%
+    "stop_min": 0.01, "stop_band": 1.5,           # 止损 = max(1%, 带宽 × 1.5)
+    "last_open": "14:30", "force": "14:50", "max_rounds": 3, "limit_gap": 0.01,
+    "cost": 0.002,                                # 一来一回成本：佣金两笔 + 卖出印花税 0.05% + 滑点，按 0.2% 算
+}
+RULES_V1 = {
+    "version": "v1（均价线 + 量能：冲高量跟不上抛、缩量回踩均价线不破吸；结构坏 / 突破日 / 单边日 / 昨天止损不做，待验证）",
+    "push_bars": 3, "weak_vol": 1.0, "strong_vol": 1.5, "dry_vol": 0.6,   # 和当天 5 分钟量中位数比
+    "vwap_hold": 0.002, "above_share": 0.6, "trend_share": 0.8,          # 回踩均价线 0.2% 以内不破；六成K线在上方 = 在均价线上方运行；八成 = 单边
+    "crash": 1.5, "max_rounds": 1, "min_bars": 4, "ma": 20, "brk_pace": 1.5, "extreme_pace": 2.5,
+}
+TTL = 20
+_cache, _lock = {}, threading.Lock()
+_http = None
+
+
+def _client():
+    global _http
+    if _http is None:
+        _http = httpx.Client(timeout=10, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+    return _http
+
+
+def fetch(symbol, freq):
+    """腾讯 mkline 最近 320 根分钟K：[{dt, open, high, low, close, vol}]，按时间排。20 秒缓存。"""
+    key = (symbol, freq)
+    now = time.time()
+    with _lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < TTL:
+            return hit[1]
+    code, ex = symbol.split(".")
+    r = _client().get(minutes.URL, params={"param": f"{ex.lower()}{code},{freq},,320"})
+    r.raise_for_status()
+    rows = [dict(dt=x[2], open=x[3], high=x[4], low=x[5], close=x[6], vol=x[7]) for x in minutes.parse(symbol, freq, r.json())]
+    rows.sort(key=lambda b: b["dt"])
+    with _lock:
+        _cache[key] = (now, rows)
+    return rows
+
+
+def stored(symbol, freq, start=None, end=None):
+    """库里存的分钟K（回测用）。"""
+    q, a = "SELECT dt, open, high, low, close, vol FROM minute_bar WHERE symbol=? AND freq=?", [symbol, freq]
+    if start:
+        q += " AND dt>=?"
+        a.append(start)
+    if end:
+        q += " AND dt<=?"
+        a.append(end + " 99")
+    return [dict(r) for r in db.q(q + " ORDER BY dt", a)]
+
+
+# ---------------- 指标 ----------------
+def ema(xs, n):
+    out, k, e = [], 2 / (n + 1), None
+    for x in xs:
+        e = x if e is None else e + k * (x - e)
+        out.append(e)
+    return out
+
+
+def macd(closes, f=12, s=26, sig=9):
+    dif = [a - b for a, b in zip(ema(closes, f), ema(closes, s))]
+    dea = ema(dif, sig)
+    return dif, dea, [2 * (a - b) for a, b in zip(dif, dea)]
+
+
+def kdj(bars, n=9):
+    k, d, K, D, J = 50.0, 50.0, [], [], []
+    for i in range(len(bars)):
+        w = bars[max(0, i - n + 1):i + 1]
+        hi, lo = max(b["high"] for b in w), min(b["low"] for b in w)
+        rsv = (bars[i]["close"] - lo) / (hi - lo) * 100 if hi > lo else 50.0
+        k = 2 / 3 * k + rsv / 3
+        d = 2 / 3 * d + k / 3
+        K.append(k); D.append(d); J.append(3 * k - 2 * d)
+    return K, D, J
+
+
+def vwap(bars):
+    """当天均价线（成交额 / 成交量，用收盘价近似每根K线的成交均价）。bars 只放当天的。"""
+    out, pv, v = [], 0.0, 0.0
+    for b in bars:
+        pv += b["close"] * (b["vol"] or 0)
+        v += b["vol"] or 0
+        out.append(pv / v if v else b["close"])
+    return out
+
+
+def split_days(bars):
+    days = {}
+    for b in bars:
+        days.setdefault(b["dt"][:10], []).append(b)
+    return days
+
+
+def band_of(prev_days):
+    """带宽：前几天日内振幅（最高 / 最低 − 1）中位数的 1/4，至少 0.6%。"""
+    amps = sorted(max(b["high"] for b in bs) / min(b["low"] for b in bs) - 1 for bs in prev_days if bs and min(b["low"] for b in bs) > 0)
+    med = amps[len(amps) // 2] if amps else 0
+    return max(RULES["band_min"], med * RULES["band_amp"]), med
+
+
+# ---------------- 提示 ----------------
+def hints(m5, day=None, prev_close=None, up=None, down=None, closed_until=None, mode="v1", ctx=None, paused=False):
+    """mode：v1（默认，均价线 + 量能，按文章逻辑）/ v0（均价线偏离 + KDJ / MACD）。"""
+    if mode == "v0":
+        return dict(hints_v0(m5, day, prev_close, up, down, closed_until), mode="v0", blocks=[])
+    return hints_v1(m5, day, up, down, closed_until, ctx or {}, paused)
+
+
+def daily_ctx(symbol, day):
+    """日线背景：昨收、20 日线结构、20 日最高、近 5 天平均成交额（算量能节奏）。只用 day 之前的日K。"""
+    rows = db.q("SELECT date, high, close, amount FROM bars WHERE symbol=? AND date<? ORDER BY date DESC LIMIT 25", (symbol, day))
+    if not rows:
+        return {}
+    cl = [r["close"] for r in rows]
+    n = RULES_V1["ma"]
+    ma = sum(cl[:n]) / n if len(cl) >= n else None
+    ma_prev = sum(cl[5:5 + n]) / n if len(cl) >= 5 + n else None
+    amts = [r["amount"] for r in rows[:5] if r["amount"]]
+    return {"prev_close": cl[0], "ma20": ma, "broken": bool(ma and ma_prev and cl[0] < ma and ma < ma_prev),
+            "hi20": max(r["high"] for r in rows[:n]) if len(rows) >= 5 else None, "avg_amt": sum(amts) / len(amts) if amts else None}
+
+
+def _frac(t):
+    h, m = int(t[:2]), int(t[3:5])
+    return market.elapsed_trading_fraction(dt.datetime(2000, 1, 3, h, m))
+
+
+def hints_v1(m5, day=None, up=None, down=None, closed_until=None, ctx=None, paused=False):
+    """v1：按文章《把做T当成一项技能反复练习》的逻辑（见模块说明）。返回结构和 v0 一样，另加 blocks（当前不做T / 不做某一边的原因）。"""
+    R0, R = RULES, RULES_V1
+    ctx = ctx or {}
+    empty = {"hints": [], "open": None, "band": None, "amp": None, "mode": "v1", "blocks": []}
+    if not m5:
+        return empty
+    days = split_days(m5)
+    day = day or max(days)
+    prev_days = [days[d] for d in sorted(days) if d < day][-5:]
+    band, amp = band_of(prev_days)
+    hist_bars = [b for d in sorted(days) if d <= day for b in days[d]]
+    closes = [b["close"] for b in hist_bars]
+    _, _, mh = macd(closes)
+    K, D, _ = kdj(hist_bars)
+    today = [i for i, b in enumerate(hist_bars) if b["dt"][:10] == day]
+    if not today:
+        return dict(empty, band=band, amp=amp)
+    tb = [hist_bars[i] for i in today]
+    vw = vwap(tb)
+    stop = max(R0["stop_min"], band * R0["stop_band"])
+    out, pos, rounds, blocks, cum_amt, above = [], None, 0, [], 0.0, 0
+    side_block = {"sell": None, "buy": None}
+    day_block = "结构走坏（昨收在 20 日线下、20 日线向下），停做T" if ctx.get("broken") else ("昨天止损过，今天停一天" if paused else None)
+    for j, i in enumerate(today):
+        b = hist_bars[i]
+        t = b["dt"][11:16]
+        if closed_until and t > closed_until:
+            break
+        c, v = b["close"], b["vol"] or 0
+        cum_amt += c * v
+        above += c > vw[j]
+        vols = sorted((x["vol"] or 0) for x in tb[1:j + 1]) or [v]
+        med = vols[len(vols) // 2] or 1
+        dev = c / vw[j] - 1
+        rising = j >= R["push_bars"] and c > tb[j - R["push_bars"]]["close"]
+        falling = j >= R["push_bars"] and c < tb[j - R["push_bars"]]["close"]
+        push_vol = sum((x["vol"] or 0) for x in tb[max(0, j - R["push_bars"] + 1):j + 1]) / min(R["push_bars"], j + 1)
+        weak_push = rising and push_vol < R["weak_vol"] * med
+        strong_push = rising and push_vol >= R["strong_vol"] * med
+        dead = i >= 1 and K[i - 1] >= D[i - 1] and K[i] < D[i] and K[i - 1] >= R0["kdj_hi"]
+        gold = i >= 1 and K[i - 1] <= D[i - 1] and K[i] > D[i] and K[i - 1] <= R0["kdj_lo"]
+        red_shrink = i >= 2 and mh[i - 1] > 0 and mh[i] < mh[i - 1] and mh[i - 1] >= mh[i - 2]
+        green_shrink = i >= 2 and mh[i - 1] < 0 and mh[i] > mh[i - 1] and mh[i - 1] <= mh[i - 2]
+        turn = [x for x, ok in (("KDJ 高位死叉", dead), ("MACD 红柱缩短", red_shrink), ("冲高收阴", c < b["open"])) if ok]
+        base = [x for x, ok in (("KDJ 低位金叉", gold), ("MACD 绿柱缩短", green_shrink)) if ok]
+        share = above / (j + 1)
+        hold_vwap = share >= R["above_share"] and b["low"] <= vw[j] * (1 + R["vwap_hold"]) and c >= vw[j] and v <= med
+        dry_bottom = dev <= -band and v <= R["dry_vol"] * med and bool(base)
+        crash = falling and tb[j - R["push_bars"]]["close"] / c - 1 >= R["crash"] * band and push_vol >= R["strong_vol"] * med
+        trend_up = j >= 6 and share >= R["trend_share"] and vw[j] > vw[j - 6]
+        trend_down = j >= 6 and (1 - share) >= R["trend_share"] and vw[j] < vw[j - 6]
+        pace = cum_amt / (ctx["avg_amt"] * _frac(t)) if ctx.get("avg_amt") else None
+        hi_today = max(x["high"] for x in tb[:j + 1])
+        blocks = [x for x in (
+            day_block,
+            "平台突破日（创 20 日新高且放量），突破当天不做T" if ctx.get("hi20") and hi_today > ctx["hi20"] and pace and pace >= R["brk_pace"] else None,
+            f"量能极端（成交额是平时同一时刻的 {pace:.1f} 倍），不做T" if pace and pace >= R["extreme_pace"] else None,
+            "离涨停 / 跌停不到 1%，不做T" if (up and c >= up * (1 - R0["limit_gap"])) or (down and c <= down * (1 + R0["limit_gap"])) else None,
+        ) if x]
+        side_block = {"sell": "单边上涨，不高抛（会卖飞）" if trend_up else None,
+                      "buy": "单边下跌，不低吸（是接刀）" if trend_down else ("放量急跌，先观望" if crash else None)}
+        if pos:
+            short = pos["side"] == "sell"
+            gain = (pos["price"] / c - 1) if short else (c / pos["price"] - 1)
+            kind = None
+            if gain <= -stop:
+                kind, reason = ("止损接回" if short else "止损卖出"), f"反向走了 {-gain * 100:.1f}%（止损 {stop * 100:.1f}%）"
+            elif t >= R0["force"]:
+                kind, reason = ("收盘前接回" if short else "收盘前卖出"), "14:50 还没还原，按现价还原仓位（当天必须接回）"
+            elif gain >= R0["take_min"]:
+                if short and (c <= vw[j] * 1.001 or hold_vwap or dry_bottom or base):
+                    kind = "接回"
+                    reason = ("回到均价线" if c <= vw[j] * 1.001 else "缩量回踩均价线不破" if hold_vwap else "、".join(base) or "量缩到极致") + f"，比抛出价低 {gain * 100:.1f}%"
+                elif not short and (weak_push or turn):
+                    kind = "卖出还原"
+                    reason = ("冲高量跟不上" if weak_push else "、".join(turn)) + f"，比买入价高 {gain * 100:.1f}%"
+            if kind:
+                out.append({"t": t, "kind": kind, "side": "buy" if short else "sell", "price": c, "reason": reason,
+                            "pnl": gain - R0["cost"], "open_t": pos["t"], "open_price": pos["price"]})
+                pos = None
+            continue
+        if blocks or t >= R0["last_open"] or rounds >= R["max_rounds"] or j < R["min_bars"]:
+            continue
+        if dev >= band and weak_push and turn and not strong_push and not side_block["sell"]:
+            pos = {"t": t, "side": "sell", "price": c}
+            out.append({"t": t, "kind": "高抛", "side": "sell", "price": c,
+                        "reason": f"高于均价线 {dev * 100:.1f}%，冲高量跟不上（近 3 根平均量是当天中位数的 {push_vol / med:.1f} 倍），{'、'.join(turn)}"})
+            rounds += 1
+        elif (hold_vwap or dry_bottom) and not side_block["buy"]:
+            pos = {"t": t, "side": "buy", "price": c}
+            why = "在均价线上方运行，缩量回踩均价线不破" if hold_vwap else f"跌到区间下沿（低于均价线 {-dev * 100:.1f}%），量缩到极致，{'、'.join(base)}"
+            out.append({"t": t, "kind": "低吸", "side": "buy", "price": c, "reason": why})
+            rounds += 1
+    last_side = [x for x in (side_block["sell"], side_block["buy"]) if x]
+    opened = None
+    if pos:
+        short = pos["side"] == "sell"
+        opened = dict(pos, take=pos["price"] * (1 - R0["take_min"] if short else 1 + R0["take_min"]),
+                      stop=pos["price"] * (1 + stop if short else 1 - stop))
+    if rounds >= R["max_rounds"] and not pos and out:
+        blocks = blocks + ["今天这一轮已做完（做T最忌连做）"]
+    return {"hints": out, "open": opened, "band": band, "amp": amp, "stop": stop, "mode": "v1", "blocks": blocks + last_side}
+
+
+def hints_v0(m5, day=None, prev_close=None, up=None, down=None, closed_until=None):
+    """按 5 分钟K给某一天的做T提示。m5 = 含前几天的 5 分钟K（让指标先跑稳）；day 默认最后一天。
+    closed_until：这个时刻（HH:MM）之后的K线还没走完，不参与判断（盘中用）。
+    返回 {hints:[…], open: 还没还原的一笔或 None, band, amp}。每条提示：{t, kind, side, price, reason, pnl}。
+    kind：高抛 / 低吸（开一笔）、接回 / 卖出还原（赚钱还原）、止损接回 / 止损卖出、收盘前接回 / 收盘前卖出。"""
+    if not m5:
+        return {"hints": [], "open": None, "band": None, "amp": None}
+    days = split_days(m5)
+    day = day or max(days)
+    prev_days = [days[d] for d in sorted(days) if d < day][-5:]
+    band, amp = band_of(prev_days)
+    hist_bars = [b for d in sorted(days) if d <= day for b in days[d]]
+    closes = [b["close"] for b in hist_bars]
+    dif, dea, mh = macd(closes)
+    K, D, _ = kdj(hist_bars)
+    today = [i for i, b in enumerate(hist_bars) if b["dt"][:10] == day]
+    if not today:
+        return {"hints": [], "open": None, "band": band, "amp": amp}
+    vw = vwap([hist_bars[i] for i in today])
+    stop = max(RULES["stop_min"], band * RULES["stop_band"])
+    out, pos, rounds = [], None, 0
+    for j, i in enumerate(today):
+        b = hist_bars[i]
+        t = b["dt"][11:16]
+        if closed_until and t > closed_until:
+            break
+        c = b["close"]
+        near_limit = (up and c >= up * (1 - RULES["limit_gap"])) or (down and c <= down * (1 + RULES["limit_gap"]))
+        dead = i >= 1 and K[i - 1] >= D[i - 1] and K[i] < D[i]
+        gold = i >= 1 and K[i - 1] <= D[i - 1] and K[i] > D[i]
+        red_shrink = i >= 2 and mh[i - 1] > 0 and mh[i] < mh[i - 1] and mh[i - 1] >= mh[i - 2]
+        green_shrink = i >= 2 and mh[i - 1] < 0 and mh[i] > mh[i - 1] and mh[i - 1] <= mh[i - 2]
+        top = (dead and K[i - 1] >= RULES["kdj_hi"]) or red_shrink
+        bottom = (gold and K[i - 1] <= RULES["kdj_lo"]) or green_shrink
+        why_top = "、".join(x for x in (("KDJ 高位死叉" if dead and K[i - 1] >= RULES["kdj_hi"] else ""), ("MACD 红柱缩短" if red_shrink else "")) if x)
+        why_bot = "、".join(x for x in (("KDJ 低位金叉" if gold and K[i - 1] <= RULES["kdj_lo"] else ""), ("MACD 绿柱缩短" if green_shrink else "")) if x)
+        dev = c / vw[j] - 1
+        if pos:
+            short = pos["side"] == "sell"          # 先卖后买：等接回
+            gain = (pos["price"] / c - 1) if short else (c / pos["price"] - 1)
+            kind = None
+            if gain <= -stop:
+                kind, reason = ("止损接回" if short else "止损卖出"), f"反向走了 {-gain * 100:.1f}%（止损 {stop * 100:.1f}%）"
+            elif t >= RULES["force"]:
+                kind, reason = ("收盘前接回" if short else "收盘前卖出"), "14:50 还没还原，按现价还原仓位"
+            elif gain >= RULES["take_min"] and (bottom if short else top):
+                kind, reason = ("接回" if short else "卖出还原"), (why_bot if short else why_top) + f"，比开仓价有利 {gain * 100:.1f}%"
+            if kind:
+                out.append({"t": t, "kind": kind, "side": "buy" if short else "sell", "price": c, "reason": reason,
+                            "pnl": gain - RULES["cost"], "open_t": pos["t"], "open_price": pos["price"]})
+                pos = None
+            continue
+        if near_limit or t >= RULES["last_open"] or rounds >= RULES["max_rounds"]:
+            continue
+        if dev >= band and top:
+            pos = {"t": t, "side": "sell", "price": c}
+            out.append({"t": t, "kind": "高抛", "side": "sell", "price": c,
+                        "reason": f"高于均价线 {dev * 100:.1f}%（带宽 {band * 100:.1f}%），{why_top}"})
+            rounds += 1
+        elif dev <= -band and bottom:
+            pos = {"t": t, "side": "buy", "price": c}
+            out.append({"t": t, "kind": "低吸", "side": "buy", "price": c,
+                        "reason": f"低于均价线 {-dev * 100:.1f}%（带宽 {band * 100:.1f}%），{why_bot}"})
+            rounds += 1
+    opened = None
+    if pos:
+        short = pos["side"] == "sell"
+        opened = dict(pos, take=pos["price"] * (1 - RULES["take_min"] if short else 1 + RULES["take_min"]),
+                      stop=pos["price"] * (1 + stop if short else 1 - stop))
+    return {"hints": out, "open": opened, "band": band, "amp": amp, "stop": stop}
+
+
+def series(bars):
+    """画图用：当天的 K 线、均价线、成交量、MACD、KDJ（bars 含前几天，用来让指标先跑稳；只返回最后一天）。"""
+    if not bars:
+        return {"day": None, "bars": []}
+    days = split_days(bars)
+    day = max(days)
+    closes = [b["close"] for b in bars]
+    dif, dea, mh = macd(closes)
+    K, D, J = kdj(bars)
+    idx = [i for i, b in enumerate(bars) if b["dt"][:10] == day]
+    tb = [bars[i] for i in idx]
+    vw = vwap(tb)
+    r = lambda x: round(x, 4)      # noqa: E731
+    return {"day": day, "bars": [dict(t=b["dt"][11:16], o=b["open"], h=b["high"], l=b["low"], c=b["close"], v=b["vol"]) for b in tb],
+            "vwap": [r(x) for x in vw], "dif": [r(dif[i]) for i in idx], "dea": [r(dea[i]) for i in idx], "hist": [r(mh[i]) for i in idx],
+            "k": [round(K[i], 2) for i in idx], "d": [round(D[i], 2) for i in idx], "j": [round(J[i], 2) for i in idx]}
+
+
+def _closed_until(day):
+    """盘中最后一根 5 分钟K还没走完：只用它之前的。收盘后 / 不是今天 → None（全部算）。"""
+    now = market.now()
+    if str(now.date()) != day or now.time() >= dt.time(15, 0):
+        return None
+    m = now.hour * 60 + now.minute
+    end = m - m % 5                  # 正在走的这根 5 分钟K的结束时刻是 end + 5，之前结束的都算走完
+    return f"{end // 60:02d}:{end % 60:02d}"
+
+
+def view(symbol, freq="m1", t_cap=0, quote=None):
+    """持仓页一只股票：当天分钟K（freq 画图）+ 5 分钟做T提示。"""
+    m5 = fetch(symbol, "m5")
+    show = m5 if freq == "m5" else fetch(symbol, "m1")
+    q = quote or {}
+    prev = q.get("prev_close")
+    up = dn = None
+    if prev:
+        lim = 0.2 if symbol[:3] in ("300", "301", "688", "689") else 0.1
+        up, dn = round(prev * (1 + lim), 2), round(prev * (1 - lim), 2)
+    s = series(show)
+    day = s["day"]
+    ctx = daily_ctx(symbol, day) if day else {}
+    h = hints(m5, day=day, prev_close=prev, up=up, down=dn, closed_until=_closed_until(day) if day else None,
+              ctx=ctx, paused=_paused(m5, day, symbol))
+    for x in h["hints"]:
+        x["qty"] = t_cap
+    return {"symbol": symbol, "freq": freq, **s, **h, "t_cap": t_cap, "prev_close": prev, "ctx": ctx,
+            "rules": dict(RULES, **RULES_V1)}
+
+
+def _limits(symbol, prev):
+    lim = 0.2 if symbol[:3] in ("300", "301", "688", "689") else 0.1
+    return round(prev * (1 + lim), 2), round(prev * (1 - lim), 2)
+
+
+def _paused(m5, day, symbol):
+    """昨天（m5 里 day 之前的最后一天）按 v1 做T止损过 → 今天停一天。"""
+    ds = sorted(d for d in split_days(m5) if d < day) if day else []
+    if not ds:
+        return False
+    y = ds[-1]
+    ctx = daily_ctx(symbol, y)
+    up, dn = _limits(symbol, ctx["prev_close"]) if ctx.get("prev_close") else (None, None)
+    h = hints_v1([b for b in m5 if b["dt"][:10] <= y], day=y, up=up, down=dn, ctx=ctx)
+    return any(x["kind"].startswith("止损") for x in h["hints"])
+
+
+# ---------------- 回测 ----------------
+def backtest(symbols, t_share=1 / 3):
+    """v1（默认规则）和 v0 都跑一遍，方便对比。"""
+    return {m: _backtest(symbols, t_share, m) for m in ("v1", "v0")}
+
+
+def _backtest(symbols, t_share=1 / 3, mode="v1"):
+    """用库里存的 5 分钟K，逐只、逐天按提示规则做T（成交价 = 提示那根K线的收盘价，成本按 RULES['cost'] 一来一回扣）。
+    返回每只股票每天的结果，以及汇总：每天在总仓位上的净收益（= 做T仓位占比 × 每轮净收益之和）、胜率、最差一天。"""
+    per, prev_stop = [], {}
+    for s in symbols:
+        m5 = stored(s, "m5")
+        days = split_days(m5)
+        ds = sorted(days)
+        for k, d in enumerate(ds):
+            if k < 2:                     # 前两天只让指标跑稳、算带宽
+                continue
+            bs = days[d]
+            if len(bs) < 40:              # 当天K线不全（存的时候只拿到一部分）
+                continue
+            prev_close = days[ds[k - 1]][-1]["close"]
+            up, dn = _limits(s, prev_close)
+            win = [b for x in ds[max(0, k - 6):k + 1] for b in days[x]]
+            ctx = daily_ctx(s, d) if mode == "v1" else None
+            paused = mode == "v1" and bool(prev_stop.get((s, ds[k - 1])))
+            h = hints(win, day=d, prev_close=prev_close, up=up, down=dn, mode=mode, ctx=ctx, paused=paused)
+            prev_stop[(s, d)] = any(x["kind"].startswith("止损") for x in h["hints"])
+            rounds = [x for x in h["hints"] if "pnl" in x]
+            amp = max(b["high"] for b in bs) / min(b["low"] for b in bs) - 1
+            per.append({"symbol": s, "day": d, "amp": amp, "band": h["band"], "rounds": len(rounds),
+                        "pnl_t": sum(x["pnl"] for x in rounds), "pnl_total": t_share * sum(x["pnl"] for x in rounds),
+                        "wins": sum(1 for x in rounds if x["pnl"] > 0),
+                        "kinds": [x["kind"] for x in rounds], "open_left": bool(h["open"]), "blocks": h.get("blocks", [])})
+    rs = [x for x in per]
+    allr = sum(x["rounds"] for x in rs)
+    by_day = {}
+    for x in rs:
+        by_day.setdefault(x["day"], []).append(x["pnl_total"])
+    day_avg = {d: sum(v) / len(v) for d, v in by_day.items()}
+    amps = sorted(x["amp"] for x in rs)
+    kinds = {}
+    for x in rs:
+        for k in x["kinds"]:
+            kinds[k] = kinds.get(k, 0) + 1
+    summary = {
+        "stock_days": len(rs), "days": len(by_day), "symbols": len({x["symbol"] for x in rs}),
+        "amp_median": amps[len(amps) // 2] if amps else None, "amp_below_cost": sum(1 for a in amps if a < RULES["cost"] * 2) / len(amps) if amps else None,
+        "rounds": allr, "rounds_per_stock_day": allr / len(rs) if rs else None,
+        "win_rate": sum(x["wins"] for x in rs) / allr if allr else None,
+        "avg_round": sum(x["pnl_t"] for x in rs) / allr if allr else None,
+        "avg_stock_day_total": sum(x["pnl_total"] for x in rs) / len(rs) if rs else None,
+        "avg_day_total": sum(day_avg.values()) / len(day_avg) if day_avg else None,
+        "worst_stock_day_total": min((x["pnl_total"] for x in rs), default=None),
+        "worst_day_avg": min(day_avg.values(), default=None), "best_day_avg": max(day_avg.values(), default=None),
+        "kinds": kinds, "cost": RULES["cost"], "t_share": t_share, "version": (RULES_V1 if mode == "v1" else RULES)["version"],
+        "no_trade_days": sum(1 for x in rs if not x["rounds"]),
+    }
+    return {"summary": summary, "by_day": [{"day": d, "avg_total": v, "n": len(by_day[d])} for d, v in sorted(day_avg.items())], "rows": per}

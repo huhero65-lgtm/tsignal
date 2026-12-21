@@ -24,9 +24,10 @@ def ensure_stock(symbol, name=""):
 
 
 def universe():
-    """所有启用用户自选股的并集。"""
+    """所有启用用户自选股和持仓股的并集（日K、信号、分钟线都按这个范围更新）。"""
     return [r["symbol"] for r in db.q(
-        "SELECT DISTINCT w.symbol FROM watchlist w JOIN users u ON u.id=w.user_id WHERE u.enabled=1 ORDER BY w.symbol")]
+        "SELECT w.symbol FROM watchlist w JOIN users u ON u.id=w.user_id WHERE u.enabled=1 "
+        "UNION SELECT h.symbol FROM holding h JOIN users u ON u.id=h.user_id WHERE u.enabled=1 ORDER BY 1")]
 
 
 def load_bars(symbol, start=None):

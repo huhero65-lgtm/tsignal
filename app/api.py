@@ -110,12 +110,23 @@ def change_password(body: PwIn, request: Request, response: Response, u=Depends(
 
 
 # ---------------- 公用 ----------------
-def _my_symbols(u):
+def _watch_symbols(u):
     return [x["symbol"] for x in db.q("SELECT symbol FROM watchlist WHERE user_id=? ORDER BY added_at", (u["id"],))]
 
 
+def _hold_symbols(u):
+    return [x["symbol"] for x in db.q("SELECT symbol FROM holding WHERE user_id=? ORDER BY added_at", (u["id"],))]
+
+
+def _my_symbols(u):
+    """自选 + 持仓（信号、推送、竞价等“我的股票”都按这个范围）。"""
+    w = _watch_symbols(u)
+    return w + [s for s in _hold_symbols(u) if s not in set(w)]
+
+
 def _can_see(u, symbol):
-    return u["role"] == "admin" or db.q1("SELECT 1 FROM watchlist WHERE user_id=? AND symbol=?", (u["id"], symbol))
+    return u["role"] == "admin" or bool(db.q1("SELECT 1 FROM watchlist WHERE user_id=? AND symbol=? UNION SELECT 1 FROM holding WHERE user_id=? AND symbol=?",
+                                              (u["id"], symbol, u["id"], symbol)))
 
 
 def _quote(symbol):
@@ -218,6 +229,13 @@ def overview(u=Depends(current_user)):
 @r.get("/watchlist")
 def watchlist(u=Depends(current_user)):
     rows = db.q("SELECT * FROM watchlist WHERE user_id=? ORDER BY added_at", (u["id"],))
+    held = set(_hold_symbols(u))
+    out = _stock_rows(u, [dict(w, held=w["symbol"] in held) for w in rows])
+    return {"rows": out["rows"], "date": out["date"], "main": params.main_indicator(), "enabled": out["enabled"], "rl_on": out["rl_on"]}
+
+
+def _stock_rows(u, rows):
+    """自选、持仓共用：每只股票的现价、各指标分数、信号跟踪、今日信号。rows 里的其余字段原样带上。"""
     ks = params.enabled_indicators()
     today = str(market.today())
     date = str(store.expected_date())
@@ -230,7 +248,8 @@ def watchlist(u=Depends(current_user)):
         tracks = {t["indicator"]: _track_view(t, s) for t in db.q("SELECT * FROM track WHERE symbol=?", (s,))}
         sigs = [_sig_out(x) for x in db.q("SELECT * FROM signal WHERE symbol=? AND date=?", (s, date))
                 if x["indicator"] in ks]
-        out.append({"symbol": s, "code": market.code_of(s), "name": store.name_of(s), "group": w["group_name"],
+        extra = {k: v for k, v in w.items() if k not in ("user_id", "symbol", "group_name")}
+        out.append({**extra, "symbol": s, "code": market.code_of(s), "name": store.name_of(s), "group": w.get("group_name", ""),
                     **_quote(s), "score_date": sd, "scores": scores,
                     "est": est if est_date == today else {}, "tracks": {k: tracks.get(k, {"state": "idle", "state_name": STATE_NAMES["idle"]}) for k in ks},
                     "today_signals": sigs, **_flags(s)})
@@ -240,7 +259,104 @@ def watchlist(u=Depends(current_user)):
         lk = restricted.lookup([w["symbol"] for w in out])
         for w in out:
             w["rl"] = lk.get(w["symbol"])
-    return {"rows": instruments.fill_abbr(out), "date": date, "main": params.main_indicator(), "enabled": ks, "rl_on": rl_on}
+    return {"rows": instruments.fill_abbr(out), "date": date, "enabled": ks, "rl_on": rl_on}
+
+
+# ---------------- 我的持仓（2026-12-21 起，手动维护，和自选分开） ----------------
+MAX_HOLD = 60
+T_SHARE = 1 / 3          # 做T仓位不超过持仓的三分之一
+
+
+def t_cap(symbol, shares):
+    """可做T的股数：持仓的三分之一，按 100 股取整（科创板最少 200 股、之后 1 股递增，这里也按 100 股取整，保守）。"""
+    if not shares or shares <= 0:
+        return 0
+    return int(shares * T_SHARE // 100 * 100)
+
+
+@r.get("/holdings")
+def holdings(u=Depends(current_user)):
+    rows = db.q("SELECT * FROM holding WHERE user_id=? ORDER BY added_at", (u["id"],))
+    watch = set(_watch_symbols(u))
+    out = _stock_rows(u, [dict(h, in_watch=h["symbol"] in watch, t_cap=t_cap(h["symbol"], h["shares"])) for h in rows])
+    return {"rows": out["rows"], "date": out["date"], "main": params.main_indicator(), "enabled": out["enabled"], "rl_on": out["rl_on"],
+            "t_share": T_SHARE}
+
+
+class HoldIn(BaseModel):
+    code: str = ""
+    shares: float = 0
+    cost: float | None = None
+    note: str = ""
+
+
+def _hold_check(body):
+    if body.shares is None or body.shares < 0 or body.shares > 1e10:
+        raise HTTPException(400, "持仓股数不对")
+    if body.cost is not None and (body.cost < 0 or body.cost > 1e6):
+        raise HTTPException(400, "成本价不对")
+
+
+@r.post("/holdings")
+def add_holding(body: HoldIn, u=Depends(current_user)):
+    sym = market.to_symbol(body.code)
+    if not sym:
+        raise HTTPException(400, "代码格式不对，例如 600519 或 600519.SH")
+    _hold_check(body)
+    if db.q1("SELECT 1 FROM holding WHERE user_id=? AND symbol=?", (u["id"], sym)):
+        raise HTTPException(409, "已在你的持仓中")
+    if db.q1("SELECT COUNT(*) n FROM holding WHERE user_id=?", (u["id"],))["n"] >= MAX_HOLD:
+        raise HTTPException(400, f"持仓最多 {MAX_HOLD} 只")
+    try:
+        jobs.ensure_data(sym)
+    except datasource.SourceError as e:
+        raise HTTPException(502, f"补齐日K失败：{e}")
+    if not db.q1("SELECT 1 FROM bars WHERE symbol=? LIMIT 1", (sym,)):
+        raise HTTPException(404, "没有取到这只股票的日K，请检查代码")
+    db.ex("INSERT INTO holding(user_id,symbol,shares,cost,note) VALUES(?,?,?,?,?)",
+          (u["id"], sym, body.shares, body.cost, body.note.strip()[:60]))
+    return {"symbol": sym, "name": store.name_of(sym), "t_cap": t_cap(sym, body.shares)}
+
+
+@r.put("/holdings/{symbol}")
+def edit_holding(symbol: str, body: HoldIn, u=Depends(current_user)):
+    _hold_check(body)
+    n = db.ex("UPDATE holding SET shares=?, cost=?, note=?, updated_at=datetime('now','localtime') WHERE user_id=? AND symbol=?",
+              (body.shares, body.cost, body.note.strip()[:60], u["id"], symbol)).rowcount
+    if not n:
+        raise HTTPException(404, "持仓里没有这只股票")
+    return {"ok": True, "t_cap": t_cap(symbol, body.shares)}
+
+
+@r.get("/holdings/intraday")
+def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
+    """持仓票当天分钟K（1 / 5 分钟）+ 做T提示（按 5 分钟K，只用走完的K线）。"""
+    from . import intraday
+    h = db.q1("SELECT * FROM holding WHERE user_id=? AND symbol=?", (u["id"], symbol))
+    if not h and u["role"] != "admin":
+        raise HTTPException(404, "持仓里没有这只股票")
+    if freq not in ("m1", "m5"):
+        raise HTTPException(400, "freq 只能是 m1 或 m5")
+    try:
+        out = intraday.view(symbol, freq, t_cap=t_cap(symbol, h["shares"]) if h else 0, quote=quotes.get([symbol]).get(symbol))
+    except Exception as e:      # noqa: BLE001
+        raise HTTPException(502, f"分钟K取不到：{type(e).__name__}")
+    out["name"] = store.name_of(symbol)
+    return out
+
+
+@r.get("/admin/intraday/backtest")
+def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
+    """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""
+    from . import intraday
+    syms = [market.to_symbol(x) for x in symbols.split(",") if x.strip()] if symbols else store.universe()
+    return intraday.backtest([s for s in syms if s])
+
+
+@r.delete("/holdings/{symbol}")
+def del_holding(symbol: str, u=Depends(current_user)):
+    db.ex("DELETE FROM holding WHERE user_id=? AND symbol=?", (u["id"], symbol))
+    return {"ok": True}
 
 
 class WatchIn(BaseModel):
@@ -316,9 +432,10 @@ def search(q: str, u=Depends(current_user)):
     sym = market.to_symbol(q)
     if not res and sym and any(ch.isdigit() for ch in q):        # 列表里没有也允许直接按代码添加
         res = [{"symbol": sym, "code": sym[:6], "name": store.name_of(sym) or sym[:6], "abbr": "", "kind": "stock"}]
-    mine = set(_my_symbols(u))
+    mine, held = set(_watch_symbols(u)), set(_hold_symbols(u))
     for x in res:
         x["in_watchlist"] = x["symbol"] in mine
+        x["in_holding"] = x["symbol"] in held
     return {"results": res, "loading": loading}
 
 
