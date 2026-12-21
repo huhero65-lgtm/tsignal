@@ -152,6 +152,8 @@ def hints(m5, day=None, prev_close=None, up=None, down=None, closed_until=None, 
     """mode：v1（默认，均价线 + 量能，按文章逻辑）/ v0（均价线偏离 + KDJ / MACD）。"""
     if mode == "v0":
         return dict(hints_v0(m5, day, prev_close, up, down, closed_until), mode="v0", blocks=[])
+    if mode == "v2":
+        return hints_v2(m5, day, up, down, closed_until, ctx or {}, paused, opts)
     return hints_v1(m5, day, up, down, closed_until, ctx or {}, paused, opts)
 
 
@@ -449,6 +451,10 @@ VARIANTS = {
     "v1_no_trend": ("v1", {"trend_short": False}, "对照：单边日不做（加反T之前）"),
     "v1_broken_buy": ("v1", {"broken_blocks": "buy"}, "变体：结构走坏只不低吸、允许单边反T"),
     "v0": ("v0", None, "对照：只看 KDJ / MACD"),
+    "v2_A5": ("v2", {"exit": "A", "min_score": 5}, "v2 明显见顶见底 ≥ 5 分，回到均价线还原"),
+    "v2_A6": ("v2", {"exit": "A", "min_score": 6}, "v2 明显见顶见底 ≥ 6 分，回到均价线还原"),
+    "v2_B5": ("v2", {"exit": "B", "min_score": 5}, "v2 明显见顶见底 ≥ 5 分，拿到反向信号（≥ 4 分）"),
+    "v2_B6": ("v2", {"exit": "B", "min_score": 6}, "v2 明显见顶见底 ≥ 6 分，拿到反向信号（≥ 4 分）"),
     # 1 分钟版：按“几根K线”算的参数换成同样的时长
     "v1_m1": ("v1", {"push_bars": 5, "min_bars": 15, "trend_win": 30, "_freq": "m1"}, "同一套规则按 1 分钟K算"),
 }
@@ -483,8 +489,8 @@ def _backtest(symbols, t_share=1 / 3, mode="v1", opts=None, freq="m5"):
             prev_close = days[ds[k - 1]][-1]["close"]
             up, dn = _limits(s, prev_close)
             win = [b for x in ds[max(0, k - 6):k + 1] for b in days[x]]
-            ctx = daily_ctx(s, d) if mode == "v1" else None
-            paused = mode == "v1" and bool(prev_stop.get((s, ds[k - 1])))
+            ctx = daily_ctx(s, d) if mode in ("v1", "v2") else None
+            paused = mode in ("v1", "v2") and bool(prev_stop.get((s, ds[k - 1])))
             h = hints(win, day=d, prev_close=prev_close, up=up, down=dn, mode=mode, ctx=ctx, paused=paused, opts=opts)
             prev_stop[(s, d)] = any(x["kind"].startswith("止损") for x in h["hints"])
             rounds = [x for x in h["hints"] if "pnl" in x]
@@ -516,6 +522,7 @@ def _backtest(symbols, t_share=1 / 3, mode="v1", opts=None, freq="m5"):
         "worst_day_avg": min(day_avg.values(), default=None), "best_day_avg": max(day_avg.values(), default=None),
         "kinds": kinds, "cost": RULES["cost"], "t_share": t_share, "version": (RULES_V1 if mode == "v1" else RULES)["version"],
         "no_trade_days": sum(1 for x in rs if not x["rounds"]),
+        "halves": _halves(rs),
     }
     return {"summary": summary, "by_day": [{"day": d, "avg_total": v, "n": len(by_day[d])} for d, v in sorted(day_avg.items())], "rows": per}
 
@@ -613,9 +620,10 @@ RULES_V2 = {
 def score_bars(m5, day=None):
     """当天每根（走完的）5 分钟K的见顶分、见底分（0–7）和明细。只用这根及以前的K线。
     见顶：偏离均价线 ≥ 1 个带宽 +1、≥ 1.5 个 +2；冲到前高附近（≥ 前高 − 0.2%）且这一波量 ≤ 前一波 0.7 倍（量价背离）+2，
-          否则这一波量低于当天中位数（量跟不上）+1；MACD DIF 比前高时低（顶背离）+1；KDJ 高位死叉 +1；冲高回落（上影线过半或收阴）+1。
+          否则这一波量低于当天中位数（量跟不上）+1；MACD DIF 比前高时低（顶背离）+1；KDJ 高位死叉 +1；顶分型确认或冲高回落（上影线过半）+1。
     见底对称：偏离 ≤ −1 / −1.5 个带宽；跌到前低附近且这一波量 ≤ 前一波 0.7 倍（下跌缩量）+2，或量缩到中位数 0.6 倍以下 +1；
-          MACD 底背离 +1；KDJ 低位金叉 +1；探底回升（下影线过半或收阳）+1。"""
+          MACD 底背离 +1；KDJ 低位金叉 +1；底分型确认或探底回升（下影线过半）+1。
+    （K线形态那一项：2026-12-21 起用缠论顶 / 底分型确认，没形成分型时看上 / 下影线过半。）"""
     R = RULES_V2
     days = split_days(m5)
     day = day or max(days)
@@ -667,10 +675,17 @@ def score_bars(m5, day=None):
             top += 1; tw.append("KDJ 高位死叉")
         if i >= 1 and K[i - 1] <= D[i - 1] and K[i] > D[i] and K[i - 1] <= RULES["kdj_lo"]:
             bot += 1; bw.append("KDJ 低位金叉")
-        if (hi - max(c, op)) / rng >= 0.5 or c < op:
-            top += 1; tw.append("冲高回落" if (hi - max(c, op)) / rng >= 0.5 else "收阴")
-        if (min(c, op) - lo) / rng >= 0.5 or c > op:
-            bot += 1; bw.append("探底回升" if (min(c, op) - lo) / rng >= 0.5 else "收阳")
+        # K线形态：缠论顶 / 底分型确认（前一根的高点、低点都比两边高 / 低，这根走完就确认）；没有分型再看冲高回落 / 探底回升
+        if j >= 2:
+            a0, a1 = tb[j - 2], tb[j - 1]
+            top_fx = a1["high"] > a0["high"] and a1["high"] > hi and a1["low"] > a0["low"] and a1["low"] > lo
+            bot_fx = a1["low"] < a0["low"] and a1["low"] < lo and a1["high"] < a0["high"] and a1["high"] < hi
+        else:
+            top_fx = bot_fx = False
+        if top_fx or (hi - max(c, op)) / rng >= 0.5:
+            top += 1; tw.append("顶分型确认" if top_fx else "冲高回落")
+        if bot_fx or (min(c, op) - lo) / rng >= 0.5:
+            bot += 1; bw.append("底分型确认" if bot_fx else "探底回升")
         out.append({"j": j, "t": b["dt"][11:16], "close": c, "vwap": vw[j], "dev": dev, "band": band, "amp": amp,
                     "top": top, "bot": bot, "top_why": tw, "bot_why": bw,
                     "top_ok": dev >= band and any("量" in x for x in tw), "bot_ok": dev <= -band and any("量" in x for x in bw)})
@@ -722,3 +737,102 @@ def event_study(symbols, min_score=3):
                      "r_close": g["rc"] / n, "hit60": g["hit60"] / n, "hit_close": g["hitc"] / n})
     bn = base["n"] or 1
     return {"rows": rows, "base": {"n": base["n"], "r60": base["r60"] / bn, "r_close": base["rc"] / bn}}
+
+
+def hints_v2(m5, day=None, up=None, down=None, closed_until=None, ctx=None, paused=False, opts=None):
+    """v2：只在明显见顶 / 见底时做。见顶 → 先卖后买，见底 → 先买后卖；一天最多一轮。
+    opts：min_score（门槛，默认 5）、exit（A = 回到均价线或出现反向信号（≥ 3 分）且已有 0.5% 利润就还原；
+          B = 拿到反向信号（≥ 4 分）才还原）、opp（B 的反向信号分数）。都有止损和 14:50 强制还原。
+    不做的日子同 v1（结构走坏、突破日、量能极端、昨天止损）；单边日只做顺势那一边（单边下跌只高抛、单边上涨只低吸）。"""
+    R0, R1 = RULES, RULES_V1
+    o = dict({"min_score": RULES_V2["min_score"], "exit": "B", "opp": 4}, **(opts or {}))
+    ctx = ctx or {}
+    if not m5:
+        return {"hints": [], "open": None, "band": None, "amp": None, "mode": "v2", "blocks": []}
+    sc = score_bars(m5, day)
+    tb, band = sc["day_bars"], sc["band"]
+    stop = max(R0["stop_min"], band * R0["stop_band"])
+    out, pos, rounds, blocks, cum_amt, above = [], None, 0, [], 0.0, 0
+    day_block = ("结构走坏（昨收在 20 日线下、20 日线向下），停做T" if ctx.get("broken") else
+                 "昨天止损过，今天停一天" if paused else None)
+    for x in sc["bars"]:
+        j, t, c = x["j"], x["t"], x["close"]
+        if closed_until and t > closed_until:
+            break
+        b = tb[j]
+        cum_amt += c * (b["vol"] or 0)
+        above += c > x["vwap"]
+        share = above / (j + 1)
+        tw = R1["trend_win"]
+        vws = [y["vwap"] for y in sc["bars"][:j + 1]]
+        trend_up = j >= tw and share >= R1["trend_share"] and vws[j] > vws[j - tw]
+        trend_down = j >= tw and (1 - share) >= R1["trend_share"] and vws[j] < vws[j - tw]
+        pace = cum_amt / (ctx["avg_amt"] * _frac(t)) if ctx.get("avg_amt") else None
+        hi_today = max(y["high"] for y in tb[:j + 1])
+        blocks = [y for y in (
+            day_block,
+            "平台突破日（创 20 日新高且放量），突破当天不做T" if ctx.get("hi20") and hi_today > ctx["hi20"] and pace and pace >= R1["brk_pace"] else None,
+            f"量能极端（成交额是平时同一时刻的 {pace:.1f} 倍），不做T" if pace and pace >= R1["extreme_pace"] else None,
+            "离涨停 / 跌停不到 1%，不做T" if (up and c >= up * (1 - R0["limit_gap"])) or (down and c <= down * (1 + R0["limit_gap"])) else None,
+        ) if y]
+        side_block = {"sell": "单边上涨，不高抛（会卖飞）" if trend_up else None, "buy": "单边下跌，不低吸（是接刀）" if trend_down else None}
+        if pos:
+            short = pos["side"] == "sell"
+            gain = (pos["price"] / c - 1) if short else (c / pos["price"] - 1)
+            opp = x["bot"] if short else x["top"]
+            why = x["bot_why"] if short else x["top_why"]
+            kind = None
+            if gain <= -stop:
+                kind, reason = ("止损接回" if short else "止损卖出"), f"反向走了 {-gain * 100:.1f}%（止损 {stop * 100:.1f}%）"
+            elif t >= R0["force"]:
+                kind, reason = ("收盘前接回" if short else "收盘前卖出"), f"14:50 按计划还原，{'赚' if gain >= 0 else '亏'} {abs(gain) * 100:.1f}%"
+            elif o["exit"] == "A" and gain >= R0["take_min"] and ((c <= x["vwap"] * 1.001) if short else (c >= x["vwap"] * 0.999)):
+                kind, reason = ("接回" if short else "卖出还原"), f"回到均价线，赚 {gain * 100:.1f}%"
+            elif o["exit"] == "A" and gain >= R0["take_min"] and opp >= 3:
+                kind, reason = ("接回" if short else "卖出还原"), f"出现{'见底' if short else '见顶'}迹象（{opp} 分：{'、'.join(why)}），赚 {gain * 100:.1f}%"
+            elif o["exit"] == "B" and opp >= o["opp"]:
+                kind, reason = ("接回" if short else "卖出还原"), f"出现{'见底' if short else '见顶'}信号（{opp} 分：{'、'.join(why)}），{'赚' if gain >= 0 else '亏'} {abs(gain) * 100:.1f}%"
+            if kind:
+                out.append({"t": t, "kind": kind, "side": "buy" if short else "sell", "price": c, "reason": reason,
+                            "pnl": gain - R0["cost"], "open_t": pos["t"], "open_price": pos["price"]})
+                pos = None
+            continue
+        if blocks or t >= R0["last_open"] or rounds >= R1["max_rounds"] or j < R1["min_bars"]:
+            continue
+        if x["top"] >= o["min_score"] and x["top_ok"] and not side_block["sell"]:
+            pos = {"t": t, "side": "sell", "price": c, "score": x["top"]}
+            out.append({"t": t, "kind": "高抛", "side": "sell", "price": c, "score": x["top"],
+                        "reason": f"明显见顶（{x['top']} 分）：{'、'.join(x['top_why'])}" + ("；单边下跌，顺势拿到尾盘或见底信号" if trend_down else "")})
+            rounds += 1
+        elif x["bot"] >= o["min_score"] and x["bot_ok"] and not side_block["buy"]:
+            pos = {"t": t, "side": "buy", "price": c, "score": x["bot"]}
+            out.append({"t": t, "kind": "低吸", "side": "buy", "price": c, "score": x["bot"],
+                        "reason": f"明显见底（{x['bot']} 分）：{'、'.join(x['bot_why'])}" + ("；单边上涨，顺势拿到尾盘或见顶信号" if trend_up else "")})
+            rounds += 1
+    opened = None
+    if pos:
+        short = pos["side"] == "sell"
+        opened = dict(pos, take=None, stop=pos["price"] * (1 + stop if short else 1 - stop))
+    if rounds >= R1["max_rounds"] and not pos and out:
+        blocks = blocks + ["今天这一轮已做完（做T最忌连做）"]
+    return {"hints": out, "open": opened, "band": band, "amp": sc["amp"], "stop": stop, "mode": "v2",
+            "blocks": blocks + [y for y in (side_block["sell"], side_block["buy"]) if y] if sc["bars"] else blocks}
+
+
+def _halves(rs):
+    """前一半交易日 / 后一半交易日分开看（防止只是碰巧在某几天好）。"""
+    ds = sorted({x["day"] for x in rs})
+    if len(ds) < 2:
+        return []
+    cut = ds[len(ds) // 2]
+    out = []
+    for name, part in (("前半段", [x for x in rs if x["day"] < cut]), ("后半段", [x for x in rs if x["day"] >= cut])):
+        n = sum(x["rounds"] for x in part)
+        days = {}
+        for x in part:
+            days.setdefault(x["day"], []).append(x["pnl_total"])
+        out.append({"name": name, "from": min(days) if days else None, "to": max(days) if days else None, "rounds": n,
+                    "win_rate": sum(x["wins"] for x in part) / n if n else None,
+                    "avg_round": sum(x["pnl_t"] for x in part) / n if n else None,
+                    "avg_day_total": sum(sum(v) / len(v) for v in days.values()) / len(days) if days else None})
+    return out
