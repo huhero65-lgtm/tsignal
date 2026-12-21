@@ -1,6 +1,6 @@
-# 部署 7b2d0cd6 · 2026-12-21 17:53:08 · success
+# 部署 3878a9c5 · 2026-12-21 18:49:27 · success
 
-提交：接入 BaoStock 5 分钟历史线（自选 + 持仓 + 中证500抽样，约一年，存 data/b5 parquet，不进主库），用一年数据后台回测各版日内T规则
+提交：BaoStock 回测：去掉价格为 0 的K线；单只单天出错只记下来、不中断整个回测
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-116 passed, 144 warnings in 87.52s (0:01:27)
+117 passed, 144 warnings in 86.42s (0:01:26)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.8G（已用 88%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-116 passed, 144 warnings in 161.30s (0:02:41)
+117 passed, 144 warnings in 164.59s (0:02:44)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 7b2d0cd620ed688d45e557ed4b539f36e4d94631
+✓ 已启用版本 3878a9c5636385b7deec4f522a599c19ca31c1f0
 ```
 
 ## 服务器状态
 
 ```
-版本：7b2d0cd620ed688d45e557ed4b539f36e4d94631
+版本：3878a9c5636385b7deec4f522a599c19ca31c1f0
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,13 +174,17 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 18:00:30 CST     7min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
-Mon 2026-12-21 20:30:00 CST 2h 36min Sun 2026-12-20 20:30:00 CST      21h ago tsignal-backup.timer        tsignal-backup.service
-Tue 2026-12-22 09:00:05 CST      15h Mon 2026-12-21 14:59:05 CST 2h 54min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Tue 2026-12-22 09:14:00 CST      15h Mon 2026-12-21 09:14:00 CST       8h ago tsignal-auction.timer       tsignal-auction.service
-Tue 2026-12-22 14:30:00 CST      20h Mon 2026-12-21 14:30:00 CST 3h 23min ago tsignal-intraday.timer      tsignal-intraday.service
+Mon 2026-12-21 18:50:30 CST      58s Mon 2026-12-21 18:45:30 CST  4min 1s ago tsignal-feed.timer          tsignal-feed.service
+Mon 2026-12-21 20:30:00 CST 1h 40min Sun 2026-12-20 20:30:00 CST      22h ago tsignal-backup.timer        tsignal-backup.service
+Tue 2026-12-22 09:00:05 CST      14h Mon 2026-12-21 14:59:05 CST 3h 50min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-22 09:14:00 CST      14h Mon 2026-12-21 09:14:00 CST       9h ago tsignal-auction.timer       tsignal-auction.service
+Tue 2026-12-22 14:30:00 CST      19h Mon 2026-12-21 14:30:00 CST 4h 19min ago tsignal-intraday.timer      tsignal-intraday.service
 
 最近任务日志：
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
 板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -189,14 +193,10 @@ ok
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[sector_export] 导出 ok 2 个板块，已写进 Supabase
-ok 
+取回文章：复盘 ['2026-12-21']，板块点评 []
+[review_push] 找文章 ok 全文发群
+[review_push] 推送 ok 1 条（文字）
 
 /dev/vda2        40G   33G  4.8G  88% /
-Mem:            3723         993        2092           3         903        2729
+Mem:            3723        1040        1864           3        1083        2682
 ```
