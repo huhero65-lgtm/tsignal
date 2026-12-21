@@ -352,6 +352,31 @@ def holding_trial(u=Depends(current_user)):
     return {"all": intraday.forward_stats(), "mine": intraday.forward_stats(_hold_symbols(u))}
 
 
+@r.post("/admin/b5/download")
+def b5_download(days: int = 370, extra: int = 100, u=Depends(admin_user)):
+    """BaoStock 5 分钟历史线：自选 + 持仓 + 中证 500 抽 extra 只，过去 days 天（后台下载）。"""
+    from . import bsdata
+    return bsdata.start_download(max(30, min(days, 800)), max(0, min(extra, 500)))
+
+
+@r.get("/admin/b5/status")
+def b5_status(u=Depends(admin_user)):
+    from . import bsdata
+    return {"download": bsdata.state, "files": len(bsdata.symbols()), "backtest": bsdata.bt_state}
+
+
+@r.post("/admin/b5/backtest")
+def b5_backtest(u=Depends(admin_user)):
+    from . import bsdata
+    return bsdata.start_backtest()
+
+
+@r.get("/admin/b5/backtest")
+def b5_backtest_result(u=Depends(admin_user)):
+    from . import bsdata
+    return bsdata.backtest_result()
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""

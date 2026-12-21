@@ -1,0 +1,79 @@
+"""BaoStock 5 分钟历史线：解析、存 parquet、中证 500 抽样、后台下载（假的 bs 模块，不联网）、用这份数据回测。"""
+from app import bsdata, intraday
+
+
+class _RS:
+    def __init__(self, rows, code="0"):
+        self.rows, self.error_code, self.error_msg, self.i = rows, code, "", -1
+
+    def next(self):
+        self.i += 1
+        return self.i < len(self.rows)
+
+    def get_row_data(self):
+        return self.rows[self.i]
+
+
+class _BS:
+    def __init__(self, bars):
+        self.bars, self.calls = bars, []
+
+    def login(self):
+        return _RS([])
+
+    def logout(self):
+        pass
+
+    def query_zz500_stocks(self, date=""):
+        return _RS([["2026-12-01", f"sz.{300000 + k:06d}", "x"] for k in range(10)])
+
+    def query_history_k_data_plus(self, code, fields, start_date=None, end_date=None, frequency="d", adjustflag="3"):
+        self.calls.append((code, frequency, adjustflag))
+        return _RS(self.bars)
+
+
+def _raw(day, closes, vols):
+    out, t = [], []
+    for start, end in (((9, 35), (11, 30)), ((13, 5), (15, 0))):
+        h, m = start
+        while (h, m) <= end:
+            t.append(f"{h:02d}{m:02d}")
+            m += 5
+            if m >= 60:
+                h, m = h + 1, m - 60
+    prev = closes[0]
+    for k, hm in enumerate(t):
+        c = closes[min(k, len(closes) - 1)]
+        out.append([day, day.replace("-", "") + hm + "00000", str(prev), str(max(prev, c) + 0.01), str(min(prev, c) - 0.01), str(c),
+                    str(vols[min(k, len(vols) - 1)]), str(c * vols[min(k, len(vols) - 1)])])
+        prev = c
+    return out
+
+
+def test_parse_and_codes():
+    assert bsdata.code_of("600519.SH") == "sh.600519" and bsdata.symbol_of("sz.300386") == "300386.SZ"
+    r = bsdata.parse_rows([["2026-12-18", "20261218093500000", "10", "10.2", "9.9", "10.1", "12300", "124230"], ["2026-12-18", "x", "", "", "", "", "", ""]])
+    assert r == [{"dt": "2026-12-18 09:35", "open": 10.0, "high": 10.2, "low": 9.9, "close": 10.1, "vol": 12300.0, "amt": 124230.0}]
+
+
+def test_download_backtest(env, monkeypatch):
+    from app import store
+    monkeypatch.setattr(store, "universe", lambda: ["600519.SH"])
+    raw = []
+    for d in ("2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"):
+        raw += _raw(d, [10.0 + (0.2 if (k // 6) % 2 else -0.2) for k in range(48)], [1000] * 48)
+    cl = [10.0] * 6 + [10.04, 10.08, 10.12, 10.16, 10.20, 10.25] + [10.28, 10.31, 10.33, 10.32] + [10.25, 10.18, 10.12, 10.08, 10.05] + [10.05] * 23
+    raw += _raw("2026-12-18", cl, [5000] + [1000] * 5 + [1500] * 6 + [400] * 4 + [800] * 5 + [900] * 23)
+    fake = _BS(raw)
+    st = bsdata.download(days=30, extra=3, bs=fake, sleep=lambda s: None)
+    assert st["done"] == 4 and not st["errors"] and fake.calls[0] == ("sh.600519", "5", "3") and len(bsdata.symbols()) == 4
+    bars = intraday.stored("600519.SH", "b5")
+    assert len(bars) == 5 * 48 and bars[0]["dt"] == "2026-12-14 09:35"
+    days = intraday.split_days(bars)
+    ctx = intraday.ctx_from_days(days, "2026-12-18")
+    assert ctx["prev_close"] == days["2026-12-17"][-1]["close"] and ctx["avg_amt"] > 0
+    res = intraday.backtest(["600519.SH"], variants=["v1", "v4_S1"], freq="b5")
+    assert res["v1"]["summary"]["stock_days"] == 3 and "halves" in res["v1"]["summary"]
+    bsdata.run_backtest(variants=["v1", "v4_S3"])
+    out = bsdata.backtest_result()
+    assert out["result"]["_meta"]["symbols"] == 4 and "v1" in out["result"] and out["state"]["msg"].startswith("完成")

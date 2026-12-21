@@ -85,7 +85,11 @@ def fetch(symbol, freq):
 
 
 def stored(symbol, freq, start=None, end=None):
-    """库里存的分钟K（回测用）。"""
+    """库里存的分钟K（回测用）。freq = b5 时读 BaoStock 一年 5 分钟线（data/b5，app/bsdata.py）。"""
+    if freq == "b5":
+        from . import bsdata
+        rows = bsdata.load(symbol)
+        return [r for r in rows if (not start or r["dt"] >= start) and (not end or r["dt"][:10] <= end)]
     q, a = "SELECT dt, open, high, low, close, vol FROM minute_bar WHERE symbol=? AND freq=?", [symbol, freq]
     if start:
         q += " AND dt>=?"
@@ -171,6 +175,21 @@ def daily_ctx(symbol, day):
     amts = [r["amount"] for r in rows[:5] if r["amount"]]
     return {"prev_close": cl[0], "ma20": ma, "broken": bool(ma and ma_prev and cl[0] < ma and ma < ma_prev),
             "hi20": max(r["high"] for r in rows[:n]) if len(rows) >= 5 else None, "avg_amt": sum(amts) / len(amts) if amts else None}
+
+
+def ctx_from_days(days, day):
+    """和 daily_ctx 一样的日线背景，但直接从分钟K按天汇总（BaoStock 回测用：一年里很多票不在日K库里）。"""
+    ds = [d for d in sorted(days) if d < day][-25:][::-1]
+    if not ds:
+        return {}
+    cl = [days[d][-1]["close"] for d in ds]
+    hi = [max(b["high"] for b in days[d]) for d in ds]
+    amts = [sum(b["close"] * (b["vol"] or 0) for b in days[d]) for d in ds[:5]]
+    n = RULES_V1["ma"]
+    ma = sum(cl[:n]) / n if len(cl) >= n else None
+    ma_prev = sum(cl[5:5 + n]) / n if len(cl) >= 5 + n else None
+    return {"prev_close": cl[0], "ma20": ma, "broken": bool(ma and ma_prev and cl[0] < ma and ma < ma_prev),
+            "hi20": max(hi[:n]) if len(hi) >= 5 else None, "avg_amt": sum(amts) / len(amts) if amts else None}
 
 
 def _frac(t):
@@ -525,13 +544,13 @@ VARIANTS = {
 }
 
 
-def backtest(symbols, t_share=1 / 3, variants=None):
-    """几版规则都跑一遍，方便对比。"""
+def backtest(symbols, t_share=1 / 3, variants=None, freq="m5"):
+    """几版规则都跑一遍，方便对比。freq：m5（腾讯，存了 20 来天）/ b5（BaoStock 一年）。"""
     out = {}
     for k in variants or VARIANTS:
         mode, opts, label = VARIANTS[k]
         out[k] = _backtest(symbols, t_share, mode, {x: y for x, y in (opts or {}).items() if x != "_freq"} or None,
-                           (opts or {}).get("_freq", "m5"))
+                           (opts or {}).get("_freq", freq))
         out[k]["summary"]["label"] = label
     return out
 
@@ -540,7 +559,7 @@ def _backtest(symbols, t_share=1 / 3, mode="v1", opts=None, freq="m5"):
     """用库里存的 5 分钟K，逐只、逐天按提示规则做T（成交价 = 提示那根K线的收盘价，成本按 RULES['cost'] 一来一回扣）。
     返回每只股票每天的结果，以及汇总：每天在总仓位上的净收益（= 做T仓位占比 × 每轮净收益之和）、胜率、最差一天。"""
     per, prev_stop = [], {}
-    need = 40 if freq == "m5" else 200
+    need = 200 if freq == "m1" else 40
     for s in symbols:
         m5 = stored(s, freq)
         days = split_days(m5)
@@ -554,7 +573,7 @@ def _backtest(symbols, t_share=1 / 3, mode="v1", opts=None, freq="m5"):
             prev_close = days[ds[k - 1]][-1]["close"]
             up, dn = _limits(s, prev_close)
             win = [b for x in ds[max(0, k - 6):k + 1] for b in days[x]]
-            ctx = daily_ctx(s, d) if mode in ("v1", "v2") else None
+            ctx = (ctx_from_days(days, d) if freq == "b5" else daily_ctx(s, d)) if mode in ("v1", "v2") else None
             paused = mode in ("v1", "v2") and bool(prev_stop.get((s, ds[k - 1])))
             h = hints(win, day=d, prev_close=prev_close, up=up, down=dn, mode=mode, ctx=ctx, paused=paused, opts=opts)
             prev_stop[(s, d)] = any(x["kind"].startswith("止损") for x in h["hints"])

@@ -12,3 +12,4 @@ bcrypt>=4.1
 chinese_calendar>=1.11   # 交易日历；每年 12 月国务院公布次年放假安排后，升级到新版本并重新部署
 pytest>=8
 pypinyin>=0.51
+baostock==0.9.4
