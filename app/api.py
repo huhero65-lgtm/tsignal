@@ -1032,6 +1032,13 @@ def auction_check(u=Depends(admin_user)):
     return auction.check()
 
 
+@r.post("/admin/auction/recompute")
+def auction_recompute(date: str | None = None, u=Depends(admin_user)):
+    """用已存的快照补算某天的竞价指标（后台跑）。"""
+    from . import auction
+    return auction.recompute(date)
+
+
 @r.post("/admin/hithink/probe")
 def hithink_probe(u=Depends(admin_user)):
     """检查同花顺数据服务：钥匙在不在、接口通不通、10 日数据包的样子（不返回钥匙和下载链接）。"""

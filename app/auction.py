@@ -263,18 +263,13 @@ def run(now=None, sleep=time.sleep):
         R.step("竞价快照", "ok" if shots and not n_bad else ("warn" if shots else "failed"),
                f"{shots} 次，平均每次 {n_ok // max(shots, 1)} 只" + (f"，{n_bad} 批取不到" if n_bad else "")
                + (f"；自选股 9:20 后加拍 {extra} 次" if extra else ""))
-        try:
-            got, why = ths_final(date, sorted(set(uni) | set(watch)), sleep=sleep, now=now)
-            R.step("同花顺核对", "ok" if got else "skipped", f"官方竞价终态 {got} 只" if got else why)
-        except Exception as e:      # noqa: BLE001
-            log.warning("同花顺竞价终态没取到：%s", e)
-            R.step("同花顺核对", "warn", f"{type(e).__name__}: {e}"[:120])
         n = compute_day(date, uni)
         flagged = [r for r in day_rows(date) if r["tier"] in FLAG_TIERS]
         mine = set(watch)
         fm = [r for r in flagged if r["symbol"] in mine]
         R.step("竞价指标", "ok" if n else "warn", f"{n} 只有竞价成交；按 {RULES['version']} 标记抢筹 {len(flagged)} 只"
                + (f"，自选股 {len(fm)} 只：{'、'.join(r['name'] or r['symbol'] for r in fm[:6])}" if fm else "，自选股没有"))
+        ths_step(R, date, sorted(set(uni) | set(watch)), sleep=sleep)     # 指标先算完再核对，同花顺慢或取不到都不耽误页面
         R.finish("ok" if n else "warn")
     except Exception as e:      # noqa: BLE001
         log.exception("竞价记录失败")
@@ -282,8 +277,19 @@ def run(now=None, sleep=time.sleep):
     return R.id
 
 
-def ths_final(date, symbols, sleep=time.sleep, now=None):
-    """同花顺官方竞价终态（每次最多 100 只）存 auc_ths。返回 (只数, 没取的原因)。数据还没准备好就隔 30 秒再试，最多 3 次。"""
+def ths_step(R, date, symbols, sleep=time.sleep):
+    try:
+        got, why = ths_final(date, symbols, sleep=sleep)
+        R.step("同花顺核对", "ok" if got else "skipped", f"官方竞价终态 {got} 只" if got else why)
+    except Exception as e:      # noqa: BLE001
+        log.warning("同花顺竞价终态没取到：%s", e)
+        R.step("同花顺核对", "warn", f"{type(e).__name__}: {e}"[:120])
+
+
+def ths_final(date, symbols, sleep=time.sleep, waits=3):
+    """同花顺官方竞价终态（每次最多 100 只）存 auc_ths。返回 (只数, 没取的原因)。
+    接口的 data_status 实际是 final / live 等；只有一条都没返回时才当“还没准备好”，整次最多等 waits 回、每回 30 秒，
+    等完还没有就放弃（2026-12-21 曾因只认 ready 每批都等 90 秒，卡住了后面的指标计算）。"""
     from . import hithink
     if not hithink.configured():
         return 0, "没有配置同花顺 API Key"
@@ -291,11 +297,11 @@ def ths_final(date, symbols, sleep=time.sleep, now=None):
     rows = []
     for i in range(0, len(syms), 100):
         part = syms[i:i + 100]
-        d = None
-        for k in range(3):
+        while True:
             d = hithink.get("/api/a-share/auction/snapshot", {"thscodes": ",".join(part), "stage": "final"}) or {}
-            if d.get("data_status", "ready") == "ready":
+            if d.get("item") or waits <= 0:
                 break
+            waits -= 1
             sleep(30)
         for x in d.get("item") or []:
             if not x.get("thscode"):
@@ -307,6 +313,29 @@ def ths_final(date, symbols, sleep=time.sleep, now=None):
         cx.executemany("INSERT OR REPLACE INTO auc_ths VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
         cx.execute("DELETE FROM auc_ths WHERE date<?", (str(dt.date.fromisoformat(date) - dt.timedelta(days=60)),))
     return len(rows), ""
+
+
+def recompute(date=None):
+    """管理员补算：用已经存下的快照重算某天的竞价指标，再取一次同花顺官方终态。后台线程跑，记一条任务。"""
+    import threading
+    from .jobs import Run
+    date = date or str(market.today())
+    if not db.q1("SELECT 1 FROM auc_tick WHERE date=? LIMIT 1", (date,)):
+        return {"ok": False, "msg": f"{date} 没有竞价快照"}
+
+    def go():
+        R = Run("auction", date)
+        try:
+            n = compute_day(date)
+            flagged = [r for r in day_rows(date) if r["tier"] in FLAG_TIERS]
+            R.step("竞价指标（补算）", "ok" if n else "warn", f"{n} 只有竞价成交；标记抢筹 {len(flagged)} 只")
+            ths_step(R, date, sorted(set(universe()) | set(watch_symbols())))
+            R.finish("ok" if n else "warn")
+        except Exception as e:      # noqa: BLE001
+            log.exception("竞价补算失败")
+            R.finish("failed", f"{type(e).__name__}: {e}"[:200])
+    threading.Thread(target=go, daemon=True).start()
+    return {"ok": True, "msg": f"已开始补算 {date}"}
 
 
 def check(symbols=None):

@@ -188,8 +188,8 @@ def test_ths_final_and_check(env, monkeypatch):
     def get(path, params):
         calls.append(params["thscodes"].count(",") + 1)
         if len(calls) == 1:
-            return {"data_status": "not_ready", "item": []}
-        return {"data_status": "ready", "auction_phase": "final",
+            return {"data_status": "live", "item": []}
+        return {"data_status": "final", "auction_phase": "closed",
                 "item": [{"thscode": s, "auction_price": 10.0, "auction_pct": 1.2, "auction_volume": 1000, "auction_amount": 1e6,
                           "auction_unmatched": 50, "pre_close_price": 9.88} for s in params["thscodes"].split(",")]}
     monkeypatch.setattr(hithink, "get", get)
@@ -201,3 +201,15 @@ def test_ths_final_and_check(env, monkeypatch):
     assert r["amt"] == 1e6 and r["unmatched"] == 50
     c = auction.check(["600000.SH"])
     assert c["tables"]["auc_ths"]["rows"] == 150 and c["ths"]["n"] == 1 and "next_run" in c
+
+
+
+def test_ths_final_gives_up_and_recompute(env, monkeypatch):
+    """同花顺一直没数据：整次最多等 3 回就放弃，不会每批都等；补算接口用已存快照重算指标。"""
+    from app import auction, config, hithink
+    monkeypatch.setattr(config, "S", config.S.__class__(**{**config.S.__dict__, "hithink_key": "K"}))
+    monkeypatch.setattr(hithink, "get", lambda path, params: {"data_status": "final", "item": []})
+    waits = []
+    n, _ = auction.ths_final(env["today"], [f"{600000 + i:06d}.SH" for i in range(450)], sleep=waits.append)
+    assert n == 0 and len(waits) == 3
+    assert auction.recompute("2001-01-02")["ok"] is False
