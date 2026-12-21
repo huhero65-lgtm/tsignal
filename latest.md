@@ -1,6 +1,6 @@
-# 部署 303db269 · 2026-12-21 17:03:17 · success
+# 部署 5eeac0ec · 2026-12-21 17:10:23 · success
 
-提交：日内T v2：只在明显见顶 / 见底时做（打分 ≥ 门槛且偏离、量能都要有；K线形态用缠论顶底分型），顺势单边；还原 A / B 两种；回测分前后两半
+提交：日内T：加“把见顶 / 见底当波段延续（顺势）”的对照回测
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-111 passed, 144 warnings in 115.39s (0:01:55)
+112 passed, 144 warnings in 79.12s (0:01:19)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.9G（已用 87%）
+磁盘剩余 4.9G（已用 88%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-111 passed, 144 warnings in 162.96s (0:02:42)
+112 passed, 144 warnings in 159.42s (0:02:39)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 303db269235db7f13091f47515acdde706da0f62
+✓ 已启用版本 5eeac0ec8edf79cf00ee10d6d859429ca9a70f13
 ```
 
 ## 服务器状态
 
 ```
-版本：303db269235db7f13091f47515acdde706da0f62
+版本：5eeac0ec8edf79cf00ee10d6d859429ca9a70f13
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,20 +174,13 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 17:10:00 CST     6min Fri 2026-12-18 17:40:00 CST   2 days ago tsignal-sector-export.timer tsignal-sector-export.service
-Mon 2026-12-21 18:00:30 CST    57min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
-Mon 2026-12-21 20:30:00 CST 3h 26min Sun 2026-12-20 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Tue 2026-12-22 09:00:05 CST      15h Mon 2026-12-21 14:59:05 CST  2h 4min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Mon 2026-12-21 17:40:00 CST    29min Mon 2026-12-21 17:10:00 CST      27s ago tsignal-sector-export.timer tsignal-sector-export.service
+Mon 2026-12-21 18:00:30 CST    50min Fri 2026-12-18 21:55:30 CST   2 days ago tsignal-feed.timer          tsignal-feed.service
+Mon 2026-12-21 20:30:00 CST 3h 19min Sun 2026-12-20 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
+Tue 2026-12-22 09:00:05 CST      15h Mon 2026-12-21 14:59:05 CST 2h 11min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
 Tue 2026-12-22 09:14:00 CST      16h Mon 2026-12-21 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
-/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/vendor/gtja191.py:776: RuntimeWarning: invalid value encountered in divide
-  return (ctx.SMA((_HIGH - _LOW), 10, 2) / ctx.SMA(ctx.SMA((_HIGH - _LOW), 10, 2), 10, 2))
-/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/vendor/gtja191.py:434: RuntimeWarning: invalid value encountered in divide
-  return ctx.SUM((((_CLOSE - _LOW) - (_HIGH - _CLOSE)) / (_HIGH - _LOW) * ctx('VOLUME')), 20)
-/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/factorlib.py:63: RuntimeWarning: Mean of empty slice
-  return np.nanmean(x, axis=1)
-/srv/tsignal/releases/7434ea0473aee5eb89e5cc30dbfed0bbf32091b7/app/factors.py:348: RuntimeWarning: Mean of empty slice
   mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
 [market] 因子分 ok 打分 4992 只（2026-12-21），日K 330 天 5583 只，当天用腾讯补，新记账户买入 2 笔
 个股日K取不到 600877：腾讯行情连接失败：HTTPStatusError
@@ -196,7 +189,14 @@ Tue 2026-12-22 09:14:00 CST      16h Mon 2026-12-21 09:14:00 CST       7h ago ts
 [market] 板块数据导出 ok 2 个板块，已写进 Supabase
 [market] 竞价结果 ok 全市场收盘 5574 只
 ok 
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
+ok 
 
 /dev/vda2        40G   33G  4.9G  87% /
-Mem:            3723        1368        1270           3        1371        2354
+Mem:            3723        1392        1244           3        1373        2330
 ```
