@@ -12,6 +12,7 @@ from . import db
 log = logging.getLogger("tsignal.minutes")
 URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
 FREQS = ("m1", "m5")
+INDEXES = ("000001.SH", "399001.SZ", "399006.SZ", "000688.SH", "000852.SH")     # 上证、深成指、创业板指、科创50、中证1000
 
 
 def parse(symbol, freq, js):

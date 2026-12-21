@@ -154,6 +154,8 @@ def hints(m5, day=None, prev_close=None, up=None, down=None, closed_until=None, 
         return dict(hints_v0(m5, day, prev_close, up, down, closed_until), mode="v0", blocks=[])
     if mode == "v2":
         return hints_v2(m5, day, up, down, closed_until, ctx or {}, paused, opts)
+    if mode == "v4":
+        return swing_hints(m5, day, up, down, closed_until, opts)
     return hints_v1(m5, day, up, down, closed_until, ctx or {}, paused, opts)
 
 
@@ -515,6 +517,9 @@ VARIANTS = {
     "v2_F3": ("v2", {"flip": True, "min_score": 3}, "对照：把见顶 / 见底当波段延续（顺势），≥ 3 分，拿到 14:50"),
     "v2_F4": ("v2", {"flip": True, "min_score": 4}, "对照：同上，≥ 4 分"),
     "v2_F5": ("v2", {"flip": True, "min_score": 5}, "对照：同上，≥ 5 分"),
+    "v4_S1": ("v4", {}, "确认拐头的波段做T：回落 / 反弹 1 个带宽确认，一天最多两次"),
+    "v4_S2": ("v4", {"exhaust": True}, "同上 + 拐头前的高 / 低点要有衰竭迹象（量能）"),
+    "v4_S3": ("v4", {"exhaust": True, "vwap": True}, "同上 + 确认时收在均价线另一侧"),
     # 1 分钟版：按“几根K线”算的参数换成同样的时长
     "v1_m1": ("v1", {"push_bars": 5, "min_bars": 15, "trend_win": 30, "_freq": "m1"}, "同一套规则按 1 分钟K算"),
 }
@@ -911,3 +916,80 @@ def _halves(rs):
                     "avg_round": sum(x["pnl_t"] for x in part) / n if n else None,
                     "avg_day_total": sum(sum(v) / len(v) for v in days.values()) / len(days) if days else None})
     return out
+
+
+# ---------------- v4：确认拐头的波段做T（2026-12-21：一天最多一两次，只在明显的顶底做） ----------------
+def swing_hints(m5, day=None, up=None, down=None, closed_until=None, opts=None):
+    """价格从当天的波段高点回落 th（= 带宽 × th_mult）才算“顶已出来、下跌波段开始”→ 先卖；从波段低点反弹 th 算“底已出来”→ 先买。
+    反方向再确认时还原（并可按新方向开下一笔），一天最多 max_rounds 次开仓；start 前、last_open 后不开新的，14:50 一定还原。
+    exhaust：拐头前那个高点 / 低点附近（前后各一根）要有衰竭迹象（见顶 / 见底分 ≥ 3 且含量能项）才算“明显”；
+    vwap：确认时还要收在均价线另一侧（顶 → 收在均价线下，底 → 收在均价线上）。"""
+    o = dict({"th_mult": 1.0, "exhaust": False, "vwap": False, "max_rounds": 2, "start": "09:45", "last_open": "14:00"}, **(opts or {}))
+    empty = {"hints": [], "open": None, "band": None, "amp": None, "mode": "v4", "blocks": []}
+    if not m5:
+        return empty
+    sc = score_bars(m5, day)
+    bars, tb, band = sc["bars"], sc["day_bars"], sc["band"]
+    if not bars:
+        return dict(empty, band=band, amp=sc["amp"])
+    th = band * o["th_mult"]
+    out, pos, rounds = [], None, 0
+    hi_j = lo_j = 0
+    trend = None                     # None：还没确认过；"up" / "down"：当前波段方向
+    def tired(side, e):
+        rng = range(max(0, e - 1), min(len(bars), e + 2))
+        return any(bars[k][side] >= 3 and any("量" in w for w in bars[k][side + "_why"]) for k in rng)
+    for x in bars:
+        j, t, c = x["j"], x["t"], x["close"]
+        if closed_until and t > closed_until:
+            break
+        if tb[j]["close"] >= tb[hi_j]["close"]:
+            hi_j = j
+        if tb[j]["close"] <= tb[lo_j]["close"]:
+            lo_j = j
+        sig = None
+        if trend != "down" and c <= tb[hi_j]["close"] * (1 - th):
+            sig, ext = "top", hi_j
+        elif trend != "up" and c >= tb[lo_j]["close"] * (1 + th):
+            sig, ext = "bot", lo_j
+        if sig:
+            trend = "down" if sig == "top" else "up"
+            # 新波段从这里开始重新找高 / 低点
+            hi_j = lo_j = j
+        # 还原：反方向确认 / 14:50
+        if pos:
+            short = pos["side"] == "sell"
+            gain = (pos["price"] / c - 1) if short else (c / pos["price"] - 1)
+            kind = None
+            if t >= RULES["force"]:
+                kind, reason = ("收盘前接回" if short else "收盘前卖出"), f"14:50 还原，{'赚' if gain >= 0 else '亏'} {abs(gain) * 100:.1f}%"
+            elif (sig == "bot" and short) or (sig == "top" and not short):
+                kind, reason = ("接回" if short else "卖出还原"), f"{'底' if short else '顶'}已确认（从波段{'低' if short else '高'}点{'反弹' if short else '回落'} {th * 100:.1f}%），{'赚' if gain >= 0 else '亏'} {abs(gain) * 100:.1f}%"
+            if kind:
+                out.append({"t": t, "kind": kind, "side": "buy" if short else "sell", "price": c, "reason": reason,
+                            "pnl": gain - RULES["cost"], "open_t": pos["t"], "open_price": pos["price"]})
+                pos = None
+        if not sig or pos or rounds >= o["max_rounds"] or t < o["start"] or t >= o["last_open"]:
+            continue
+        side = "top" if sig == "top" else "bot"
+        if near := ((up and c >= up * (1 - RULES["limit_gap"])) or (down and c <= down * (1 + RULES["limit_gap"]))):
+            continue
+        if o["exhaust"] and not tired(side, ext):
+            continue
+        if o["vwap"] and ((side == "top" and c >= x["vwap"]) or (side == "bot" and c <= x["vwap"])):
+            continue
+        why = bars[ext][side + "_why"]
+        if side == "top":
+            pos = {"t": t, "side": "sell", "price": c}
+            out.append({"t": t, "kind": "先卖（顶已确认）", "side": "sell", "price": c,
+                        "reason": f"从 {bars[ext]['t']} 的波段高点 {tb[ext]['close']:.2f} 回落 {th * 100:.1f}%，下跌波段开始" + (f"；高点处：{'、'.join(why)}" if why else "")})
+        else:
+            pos = {"t": t, "side": "buy", "price": c}
+            out.append({"t": t, "kind": "先买（底已确认）", "side": "buy", "price": c,
+                        "reason": f"从 {bars[ext]['t']} 的波段低点 {tb[ext]['close']:.2f} 反弹 {th * 100:.1f}%，上涨波段开始" + (f"；低点处：{'、'.join(why)}" if why else "")})
+        rounds += 1
+    opened = None
+    if pos:
+        short = pos["side"] == "sell"
+        opened = dict(pos, take=None, stop=None)
+    return {"hints": out, "open": opened, "band": band, "amp": sc["amp"], "th": th, "mode": "v4", "blocks": []}

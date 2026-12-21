@@ -225,6 +225,10 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         try:
             if config.S.data_source != "parquet" and syms:
                 ok_n, rows_n = minutes.save(syms)
+                try:        # 大盘指数分钟线（2026-12-21 起存，以后给日内做T加大盘过滤用）
+                    minutes.save(list(minutes.INDEXES))
+                except Exception as e:      # noqa: BLE001
+                    log.warning("指数分钟线保存失败：%s", e)
                 R.step("分钟线", "ok" if ok_n == len(syms) else "warn", f"{ok_n}/{len(syms)} 只，{rows_n} 行")
                 health.mark("minutes", "ok" if ok_n == len(syms) else "missing", "" if ok_n == len(syms) else f"{len(syms) - ok_n} 只没存上")
         except Exception as e:

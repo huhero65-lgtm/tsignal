@@ -222,3 +222,19 @@ def test_forward_record_and_stats(env, monkeypatch):
     db.ex("UPDATE t_forward SET kinds='高抛,止损接回' WHERE date='2026-12-18'")
     nxt = m5 + _day("2026-12-21", [10.0] * 48, [1000] * 48)
     assert intraday._paused(nxt, "2026-12-21", "600519.SH") is True
+
+
+def test_v4_swing_confirmed_turns():
+    """确认拐头：从波段高点回落一个带宽 → 先卖；从之后的低点反弹一个带宽 → 接回并先买；14:50 还原；一天最多两次。"""
+    up_ = [10.0 + 0.04 * k for k in range(10)]               # 09:35–10:20 涨到 10.36
+    down_ = [10.36 - 0.05 * k for k in range(1, 9)]          # 回落到 9.96
+    up2 = [9.96 + 0.05 * k for k in range(1, 9)]             # 反弹到 10.36
+    cl = up_ + down_ + up2 + [10.36] * (48 - len(up_ + down_ + up2))
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _day("2026-12-18", cl, [1000] * 48)
+    m5.sort(key=lambda b: b["dt"])
+    h = intraday.hints(m5, day="2026-12-18", mode="v4")
+    kinds = [x["kind"] for x in h["hints"]]
+    # 开盘从低点涨一个带宽 = 底已确认 → 先买；冲高回落一个带宽 = 顶已确认 → 卖出还原并先卖；再反弹确认 → 接回；两次用完不再开
+    assert kinds == ["先买（底已确认）", "卖出还原", "先卖（顶已确认）", "接回"], kinds
+    assert h["hints"][1]["pnl"] > 0 and h["hints"][3]["pnl"] > 0
+    assert [x["kind"] for x in intraday.hints(m5, day="2026-12-18", mode="v4", opts={"max_rounds": 1})["hints"]] == ["先买（底已确认）", "卖出还原"]
