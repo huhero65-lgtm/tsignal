@@ -112,10 +112,13 @@ def fetch_raw(symbols):
 
 def _row(f):
     """腾讯字段：3 现价 / 撮合价，4 昨收，5 今开，6 成交量（手），9/10 买一价/量，12 买二量，19/20 卖一价/量，22 卖二量，
-    30 时间，37 成交额（万），47 涨停价，72 流通股。"""
+    30 时间，37 成交额（万），47 涨停价，72 流通股。
+    科创板（688/689）的 6 成交量本来就是股，不再 ×100（2026-12-21 对同花顺核出来的；买一/卖一量仍是手）。
+    竞价期间（9:25 前）6 成交量是 0，匹配量在买一量 = 卖一量里，见 _imb_vol。"""
     g = lambda i: _f(f[i]) if len(f) > i else None      # noqa: E731
     vol, amt = g(6), g(37)
-    return {"px": g(3), "prev": g(4), "open": g(5), "vol": vol * 100 if vol is not None else None,
+    star = len(f) > 2 and str(f[2]).startswith(("688", "689"))
+    return {"px": g(3), "prev": g(4), "open": g(5), "vol": (vol if star else vol * 100) if vol is not None else None,
             "amt": amt * 1e4 if amt is not None else None, "b1p": g(9), "b1v": g(10), "a1p": g(19), "a1v": g(20),
             "b2v": g(12), "a2v": g(22), "up": g(47), "float_sh": g(72), "time": f[30] if len(f) > 30 else ""}
 
@@ -190,11 +193,11 @@ def compute_day(date, names=None):
         px = [t["px"] for t in pre]
         imb = [x for x in (_imb(t) for t in pre) if x is not None]
         meta = dict(metas.get(s) or {})
-        amt = round(f["vol"] * f["open"], 2) if f["vol"] else f["amt"]
+        vol, amt = _fin_vol_amt(f)
         rows.append({"date": date, "symbol": s, "name": names.get(s) or _stock_name(s), "prev": meta.get("prev"),
-                     "open": f["open"], "vol": f["vol"], "amt": amt, "imb_fin": _imb_fin(f), "up_limit": meta.get("up"), "float_sh": meta.get("float_sh"),
+                     "open": f["open"], "vol": vol, "amt": amt, "imb_fin": _imb_fin(f), "up_limit": meta.get("up"), "float_sh": meta.get("float_sh"),
                      "b1p": f["b1p"], "b1v": f["b1v"], "a1p": f["a1p"], "a1v": f["a1v"],
-                     "px920": pre[0]["px"] if pre else None, "vol920": pre[0]["vol"] if pre else None, "vol924": pre[-1]["vol"] if pre else None,
+                     "px920": pre[0]["px"] if pre else None, "vol920": _imb_vol(pre[0]) if pre else None, "vol924": _imb_vol(pre[-1]) if pre else None,
                      "px_up": sum(1 for a, b in zip(px, px[1:]) if b >= a), "px_steps": max(len(px) - 1, 0),
                      "prev_amt": prev_amt.get(s), "avg5_amt": avg5.get(s),
                      "px_pre_max": max(early) if early else None, "px924": pre[-1]["px"] if pre else None,
@@ -207,6 +210,21 @@ def compute_day(date, names=None):
             cx.executemany(f"INSERT INTO auc_day ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
                            [tuple(r[c] for c in cols) for r in rows])
     return len(rows)
+
+
+def _fin_vol_amt(f):
+    """竞价成交量（股）和成交额（元）。单一价格撮合，成交额 = 量 × 竞价价；拿腾讯的万元成交额核一下单位：
+    量 × 价 是它的 100 倍左右 → 量其实是股却被 ×100 了（科创板 2026-12-21 前存的、北交所等），除回去；
+    还对不上（差超过 0.51 万，腾讯按万四舍五入）就用腾讯的成交额。"""
+    vol, o, amt_t = f.get("vol"), f.get("open") or 0, f.get("amt")
+    if not vol or not o:
+        return vol, amt_t
+    if amt_t and 50 < vol * o / amt_t < 200:
+        vol = vol / 100
+    cand = round(vol * o, 2)
+    if amt_t and abs(cand - amt_t) > 5100 + 1e-4 * amt_t:
+        return vol, amt_t
+    return vol, cand
 
 
 def _imb_fin(f):

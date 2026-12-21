@@ -253,3 +253,20 @@ def test_ths_opps_live_and_view(env, monkeypatch):
     assert auction.ths_live(day, "09:21:05", ["600519.SH"]) == 1
     lv = auction.check(["600519.SH"])["live"]
     assert lv["n"] == 1 and lv["px_diff"] == 1 and lv["sample"][0]["qq_vol"] == 4000 and lv["sample"][0]["ths_vol"] == 5000 and lv["sample"][0]["ths_imb"] == 700
+
+
+
+def test_star_units_and_auction_matched_volume():
+    """科创板成交量是股；竞价期间匹配量在买一量 = 卖一量；成交额按量 × 价，单位不对时按腾讯成交额纠正。"""
+    def raw(code, vol):
+        f = ["1", "名", code, "450.4", "430", "450.4", str(vol)] + ["0"] * 73
+        f[37] = "2709"
+        return f
+    assert auction._row(raw("688502", 60150))["vol"] == 60150 and auction._row(raw("300386", 4592))["vol"] == 459200
+    # 已存的科创板快照（被 ×100 了）：按腾讯成交额除回去，成交额 = 60150 × 450.4
+    assert auction._fin_vol_amt({"vol": 6015000, "open": 450.4, "amt": 27090000}) == (60150, round(60150 * 450.4, 2))
+    assert auction._fin_vol_amt({"vol": 459200, "open": 13.77, "amt": 6320000}) == (459200, 6323184.0)
+    assert auction._fin_vol_amt({"vol": 1000, "open": 10, "amt": 5e6}) == (1000, 5e6)      # 对不上：用腾讯的
+    # 9:24 腾讯：成交量 0，买一价 = 卖一价 = 撮合价，买一量 = 卖一量 = 匹配量（手）
+    assert auction._imb_vol({"vol": 0, "b1p": 450, "a1p": 450, "b1v": 349, "a1v": 349}) == 34900
+    assert auction._imb_vol({"vol": 0, "b1p": 0, "a1p": 0, "b1v": 0, "a1v": 0}) is None
