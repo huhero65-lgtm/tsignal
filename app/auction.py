@@ -764,12 +764,16 @@ def view(symbols, date=None):
     mine_set = set(symbols)
     key = lambda r: (TIER_ORDER.get(r["tier"], 9), -(r["ratio"] or 0))      # noqa: E731
     mine = sorted([r for r in allr if r["symbol"] in mine_set], key=lambda r: (TIER_ORDER.get(r["tier"], 9), -(r["score"] or 0)))
-    tk = _ticks_many([r["symbol"] for r in mine], date)
     op = opps(date)
-    for r in mine:
-        r["ticks"] = tk.get(r["symbol"], [])
     for r in allr:
         r["ths"] = [x["warn_name"] for x in op.get(r["symbol"], [])]
+    # 我的自选只放有同花顺异动标签的（2026-12-21 用户要求）；这天没取到同花顺标签就全放，页面上说明
+    mine_all = len(mine)
+    if op:
+        mine = sorted([r for r in mine if r["ths"]], key=lambda r: ("竞价抢筹" not in r["ths"], -r["rise_n"], -(r["score"] or 0)))
+    tk = _ticks_many([r["symbol"] for r in mine], date)
+    for r in mine:
+        r["ticks"] = tk.get(r["symbol"], [])
     flagged = [r for r in allr if r["tier"] in ("强", "中")]
     lim = sorted([r for r in allr if r["tier"] == "涨停抢筹"], key=lambda r: -(r["seal"] or 0))
     # 同花顺竞价抢筹用我们的逻辑复核后只放最强 10 只（同花顺的 grade 基本都是 0、不能排强弱）：
@@ -779,7 +783,7 @@ def view(symbols, date=None):
     return {"date": date, "dates": ds, "rules": RULES, "today": str(market.today()),
             "mine": mine, "market": sorted(flagged, key=key)[:60], "limit": lim[:40], "ths_hot": hot[:10],
             "counts": {"all": len(allr), "flagged": len(flagged) + len(lim), "ths_hot": len(hot),
-                       "ths_hot3": sum(1 for r in hot if r["rise_n"] == 3), "ths_opp": sum(map(len, op.values()))},
+                       "ths_hot3": sum(1 for r in hot if r["rise_n"] == 3), "mine_all": mine_all, "mine_filtered": bool(op), "ths_opp": sum(map(len, op.values()))},
             "stats": stats()}
 
 

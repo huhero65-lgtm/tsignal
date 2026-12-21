@@ -305,3 +305,18 @@ def test_rise3_recheck_ranks_ths_hot(env):
     v = auction.view([], day)
     assert [r["symbol"] for r in v["ths_hot"]] == ["600001.SH", "600002.SH"] and v["counts"]["ths_hot3"] == 1
     assert v["ths_hot"][0]["rise_tag"] == "三项同升" and v["ths_hot"][0]["tier"] is None      # 平开过不了 v1 门槛，但复核认可
+
+
+
+def test_mine_only_with_ths_labels(env):
+    """竞价抢筹页“我的自选”只放有同花顺异动标签的；这天没有同花顺标签就全放。"""
+    day = env["today"]
+    for s in ("600001.SH", "600002.SH", "600003.SH"):
+        db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt) VALUES(?,?,?,?,?,?,?)", (day, s, s, 10, 10.1, 1e5, 1e6))
+    mine = ["600001.SH", "600002.SH", "600003.SH"]
+    v = auction.view(mine, day)
+    assert len(v["mine"]) == 3 and v["counts"]["mine_filtered"] is False
+    db.ex("INSERT INTO auc_opp(date,symbol,warn_type,warn_name) VALUES(?,?,?,?)", (day, "600002.SH", "68714", "竞价砸盘"))
+    db.ex("INSERT INTO auc_opp(date,symbol,warn_type,warn_name) VALUES(?,?,?,?)", (day, "600003.SH", "68713", "竞价抢筹"))
+    v = auction.view(mine, day)
+    assert [r["symbol"] for r in v["mine"]] == ["600003.SH", "600002.SH"] and v["counts"]["mine_all"] == 3 and v["counts"]["mine_filtered"]
