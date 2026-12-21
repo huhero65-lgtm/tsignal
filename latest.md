@@ -1,6 +1,6 @@
-# 部署 e0ec743c · 2026-12-21 09:34:50 · success
+# 部署 bc269d42 · 2026-12-21 09:43:09 · success
 
-提交：竞价抢筹：修同花顺核对卡住（接口状态是 final 不是 ready，每批都等 90 秒）；先算指标再核对；补算接口
+提交：管理员只读查询同花顺公开接口（试竞价机会筛选等接口字段用）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-95 passed, 142 warnings in 86.12s (0:01:26)
+95 passed, 142 warnings in 127.68s (0:02:07)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.9G（已用 87%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-95 passed, 142 warnings in 158.14s (0:02:38)
+95 passed, 142 warnings in 155.90s (0:02:35)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 e0ec743c531e416966d922de9c6d5a1e6bb01ed5
+✓ 已启用版本 bc269d42bdf361aa62c3b7b46336cefea8fc75b6
 ```
 
 ## 服务器状态
 
 ```
-版本：e0ec743c531e416966d922de9c6d5a1e6bb01ed5
+版本：bc269d42bdf361aa62c3b7b46336cefea8fc75b6
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,10 +174,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                            PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 09:35:05 CST      11s Mon 2026-12-21 09:34:05 CST    47s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Mon 2026-12-21 14:30:00 CST 4h 55min Fri 2026-12-18 14:30:00 CST 2 days ago tsignal-intraday.timer      tsignal-intraday.service
-Mon 2026-12-21 15:30:00 CST 5h 55min Fri 2026-12-18 15:30:00 CST 2 days ago tsignal-close.timer         tsignal-close.service
-Mon 2026-12-21 15:35:00 CST       6h Fri 2026-12-18 15:35:00 CST 2 days ago tsignal-market.timer        tsignal-market.service
+Mon 2026-12-21 09:44:05 CST      51s Mon 2026-12-21 09:43:05 CST     8s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Mon 2026-12-21 14:30:00 CST 4h 46min Fri 2026-12-18 14:30:00 CST 2 days ago tsignal-intraday.timer      tsignal-intraday.service
+Mon 2026-12-21 15:30:00 CST 5h 46min Fri 2026-12-18 15:30:00 CST 2 days ago tsignal-close.timer         tsignal-close.service
+Mon 2026-12-21 15:35:00 CST 5h 51min Fri 2026-12-18 15:35:00 CST 2 days ago tsignal-market.timer        tsignal-market.service
 Mon 2026-12-21 17:10:00 CST       7h Fri 2026-12-18 17:40:00 CST 2 days ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
@@ -197,6 +197,6 @@ skipped 非交易日
 2026-12-21 09:30:06 到价提醒 1 条
 2026-12-21 09:31:08 到价提醒 1 条
 
-/dev/vda2        40G   33G  4.9G  87% /
-Mem:            3723        1532        1324           3        1133        2190
+/dev/vda2        40G   33G  4.9G  88% /
+Mem:            3723        1474        1399           3        1116        2248
 ```
