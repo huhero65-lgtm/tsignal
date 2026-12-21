@@ -601,3 +601,124 @@ def cross_backtest(symbols, freq="m5", ind="kdj", side="long", t_share=1 / 3):
             "avg_round_gross": sum(r["gross"] for r in per) / n if n else None,
             "avg_day_total": sum(da) / len(da) if da else None, "worst_stock_day_total": min((r["pnl_total"] for r in per), default=None),
             "best_day": max(da, default=None), "worst_day": min(da, default=None)}
+
+
+# ---------------- v2：只在“明显见顶 / 见底”时做（2026-12-21 用户：按文章思路，不用每天做，信号明确才做） ----------------
+RULES_V2 = {
+    "version": "v2（明显见顶 / 见底才做：偏离均价线 + 量价背离 + MACD 背离 + KDJ 高低位交叉 + 冲高回落 / 探底回升，打分够高才提示）",
+    "min_score": 5, "div_vol": 0.7, "peak_skip": 2, "peak_gap": 4, "retest": 0.002,
+}
+
+
+def score_bars(m5, day=None):
+    """当天每根（走完的）5 分钟K的见顶分、见底分（0–7）和明细。只用这根及以前的K线。
+    见顶：偏离均价线 ≥ 1 个带宽 +1、≥ 1.5 个 +2；冲到前高附近（≥ 前高 − 0.2%）且这一波量 ≤ 前一波 0.7 倍（量价背离）+2，
+          否则这一波量低于当天中位数（量跟不上）+1；MACD DIF 比前高时低（顶背离）+1；KDJ 高位死叉 +1；冲高回落（上影线过半或收阴）+1。
+    见底对称：偏离 ≤ −1 / −1.5 个带宽；跌到前低附近且这一波量 ≤ 前一波 0.7 倍（下跌缩量）+2，或量缩到中位数 0.6 倍以下 +1；
+          MACD 底背离 +1；KDJ 低位金叉 +1；探底回升（下影线过半或收阳）+1。"""
+    R = RULES_V2
+    days = split_days(m5)
+    day = day or max(days)
+    prev_days = [days[d] for d in sorted(days) if d < day][-5:]
+    band, amp = band_of(prev_days)
+    hist_bars = [b for d in sorted(days) if d <= day for b in days[d]]
+    dif, _, _ = macd([b["close"] for b in hist_bars])
+    K, D, _ = kdj(hist_bars)
+    idx = [i for i, b in enumerate(hist_bars) if b["dt"][:10] == day]
+    tb = [hist_bars[i] for i in idx]
+    vw = vwap(tb)
+    out = []
+    for j, i in enumerate(idx):
+        b = tb[j]
+        c, hi, lo, op = b["close"], b["high"], b["low"], b["open"]
+        rng = (hi - lo) or 1e-9
+        vols = sorted((x["vol"] or 0) for x in tb[1:j + 1]) or [b["vol"] or 0]
+        med = vols[len(vols) // 2] or 1
+        push = lambda k: sum((x["vol"] or 0) for x in tb[max(0, k - 2):k + 1]) / min(3, k + 1)      # noqa: E731
+        dev = c / vw[j] - 1
+        top, bot, tw, bw = 0, 0, [], []
+        # 偏离均价线
+        if dev >= 1.5 * band:
+            top += 2; tw.append(f"高于均价线 {dev * 100:.1f}%（≥ 1.5 个带宽）")
+        elif dev >= band:
+            top += 1; tw.append(f"高于均价线 {dev * 100:.1f}%")
+        if dev <= -1.5 * band:
+            bot += 2; bw.append(f"低于均价线 {-dev * 100:.1f}%（≥ 1.5 个带宽）")
+        elif dev <= -band:
+            bot += 1; bw.append(f"低于均价线 {-dev * 100:.1f}%")
+        # 前高 / 前低（开盘头两根不算，至少隔 4 根）
+        lo_k, hi_k = R["peak_skip"], j - R["peak_gap"]
+        pk = max(range(lo_k, hi_k + 1), key=lambda k: tb[k]["high"]) if hi_k >= lo_k else None
+        tr = min(range(lo_k, hi_k + 1), key=lambda k: tb[k]["low"]) if hi_k >= lo_k else None
+        now_push = push(j)
+        if pk is not None and hi >= tb[pk]["high"] * (1 - R["retest"]) and now_push <= R["div_vol"] * push(pk):
+            top += 2; tw.append(f"冲到前高附近，这一波量只有前一波的 {now_push / max(push(pk), 1):.0%}（量价背离）")
+        elif j >= 3 and c > tb[j - 3]["close"] and now_push < med:
+            top += 1; tw.append("冲高量跟不上")
+        if tr is not None and lo <= tb[tr]["low"] * (1 + R["retest"]) and now_push <= R["div_vol"] * push(tr):
+            bot += 2; bw.append(f"跌到前低附近，这一波量只有前一波的 {now_push / max(push(tr), 1):.0%}（下跌缩量）")
+        elif (b["vol"] or 0) <= RULES_V1["dry_vol"] * med and j >= 3:
+            bot += 1; bw.append("量缩到极致")
+        if pk is not None and hi >= tb[pk]["high"] * (1 - R["retest"]) and dif[i] < dif[idx[pk]]:
+            top += 1; tw.append("MACD 顶背离")
+        if tr is not None and lo <= tb[tr]["low"] * (1 + R["retest"]) and dif[i] > dif[idx[tr]]:
+            bot += 1; bw.append("MACD 底背离")
+        if i >= 1 and K[i - 1] >= D[i - 1] and K[i] < D[i] and K[i - 1] >= RULES["kdj_hi"]:
+            top += 1; tw.append("KDJ 高位死叉")
+        if i >= 1 and K[i - 1] <= D[i - 1] and K[i] > D[i] and K[i - 1] <= RULES["kdj_lo"]:
+            bot += 1; bw.append("KDJ 低位金叉")
+        if (hi - max(c, op)) / rng >= 0.5 or c < op:
+            top += 1; tw.append("冲高回落" if (hi - max(c, op)) / rng >= 0.5 else "收阴")
+        if (min(c, op) - lo) / rng >= 0.5 or c > op:
+            bot += 1; bw.append("探底回升" if (min(c, op) - lo) / rng >= 0.5 else "收阳")
+        out.append({"j": j, "t": b["dt"][11:16], "close": c, "vwap": vw[j], "dev": dev, "band": band, "amp": amp,
+                    "top": top, "bot": bot, "top_why": tw, "bot_why": bw,
+                    "top_ok": dev >= band and any("量" in x for x in tw), "bot_ok": dev <= -band and any("量" in x for x in bw)})
+    return {"bars": out, "day_bars": tb, "band": band, "amp": amp}
+
+
+def event_study(symbols, min_score=3):
+    """见顶分 / 见底分越高，之后是不是越容易反转：每个分数档统计之后 30 分钟、60 分钟、到 14:50 的涨跌
+    （见顶看跌了多少、见底看涨了多少，正数 = 方向对），以及方向对的比例。每只股票每天每个方向只取当天第一次达到这个分数的K线。"""
+    acc, base = {}, {"n": 0, "r60": 0.0, "rc": 0.0}
+    for s in symbols:
+        m5 = stored(s, "m5")
+        days = split_days(m5)
+        ds = sorted(days)
+        for k, d in enumerate(ds):
+            if k < 2 or len(days[d]) < 40:
+                continue
+            sc = score_bars([b for x in ds[max(0, k - 6):k + 1] for b in days[x]], d)
+            tb = sc["day_bars"]
+            idx_force = next((n for n, b in enumerate(tb) if b["dt"][11:16] >= RULES["force"]), len(tb) - 1)
+            for x in sc["bars"]:        # 对照：所有K线之后 60 分钟、到 14:50 的平均涨跌（不分方向）
+                if RULES_V1["min_bars"] <= x["j"] and x["t"] < RULES["last_open"]:
+                    base["n"] += 1
+                    base["r60"] += tb[min(x["j"] + 12, len(tb) - 1)]["close"] / x["close"] - 1
+                    base["rc"] += tb[idx_force]["close"] / x["close"] - 1
+            seen = set()
+            for x in sc["bars"]:
+                if x["t"] >= RULES["last_open"] or x["j"] < RULES_V1["min_bars"]:
+                    continue
+                for side in ("top", "bot"):
+                    v = x[side]
+                    if v < min_score or not x[side + "_ok"]:
+                        continue
+                    key = (side, v)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    j, c = x["j"], x["close"]
+                    sign = -1 if side == "top" else 1
+                    f = lambda n: sign * (tb[min(j + n, len(tb) - 1)]["close"] / c - 1)      # noqa: E731
+                    rc = sign * (tb[idx_force]["close"] / c - 1)
+                    g = acc.setdefault((side, v), {"n": 0, "r30": 0.0, "r60": 0.0, "rc": 0.0, "hit60": 0, "hitc": 0})
+                    g["n"] += 1; g["r30"] += f(6); g["r60"] += f(12); g["rc"] += rc
+                    g["hit60"] += f(12) > 0; g["hitc"] += rc > 0
+    rows = []
+    for (side, v), g in sorted(acc.items()):
+        n = g["n"]
+        rows.append({"side": "见顶" if side == "top" else "见底", "score": v, "n": n, "r30": g["r30"] / n, "r60": g["r60"] / n,
+                     "r_close": g["rc"] / n, "hit60": g["hit60"] / n, "hit_close": g["hitc"] / n})
+    bn = base["n"] or 1
+    return {"rows": rows, "base": {"n": base["n"], "r60": base["r60"] / bn, "r_close": base["rc"] / bn}}

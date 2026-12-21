@@ -363,6 +363,14 @@ def intraday_cross(symbols: str = "", u=Depends(admin_user)):
             "cross": [intraday.cross_backtest(syms, f, i, sd) for f in ("m5", "m1") for i in ("kdj", "macd") for sd in ("long", "short")]}
 
 
+@r.get("/admin/intraday/events")
+def intraday_events(symbols: str = "", u=Depends(admin_user)):
+    """见顶分 / 见底分的事件研究：分数越高之后是不是越容易反转。"""
+    from . import intraday
+    syms = [market.to_symbol(x) for x in symbols.split(",") if x.strip()] if symbols else store.universe()
+    return intraday.event_study([s for s in syms if s])
+
+
 @r.delete("/holdings/{symbol}")
 def del_holding(symbol: str, u=Depends(current_user)):
     db.ex("DELETE FROM holding WHERE user_id=? AND symbol=?", (u["id"], symbol))

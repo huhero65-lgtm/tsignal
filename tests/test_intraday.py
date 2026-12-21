@@ -162,3 +162,16 @@ def test_data_check_and_cross_backtest(env):
     r = intraday.cross_backtest(["600519.SH"], "m5", "kdj", "long")
     assert r["stock_days"] == 2 and r["rounds"] >= 1 and abs(r["avg_round"] - (r["avg_round_gross"] - intraday.RULES["cost"])) < 1e-12
     assert intraday.cross_backtest(["600519.SH"], "m5", "macd", "short")["side"] == "short"
+
+
+def test_score_bars_top_and_event_study(env):
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _today_sell_then_back()
+    m5.sort(key=lambda b: b["dt"])
+    sc = intraday.score_bars(m5, "2026-12-18")
+    top = max(sc["bars"], key=lambda x: x["top"])
+    assert top["t"] in ("10:45", "10:50") and top["top"] >= 4 and top["top_ok"] and any("量" in w for w in top["top_why"])
+    with db.tx() as cx:
+        cx.executemany("INSERT INTO minute_bar(symbol,freq,dt,open,high,low,close,vol) VALUES(?,?,?,?,?,?,?,?)",
+                       [("600519.SH", "m5", b["dt"], b["open"], b["high"], b["low"], b["close"], b["vol"]) for b in m5])
+    ev = intraday.event_study(["600519.SH"])
+    assert ev["base"]["n"] > 0 and any(r["side"] == "见顶" and r["r60"] > 0 for r in ev["rows"])
