@@ -787,6 +787,14 @@ def view(symbols, date=None):
             "stats": stats()}
 
 
+def known_symbols(symbols, date=None):
+    """这些股票里这天（默认最近一天）有竞价记录的。"""
+    date = date or (dates(1) or [None])[0]
+    if not date or not symbols:
+        return set()
+    return {r["symbol"] for r in db.q(f"SELECT symbol FROM auc_day WHERE date=? AND symbol IN ({','.join('?' * len(symbols))})", (date, *symbols))}
+
+
 def summary(symbols):
     """首页卡片：今天（最近一次记录）自选股里标记为抢筹的。"""
     ds = dates(1)

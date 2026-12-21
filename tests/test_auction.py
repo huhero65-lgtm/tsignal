@@ -320,3 +320,12 @@ def test_mine_only_with_ths_labels(env):
     db.ex("INSERT INTO auc_opp(date,symbol,warn_type,warn_name) VALUES(?,?,?,?)", (day, "600003.SH", "68713", "竞价抢筹"))
     v = auction.view(mine, day)
     assert [r["symbol"] for r in v["mine"]] == ["600003.SH", "600002.SH"] and v["counts"]["mine_all"] == 3 and v["counts"]["mine_filtered"]
+
+
+
+def test_auction_quotes_only_known_symbols(env, monkeypatch):
+    """竞价页现价接口：只给这天有竞价记录的股票取价。"""
+    day = env["today"]
+    db.ex("INSERT INTO auc_day(date,symbol,name,prev,open,vol,amt) VALUES(?,?,?,?,?,?,?)", (day, "600001.SH", "A", 10, 10.1, 1e5, 1e6))
+    assert auction.known_symbols(["600001.SH", "600002.SH"], day) == {"600001.SH"}
+    assert auction.known_symbols(["600001.SH"]) == {"600001.SH"} and auction.known_symbols([], day) == set()

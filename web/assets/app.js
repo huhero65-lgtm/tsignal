@@ -113,7 +113,7 @@ T.saveNav = function (rows, from) {
 T.loadNav = function () { try { return JSON.parse(sessionStorage.getItem("tsignal.nav") || "null"); } catch (e) { return null; } };
 
 /* 实时现价：交易时段每 10 秒刷新一次，切回页面时立即刷新。onUpdate(quotes, live) */
-T.liveQuotes = function (symbolsFn, onUpdate) {
+T.liveQuotes = function (symbolsFn, onUpdate, url) {
   let timer = null, busy = false;
   async function tick() {
     clearTimeout(timer);
@@ -122,7 +122,8 @@ T.liveQuotes = function (symbolsFn, onUpdate) {
     if (!syms.length) return;
     busy = true;
     try {
-      const r = await T.api("/api/quotes?symbols=" + encodeURIComponent(syms.join(",")));
+      const base = typeof url === "function" ? url() : (url || "/api/quotes?");
+      const r = await T.api(base + "symbols=" + encodeURIComponent(syms.join(",")));
       onUpdate(r.quotes, r.live);
       if (r.live) timer = setTimeout(tick, 10000);
     } catch (e) { timer = setTimeout(tick, 30000); }

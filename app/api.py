@@ -603,6 +603,15 @@ def auction_summary(u=Depends(current_user)):
     return auction.summary(_my_symbols(u))
 
 
+@r.get("/auction/quotes")
+def auction_quotes(symbols: str = "", date: str | None = None, u=Depends(current_user)):
+    """竞价抢筹页的实时现价：只取这天有竞价记录的股票（页面上能看到的），最多 200 只。"""
+    from . import auction
+    want = [market.to_symbol(x) for x in symbols.split(",") if x.strip()][:200]
+    ok = auction.known_symbols(want, date)
+    return {"quotes": quotes.get([s for s in want if s in ok]), "live": quotes.session_open(), "now": market.now().isoformat(timespec="seconds")}
+
+
 @r.get("/auction/ticks")
 def auction_ticks(symbol: str, date: str, u=Depends(current_user)):
     from . import auction
