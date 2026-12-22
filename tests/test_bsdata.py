@@ -178,3 +178,6 @@ def test_tmodel_features_and_train(env, monkeypatch):
     assert out["state"]["msg"] == "完成", out["state"]
     r = out["result"]
     assert r["meta"]["rows"] > 1000 and len(r["deciles_test"]) == 10 and "前后各 2%" in r["trades"]
+    tmodel.run("v2")
+    r2 = tmodel.result("v2")["result"]
+    assert r2["meta"]["target"] == "excess" and "mkt" not in r2["meta"]["features"] and r2.get("ic_test_excess")

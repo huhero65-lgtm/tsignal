@@ -92,17 +92,30 @@ def _proxy_by_day(proxy):
     return out
 
 
-def run():
+VERSIONS = {
+    "v1": {"target": "abs", "drop": [], "params": {}},
+    # v2：学“比大盘多涨 / 多跌多少”（去掉大盘本身的涨跌这一大块噪音），不让模型用大盘点位、缺口、昨天涨跌这些整天一样的东西记日子；更强的正则
+    "v2": {"target": "excess", "drop": ["mkt", "gap_b", "prev_ret_b", "ma20_dist", "band", "amp"],
+           "params": {"num_leaves": 15, "min_data_in_leaf": 2000, "feature_fraction": 0.6, "lambda_l2": 10.0}},
+}
+
+
+def run(version="v1"):
     import numpy as np
     import lightgbm as lgb
     from . import bsdata, tresearch
-    state.update(running=True, msg="算大盘", started=market.now().isoformat(timespec="seconds"), finished=None)
+    V = VERSIONS[version]
+    state.update(running=True, msg="算大盘", started=market.now().isoformat(timespec="seconds"), finished=None, version=version)
     try:
         syms = bsdata.symbols()
         proxy = tresearch.market_proxy(syms)
         pbd = _proxy_by_day(proxy)
         state["msg"] = "算特征"
-        X, Y, M = build_fast(syms, pbd)
+        X, Y, M, YX = build_fast(syms, pbd)
+        keep = [n for n, f in enumerate(FEATURES) if f not in V["drop"]]
+        names = [FEATURES[n] for n in keep]
+        X = X[:, keep]
+        T = YX if V["target"] == "excess" else Y
         days = sorted({m[1] for m in M})
         split = days[len(days) // 2]
         half = len(days) // 2
@@ -112,17 +125,22 @@ def run():
         state["msg"] = f"训练（{int(tr.sum())} 行）"
         params = {"objective": "huber", "alpha": 0.02, "learning_rate": 0.05, "num_leaves": 31, "min_data_in_leaf": 300,
                   "feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 1, "lambda_l2": 1.0, "verbose": -1, "num_threads": 2}
-        dtr = lgb.Dataset(X[tr], Y[tr], feature_name=FEATURES, free_raw_data=True)
-        dva = lgb.Dataset(X[va], Y[va], reference=dtr)
+        params.update(V["params"])
+        dtr = lgb.Dataset(X[tr], T[tr], feature_name=names, free_raw_data=True)
+        dva = lgb.Dataset(X[va], T[va], reference=dtr)
         bst = lgb.train(params, dtr, 1500, valid_sets=[dva], callbacks=[lgb.early_stopping(50, verbose=False)])
         p = bst.predict(X, num_iteration=bst.best_iteration)
-        bst.save_model(str(bsdata.folder() / "tmodel.txt"), num_iteration=bst.best_iteration)
+        suffix = "" if version == "v1" else f"_{version}"
+        bst.save_model(str(bsdata.folder() / f"tmodel{suffix}.txt"), num_iteration=bst.best_iteration)
         res = evaluate(p, Y, M, tr | va, te, split)
-        imp = sorted(zip(FEATURES, bst.feature_importance("gain").tolist()), key=lambda z: -z[1])
+        if V["target"] == "excess":
+            res["ic_test_excess"] = evaluate(p, YX, M, tr | va, te, split)["ic_test"]
+        imp = sorted(zip(names, bst.feature_importance("gain").tolist()), key=lambda z: -z[1])
         res["meta"] = {"symbols": len(syms), "rows": len(M), "train_rows": int((tr | va).sum()), "test_rows": int(te.sum()),
-                       "split": split, "rounds": bst.best_iteration, "at": market.now().isoformat(timespec="seconds")}
+                       "split": split, "rounds": bst.best_iteration, "at": market.now().isoformat(timespec="seconds"),
+                       "version": version, "features": names, "target": V["target"]}
         res["importance"] = [{"f": f, "gain": g} for f, g in imp[:20]]
-        (bsdata.folder() / "tmodel.json").write_text(json.dumps(res, ensure_ascii=False))
+        (bsdata.folder() / f"tmodel{suffix}.json").write_text(json.dumps(res, ensure_ascii=False))
         state["msg"] = "完成"
     except Exception as e:      # noqa: BLE001
         log.exception("评分模型失败")
@@ -132,10 +150,10 @@ def run():
 
 
 def build_fast(symbols, proxy_by_day, every_train=1):
-    """build 的按天取大盘版本（proxy_by_day = {day: {t: v}}）。"""
+    """特征表（proxy_by_day = {day: {t: v}}）。返回 X, Y（之后 60 分钟涨跌）, M, YX（减掉同期大盘涨跌的超额）。"""
     import numpy as np
     from . import bsdata
-    X, Y, M = [], [], []
+    X, Y, M, YX = [], [], [], []
     for s in symbols:
         days = intraday.split_days(bsdata.load(s))
         ds = sorted(days)
@@ -153,14 +171,18 @@ def build_fast(symbols, proxy_by_day, every_train=1):
             cl = [r[2] for r in rows]
             ts = [r[1] for r in rows]
             end = next((n for n, t in enumerate(ts) if t >= intraday.RULES["force"]), len(ts) - 1)
+            mk = proxy_by_day.get(d, {})
             for j, t, c, f in rows:
                 if j < 3 or t >= intraday.RULES["last_open"] or j >= end:
                     continue
                 e = min(j + H, end)
                 X.append(f)
-                Y.append(cl[e] / c - 1)
+                y = cl[e] / c - 1
+                Y.append(y)
+                m0, m1 = mk.get(t), mk.get(ts[e])
+                YX.append(y - (m1 - m0) if (m0 is not None and m1 is not None) else y)
                 M.append((s, d, j, t, c, cl[end], cl[e]))
-    return np.asarray(X, dtype=np.float32), np.asarray(Y, dtype=np.float32), M
+    return np.asarray(X, dtype=np.float32), np.asarray(Y, dtype=np.float32), M, np.asarray(YX, dtype=np.float32)
 
 
 def evaluate(p, Y, M, train_mask, test_mask, split):
@@ -228,14 +250,16 @@ def _st(rs, cost):
             "months_pos": sum(1 for v in by_m.values() if sum(v) > 0), "months": len(by_m)}
 
 
-def start():
+def start(version="v1"):
     if state["running"]:
         return {"ok": False, "msg": "已经在跑了"}
-    threading.Thread(target=run, daemon=True).start()
+    if version not in VERSIONS:
+        return {"ok": False, "msg": "没有这个版本"}
+    threading.Thread(target=run, args=(version,), daemon=True).start()
     return {"ok": True, "msg": "开始（算特征 + 训练，大约 10 分钟）"}
 
 
-def result():
+def result(version="v1"):
     from . import bsdata
-    p = bsdata.folder() / "tmodel.json"
+    p = bsdata.folder() / ("tmodel.json" if version == "v1" else f"tmodel_{version}.json")
     return {"state": state, "result": json.loads(p.read_text()) if p.exists() else None}

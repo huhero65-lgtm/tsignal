@@ -445,16 +445,16 @@ def tresearch2_result(u=Depends(admin_user)):
 
 
 @r.post("/admin/tmodel")
-def tmodel_start(u=Depends(admin_user)):
+def tmodel_start(version: str = "v1", u=Depends(admin_user)):
     """盘中高抛低吸评分模型：一年 5 分钟线算特征、前半年训练、后半年检验（后台跑）。"""
     from . import tmodel
-    return tmodel.start()
+    return tmodel.start(version)
 
 
 @r.get("/admin/tmodel")
-def tmodel_result(u=Depends(admin_user)):
+def tmodel_result(version: str = "v1", u=Depends(admin_user)):
     from . import tmodel
-    return tmodel.result()
+    return tmodel.result(version)
 
 
 @r.get("/admin/intraday/backtest")
