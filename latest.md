@@ -1,8 +1,8 @@
-# 部署 0d8fe43b · 2026-12-22 17:13:33 · success
+# 部署 4096ff98 · 2026-12-22 19:04:51 · success
 
-提交：做T：碰线结论按 10:00 定线重新校准（压力线缩量可抛，放量 / 猛冲别抛；支撑线没有可靠好条件）
+提交：量价 v2、形态 v2 上线（指标包 1.6.0）：按线上做T规则打标签训练
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+- 量价 v2：59 个特征的 LightGBM，标签 = 现在开正T 的收益 − 开反T 的收益（2 / 1.5 倍 ATR、15 天），训练 2016–2022，2023 早停；阈值 88 / −60
 
 ## 部署输出
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-129 passed, 149 warnings in 86.67s (0:01:26)
+129 passed, 149 warnings in 136.45s (0:02:16)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.6G（已用 89%）
+磁盘剩余 4.4G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-129 passed, 149 warnings in 167.11s (0:02:47)
+129 passed, 149 warnings in 268.56s (0:04:28)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 0d8fe43b5e0cf10a4885f4d5207dbd821f270b7b
+✓ 已启用版本 4096ff9845d52ef6ef33f9a22eac0e629aae0732
 ```
 
 ## 服务器状态
 
 ```
-版本：0d8fe43b5e0cf10a4885f4d5207dbd821f270b7b
+版本：4096ff9845d52ef6ef33f9a22eac0e629aae0732
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,20 +174,16 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Tue 2026-12-22 17:40:00 CST    26min Tue 2026-12-22 17:10:00 CST 3min 36s ago tsignal-sector-export.timer tsignal-sector-export.service
-Tue 2026-12-22 18:00:30 CST    46min Mon 2026-12-21 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
-Tue 2026-12-22 20:30:00 CST 3h 16min Mon 2026-12-21 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Wed 2026-12-23 09:00:05 CST      15h Tue 2026-12-22 14:59:05 CST 2h 14min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Wed 2026-12-23 09:14:00 CST      16h Tue 2026-12-22 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
+Tue 2026-12-22 19:05:30 CST      35s Tue 2026-12-22 19:00:30 CST 4min 23s ago tsignal-feed.timer          tsignal-feed.service
+Tue 2026-12-22 20:30:00 CST 1h 25min Mon 2026-12-21 20:30:00 CST      22h ago tsignal-backup.timer        tsignal-backup.service
+Wed 2026-12-23 09:00:05 CST      13h Tue 2026-12-22 14:59:05 CST  4h 5min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Wed 2026-12-23 09:14:00 CST      14h Tue 2026-12-22 09:14:00 CST       9h ago tsignal-auction.timer       tsignal-auction.service
+Wed 2026-12-23 14:30:00 CST      19h Tue 2026-12-22 14:30:00 CST 4h 34min ago tsignal-intraday.timer      tsignal-intraday.service
 
 最近任务日志：
-  mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
-[market] 因子分 ok 打分 4992 只（2026-12-22），日K 330 天 5583 只，当天用腾讯补
-个股日K取不到 603316：腾讯行情连接失败：HTTPStatusError
-成分股失败，改用数据中心：东方财富不可用（clist）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[market] 板块数据导出 ok 2 个板块，已写进 Supabase
-[market] 竞价结果 ok 全市场收盘 5574 只
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
 板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -196,7 +192,11 @@ ok
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
+取回文章：复盘 ['2026-12-22']，板块点评 []
+[review_push] 找文章 ok 全文发群
+[review_push] 推送 ok 1 条（文字）
+取回文章：复盘 []，板块点评 ['2026-12-22']
 
-/dev/vda2        40G   34G  4.6G  88% /
-Mem:            3723         941        1981           3        1077        2781
+/dev/vda2        40G   34G  4.4G  89% /
+Mem:            3723        1013        1953           3        1025        2709
 ```
