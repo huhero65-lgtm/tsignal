@@ -93,3 +93,19 @@ def test_zero_price_rows_dropped_and_errors_kept(env, monkeypatch):
     monkeypatch.setattr(intraday, "hints", lambda *a, **k: 1 / 0)
     s = intraday.backtest(["600519.SH"], variants=["v1"], freq="b5")["v1"]["summary"]
     assert s["errors"] == 2 and "ZeroDivisionError" in s["error_samples"][0]
+
+
+def test_holdings_backtest_endpoint(env):
+    from fastapi.testclient import TestClient
+    from app import auth, main
+    auth.create_user("li", "李", "user", "Li123456x", must_change=False)
+    c = TestClient(main.create_app())
+    assert c.post("/api/auth/login", json={"username": "li", "password": "Li123456x"}).status_code == 200
+    assert c.get("/api/holdings/backtest").json()["rows"] == []
+    raw = []
+    for d in ("2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"):
+        raw += _raw(d, [10.0 + (0.2 if (k // 6) % 2 else -0.2) for k in range(48)], [1000] * 48)
+    bsdata.save("600519.SH", bsdata.parse_rows(raw))
+    bsdata.run_backtest(variants=["v1", "v2_F5"])
+    rows = c.get("/api/holdings/backtest").json()["rows"]
+    assert {r["key"] for r in rows} == {"v1", "v2_F5"} and [r for r in rows if r["live"]][0]["key"] == "v2_F5"

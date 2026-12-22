@@ -180,7 +180,8 @@ function setTab(t) {
 async function loadHold() {
   HOLD = await T.api("/api/holdings");
   renderHold();
-  T.api("/api/holdings/trial").then(renderTrial).catch(() => { document.getElementById("trial").hidden = true; });
+  Promise.all([T.api("/api/holdings/trial"), T.api("/api/holdings/backtest").catch(() => null)])
+    .then(([t, b]) => renderTrial(t, b)).catch(() => { document.getElementById("trial").hidden = true; });
   if (typeof Intra !== "undefined") Intra.load(HOLD.rows);
   quoteTick();
 }
@@ -217,7 +218,7 @@ function renderHold() {
   document.querySelectorAll("[data-hedit]").forEach(b => b.onclick = () => editHold(rows.find(x => x.symbol === b.dataset.hedit)));
 }
 
-function renderTrial(D) {
+function renderTrial(D, BT) {
   const el = document.getElementById("trial"), A = D.all, M = D.mine;
   const pc = v => v == null ? "—" : T.pctc(v, 2);
   const line = (name, x) => `<tr><td>${name}</td><td class="r num">${x.days || 0}</td><td class="r num">${x.traded || 0} / ${x.stock_days || 0}</td><td class="r num">${x.rounds || 0}</td>
@@ -227,7 +228,21 @@ function renderTrial(D) {
     <div class="scroll"><table class="tight"><thead><tr><th>范围</th><th class="r">交易日</th><th class="r">做了的股票·天</th><th class="r">轮数</th><th class="r">胜率</th>
       <th class="r">每轮净收益<br><span style="font-weight:400">做T那部分，已扣 0.2%</span></th><th class="r">每天摊到总仓位</th><th class="r">最差一只一天</th></tr></thead>
       <tbody>${line("全部自选 + 持仓", A)}${line("我的持仓", M)}</tbody></table></div>
-    <div class="pad tiny mute">${A.days && A.days < A.need_days ? `已攒 ${A.days} / ${A.need_days} 个交易日。` : ""}回测（11/24–12/21，看过数据之后定的，打折看）：57 轮、胜率 72%、每轮净 +0.82%，后半段只有 +0.17%。</div>`;
+    <div class="pad tiny mute">${A.days && A.days < A.need_days ? `已攒 ${A.days} / ${A.need_days} 个交易日。` : ""}第一天的成绩在今天收盘任务（15:30 后）跑完才有。</div>
+    ${btTable(BT)}`;
+}
+
+function btTable(BT) {
+  if (!BT || !BT.rows || !BT.rows.length) return "";
+  const pc = v => v == null ? "—" : T.pctc(v, 2);
+  return `<div class="card-h" style="border-top:1px solid var(--line)"><h2>一年回测 <span class="small mute">BaoStock 5 分钟线，${BT.meta ? BT.meta.symbols : ""} 只（自选 + 持仓 + 中证 500 抽 100 只），2025-12 ~ 2026-12；每轮 = 做T那部分扣 0.2% 成本后的收益</span></h2></div>
+    <div class="scroll"><table class="tight"><thead><tr><th>版本</th><th class="r">每只每天<br><span style="font-weight:400">做几次</span></th><th class="r">胜率</th><th class="r">每轮净收益</th>
+      <th class="r">前半年 / 后半年</th><th class="r">赚钱的月份</th></tr></thead><tbody>
+      ${BT.rows.map(r => `<tr${r.live ? ' style="background:var(--sel,#F1F6FE)"' : ""}><td>${T.esc(r.label)}${r.live ? ' <span class="pill info">现在用的</span>' : ""}</td>
+        <td class="r num">${r.per_day == null ? "—" : r.per_day.toFixed(2)}</td><td class="r num">${r.win_rate == null ? "—" : (r.win_rate * 100).toFixed(0) + "%"}</td>
+        <td class="r num"><b>${pc(r.avg_round)}</b></td><td class="r num">${r.halves.map(h => pc(h.avg_round)).join(" / ")}</td><td class="r num">${r.months_pos} / ${r.months}</td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="pad tiny mute">结论：一年、${BT.meta ? BT.meta.symbols : ""} 只票上，所有日内规则扣完成本都不赚钱；“现在用的”顺势版大约打平（扣成本前每轮约 +0.18%），所以试运行只做对照、提示仅供参考。</div>`;
 }
 
 function editHold(r) {

@@ -377,6 +377,25 @@ def b5_backtest_result(u=Depends(admin_user)):
     return bsdata.backtest_result()
 
 
+@r.get("/holdings/backtest")
+def holding_backtest(u=Depends(current_user)):
+    """一年回测成绩（BaoStock 5 分钟线，只给汇总）：持仓页“试运行成绩”下面显示。"""
+    from . import bsdata, intraday
+    res = bsdata.backtest_result().get("result") or {}
+    out = []
+    for k, v in res.items():
+        if k == "_meta":
+            continue
+        s, months = v["summary"], v.get("by_month") or []
+        out.append({"key": k, "label": intraday.VARIANTS.get(k, (None, None, k))[2], "live": k == "v2_F5",
+                    "stock_days": s["stock_days"], "rounds": s["rounds"], "per_day": s["rounds"] / s["stock_days"] if s["stock_days"] else None,
+                    "win_rate": s["win_rate"], "avg_round": s["avg_round"], "avg_day_total": s["avg_day_total"],
+                    "halves": [{"name": h["name"], "avg_round": h["avg_round"]} for h in s.get("halves") or []],
+                    "months_pos": sum(1 for m in months if (m["avg_round"] or 0) > 0), "months": len(months)})
+    out.sort(key=lambda x: -(x["avg_round"] if x["avg_round"] is not None else -9))
+    return {"meta": res.get("_meta"), "rows": out}
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""
