@@ -628,11 +628,10 @@ const Intra = (() => {
     const mk = (S.marks || []).map(m => ({ time: at(m.t), position: m.label === "偏强" ? "belowBar" : "aboveBar",
       color: m.label === "偏强" ? BUY : SELL, shape: "circle", text: m.label })).filter(x => x.time);
     // 第一次碰到高抛 / 低吸参考线：按离均价线多远、量能跟不跟得上，给一年数据里的经验结论
-    const TL = { hi: { good: "碰压力·可抛", bad: "放量冲线", mid: "碰压力" }, lo: { good: "碰支撑·可吸", bad: "缩量下跌", mid: "碰支撑" } };
     (S.touches || []).forEach(x => {
       const tm = at(x.t);
       if (tm) mk.push({ time: tm, position: x.side === "hi" ? "aboveBar" : "belowBar", shape: x.side === "hi" ? "arrowDown" : "arrowUp",
-        color: x.quality === "good" ? (x.side === "hi" ? SELL : BUY) : "#9AA0A6", text: TL[x.side][x.quality] });
+        color: x.quality === "good" ? (x.side === "hi" ? SELL : BUY) : "#9AA0A6", text: x.tag });
     });
     mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);

@@ -259,10 +259,11 @@ def test_tscore_predicted_amp_and_touch_note():
     a, adj = tscore.predicted_amp(bars, 0.04, 10.0, 1e6, [0.0, 1.0, 0.0, 0.0])
     assert adj and abs(a - (10.3 / 9.9 - 1)) < 1e-9          # 系数 b=1 时预计振幅 = 头 30 分钟振幅
     assert tscore.predicted_amp(bars[:3], 0.04, 10.0, 1e6, [0, 1, 0, 0]) == (0.04, False)
-    assert tscore.touch_note("hi", 0.7, 0.6)[0] == "good"
-    assert tscore.touch_note("hi", 0.7, 2.0)[0] == "bad"
-    assert tscore.touch_note("lo", -0.7, 2.0)[0] == "good"
-    assert tscore.touch_note("lo", -0.3, 0.5)[0] == "bad"
+    assert tscore.touch_note("hi", 0.3, 0.6)[0] == "good"
+    assert tscore.touch_note("hi", 0.3, 2.0)[:2] == ("bad", "放量冲线")
+    assert tscore.touch_note("hi", 0.7, 0.6)[:2] == ("bad", "猛冲到线")
+    assert tscore.touch_note("lo", -0.7, 0.5)[0] == "bad"
+    assert tscore.touch_note("lo", -0.3, 2.0)[0] == "mid"
 
 
 def test_tresearch6_fixed_lines(env):
