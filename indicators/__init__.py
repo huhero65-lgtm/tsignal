@@ -2,4 +2,4 @@
 from .core import (INDICATORS, SHORT_NAMES, SIGNAL_NAMES, THRESHOLDS, TRACK_PARAMS, base_features,
                    compute_all, label, vp_patterns, VP_INFO)
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"

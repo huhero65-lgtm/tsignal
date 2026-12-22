@@ -22,6 +22,20 @@ def _model():
     return _MODEL
 
 
+_MODEL2 = None
+
+
+def _model2():
+    """量价 v2 / 形态 v2 的模型（model_v2.json + model_v2_gbm.txt，research/exp_others3.py 训练）。"""
+    global _MODEL2
+    if _MODEL2 is None:
+        import lightgbm as lgb
+        meta = json.load(open(os.path.join(HERE, "model_v2.json"), encoding="utf-8"))
+        meta["bst"] = lgb.Booster(model_file=os.path.join(HERE, "model_v2_gbm.txt"))
+        _MODEL2 = meta
+    return _MODEL2
+
+
 @njit(cache=True)
 def chan_fractals(h, l):
     n = len(h)
@@ -370,6 +384,108 @@ def score_composite(g):
     return s
 
 
+# ---------- 量价 v2 / 形态 v2 用的特征（2026-12-22，和 research/exp_others2.py 的 ml_features 一致，不用换手率）----------
+WARMUP_V2 = 120          # 前 120 根K线不打分（训练时也去掉了，250 日区间位置至少要 120 根）
+
+
+def _decay3(x):
+    y = x.copy()
+    y[1:] = np.maximum(y[1:], 0.6 * x[:-1]); y[2:] = np.maximum(y[2:], 0.3 * x[:-2])
+    return y
+
+
+def _since_ext(x, n, fn):
+    out = np.full(len(x), np.nan)
+    if len(x) >= n:
+        w = np.lib.stride_tricks.sliding_window_view(x, n)
+        out[n - 1:] = n - 1 - fn(w, axis=1)
+    return out
+
+
+def ml_features(g):
+    o, h, l, c, v = (g[k].to_numpy(np.float64) for k in ("open", "high", "low", "close", "amount"))
+    s = pd.Series
+    atr = g.atr.to_numpy(np.float64)
+    ap = atr / c
+    cs = s(c)
+    F = {}
+    F["dev20"] = g.dev20.clip(-6, 6).to_numpy(); F["pos60"] = g.pos60.to_numpy(); F["rsi"] = g.rsi.to_numpy()
+    F["slope60"] = g.ma60_slope.clip(-5, 5).to_numpy(); F["ret5"] = g.ret5.to_numpy(); F["volr"] = g.volr.to_numpy()
+    F["atrp"] = ap
+    for k in (1, 3, 10, 20):
+        F[f"r{k}"] = np.clip((c / cs.shift(k).to_numpy() - 1) / ap, -15, 15)
+    for n_ in (5, 10):
+        F[f"dev{n_}"] = np.clip((c - cs.rolling(n_).mean().to_numpy()) / atr, -6, 6)
+    ma = cs.rolling(20).mean(); sd = cs.rolling(20).std()
+    pb = ((cs - (ma - 2 * sd)) / (4 * sd)).to_numpy()
+    F["pb"] = np.clip(pb, -1, 2); F["pb1"] = np.r_[np.nan, F["pb"][:-1]]
+    llv, hhv = s(l).rolling(9).min(), s(h).rolling(9).max()
+    rsv = ((cs - llv) / (hhv - llv).replace(0, np.nan) * 100)
+    kk = rsv.ewm(alpha=1 / 3, adjust=False).mean(); dd = kk.ewm(alpha=1 / 3, adjust=False).mean(); j = (3 * kk - 2 * dd)
+    F["kdj_j"] = j.to_numpy(); F["kdj_dj"] = j.diff().to_numpy()
+    dif = cs.ewm(span=12, adjust=False).mean() - cs.ewm(span=26, adjust=False).mean(); dea = dif.ewm(span=9, adjust=False).mean()
+    F["dif"] = np.clip(dif.to_numpy() / atr, -6, 6); F["hist"] = np.clip((dif - dea).to_numpy() / atr, -4, 4)
+    vs = s(v)
+    v5, v20, v60 = vs.rolling(5).mean(), vs.rolling(20).mean(), vs.rolling(60).mean()
+    F["v5_20"] = np.log((v5 / v20).clip(0.1, 10)).to_numpy(); F["v20_60"] = np.log((v20 / v60).clip(0.1, 10)).to_numpy()
+    F["v1_5"] = np.log((vs / v5.shift(1)).clip(0.1, 10)).to_numpy()
+    rng = np.where(h - l > 0, h - l, np.nan)
+    F["upsh"] = (h - np.maximum(o, c)) / rng; F["dnsh"] = (np.minimum(o, c) - l) / rng
+    F["body"] = np.clip((c - o) / atr, -4, 4); F["clv"] = (c - l) / rng
+    pc = cs.shift(1).to_numpy()
+    F["gap"] = np.clip((o - pc) / atr, -4, 4)
+    hh250, ll250 = s(h).rolling(250, min_periods=120).max(), s(l).rolling(250, min_periods=120).min()
+    F["pos250"] = ((cs - ll250) / (hh250 - ll250)).to_numpy()
+    hh20, ll20 = s(h).rolling(20).max(), s(l).rolling(20).min()
+    F["dd20"] = np.clip((c - hh20.to_numpy()) / atr, -10, 0); F["ru20"] = np.clip((c - ll20.to_numpy()) / atr, 0, 10)
+    F["since_hi20"] = _since_ext(h, 20, np.argmax); F["since_lo20"] = _since_ext(l, 20, np.argmin)
+    for k in list(PAT_T) + list(PAT_B) + ["T_frac", "B_frac", "T_rsi", "B_rsi", "B_volrise"]:
+        F[k] = g[k].astype(float).to_numpy()
+    for k in ("T_chan", "B_chan", "T_chan_k23", "B_chan_k23", "T_chan_div", "B_chan_div"):
+        F[k] = _decay3(g[k].astype(float).to_numpy())
+    return pd.DataFrame(F)
+
+
+def _ml_cache(g):
+    """同一张特征表只算一次（量价 v2、形态 v2 共用）。"""
+    key = (len(g), float(g["close"].iat[-1]) if len(g) else 0.0, float(g["close"].sum()) if len(g) else 0.0)
+    cached = g.attrs.get("_ml")
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    Fm = ml_features(g)
+    g.attrs["_ml"] = (key, Fm)
+    return Fm
+
+
+def score_composite_v2(g):
+    """量价 v2（2026-12-22，docs/strategy.md 4.40）：59 个量价 / 形态 / 位置特征的 LightGBM，
+    直接学“现在开正T 比开反T 多赚多少”（按线上做T规则：2 倍 ATR 止盈、1.5 倍止损、最长 15 天）。分数是预测值在训练集里的分位（正 = 偏顶）。"""
+    M = _model2()
+    if len(g) == 0:
+        return np.array([])
+    Fm = _ml_cache(g)
+    p = M["bst"].predict(Fm[M["feats"]].to_numpy(np.float64))
+    out = np.interp(p, M["q"], np.linspace(-100, 100, len(M["q"])))
+    out[:WARMUP_V2] = np.nan
+    out[g.atr.isna().to_numpy()] = np.nan
+    return out
+
+
+def score_pattern_v2(g):
+    """形态 v2（2026-12-22，docs/strategy.md 4.40）：21 个形态开关 ×（高位 / 低位）的权重用同一个做T标签回归出来（可以是负的），
+    没有任何形态时为 0。"""
+    M = _model2()
+    if len(g) == 0:
+        return np.array([])
+    pos = g.pos60.fillna(0.5).to_numpy()
+    hi = np.clip((pos - 0.5) * 2, 0, 1); lo = np.clip((0.5 - pos) * 2, 0, 1)
+    A = np.column_stack([g[c[:-3]].astype(float).to_numpy() * (hi if c.endswith("_hi") else lo) for c in M["pat_cols"]])
+    pp = A @ np.array(M["pat_w"])
+    out = np.where(pp == 0, 0.0, np.interp(pp, M["pat_q"], np.linspace(-100, 100, len(M["pat_q"]))))
+    out[g.atr.isna().to_numpy()] = np.nan
+    return out
+
+
 # ---------- 指标2：均值回归分（规则透明）----------
 def score_meanrev(g):
     """均值回归 v2（2026-11-30，docs/strategy.md 4.12）：布林带（20 日，2 倍标准差）。
@@ -461,10 +577,10 @@ def score_pattern(g):
 
 
 INDICATORS = {
-    "composite": ("量价综合", score_composite),
+    "composite": ("量价综合", score_composite_v2),
     "meanrev": ("均值回归", score_meanrev),
     "chan": ("缠论", score_chan),
-    "pattern": ("K线形态", score_pattern),
+    "pattern": ("K线形态", score_pattern_v2),
     "chan2": ("缠论背驰", score_chan2),
     "chanchip": ("缠论×筹码", score_chanchip),
 }
@@ -472,7 +588,8 @@ INDICATORS = {
 # 每个指标的操作阈值（由回测确定，见 backtest_all.py）
 # 缠论 40 / −40：缠论分 v2 阈值全组合里最稳的区域中心（docs/strategy.md 4.6）；2026-11-27 起为主指标
 # 回归 100 / −100：布林带事件当天出信号（选参组 3×3 组合里最好）；缠论×筹码 45 / −55：阈值全组合最稳区域中心（4.12）
-THRESHOLDS = {"composite": (90, -60), "meanrev": (100, -100), "chan": (40, -40), "pattern": (45, -20), "chan2": (50, -50),
+# 量价 v2 88 / −60、形态 v2 90 / −66（2026-12-22）：约等于“分数最高 5%、最低 15%”（真样本外股票池 2022-06 ~ 2023-12 和自选股的分布，4.40）
+THRESHOLDS = {"composite": (88, -60), "meanrev": (100, -100), "chan": (40, -40), "pattern": (90, -66), "chan2": (50, -50),
               "chanchip": (45, -55)}
 
 # 信号显示用的简称：信号名 = 简称 + 卖出 / 买入，如"量价卖出""缠论买入"

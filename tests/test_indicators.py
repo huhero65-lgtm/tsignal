@@ -22,7 +22,7 @@ def fake_kline(n=320, seed=1):
 def test_score_range_and_warmup():
     g = compute_all(fake_kline())
     for k in INDICATORS:
-        s = g["score_" + k].iloc[80:]
+        s = g["score_" + k].iloc[120:]          # 量价 v2 前 120 根不打分
         assert s.notna().all(), k
         assert s.between(-100, 100).all(), k
     assert label(g.score_composite.iloc[-1], "composite") in {"顶部区域", "偏顶", "中性", "偏底", "底部区域"}

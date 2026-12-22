@@ -100,9 +100,9 @@ def test_tracking_round_keeps_sell_day_params():
 
 
 def test_param_history(env):
-    assert params.at("2024-01-01")["thresholds"]["composite"] == [90, -60]
+    assert params.at("2024-01-01")["thresholds"]["composite"] == [88, -60]
     params.update({"thresholds": {"composite": [95, -60]}, "max_days": 30}, "2024-06-03")
-    assert params.at("2024-06-02")["thresholds"]["composite"] == [90, -60]
+    assert params.at("2024-06-02")["thresholds"]["composite"] == [88, -60]
     assert params.at("2024-06-03")["thresholds"]["composite"] == [95, -60]
     assert params.at("2024-06-03")["max_days"] == 30
     assert params.differs_from_backtest()
