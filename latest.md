@@ -1,17 +1,16 @@
-# 部署 3878a9c5 · 2026-12-21 18:49:27 · success
+# 部署 4d155625 · 2026-12-22 11:31:59 · success
 
-提交：BaoStock 回测：去掉价格为 0 的K线；单只单天出错只记下来、不中断整个回测
+提交：持仓页：试运行成绩下面显示一年回测（BaoStock，125 只）各版本的成绩；说明第一天试运行成绩收盘后才有
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-  /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
-    from starlette.testclient import TestClient as TestClient  # noqa
 
 tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
+tests/test_bsdata.py: 1 warning
 tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_factors.py: 2 warnings
@@ -31,6 +30,7 @@ tests/test_vp.py: 1 warning
 
 tests/test_app.py: 29 warnings
 tests/test_auction.py: 1 warning
+tests/test_bsdata.py: 1 warning
 tests/test_bvol.py: 5 warnings
 tests/test_dbl.py: 3 warnings
 tests/test_factors.py: 2 warnings
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-117 passed, 144 warnings in 86.42s (0:01:26)
+118 passed, 146 warnings in 119.62s (0:01:59)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.8G（已用 88%）
+磁盘剩余 4.6G（已用 88%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-117 passed, 144 warnings in 164.59s (0:02:44)
+118 passed, 146 warnings in 165.62s (0:02:45)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 3878a9c5636385b7deec4f522a599c19ca31c1f0
+✓ 已启用版本 4d15562584de4417e756437101819e08fc3246f5
 ```
 
 ## 服务器状态
 
 ```
-版本：3878a9c5636385b7deec4f522a599c19ca31c1f0
+版本：4d15562584de4417e756437101819e08fc3246f5
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,11 +174,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Mon 2026-12-21 18:50:30 CST      58s Mon 2026-12-21 18:45:30 CST  4min 1s ago tsignal-feed.timer          tsignal-feed.service
-Mon 2026-12-21 20:30:00 CST 1h 40min Sun 2026-12-20 20:30:00 CST      22h ago tsignal-backup.timer        tsignal-backup.service
-Tue 2026-12-22 09:00:05 CST      14h Mon 2026-12-21 14:59:05 CST 3h 50min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Tue 2026-12-22 09:14:00 CST      14h Mon 2026-12-21 09:14:00 CST       9h ago tsignal-auction.timer       tsignal-auction.service
-Tue 2026-12-22 14:30:00 CST      19h Mon 2026-12-21 14:30:00 CST 4h 19min ago tsignal-intraday.timer      tsignal-intraday.service
+Tue 2026-12-22 11:32:05 CST       2s Tue 2026-12-22 11:31:05 CST      57s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-22 14:30:00 CST 2h 57min Mon 2026-12-21 14:30:00 CST      21h ago tsignal-intraday.timer      tsignal-intraday.service
+Tue 2026-12-22 15:30:00 CST 3h 57min Mon 2026-12-21 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
+Tue 2026-12-22 15:35:00 CST  4h 2min Mon 2026-12-21 15:35:00 CST      19h ago tsignal-market.timer        tsignal-market.service
+Tue 2026-12-22 17:10:00 CST 5h 37min Mon 2026-12-21 17:40:00 CST      17h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -186,17 +186,17 @@ Tue 2026-12-22 14:30:00 CST      19h Mon 2026-12-21 14:30:00 CST 4h 19min ago ts
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 2 个板块，已写进 Supabase
 ok 
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[sector_export] 导出 ok 2 个板块，已写进 Supabase
+[auction] 交易日检查 ok 
+[auction] 竞价快照 ok 12 次，平均每次 5582 只；自选股 9:20 后加拍 15 次；同花顺实时竞价对照 286 条
+[auction] 竞价指标 ok 5459 只有竞价成交；按 v2（v1 + 匹配量按全市场前 30%、未匹配买单 ≥ 100 万，待验证） 标记抢筹 8 只，自选股没有
+[auction] 同花顺异动标签 ok 733 条，其中竞价抢筹 277 只，自选股 5 只：华丰科技、天通股份、国芯科技、飞天诚信、联合化学
+[auction] 同花顺核对 ok 官方竞价终态 5222 只
 ok 
-取回文章：复盘 ['2026-12-21']，板块点评 []
-[review_push] 找文章 ok 全文发群
-[review_push] 推送 ok 1 条（文字）
+2026-12-22 09:30:06 到价提醒 1 条
+2026-12-22 09:31:08 到价提醒 1 条
+2026-12-22 09:33:06 到价提醒 1 条
+2026-12-22 10:30:06 到价提醒 1 条
 
-/dev/vda2        40G   33G  4.8G  88% /
-Mem:            3723        1040        1864           3        1083        2682
+/dev/vda2        40G   33G  4.6G  88% /
+Mem:            3723        1512        1412           3        1063        2210
 ```
