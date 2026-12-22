@@ -18,6 +18,9 @@ from . import intraday, market
 log = logging.getLogger("tsignal.tresearch")
 state = {"running": False, "msg": "", "started": None, "finished": None}
 COST = intraday.RULES["cost"]
+# 2026-12-22 用户账户佣金万一：一来一回固定约 0.072%（佣金两边 0.02% + 卖出印花税 0.05% + 过户费 0.002%），再加滑点
+COSTS = {"0.20%（原来的假设）": 0.002, "0.17%（万一 + 滑点每边 0.05%）": 0.0017, "0.13%（万一 + 滑点每边 0.03%）": 0.0013,
+         "0.10%（万一 + 滑点每边 0.015%）": 0.001}
 
 
 def _days(sym):
@@ -101,8 +104,8 @@ def extract(symbols, proxy):
 E = {k: i for i, k in enumerate(("sym", "day", "j", "t", "side", "score", "devb", "band", "blocked", "tup", "tdown", "mkt", "m30", "ret", "gap"))}
 
 
-def pnl(ev, path, exit_):
-    """按卖点规则算这一轮的净收益（做T那部分）。"""
+def pnl(ev, path, exit_, cost=COST):
+    """按卖点规则算这一轮的收益（做T那部分）；cost 默认 0.2%，gross=True 时不扣成本。"""
     closes, vwaps, times = path
     j, short, band = ev[E["j"]], ev[E["side"]] == "sell", ev[E["band"]]
     p0 = closes[j]
@@ -115,16 +118,16 @@ def pnl(ev, path, exit_):
         g = (p0 / c - 1) if short else (c / p0 - 1)
         best = max(best, g)
         if g <= -stop or n == end:
-            return g - COST
+            return g - cost
         if kind == "tp" and g >= arg * band:
-            return g - COST
+            return g - cost
         if kind == "trail" and best >= band and g <= best * arg:
-            return g - COST
+            return g - cost
         if kind == "time" and n - j >= arg:
-            return g - COST
+            return g - cost
         if kind == "vwap" and ((short and c > vwaps[n]) or (not short and c < vwaps[n])) and n - j >= 2:
-            return g - COST
-    return 0.0 - COST
+            return g - cost
+    return 0.0 - cost
 
 
 FILTERS = {
@@ -160,18 +163,20 @@ def simulate(events, paths, filt, exit_):
         if not filt(ev):
             continue
         used.add(key)
-        out.append((ev[E["day"]], pnl(ev, paths[key], exit_)))
+        out.append((ev[E["day"]], pnl(ev, paths[key], exit_, 0.0)))
     return out
 
 
-def _stats(rs):
+def _stats(rs, cost=COST):
+    """rs 是不扣成本的 [(day, 收益)]；按 cost 扣完再统计。"""
     n = len(rs)
     if not n:
         return {"rounds": 0}
     by_m = {}
     for d, p in rs:
-        by_m.setdefault(d[:7], []).append(p)
-    return {"rounds": n, "win_rate": sum(1 for _, p in rs if p > 0) / n, "avg_round": sum(p for _, p in rs) / n,
+        by_m.setdefault(d[:7], []).append(p - cost)
+    return {"rounds": n, "win_rate": sum(1 for _, p in rs if p - cost > 0) / n, "avg_round": sum(p for _, p in rs) / n - cost,
+            "gross": sum(p for _, p in rs) / n,
             "months_pos": sum(1 for v in by_m.values() if sum(v) > 0), "months": len(by_m)}
 
 
@@ -197,15 +202,18 @@ def run():
                     tr = [x for x in rs if x[0] < split]
                     te = [x for x in rs if x[0] >= split]
                     rows.append({"buy": f"{fk}{mk}", "exit": ek, "train": _stats(tr), "test": _stats(te), "all": _stats(rs),
-                                 "per_stock_day": len(rs) / n_sd if n_sd else None})
+                                 "per_stock_day": len(rs) / n_sd if n_sd else None,
+                                 "by_cost": {ck: {"train": _stats(tr, c), "test": _stats(te, c), "all": _stats(rs, c)} for ck, c in COSTS.items()}})
         ok = [r for r in rows if r["train"]["rounds"] >= 300]
         ok.sort(key=lambda r: -r["train"]["avg_round"])
         best = ok[0] if ok else None
+        mid = "0.13%（万一 + 滑点每边 0.03%）"
+        best_mid = max(ok, key=lambda r: r["by_cost"][mid]["train"]["avg_round"]) if ok else None
         cur = next((r for r in rows if r["buy"] == "s5" and r["exit"] == "拿到尾盘（现在）"), None)
         out = {"meta": {"symbols": len(syms), "stock_days": n_sd, "events": len(events), "split": split,
                         "from": days[0] if days else None, "to": days[-1] if days else None, "cost": COST,
                         "at": market.now().isoformat(timespec="seconds")},
-               "current": cur, "best_on_train": best, "top_train": ok[:12], "rows": rows}
+               "current": cur, "best_on_train": best, "best_on_train_mid_cost": best_mid, "top_train": ok[:12], "rows": rows}
         (bsdata.folder() / "tresearch.json").write_text(json.dumps(out, ensure_ascii=False))
         state["msg"] = f"完成：{len(events)} 个候选点、{len(rows)} 个组合"
     except Exception as e:      # noqa: BLE001
