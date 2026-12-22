@@ -1,11 +1,15 @@
 """行情来源。线上默认用腾讯行情（免 Key）；也可切到 TSP 开放接口；开发和测试用本地 parquet。"""
 import datetime as dt
 import functools
+import logging
+import time
 
 import httpx
 import pandas as pd
 
 from . import config, market
+
+log = logging.getLogger("tsignal.datasource")
 
 COLS = ["date", "open", "high", "low", "close", "amount"]
 
@@ -77,12 +81,21 @@ class TencentSource:
         return ex.lower() + code
 
     def _page(self, key, start, end):
-        try:
-            r = self.http.get(self.URL, params={"param": f"{key},day,{start},{end or ''},{self.PAGE},qfq"})
-            r.raise_for_status()
-            js = r.json()
-        except (httpx.HTTPError, ValueError) as e:
-            raise SourceError(f"腾讯行情连接失败：{type(e).__name__}") from None
+        last = None
+        for attempt in range(2):                 # 失败重试一次（2026-12-22：添加持仓遇到过偶发 HTTP 错误）
+            try:
+                r = self.http.get(self.URL, params={"param": f"{key},day,{start},{end or ''},{self.PAGE},qfq"})
+                r.raise_for_status()
+                js = r.json()
+                break
+            except httpx.HTTPStatusError as e:
+                last = f"HTTP {e.response.status_code}"
+            except (httpx.HTTPError, ValueError) as e:
+                last = type(e).__name__
+            if attempt == 0:
+                time.sleep(1)
+        else:
+            raise SourceError(f"腾讯行情连接失败（{key}，{last}）")
         d = ((js or {}).get("data") or {}).get(key)
         if not isinstance(d, dict):
             raise SourceError(f"腾讯行情没有 {key} 的数据")
@@ -91,6 +104,16 @@ class TencentSource:
         return rows, (qt[1] if len(qt) > 1 else "")
 
     def daily(self, symbol, start, end=None):
+        try:
+            return self._daily(symbol, start, end)
+        except SourceError as e:
+            log.warning("腾讯日K取不到 %s：%s，改用 BaoStock", symbol, e)
+            try:
+                return baostock_daily(symbol, start, end)
+            except Exception as e2:      # noqa: BLE001
+                raise SourceError(f"{e}；BaoStock 也没取到（{type(e2).__name__}: {e2}）"[:200]) from None
+
+    def _daily(self, symbol, start, end=None):
         key, start = self._key(symbol), str(start)
         rows, name = self._page(key, start, end)
         allrows = list(rows)
@@ -214,3 +237,63 @@ def fetch_start(anchor_date, warmup_days=160):
     """回放起点再往前留足预热（MA60 + 斜率 + 60 日区间至少要 70 根）。"""
     d = dt.date.fromisoformat(anchor_date)
     return market.trading_days_back(d, warmup_days)
+
+
+
+def baostock_daily(symbol, start, end=None, bs=None):
+    """备用日K来源（2026-12-22）：BaoStock 前复权日K（腾讯日K接口出错时用）。返回和 TencentSource.daily 一样的 (df, meta)。"""
+    if bs is None:
+        import baostock as bs      # noqa: PLC0415
+    code, ex = symbol.split(".")
+    bcode = f"{ex.lower()}.{code}"
+    lg = bs.login()
+    if lg.error_code != "0":
+        raise SourceError(f"BaoStock 登录失败：{lg.error_msg}")
+    try:
+        rs = bs.query_history_k_data_plus(bcode, "date,open,high,low,close,amount", start_date=str(start),
+                                          end_date=str(end or market.today()), frequency="d", adjustflag="2")
+        if rs.error_code != "0":
+            raise SourceError(f"BaoStock：{rs.error_msg}")
+        recs = []
+        while rs.next():
+            d, o, h, lo, c, a = rs.get_row_data()[:6]
+            try:
+                recs.append({"date": d, "open": float(o), "high": float(h), "low": float(lo), "close": float(c), "amount": float(a or 0)})
+            except ValueError:
+                continue
+        name = ""
+        try:
+            rb = bs.query_stock_basic(code=bcode)
+            if rb.error_code == "0" and rb.next():
+                name = rb.get_row_data()[1]
+        except Exception:      # noqa: BLE001
+            pass
+    finally:
+        try:
+            bs.logout()
+        except Exception:      # noqa: BLE001
+            pass
+    if not recs:
+        raise SourceError(f"BaoStock 没有 {symbol} 的日K")
+    df = pd.DataFrame(recs, columns=COLS)
+    df = df[df.date >= str(start)].sort_values("date").drop_duplicates("date", keep="last").reset_index(drop=True)
+    df["is_live"] = False
+    return df, {"name": name, "list_date": None, "source": "baostock"}
+
+
+def tencent_probe(symbols):
+    """管理员诊断：直接请求腾讯日K接口，返回每只的 HTTP 状态和有没有数据（不写库）。"""
+    src = TencentSource(timeout=10)
+    out = []
+    start = str(market.today() - dt.timedelta(days=30))
+    for s_ in symbols:
+        key = src._key(s_)
+        try:
+            r = src.http.get(src.URL, params={"param": f"{key},day,{start},,10,qfq"})
+            js = r.json() if r.status_code == 200 else None
+            d = ((js or {}).get("data") or {}).get(key)
+            out.append({"symbol": s_, "status": r.status_code, "has_data": isinstance(d, dict) and bool(d.get("qfqday") or d.get("day")),
+                        "body": r.text[:120] if r.status_code != 200 else ""})
+        except Exception as e:      # noqa: BLE001
+            out.append({"symbol": s_, "error": f"{type(e).__name__}: {e}"[:160]})
+    return out

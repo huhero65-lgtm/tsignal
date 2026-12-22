@@ -75,3 +75,48 @@ def test_probe_endpoint_admin_only(app_env, monkeypatch):  # noqa: F811
     assert c.post("/api/admin/hithink/probe").json() == {"configured": False}
     c2 = client(app_env, "lisi", "Lisi12345")
     assert c2.post("/api/admin/hithink/probe").status_code == 403
+
+
+def test_tencent_daily_falls_back_to_baostock(monkeypatch):
+    """腾讯日K接口出错（HTTP 错误）→ 重试一次 → 改用 BaoStock 前复权日K；报错里写明是哪只、几号错误。"""
+    import httpx
+    from app import datasource
+
+    class R:
+        status_code = 403
+        text = "forbidden"
+        def raise_for_status(self):
+            raise httpx.HTTPStatusError("x", request=None, response=self)
+    src = datasource.TencentSource()
+    monkeypatch.setattr(src.http, "get", lambda *a, **k: R())
+    monkeypatch.setattr(datasource.time, "sleep", lambda s: None)
+    try:
+        src._page("sz300386", "2026-11-01", None)
+        raise AssertionError("应该报错")
+    except datasource.SourceError as e:
+        assert "sz300386" in str(e) and "HTTP 403" in str(e)
+
+    class RS:
+        def __init__(self, rows):
+            self.rows, self.i, self.error_code, self.error_msg = rows, -1, "0", ""
+        def next(self):
+            self.i += 1
+            return self.i < len(self.rows)
+        def get_row_data(self):
+            return self.rows[self.i]
+
+    class BS:
+        def login(self):
+            return RS([])
+        def logout(self):
+            pass
+        def query_history_k_data_plus(self, code, fields, start_date=None, end_date=None, frequency="d", adjustflag="3"):
+            assert code == "sz.300386" and frequency == "d" and adjustflag == "2"
+            return RS([["2026-12-17", "10", "10.5", "9.8", "10.2", "1e8"], ["2026-12-18", "10.2", "10.6", "10.1", "10.4", "1.2e8"]])
+        def query_stock_basic(self, code=""):
+            return RS([[code, "飞天诚信"]])
+    orig = datasource.baostock_daily
+    monkeypatch.setattr(datasource, "baostock_daily", lambda s, start, end=None: orig(s, start, end, bs=BS()))
+    df, meta = src.daily("300386.SZ", "2026-12-01")
+    assert list(df["date"]) == ["2026-12-17", "2026-12-18"] and meta["name"] == "飞天诚信" and meta["source"] == "baostock"
+    assert df["close"].iloc[-1] == 10.4 and not df["is_live"].any()

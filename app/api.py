@@ -1319,6 +1319,12 @@ def auction_recompute(date: str | None = None, u=Depends(admin_user)):
     return auction.recompute(date)
 
 
+@r.get("/admin/source/probe")
+def source_probe(symbols: str = "600519.SH,000001.SZ,300750.SZ,688230.SH,920001.BJ,510300.SH", u=Depends(admin_user)):
+    """管理员诊断：腾讯日K接口对这些代码返回什么（HTTP 状态、有没有数据）。"""
+    return {"tencent": datasource.tencent_probe([market.to_symbol(x) or x for x in symbols.split(",") if x.strip()][:20])}
+
+
 @r.post("/admin/hithink/probe")
 def hithink_probe(u=Depends(admin_user)):
     """检查同花顺数据服务：钥匙在不在、接口通不通、10 日数据包的样子（不返回钥匙和下载链接）。"""
