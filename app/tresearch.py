@@ -694,3 +694,102 @@ def result4():
     from . import bsdata
     p = bsdata.folder() / "tresearch4.json"
     return {"state": state4, "result": json.loads(p.read_text()) if p.exists() else None}
+
+
+# ---------------- 缠论（系统的日K缠论分）用到 5 分钟K上（2026-12-22 用户问） ----------------
+# 用 indicators.core 的 base_features + score_chan（分型 × 60 根区间位置 + 二 / 三类买卖点）和 score_chan2（笔结束 + 背驰），
+# 把每根 5 分钟K当成一根K线算分；阈值用日K的（缠论 ±40、背驰 ±50）。
+# 逆着做：分 ≥ 阈值（顶）先卖、≤ −阈值（底）先买，反向信号或 14:50 还原；顺着做：反过来、拿到 14:50。都有止损，一天最多两轮。
+state5 = {"running": False, "msg": "", "started": None, "finished": None}
+
+
+def run5():
+    import pandas as pd
+    from indicators import core
+    from . import bsdata
+    state5.update(running=True, msg="计算", started=market.now().isoformat(timespec="seconds"), finished=None)
+    try:
+        syms = bsdata.symbols()
+        V = {"缠论分 · 逆着做（顶卖底买）": ("chan", False), "缠论分 · 顺着做": ("chan", True),
+             "背驰分 · 逆着做": ("chan2", False), "背驰分 · 顺着做": ("chan2", True)}
+        res = {k: [] for k in V}
+        alld = set()
+        for s in syms:
+            bars = bsdata.load(s)
+            if len(bars) < 600:
+                continue
+            df = pd.DataFrame({"date": [b["dt"] for b in bars], "open": [b["open"] for b in bars], "high": [b["high"] for b in bars],
+                               "low": [b["low"] for b in bars], "close": [b["close"] for b in bars],
+                               "amount": [b["close"] * (b["vol"] or 0) for b in bars]})
+            g = core.base_features(df)
+            sc = {"chan": core.score_chan(g), "chan2": core.score_chan2(g)}
+            days = intraday.split_days(bars)
+            ds = sorted(days)
+            idx = {}
+            for n, b in enumerate(bars):
+                idx.setdefault(b["dt"][:10], []).append(n)
+            closes = [b["close"] for b in bars]
+            for k, d in enumerate(ds):
+                if k < 3 or len(days[d]) < 40:
+                    continue
+                alld.add(d)
+                ids = idx[d]
+                band, _ = intraday.band_of([days[x] for x in ds[max(0, k - 5):k]])
+                stop = max(intraday.RULES["stop_min"], band * intraday.RULES["stop_band"])
+                times = [bars[n]["dt"][11:16] for n in ids]
+                end = next((m for m, t in enumerate(times) if t >= intraday.RULES["force"]), len(times) - 1)
+                for name, (ind, flip) in V.items():
+                    S_, B_ = core.THRESHOLDS[ind]
+                    arr = sc[ind]
+                    pos, rounds = None, 0
+                    for m in range(end + 1):
+                        n = ids[m]
+                        t, c, v = times[m], closes[n], arr[n]
+                        top = v == v and v >= S_
+                        bot = v == v and v <= B_
+                        if pos:
+                            side, p0 = pos
+                            g_ = (c / p0 - 1) if side == "buy" else (p0 / c - 1)
+                            opp = (side == "buy" and (bot if flip else top)) or (side == "sell" and (top if flip else bot))
+                            if g_ <= -stop or m == end or (opp and not flip):
+                                res[name].append((d, g_))
+                                pos = None
+                            else:
+                                continue
+                        if rounds >= 2 or t < "09:45" or t >= intraday.RULES["last_open"]:
+                            continue
+                        side = None
+                        if top:
+                            side = "buy" if flip else "sell"
+                        elif bot:
+                            side = "sell" if flip else "buy"
+                        if side:
+                            pos, rounds = (side, c), rounds + 1
+        days = sorted(alld)
+        split = days[len(days) // 2]
+        out = {"meta": {"symbols": len(syms), "split": split, "at": market.now().isoformat(timespec="seconds")}, "results": {}}
+        for name, rs in res.items():
+            tr = [x for x in rs if x[0] < split]
+            te = [x for x in rs if x[0] >= split]
+            out["results"][name] = {"per_stock_day": len(rs) / max(1, len(days) * len(syms)),
+                                    **{f"{p}_{ck}": _stats(x, c) for p, x in (("train", tr), ("test", te)) for ck, c in (("lo", 0.001), ("mid", MID), ("hi", 0.0017))}}
+        (bsdata.folder() / "tresearch5.json").write_text(json.dumps(out, ensure_ascii=False))
+        state5["msg"] = "完成"
+    except Exception as e:      # noqa: BLE001
+        log.exception("缠论 5 分钟研究失败")
+        state5["msg"] = f"失败：{type(e).__name__} {e}"[:200]
+    finally:
+        state5.update(running=False, finished=market.now().isoformat(timespec="seconds"))
+
+
+def start5():
+    if state5["running"]:
+        return {"ok": False, "msg": "已经在跑了"}
+    threading.Thread(target=run5, daemon=True).start()
+    return {"ok": True, "msg": "开始（大约 3 分钟）"}
+
+
+def result5():
+    from . import bsdata
+    p = bsdata.folder() / "tresearch5.json"
+    return {"state": state5, "result": json.loads(p.read_text()) if p.exists() else None}

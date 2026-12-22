@@ -626,6 +626,14 @@ const Intra = (() => {
     c.sc0.setData(ser.length ? [{ time: ser[0].time, value: 0 }, { time: ser[ser.length - 1].time, value: 0 }] : []);
     const mk = (S.marks || []).map(m => ({ time: at(m.t), position: m.label === "偏强" ? "belowBar" : "aboveBar",
       color: m.label === "偏强" ? BUY : SELL, shape: "circle", text: m.label })).filter(x => x.time);
+    // 第一次碰到高抛 / 低吸参考线：按离均价线多远、量能跟不跟得上，给一年数据里的经验结论
+    const TL = { hi: { good: "碰压力·可抛", bad: "放量冲线", mid: "碰压力" }, lo: { good: "碰支撑·可吸", bad: "缩量下跌", mid: "碰支撑" } };
+    (S.touches || []).forEach(x => {
+      const tm = at(x.t);
+      if (tm) mk.push({ time: tm, position: x.side === "hi" ? "aboveBar" : "belowBar", shape: x.side === "hi" ? "arrowDown" : "arrowUp",
+        color: x.quality === "good" ? (x.side === "hi" ? SELL : BUY) : "#9AA0A6", text: TL[x.side][x.quality] });
+    });
+    mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
     c.lines.forEach(([s0, l]) => s0.removePriceLine(l)); c.lines = [];
     const R = S.refs || {};
@@ -643,9 +651,14 @@ const Intra = (() => {
       st += `<div class="banner ${L.pct >= 98 ? "warn" : L.pct <= 2 ? "info" : ""}" style="${L.pct > 2 && L.pct < 98 ? "background:var(--bg,#FAFAF8)" : ""}">
         <b>相对大盘强弱分 ${L.score > 0 ? "+" : ""}${L.score}</b>（${L.t}，${lab}）：模型判断接下来一小时这只票${L.score >= 0 ? "比大盘强" : "比大盘弱"}的可能更大。</div>`;
     } else if (S.msg) st += `<div class="small mute">${T.esc(S.msg)}</div>`;
-    if (R.day_low) st += `<div class="small" style="margin-top:6px">今天已走振幅 <b>${(R.amp_today * 100).toFixed(1)}%</b>，平常 ${(R.amp_usual * 100).toFixed(1)}%。
+    const AP = R.amp_pred || R.amp_usual;
+    if (R.day_low) st += `<div class="small" style="margin-top:6px">今天已走振幅 <b>${(R.amp_today * 100).toFixed(1)}%</b>，平常 ${(R.amp_usual * 100).toFixed(1)}%${R.amp_adjusted ? `，按开盘半小时的走势和量能<b>预计今天 ${(AP * 100).toFixed(1)}%</b>（参考线按这个算）` : "（10:00 后按开盘半小时修正）"}。
       高抛参考 <b style="color:var(--sell)">${T.px(R.high_sell)}</b>（今日最低 ${T.px(R.day_low)} 起算），低吸参考 <b style="color:var(--buy)">${T.px(R.low_buy)}</b>（今日最高 ${T.px(R.day_high)} 起算）。
-      ${R.amp_today >= R.amp_usual ? '<span class="mute">今天已经走出比平常大的振幅，两条参考价都在今天的波动范围里面了，今天参考意义不大。</span>' : ""}</div>`;
+      ${R.amp_today >= AP && !(S.touches || []).length ? '<span class="mute">今天已经走出比预计大的振幅，两条参考价都在今天的波动范围里面了，今天参考意义不大。</span>' : ""}</div>`;
+    (S.touches || []).forEach(x => {
+      st += `<div class="small" style="margin-top:4px"><b>${x.t}</b> 碰到${x.side === "hi" ? "高抛（压力）" : "低吸（支撑）"}线 ${T.px(x.line)}：离均价线 ${(Math.abs(x.dev) * 100).toFixed(0)}% 个振幅，量能 ${x.vr.toFixed(1)} 倍——
+        <span style="color:${x.quality === "good" ? (x.side === "hi" ? "var(--sell)" : "var(--buy)") : "inherit"}">${T.esc(x.note)}</span></div>`;
+    });
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
     c.el.querySelector("[data-st]").innerHTML = st || '<div class="small mute">还没有当天走完的 5 分钟K。</div>';
   }

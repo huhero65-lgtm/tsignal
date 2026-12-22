@@ -494,6 +494,19 @@ def tresearch4_result(u=Depends(admin_user)):
     return tresearch.result4()
 
 
+@r.post("/admin/tresearch5")
+def tresearch5_start(u=Depends(admin_user)):
+    """缠论分 / 背驰分用到 5 分钟K上做T（逆着做、顺着做；一年数据）。"""
+    from . import tresearch
+    return tresearch.start5()
+
+
+@r.get("/admin/tresearch5")
+def tresearch5_result(u=Depends(admin_user)):
+    from . import tresearch
+    return tresearch.result5()
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""

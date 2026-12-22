@@ -231,3 +231,34 @@ def test_tresearch4_lines(env):
     assert out["state"]["msg"] == "完成", out["state"]
     r = out["result"]
     assert r["amp_model"]["train"]["n"] > 0 and "base" in r["touch"] and r["touch"]["base"]["groups"]
+
+
+def test_tresearch5_chan_on_5min(env):
+    import random
+    from app import tresearch
+    random.seed(4)
+    days = [f"2026-11-{d:02d}" for d in (2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 23)]
+    raw, px = [], 10.0
+    for d in days:
+        cl = []
+        for k in range(48):
+            px *= 1 + random.gauss(0, 0.005)
+            cl.append(round(px, 2))
+        raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+    bsdata.save("600519.SH", bsdata.parse_rows(raw))
+    tresearch.run5()
+    out = tresearch.result5()
+    assert out["state"]["msg"] == "完成", out["state"]
+    assert "缠论分 · 逆着做（顶卖底买）" in out["result"]["results"]
+
+
+def test_tscore_predicted_amp_and_touch_note():
+    from app import tscore
+    bars = [{"dt": f"2026-12-22 {9 + (35 + 5 * k) // 60:02d}:{(35 + 5 * k) % 60:02d}", "open": 10, "high": 10.3, "low": 9.9, "close": 10.1, "vol": 1000} for k in range(6)]
+    a, adj = tscore.predicted_amp(bars, 0.04, 10.0, 1e6, [0.0, 1.0, 0.0, 0.0])
+    assert adj and abs(a - (10.3 / 9.9 - 1)) < 1e-9          # 系数 b=1 时预计振幅 = 头 30 分钟振幅
+    assert tscore.predicted_amp(bars[:3], 0.04, 10.0, 1e6, [0, 1, 0, 0]) == (0.04, False)
+    assert tscore.touch_note("hi", 0.7, 0.6)[0] == "good"
+    assert tscore.touch_note("hi", 0.7, 2.0)[0] == "bad"
+    assert tscore.touch_note("lo", -0.7, 2.0)[0] == "good"
+    assert tscore.touch_note("lo", -0.3, 0.5)[0] == "bad"
