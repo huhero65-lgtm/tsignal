@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS stocks (
   float_shares REAL,                          -- 流通股本（股，腾讯行情当前值；算换手率 / 筹码用）
   updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS t_alert (           -- 持仓做T提示的盘中提醒（2026-12-22 起；同一条只推一次）
+  date TEXT NOT NULL, symbol TEXT NOT NULL, t TEXT NOT NULL, kind TEXT NOT NULL, side TEXT, price REAL, reason TEXT,
+  created_at TEXT, pushed_at TEXT, PRIMARY KEY (date, symbol, t, kind)
+);
 CREATE TABLE IF NOT EXISTS t_forward (         -- 做T提示试运行记账（2026-12-22 起每天收盘后按当时的规则复盘一遍，只算没见过的日子）
   date TEXT NOT NULL, symbol TEXT NOT NULL, model TEXT NOT NULL, rounds INTEGER, pnl_t REAL, wins INTEGER,
   kinds TEXT, hints TEXT, PRIMARY KEY (date, symbol, model)

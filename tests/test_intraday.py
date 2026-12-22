@@ -238,3 +238,34 @@ def test_v4_swing_confirmed_turns():
     assert kinds == ["先买（底已确认）", "卖出还原", "先卖（顶已确认）", "接回"], kinds
     assert h["hints"][1]["pnl"] > 0 and h["hints"][3]["pnl"] > 0
     assert [x["kind"] for x in intraday.hints(m5, day="2026-12-18", mode="v4", opts={"max_rounds": 1})["hints"]] == ["先买（底已确认）", "卖出还原"]
+
+
+def test_talerts_scan_push_once_and_status(env, monkeypatch):
+    """持仓做T提示：新提示推给持有人（数量按他的可做T股数），同一条只推一次，超过 15 分钟的旧提示不推；状态接口给每行用。"""
+    import datetime as dt
+    from app import auth, market, push, quotes, talerts
+    auth.create_user("zhao", "赵", "admin", "Zhao12345", must_change=False)
+    uid = db.q1("SELECT id FROM users WHERE username='zhao'")["id"]
+    db.ex("INSERT INTO holding(user_id,symbol,shares) VALUES(?,?,?)", (uid, "600519.SH", 9000))
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _today_sell_then_back()
+    m5.sort(key=lambda b: b["dt"])
+    monkeypatch.setattr(intraday, "fetch", lambda s, f: m5)
+    monkeypatch.setattr(quotes, "get", lambda syms: {})
+    monkeypatch.setitem(intraday.LIVE, "opts", {"flip": False, "min_score": 4, "exit": "A"})       # 让假数据在 10:50 左右出一条
+    monkeypatch.setattr(market, "is_trading_day", lambda d: True)
+    monkeypatch.setattr(push, "route", lambda u: ("group", None))
+    sent = []
+    monkeypatch.setattr(push, "send", lambda payloads, **k: sent.extend(payloads))
+    first = intraday.hints(m5, day="2026-12-18", mode="v2", opts={"flip": False, "min_score": 4, "exit": "A"})["hints"][0]
+    hh, mm = map(int, first["t"].split(":"))
+    at = lambda m: dt.datetime(2026, 12, 18, hh, mm, 5) + dt.timedelta(minutes=m)      # noqa: E731
+    monkeypatch.setattr(market, "now", lambda: at(1))
+    n = talerts.scan(now=at(1))
+    assert n >= 1 and sent and "3,000 股" in sent[0]["markdown"]["content"] and first["kind"] in sent[0]["markdown"]["content"]
+    assert talerts.scan(now=at(2)) == 0                      # 同一条不再推
+    db.ex("DELETE FROM t_alert"); sent.clear()
+    monkeypatch.setattr(market, "now", lambda: at(40))
+    talerts.scan(now=at(40))
+    assert not [p for p in sent if first["t"] in p["markdown"]["content"].split("\n")[1]]     # 40 分钟前的旧提示只记不推
+    st = talerts.status(["600519.SH"], now=at(1))
+    assert st["600519.SH"]["hints"][0]["kind"] == first["kind"]

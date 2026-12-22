@@ -345,6 +345,19 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     return out
 
 
+@r.get("/holdings/tstatus")
+def holding_tstatus(u=Depends(current_user)):
+    """持仓页每行的做T状态（今天的提示、没还原的那一笔、不做的原因），盘中页面每 30 秒取一次。"""
+    from . import talerts
+    syms = _hold_symbols(u)
+    st = talerts.status(syms)
+    sent = {(r["symbol"], r["t"], r["kind"]): r["pushed_at"] for r in db.q("SELECT symbol, t, kind, pushed_at FROM t_alert WHERE date=?", (str(market.today()),))}
+    for s, v in st.items():
+        for x in v.get("hints", []):
+            x["pushed_at"] = sent.get((s, x["t"], x["kind"]))
+    return {"rows": st, "now": market.now().isoformat(timespec="seconds"), "live": quotes.session_open()}
+
+
 @r.get("/holdings/trial")
 def holding_trial(u=Depends(current_user)):
     """做T提示试运行成绩：全部自选 + 持仓，以及我的持仓（只算 2026-12-22 起）。"""

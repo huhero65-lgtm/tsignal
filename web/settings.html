@@ -105,7 +105,7 @@ function fillParams() {
     Object.entries(h.thresholds || {}).map(([k, v]) => `${S.names[k].short} ${v[0]}/${v[1]}`).join("，") + `；ATR ${h.tp_atr}/${h.sl_atr}，${h.max_days} 天</div>`).join("");
   document.getElementById("wh").textContent = S.webhook_configured ? "已配置" : "未配置";
   document.getElementById("app").textContent = S.app_configured ? "已配置" : "未配置";
-  const lab = { intraday: "14:30 盘中预警", close: "15:30 收盘确认", failure: "任务失败告警（@ 管理员）", empty: "无信号也推送“今日无信号”", review: "每日大盘复盘（文字 + 长图，发到群）", price_alert: "盘中到价提醒（进行中的做T 碰到止盈 / 回补 / 止损价）" };
+  const lab = { intraday: "14:30 盘中预警", close: "15:30 收盘确认", failure: "任务失败告警（@ 管理员）", empty: "无信号也推送“今日无信号”", review: "每日大盘复盘（文字 + 长图，发到群）", price_alert: "盘中到价提醒（进行中的做T 碰到止盈 / 回补 / 止损价）", t_alert: "持仓做T提示（持仓页的日内提示一出来就推给持有人）" };
   document.getElementById("sw").innerHTML = Object.entries(lab).map(([k, v]) => `<label class="row" style="justify-content:space-between;min-height:36px;font-size:13px">${v}<input type="checkbox" data-sw="${k}" ${S.push[k] ? "checked" : ""} ${ed ? "" : "disabled"} style="width:20px;height:20px"></label>`).join("");
 }
 async function load() {

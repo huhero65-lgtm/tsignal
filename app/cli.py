@@ -53,6 +53,13 @@ def run(argv):
         except Exception as e:      # noqa: BLE001
             print(f"{market.now():%F %T} 到价提醒失败：{type(e).__name__}: {e}")
         try:
+            from . import talerts
+            k = talerts.scan()                       # 持仓做T提示：新出的提示推给持有人
+            if k:
+                print(f"{market.now():%F %T} 做T提示 {k} 条")
+        except Exception as e:      # noqa: BLE001
+            print(f"{market.now():%F %T} 做T提示失败：{type(e).__name__}: {e}")
+        try:
             r = quant.tick()
         except Exception as e:      # noqa: BLE001
             print(f"{market.now():%F %T} quant-tick 失败：{type(e).__name__}: {e}")
