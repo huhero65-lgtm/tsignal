@@ -2,6 +2,7 @@
 
 - 相对大盘强弱分：评分模型 v2（app/tmodel.py，一年 5 分钟线训练，学“接下来 60 分钟比大盘多涨 / 多跌多少”）每根走完的 5 分钟K打一次分，
   按训练时预测值的百分位换算成 −100（明显弱于大盘）～ +100（明显强于大盘）；≥ 98 分位标“偏强”、≤ 2 分位标“偏弱”。
+  只在 9:50–14:25 打分（和训练时一样）。
   一年回测里它能判断相对大盘的强弱（后半年排序相关 0.06），但判断不了绝对涨跌——大盘往哪走要自己判断。
   实时的大盘用中证 1000 分钟线（训练时用的是 125 只票的平均走势，量级接近）。
 - 参考价：平常的日内振幅 = 前 5 天振幅（最高 / 最低 − 1）中位数；今天低点出来后，高抛参考价 = 今日最低 ×（1 + 平常振幅），
@@ -83,7 +84,8 @@ def live(symbol, m5=None, closed_until=None):
         out["msg"] = "评分模型缺分位数据，需要重训"
         return out
     rows = tmodel.day_features(hist, day, _ctx(symbol, day), intraday.market_series(day))
-    rows = [r for r in rows if not cu or r[1] <= cu]
+    # 和训练时一样：开盘头 3 根（9:50 前）和 14:30 以后不打分（模型没学过这两段，分数会乱跳）
+    rows = [r for r in rows if (not cu or r[1] <= cu) and r[0] >= 3 and r[1] < intraday.RULES["last_open"]]
     if not rows:
         return out
     X = [[(f[k] if f[k] is not None else math.nan) for k in keep] for _, _, _, f in rows]
