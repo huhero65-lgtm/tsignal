@@ -1,16 +1,12 @@
-# 部署 46023b26 · 2026-12-22 15:16:37 · success
+# 部署 12c3da0c · 2026-12-22 16:01:15 · success
 
-提交：相对大盘强弱分只在 9:50–14:25 打分（和训练时一致）
+提交：日K数据源：腾讯接口出错先重试，再自动改用 BaoStock 前复权日K（添加持仓报“腾讯行情连接失败：HTTPStatusError”）；报错写明代码和 HTTP 状态；管理员诊断接口
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-tests/test_intraday.py: 1 warning
-tests/test_quant.py: 12 warnings
-tests/test_restricted.py: 3 warnings
-tests/test_sources.py: 1 warning
 tests/test_vp.py: 1 warning
   /home/runner/work/tsignal/tsignal/app/main.py:35: DeprecationWarning: 
           on_event is deprecated, use lifespan dependencies instead.
@@ -132,12 +128,16 @@ tests/test_restricted.py::test_watchlist_tags_restricted
   /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_watchlist_tags_restricted 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
+tests/test_sources.py::test_tencent_errors_are_source_errors
+  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_tencent_errors_are_source_errors 想联网（已拦下，当作连不上）：['public-api.baostock.com']
+    warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
+
 tests/test_vp.py::test_vp_flag_persist_api_and_push
   /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_vp_flag_persist_api_and_push 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-124 passed, 148 warnings in 132.02s (0:02:12)
+125 passed, 149 warnings in 90.73s (0:01:30)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.6G（已用 88%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-124 passed, 148 warnings in 163.73s (0:02:43)
+125 passed, 149 warnings in 165.47s (0:02:45)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 46023b2672925ec4d6f7bb166a4bcd1b202aeec9
+✓ 已启用版本 12c3da0c14afb016e957ede73a5a4f092e10d709
 ```
 
 ## 服务器状态
 
 ```
-版本：46023b2672925ec4d6f7bb166a4bcd1b202aeec9
+版本：12c3da0c14afb016e957ede73a5a4f092e10d709
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,30 +173,30 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                           PASSED UNIT                        ACTIVATES
-Tue 2026-12-22 15:30:00 CST    13min Mon 2026-12-21 15:30:00 CST   23h ago tsignal-close.timer         tsignal-close.service
-Tue 2026-12-22 15:35:00 CST    18min Mon 2026-12-21 15:35:00 CST   23h ago tsignal-market.timer        tsignal-market.service
-Tue 2026-12-22 17:10:00 CST 1h 53min Mon 2026-12-21 17:40:00 CST   21h ago tsignal-sector-export.timer tsignal-sector-export.service
-Tue 2026-12-22 18:00:30 CST 2h 43min Mon 2026-12-21 21:55:30 CST   17h ago tsignal-feed.timer          tsignal-feed.service
-Tue 2026-12-22 20:30:00 CST 5h 13min Mon 2026-12-21 20:30:00 CST   18h ago tsignal-backup.timer        tsignal-backup.service
+NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
+Tue 2026-12-22 17:10:00 CST  1h 8min Mon 2026-12-21 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
+Tue 2026-12-22 18:00:30 CST 1h 59min Mon 2026-12-21 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
+Tue 2026-12-22 20:30:00 CST 4h 28min Mon 2026-12-21 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
+Wed 2026-12-23 09:00:05 CST      16h Tue 2026-12-22 14:59:05 CST  1h 2min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Wed 2026-12-23 09:14:00 CST      17h Tue 2026-12-22 09:14:00 CST       6h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
-[auction] 交易日检查 ok 
-[auction] 竞价快照 ok 12 次，平均每次 5582 只；自选股 9:20 后加拍 15 次；同花顺实时竞价对照 286 条
-[auction] 竞价指标 ok 5459 只有竞价成交；按 v2（v1 + 匹配量按全市场前 30%、未匹配买单 ≥ 100 万，待验证） 标记抢筹 8 只，自选股没有
-[auction] 同花顺异动标签 ok 733 条，其中竞价抢筹 277 只，自选股 5 只：华丰科技、天通股份、国芯科技、飞天诚信、联合化学
-[auction] 同花顺核对 ok 官方竞价终态 5222 只
-ok 
-2026-12-22 09:30:06 到价提醒 1 条
-2026-12-22 09:31:08 到价提醒 1 条
-2026-12-22 09:33:06 到价提醒 1 条
-2026-12-22 10:30:06 到价提醒 1 条
-[intraday] 交易日检查 ok 
-[intraday] 取实时行情 ok 25/25（1 只停牌：珂玛科技）
-[intraday] 估算分 ok 12 条预警，按现价收盘会出 7 个信号
-[intraday] 推送 ok 2 条
+/srv/tsignal/releases/46023b2672925ec4d6f7bb166a4bcd1b202aeec9/app/vendor/gtja191.py:776: RuntimeWarning: invalid value encountered in divide
+  return (ctx.SMA((_HIGH - _LOW), 10, 2) / ctx.SMA(ctx.SMA((_HIGH - _LOW), 10, 2), 10, 2))
+/srv/tsignal/releases/46023b2672925ec4d6f7bb166a4bcd1b202aeec9/app/vendor/gtja191.py:434: RuntimeWarning: invalid value encountered in divide
+  return ctx.SUM((((_CLOSE - _LOW) - (_HIGH - _CLOSE)) / (_HIGH - _LOW) * ctx('VOLUME')), 20)
+/srv/tsignal/releases/46023b2672925ec4d6f7bb166a4bcd1b202aeec9/app/factorlib.py:63: RuntimeWarning: Mean of empty slice
+  return np.nanmean(x, axis=1)
+/srv/tsignal/releases/46023b2672925ec4d6f7bb166a4bcd1b202aeec9/app/factors.py:348: RuntimeWarning: Mean of empty slice
+  mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
+[market] 因子分 ok 打分 4992 只（2026-12-22），日K 330 天 5583 只，当天用腾讯补
+个股日K取不到 603316：腾讯行情连接失败：HTTPStatusError
+成分股失败，改用数据中心：东方财富不可用（clist）：RemoteProtocolError
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[market] 板块数据导出 ok 2 个板块，已写进 Supabase
+[market] 竞价结果 ok 全市场收盘 5574 只
 ok 
 
 /dev/vda2        40G   34G  4.6G  88% /
-Mem:            3723         918        2132           3         950        2804
+Mem:            3723         944        2052           3        1003        2778
 ```
