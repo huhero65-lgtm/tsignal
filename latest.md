@@ -1,6 +1,6 @@
-# 部署 818fa36a · 2026-12-22 13:38:23 · success
+# 部署 6531405e · 2026-12-22 13:49:14 · success
 
-提交：日内做T：持仓提示推送默认关（只在分时图上显示买卖点）；新方向研究：开盘预判震荡/单边日分别做、每只票分开定做法、开盘区间突破；BaoStock 可只补缺的持仓股
+提交：盘中高抛低吸评分模型（LightGBM）：每根 5 分钟K 34 个特征（均价线偏离、动量、量能、MACD/KDJ、分型、影线、位置、时间、大盘、相对强弱、量能节奏、日线背景），学之后 60 分钟涨跌；前半年训练、后半年检验（IC、十档、交易）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-122 passed, 146 warnings in 119.20s (0:01:59)
+123 passed, 146 warnings in 89.45s (0:01:29)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.6G（已用 88%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-122 passed, 146 warnings in 161.54s (0:02:41)
+123 passed, 146 warnings in 163.70s (0:02:43)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 818fa36a44071d81f4326f1278e418aabfdfbf62
+✓ 已启用版本 6531405e72668a02031c5e46ce87e6bd79885219
 ```
 
 ## 服务器状态
 
 ```
-版本：818fa36a44071d81f4326f1278e418aabfdfbf62
+版本：6531405e72668a02031c5e46ce87e6bd79885219
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,11 +174,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Tue 2026-12-22 13:39:05 CST      39s Tue 2026-12-22 13:38:05 CST      20s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Tue 2026-12-22 14:30:00 CST    51min Mon 2026-12-21 14:30:00 CST      23h ago tsignal-intraday.timer      tsignal-intraday.service
-Tue 2026-12-22 15:30:00 CST 1h 51min Mon 2026-12-21 15:30:00 CST      22h ago tsignal-close.timer         tsignal-close.service
-Tue 2026-12-22 15:35:00 CST 1h 56min Mon 2026-12-21 15:35:00 CST      22h ago tsignal-market.timer        tsignal-market.service
-Tue 2026-12-22 17:10:00 CST 3h 31min Mon 2026-12-21 17:40:00 CST      19h ago tsignal-sector-export.timer tsignal-sector-export.service
+Tue 2026-12-22 13:50:05 CST      46s Tue 2026-12-22 13:49:05 CST      13s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-22 14:30:00 CST    40min Mon 2026-12-21 14:30:00 CST      23h ago tsignal-intraday.timer      tsignal-intraday.service
+Tue 2026-12-22 15:30:00 CST 1h 40min Mon 2026-12-21 15:30:00 CST      22h ago tsignal-close.timer         tsignal-close.service
+Tue 2026-12-22 15:35:00 CST 1h 45min Mon 2026-12-21 15:35:00 CST      22h ago tsignal-market.timer        tsignal-market.service
+Tue 2026-12-22 17:10:00 CST 3h 20min Mon 2026-12-21 17:40:00 CST      20h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -198,5 +198,5 @@ ok
 2026-12-22 10:30:06 到价提醒 1 条
 
 /dev/vda2        40G   34G  4.6G  88% /
-Mem:            3723        1431        1393           3        1202        2291
+Mem:            3723        1310        1509           3        1208        2412
 ```
