@@ -640,7 +640,8 @@ const Intra = (() => {
         <b>相对大盘强弱分 ${L.score > 0 ? "+" : ""}${L.score}</b>（${L.t}，${lab}）：模型判断接下来一小时这只票${L.score >= 0 ? "比大盘强" : "比大盘弱"}的可能更大。</div>`;
     } else if (S.msg) st += `<div class="small mute">${T.esc(S.msg)}</div>`;
     if (R.day_low) st += `<div class="small" style="margin-top:6px">今天已走振幅 <b>${(R.amp_today * 100).toFixed(1)}%</b>，平常 ${(R.amp_usual * 100).toFixed(1)}%。
-      高抛参考 <b style="color:var(--sell)">${T.px(R.high_sell)}</b>（今日最低 ${T.px(R.day_low)} 起算），低吸参考 <b style="color:var(--buy)">${T.px(R.low_buy)}</b>（今日最高 ${T.px(R.day_high)} 起算）。</div>`;
+      高抛参考 <b style="color:var(--sell)">${T.px(R.high_sell)}</b>（今日最低 ${T.px(R.day_low)} 起算），低吸参考 <b style="color:var(--buy)">${T.px(R.low_buy)}</b>（今日最高 ${T.px(R.day_high)} 起算）。
+      ${R.amp_today >= R.amp_usual ? '<span class="mute">今天已经走出比平常大的振幅，两条参考价都在今天的波动范围里面了，今天参考意义不大。</span>' : ""}</div>`;
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
     c.el.querySelector("[data-st]").innerHTML = st || '<div class="small mute">还没有当天走完的 5 分钟K。</div>';
   }
