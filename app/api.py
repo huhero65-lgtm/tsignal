@@ -409,6 +409,22 @@ def holding_backtest(u=Depends(current_user)):
     return {"meta": res.get("_meta"), "rows": out}
 
 
+@r.post("/admin/tresearch")
+def tresearch_start(u=Depends(admin_user)):
+    """买卖点优化（一年 5 分钟线，前半年挑、后半年检验；后台跑）。"""
+    from . import tresearch
+    return tresearch.start()
+
+
+@r.get("/admin/tresearch")
+def tresearch_result(full: int = 0, u=Depends(admin_user)):
+    from . import tresearch
+    out = tresearch.result()
+    if out.get("result") and not full:
+        out["result"] = {k: v for k, v in out["result"].items() if k != "rows"}
+    return out
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""

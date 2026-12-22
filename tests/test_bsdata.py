@@ -109,3 +109,29 @@ def test_holdings_backtest_endpoint(env):
     bsdata.run_backtest(variants=["v1", "v2_F5"])
     rows = c.get("/api/holdings/backtest").json()["rows"]
     assert {r["key"] for r in rows} == {"v1", "v2_F5"} and [r for r in rows if r["live"]][0]["key"] == "v2_F5"
+
+
+def test_tresearch_runs_on_b5(env, monkeypatch):
+    """买卖点优化：候选点 + 大盘代理 + 组合模拟，前后半段分开统计。"""
+    from app import tresearch
+    for i, sym in enumerate(("600519.SH", "000001.SZ")):
+        raw = []
+        for d in ("2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"):
+            raw += _raw(d, [10.0 + (0.2 if (k // 6) % 2 else -0.2) for k in range(48)], [1000] * 48)
+        cl = [10.0 - 0.02 * k for k in range(13)] + [9.78, 9.80, 9.81, 9.80] + [9.78 - 0.009 * k for k in range(31)]
+        raw += _raw("2026-12-18", cl, [5000] + [1500] * 12 + [500] * 4 + [1500] * 31)
+        bsdata.save(sym, bsdata.parse_rows(raw))
+    tresearch.run()
+    out = tresearch.result()
+    assert out["state"]["msg"].startswith("完成"), out["state"]
+    r = out["result"]
+    assert r["meta"]["symbols"] == 2 and r["meta"]["events"] >= 1 and len(r["rows"]) == len(tresearch.FILTERS) * len(tresearch.MODS) * len(tresearch.EXITS)
+    ev = ("X", "d", 0, "10:00", "sell", 5, -1.5, 0.01, False, False, False, None, None, 0, 0)
+    path = (array_f([10.0, 9.9, 9.8, 9.7]), array_f([10.0] * 4), ["10:00", "10:05", "10:10", "14:50"])
+    assert abs(tresearch.pnl(ev, path, ("close", None)) - (10.0 / 9.7 - 1 - tresearch.COST)) < 1e-6
+    assert abs(tresearch.pnl(ev, path, ("tp", 1.0)) - (10.0 / 9.9 - 1 - tresearch.COST)) < 1e-6
+
+
+def array_f(xs):
+    from array import array
+    return array("f", xs)
