@@ -201,11 +201,21 @@ function toggleRow(sym, open, mobile) {
     if (!row) return;
     row.hidden = !open;
     if (b) { b.textContent = open ? "－" : "＋"; b.setAttribute("aria-expanded", open ? "true" : "false"); }
-    if (open) Intra.mount(r, row.querySelector("[data-ibox]")); else Intra.unmount(sym);
+    if (open) { fitBox(row.querySelector("[data-ibox]")); Intra.mount(r, row.querySelector("[data-ibox]")); } else Intra.unmount(sym);
   }
   open ? S.add(sym) : S.delete(sym);
   saveOpen(S);
 }
+// 展开的图固定成表格可见区域那么宽、横向滚动时贴在左边（不然会被表格撑到两三千像素宽，图跑到右边看不见）
+function fitBox(box) {
+  const sc = box && box.closest(".scroll");
+  if (!sc) return;
+  box.style.width = sc.clientWidth + "px";
+  box.style.position = "sticky";
+  box.style.left = "0";
+}
+window.addEventListener("resize", () => document.querySelectorAll("[data-irow]:not([hidden]) [data-ibox]").forEach(fitBox));
+
 function wireToggles(rows) {
   const mobile = window.matchMedia("(max-width: 860px)").matches;
   document.querySelectorAll("[data-tog]").forEach(b => b.onclick = () => toggleRow(b.dataset.tog, b.getAttribute("aria-expanded") !== "true", false));
