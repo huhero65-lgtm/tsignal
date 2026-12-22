@@ -457,6 +457,19 @@ def tmodel_result(version: str = "v1", u=Depends(admin_user)):
     return tmodel.result(version)
 
 
+@r.post("/admin/tresearch3")
+def tresearch3_start(u=Depends(admin_user)):
+    """MACD 金叉死叉（5 分钟、加大周期定方向、高位死叉 / 低位金叉）和交叉滞后（一年数据）。"""
+    from . import tresearch
+    return tresearch.start3()
+
+
+@r.get("/admin/tresearch3")
+def tresearch3_result(u=Depends(admin_user)):
+    from . import tresearch
+    return tresearch.result3()
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""

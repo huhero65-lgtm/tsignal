@@ -395,3 +395,143 @@ def result2():
     from . import bsdata
     p = bsdata.folder() / "tresearch2.json"
     return {"state": state2, "result": json.loads(p.read_text()) if p.exists() else None}
+
+
+# ---------------- MACD 金叉死叉（2026-12-22 用户：MACD 金叉死叉看图大体能看出顶底） ----------------
+# 测：5 分钟 MACD 金叉先买、死叉先卖（下一个反向交叉还原，最晚 14:50，有止损），以及
+#     + 30 / 60 分钟 MACD 定方向（大周期红柱只做金叉、绿柱只做死叉）、+ 高位死叉 / 低位金叉（死叉在零轴上、金叉在零轴下）；
+# 同时量滞后：死叉出现时价格已经离前面的高点多远、金叉时离低点多远，以及交叉之后到下一个反向交叉又走了多少。
+state3 = {"running": False, "msg": "", "started": None, "finished": None}
+
+
+def _agg(bars, n):
+    """5 分钟K合成 n×5 分钟K（按天内顺序每 n 根一组）。返回 [(最后一根的 dt, close)]。"""
+    out = []
+    for d, bs in sorted(intraday.split_days(bars).items()):
+        for k in range(0, len(bs), n):
+            g = bs[k:k + n]
+            out.append((g[-1]["dt"], g[-1]["close"]))
+    return out
+
+
+def run3():
+    from . import bsdata
+    state3.update(running=True, msg="计算", started=market.now().isoformat(timespec="seconds"), finished=None)
+    try:
+        syms = bsdata.symbols()
+        variants = {"5 分钟金叉买 / 死叉卖": {}, "+ 30 分钟定方向": {"tf": 6}, "+ 60 分钟定方向": {"tf": 12},
+                    "+ 高位死叉 / 低位金叉": {"zero": True}, "+ 30 分钟定方向 + 高位死叉 / 低位金叉": {"tf": 6, "zero": True}}
+        res = {k: [] for k in variants}
+        lag_top, lag_bot, after_dead, after_gold = [], [], [], []
+        alld = set()
+        for s in syms:
+            bars = bsdata.load(s)
+            if len(bars) < 500:
+                continue
+            closes = [b["close"] for b in bars]
+            dif, dea, hist = intraday.macd(closes)
+            big = {}
+            for tf in (6, 12):
+                ag = _agg(bars, tf)
+                _, _, h2 = intraday.macd([c for _, c in ag])
+                big[tf] = {dt_: h2[n] for n, (dt_, _) in enumerate(ag)}
+            days = intraday.split_days(bars)
+            ds = sorted(days)
+            # 每根 5 分钟K对应的“最近一根走完的大周期柱”
+            last_big = {6: None, 12: None}
+            bigv = {6: [], 12: []}
+            for b in bars:
+                for tf in (6, 12):
+                    if b["dt"] in big[tf]:
+                        last_big[tf] = big[tf][b["dt"]]
+                    bigv[tf].append(last_big[tf])
+            idx_of_day = {}
+            for n, b in enumerate(bars):
+                idx_of_day.setdefault(b["dt"][:10], []).append(n)
+            # 滞后统计（全天连续）
+            ext_hi, ext_lo, last_cross = closes[0], closes[0], None
+            for n in range(1, len(bars)):
+                c = closes[n]
+                ext_hi, ext_lo = max(ext_hi, c), min(ext_lo, c)
+                dead = dif[n - 1] >= dea[n - 1] and dif[n] < dea[n]
+                gold = dif[n - 1] <= dea[n - 1] and dif[n] > dea[n]
+                if dead or gold:
+                    if last_cross is not None:
+                        pn, pk = last_cross
+                        (after_gold if pk == "gold" else after_dead).append((c / closes[pn] - 1) if pk == "gold" else (closes[pn] / c - 1))
+                    if dead:
+                        lag_top.append(ext_hi / c - 1)
+                    else:
+                        lag_bot.append(c / ext_lo - 1)
+                    last_cross = (n, "dead" if dead else "gold")
+                    ext_hi = ext_lo = c
+            for k, d in enumerate(ds):
+                if k < 3 or len(days[d]) < 40:
+                    continue
+                alld.add(d)
+                ids = idx_of_day[d]
+                band, _ = intraday.band_of([days[x] for x in ds[max(0, k - 5):k]])
+                stop = max(intraday.RULES["stop_min"], band * intraday.RULES["stop_band"])
+                times = [bars[n]["dt"][11:16] for n in ids]
+                end = next((m for m, t in enumerate(times) if t >= intraday.RULES["force"]), len(times) - 1)
+                for name, o in variants.items():
+                    pos, rounds = None, 0
+                    for m in range(1, end + 1):
+                        n = ids[m]
+                        t, c = times[m], closes[n]
+                        dead = dif[n - 1] >= dea[n - 1] and dif[n] < dea[n]
+                        gold = dif[n - 1] <= dea[n - 1] and dif[n] > dea[n]
+                        if pos:
+                            side, p0 = pos
+                            g = (c / p0 - 1) if side == "buy" else (p0 / c - 1)
+                            if g <= -stop or m == end or (side == "buy" and dead) or (side == "sell" and gold):
+                                res[name].append((d, g))
+                                pos = None
+                            else:
+                                continue
+                        if rounds >= 2 or t < "09:45" or t >= intraday.RULES["last_open"]:
+                            continue
+                        side = "buy" if gold else "sell" if dead else None
+                        if not side:
+                            continue
+                        if o.get("tf"):
+                            hv = bigv[o["tf"]][n]
+                            if hv is None or (side == "buy" and hv <= 0) or (side == "sell" and hv >= 0):
+                                continue
+                        if o.get("zero") and ((side == "buy" and dif[n] >= 0) or (side == "sell" and dif[n] <= 0)):
+                            continue
+                        pos, rounds = (side, c), rounds + 1
+        days = sorted(alld)
+        split = days[len(days) // 2]
+        out = {"meta": {"symbols": len(syms), "split": split, "at": market.now().isoformat(timespec="seconds")}, "results": {}}
+        for name, rs in res.items():
+            tr = [x for x in rs if x[0] < split]
+            te = [x for x in rs if x[0] >= split]
+            out["results"][name] = {"per_stock_day": len(rs) / max(1, len(days) * len(syms)),
+                                    **{f"{p}_{ck}": _stats(x, c) for p, x in (("train", tr), ("test", te)) for ck, c in (("lo", 0.001), ("mid", MID), ("hi", 0.0017))}}
+        med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None      # noqa: E731
+        avg = lambda xs: sum(xs) / len(xs) if xs else None      # noqa: E731
+        out["lag"] = {"dead_from_high_avg": avg(lag_top), "dead_from_high_med": med(lag_top), "gold_from_low_avg": avg(lag_bot),
+                      "gold_from_low_med": med(lag_bot), "after_dead_avg": avg(after_dead), "after_gold_avg": avg(after_gold),
+                      "after_dead_win": sum(1 for x in after_dead if x > 0) / len(after_dead) if after_dead else None,
+                      "after_gold_win": sum(1 for x in after_gold if x > 0) / len(after_gold) if after_gold else None, "n": len(lag_top) + len(lag_bot)}
+        (bsdata.folder() / "tresearch3.json").write_text(json.dumps(out, ensure_ascii=False))
+        state3["msg"] = "完成"
+    except Exception as e:      # noqa: BLE001
+        log.exception("MACD 研究失败")
+        state3["msg"] = f"失败：{type(e).__name__} {e}"[:200]
+    finally:
+        state3.update(running=False, finished=market.now().isoformat(timespec="seconds"))
+
+
+def start3():
+    if state3["running"]:
+        return {"ok": False, "msg": "已经在跑了"}
+    threading.Thread(target=run3, daemon=True).start()
+    return {"ok": True, "msg": "开始（大约 3 分钟）"}
+
+
+def result3():
+    from . import bsdata
+    p = bsdata.folder() / "tresearch3.json"
+    return {"state": state3, "result": json.loads(p.read_text()) if p.exists() else None}

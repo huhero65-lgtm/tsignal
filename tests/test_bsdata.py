@@ -181,3 +181,24 @@ def test_tmodel_features_and_train(env, monkeypatch):
     tmodel.run("v2")
     r2 = tmodel.result("v2")["result"]
     assert r2["meta"]["target"] == "excess" and "mkt" not in r2["meta"]["features"] and r2.get("ic_test_excess")
+
+
+def test_tresearch3_macd(env):
+    import random
+    from app import tresearch
+    random.seed(2)
+    days = [f"2026-11-{d:02d}" for d in (2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17)]
+    for sym in ("600519.SH",):
+        raw, px = [], 10.0
+        for d in days:
+            cl = []
+            for k in range(48):
+                px *= 1 + random.gauss(0, 0.004)
+                cl.append(round(px, 2))
+            raw += _raw(d, cl, [1000] * 48)
+        bsdata.save(sym, bsdata.parse_rows(raw))
+    tresearch.run3()
+    out = tresearch.result3()
+    assert out["state"]["msg"] == "完成", out["state"]
+    r = out["result"]
+    assert "+ 30 分钟定方向" in r["results"] and r["lag"]["n"] > 0 and r["lag"]["dead_from_high_avg"] >= 0
