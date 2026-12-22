@@ -1,8 +1,8 @@
-# 部署 307551b1 · 2026-12-22 16:26:20 · success
+# 部署 f0613618 · 2026-12-22 16:36:49 · success
 
-提交：做T：参考线按开盘半小时修正振幅 + 碰线时按偏离 / 量能给经验结论；缠论用到 5 分钟K的研究
+提交：缠论 5 分钟研究：加区间套（日线缠论区域 + 5 分钟分型）和对照组
 
-- tscore：10:00 后预计振幅 = 平常振幅 × exp(线性模型)，系数取 tresearch4 前半年拟合（后半年误差 0.26 vs 0.35）
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-128 passed, 149 warnings in 131.46s (0:02:11)
+128 passed, 149 warnings in 113.07s (0:01:53)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.6G（已用 88%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-128 passed, 149 warnings in 163.50s (0:02:43)
+128 passed, 149 warnings in 164.17s (0:02:44)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 307551b1de303c7c90aad0fb23d6b6154ee356ff
+✓ 已启用版本 f06136183a8e9ba25375d39899737ed6d8949c21
 ```
 
 ## 服务器状态
 
 ```
-版本：307551b1de303c7c90aad0fb23d6b6154ee356ff
+版本：f06136183a8e9ba25375d39899737ed6d8949c21
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,10 +174,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Tue 2026-12-22 17:10:00 CST    43min Mon 2026-12-21 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
-Tue 2026-12-22 18:00:30 CST 1h 34min Mon 2026-12-21 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
-Tue 2026-12-22 20:30:00 CST  4h 3min Mon 2026-12-21 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
-Wed 2026-12-23 09:00:05 CST      16h Tue 2026-12-22 14:59:05 CST 1h 27min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Tue 2026-12-22 17:10:00 CST    33min Mon 2026-12-21 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
+Tue 2026-12-22 18:00:30 CST 1h 23min Mon 2026-12-21 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
+Tue 2026-12-22 20:30:00 CST 3h 53min Mon 2026-12-21 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
+Wed 2026-12-23 09:00:05 CST      16h Tue 2026-12-22 14:59:05 CST 1h 37min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
 Wed 2026-12-23 09:14:00 CST      16h Tue 2026-12-22 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
@@ -198,5 +198,5 @@ Wed 2026-12-23 09:14:00 CST      16h Tue 2026-12-22 09:14:00 CST       7h ago ts
 ok 
 
 /dev/vda2        40G   34G  4.6G  88% /
-Mem:            3723         945        1988           3        1066        2777
+Mem:            3723         948        1981           3        1070        2774
 ```
