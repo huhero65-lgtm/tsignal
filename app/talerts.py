@@ -29,9 +29,10 @@ def compute(symbol, now=None, quote=None):
     q = quote if quote is not None else (quotes.get([symbol]).get(symbol) or {})
     prev = q.get("prev_close")
     up, dn = intraday._limits(symbol, prev) if prev else (None, None)
+    L = intraday.live_for(day)
     return intraday.hints(m5, day=day, up=up, down=dn, closed_until=intraday._closed_until(day),
-                          ctx=intraday.daily_ctx(symbol, day), paused=intraday._paused(m5, day, symbol),
-                          mode=intraday.LIVE["mode"], opts=intraday.LIVE["opts"])
+                          ctx=intraday.live_ctx(symbol, day), paused=intraday._paused(m5, day, symbol),
+                          mode=L["mode"], opts=L["opts"])
 
 
 def _age_min(t, now):
@@ -105,7 +106,7 @@ def build(fresh, holds, now):
         if not lines:
             continue
         txt = (f"**做T提示 · 持仓 {now:%H:%M}**\n" + "\n".join(lines)
-               + f"\n<font color=\"comment\">{intraday.LIVE['key']} 顺势（试运行，一年回测大约打平），仅供参考</font>")
+               + f"\n<font color=\"comment\">{intraday.live_for(str(now.date()))['version'].split('：')[0]}，仅供参考</font>")
         if rt[0] == "app":
             out.append(push._md(txt, [rt[1]]))
         else:

@@ -269,3 +269,24 @@ def test_talerts_scan_push_once_and_status(env, monkeypatch):
     assert not [p for p in sent if first["t"] in p["markdown"]["content"].split("\n")[1]]     # 40 分钟前的旧提示只记不推
     st = talerts.status(["600519.SH"], now=at(1))
     assert st["600519.SH"]["hints"][0]["kind"] == first["kind"]
+
+
+def test_v31_market_filter_and_switch_date(monkeypatch):
+    """v3.1：顺势信号还要大盘同向、个股比大盘弱 / 强；2026-12-23 起生效；取不到大盘就不提示。"""
+    assert intraday.live_for("2026-12-22")["key"] == "v3" and intraday.live_for("2026-12-23")["key"] == "v31"
+    cl = [10.0 - 0.02 * k for k in range(13)] + [9.78, 9.80, 9.81, 9.80] + [9.78 - 0.009 * k for k in range(31)]
+    vol = [5000] + [1500] * 12 + [500] * 4 + [1500] * 31
+    m5 = _history() + _day("2026-12-15", [10.0] * 48, [1000] * 48) + _day("2026-12-18", cl, vol, [None] * 16 + [9.82])
+    m5.sort(key=lambda b: b["dt"])
+    base = {"flip": True, "min_score": 3}
+    h0 = intraday.hints(m5, day="2026-12-18", mode="v2", opts=base)
+    assert h0["hints"] and h0["hints"][0]["kind"] == "顺势先卖"
+    t0 = h0["hints"][0]["t"]
+    times = [b["dt"][11:16] for b in m5 if b["dt"].startswith("2026-12-18")]
+    falling = {t: -0.001 * k for k, t in enumerate(times)}            # 大盘一路跌，跌得比个股少
+    rising = {t: 0.001 * k for k, t in enumerate(times)}
+    ok = intraday.hints(m5, day="2026-12-18", mode="v2", opts=dict(base, mkt=True), ctx={"prev_close": 10.0, "mkt": falling})
+    assert ok["hints"] and ok["hints"][0]["t"] == t0 and "大盘也在跌" in ok["hints"][0]["reason"]
+    assert intraday.hints(m5, day="2026-12-18", mode="v2", opts=dict(base, mkt=True), ctx={"prev_close": 10.0, "mkt": rising})["hints"] == []
+    none = intraday.hints(m5, day="2026-12-18", mode="v2", opts=dict(base, mkt=True), ctx={"prev_close": 10.0})
+    assert none["hints"] == [] and any("大盘" in b for b in none["blocks"])

@@ -334,7 +334,8 @@ function btTable(BT) {
         <td class="r num">${r.per_day == null ? "—" : r.per_day.toFixed(2)}</td><td class="r num">${r.win_rate == null ? "—" : (r.win_rate * 100).toFixed(0) + "%"}</td>
         <td class="r num"><b>${pc(r.avg_round)}</b></td><td class="r num">${r.halves.map(h => pc(h.avg_round)).join(" / ")}</td><td class="r num">${r.months_pos} / ${r.months}</td></tr>`).join("")}
     </tbody></table></div>
-    <div class="pad tiny mute">结论：一年、${BT.meta ? BT.meta.symbols : ""} 只票上，所有日内规则扣完成本都不赚钱；“现在用的”顺势版大约打平（扣成本前每轮约 +0.18%），所以试运行只做对照、提示仅供参考。</div>`;
+    <div class="pad tiny mute">按 0.2% 成本，一年、${BT.meta ? BT.meta.symbols : ""} 只票上所有日内规则都不赚钱；顺势版扣成本前每轮约 +0.12%（前半年）/ +0.26%（后半年）。
+      按你的佣金万一（一来一回约 0.07% + 滑点，合计 0.10%–0.13%），12-23 起用的“顺势 + 大盘过滤”前半年每轮 +0.03%～+0.06%、后半年 +0.17%～+0.20%，前后都为正但幅度不大，所以仍是试运行、提示仅供参考。</div>`;
 }
 
 function editHold(r) {
@@ -553,6 +554,7 @@ const Intra = (() => {
         箭头 = 做T提示（向下绿 = 卖，向上红 = 买），按 5 分钟K、只用走完的K线算，盘中每 30 秒刷新。<br>
         现在用的是<b>顺势版（试运行）</b>：每根 5 分钟K按偏离均价线、量价背离、MACD 背离、KDJ 高低位交叉、顶底分型打“见顶分 / 见底分”。
         回测里分数高的地方多半不是转折、而是波段还在走，所以见底分 ≥ 5 → 先卖、尾盘接回；见顶分 ≥ 5 → 先买、尾盘卖出；中间只看止损，14:50 一定还原。
+        <b>2026-12-23 起加大盘过滤</b>：大盘（中证1000）近 30 分钟也在同方向走、个股比大盘更弱（先卖）/ 更强（先买）才提示。
         结构走坏、平台突破日、量能极端、昨天止损过不做；一天最多一轮。成绩只算 2026-12-22 起，攒够 20 个交易日再决定能不能照着做。</div>
       <div class="scroll"><table class="tight"><thead><tr><th>时间</th><th>提示</th><th class="r">价格</th><th class="r">数量</th><th>理由</th><th class="r">这一轮净收益</th></tr></thead><tbody data-hl></tbody></table></div>
     </section>`;
