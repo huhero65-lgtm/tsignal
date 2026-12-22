@@ -250,6 +250,7 @@ def test_tresearch5_chan_on_5min(env):
     out = tresearch.result5()
     assert out["state"]["msg"] == "完成", out["state"]
     assert "缠论分 · 逆着做（顶卖底买）" in out["result"]["results"]
+    assert "区间套 · 日线底部区域 + 5 分钟底分型先买后卖" in out["result"]["results"]
 
 
 def test_tscore_predicted_amp_and_touch_note():

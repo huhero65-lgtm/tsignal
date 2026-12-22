@@ -710,10 +710,15 @@ def run5():
     state5.update(running=True, msg="计算", started=market.now().isoformat(timespec="seconds"), finished=None)
     try:
         syms = bsdata.symbols()
-        V = {"缠论分 · 逆着做（顶卖底买）": ("chan", False), "缠论分 · 顺着做": ("chan", True),
-             "背驰分 · 逆着做": ("chan2", False), "背驰分 · 顺着做": ("chan2", True)}
-        res = {k: [] for k in V}
+        # (指标, 顺着做?, 日线区域)：日线区域 bot = 前一天收盘时日K缠论分 ≤ −40（底部区域）只做先买后卖；top 同理只做先卖后买（区间套）
+        V = {"缠论分 · 逆着做（顶卖底买）": ("chan", False, None), "缠论分 · 顺着做": ("chan", True, None),
+             "背驰分 · 逆着做": ("chan2", False, None), "背驰分 · 顺着做": ("chan2", True, None),
+             "区间套 · 日线底部区域 + 5 分钟底分型先买后卖": ("chan", False, "bot"),
+             "区间套 · 日线顶部区域 + 5 分钟顶分型先卖后买": ("chan", False, "top")}
+        BASE = {"对照 · 日线底部区域 10:00 买 14:50 卖": "bot", "对照 · 日线顶部区域 10:00 卖 14:50 买": "top"}
+        res = {k: [] for k in list(V) + list(BASE)}
         alld = set()
+        zone_days = {"bot": 0, "top": 0}
         for s in syms:
             bars = bsdata.load(s)
             if len(bars) < 600:
@@ -723,6 +728,12 @@ def run5():
                                "amount": [b["close"] * (b["vol"] or 0) for b in bars]})
             g = core.base_features(df)
             sc = {"chan": core.score_chan(g), "chan2": core.score_chan2(g)}
+            # 日线：用 5 分钟K合成日K，算系统的日K缠论分（不复权数据，除权日会有一点偏差）
+            dd = (df.assign(day=df.date.str[:10]).groupby("day")
+                  .agg(open=("open", "first"), high=("high", "max"), low=("low", "min"), close=("close", "last"), amount=("amount", "sum"))
+                  .reset_index().rename(columns={"day": "date"}))
+            gd = core.base_features(dd)
+            dsc = dict(zip(gd["date"], core.score_chan(gd)))
             days = intraday.split_days(bars)
             ds = sorted(days)
             idx = {}
@@ -738,7 +749,19 @@ def run5():
                 stop = max(intraday.RULES["stop_min"], band * intraday.RULES["stop_band"])
                 times = [bars[n]["dt"][11:16] for n in ids]
                 end = next((m for m, t in enumerate(times) if t >= intraday.RULES["force"]), len(times) - 1)
-                for name, (ind, flip) in V.items():
+                zs = dsc.get(ds[k - 1], 0) or 0
+                zone = "bot" if zs <= -40 else "top" if zs >= 40 else None
+                if zone:
+                    zone_days[zone] += 1
+                for name, zb in BASE.items():
+                    if zone == zb:
+                        m0 = next((m for m, t in enumerate(times) if t >= "10:00"), None)
+                        if m0 is not None and m0 < end:
+                            p0, p1 = closes[ids[m0]], closes[ids[end]]
+                            res[name].append((d, p1 / p0 - 1 if zb == "bot" else p0 / p1 - 1))
+                for name, (ind, flip, zr) in V.items():
+                    if zr and zone != zr:
+                        continue
                     S_, B_ = core.THRESHOLDS[ind]
                     arr = sc[ind]
                     pos, rounds = None, 0
@@ -763,11 +786,13 @@ def run5():
                             side = "buy" if flip else "sell"
                         elif bot:
                             side = "sell" if flip else "buy"
+                        if side and zr and side != ("buy" if zr == "bot" else "sell"):
+                            side = None
                         if side:
                             pos, rounds = (side, c), rounds + 1
         days = sorted(alld)
         split = days[len(days) // 2]
-        out = {"meta": {"symbols": len(syms), "split": split, "at": market.now().isoformat(timespec="seconds")}, "results": {}}
+        out = {"meta": {"symbols": len(syms), "split": split, "zone_days": zone_days, "at": market.now().isoformat(timespec="seconds")}, "results": {}}
         for name, rs in res.items():
             tr = [x for x in rs if x[0] < split]
             te = [x for x in rs if x[0] >= split]
