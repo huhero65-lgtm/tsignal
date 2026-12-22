@@ -8,6 +8,9 @@
 - 参考价：平常的日内振幅 = 前 5 天振幅（最高 / 最低 − 1）中位数；今天低点出来后，高抛参考价 = 今日最低 ×（1 + 平常振幅），
   高点出来后，低吸参考价 = 今日最高 ÷（1 + 平常振幅）——“如果今天按平常的振幅走，高点 / 低点大概在这儿”。
 - 波段延续提醒：最后一根走完的K线见顶 / 见底分 ≥ 5 时提示——一年数据里这种时候多半波段还会继续，别急着逆着做。
+- 2026-12-22 用户：线会变就没参考价值 → 改成 10:00 定线、当天不变：10:00 均价线 ±（预计振幅 / 2）。
+  一年数据后半年：离 10:00 后实际最高 / 最低的中位误差约 1.1% / 1.0%（跟着最高最低移动的旧画法 1.0%，开盘价 ± 半个平常振幅 1.5%）；
+  两边挂单做T（先碰到的开仓、碰到另一条或 14:50 还原）毛收益 −0.06%/轮（旧画法 −0.15%），扣万一成本还是亏——只作参考。
 - 2026-12-22 用户：参考线结合偏离和量能做得更准（app/tresearch.py run4 检验）：
   · 10:00 后振幅按开盘 30 分钟修正：预计振幅 = 平常振幅 × exp(a + b·ln(头 30 分钟振幅 / 平常) + c·ln(量能节奏) + d·缺口 / 平常)，
     系数用前半年拟合（data/b5/tresearch4.json），后半年误差比直接用平常振幅小约四分之一；
@@ -119,30 +122,34 @@ def live(symbol, m5=None, closed_until=None):
     pc = ctx.get("prev_close") or (tb[0]["open"] if tb else None)
     done = [tb[x["j"]] for x in use]
     A, adj = predicted_amp(done, amp, pc, ctx.get("avg_amt"), amp_coef()) if amp else (amp, False)
-    # 参考价（用走完的K线）
+    # 参考价：10:00（头 6 根 5 分钟K走完）定下来，当天不再变——10:00 均价线 ±（预计振幅 / 2）（app/tresearch.py run6 比过几种画法）
     if use and A:
         hi = max(b["high"] for b in done)
         lo = min(b["low"] for b in done)
-        out["refs"] = {"high_sell": round(lo * (1 + A), 3), "low_buy": round(hi / (1 + A), 3),
-                       "day_high": hi, "day_low": lo, "amp_today": hi / lo - 1 if lo else None, "amp_usual": amp,
-                       "amp_pred": A, "amp_adjusted": adj}
-        # 10:00 后第一次碰到压力线 / 支撑线：按偏离均价线和量能给经验比例
-        h_, l_, vols, seen = None, None, [], set()
-        for x in use:
-            b = tb[x["j"]]
-            if x["j"] >= 6 and h_ is not None:
+        out["refs"] = {"day_high": hi, "day_low": lo, "amp_today": hi / lo - 1 if lo else None, "amp_usual": amp,
+                       "amp_pred": A, "amp_adjusted": adj, "fixed": len(done) >= 6}
+        if len(done) >= 6:          # 10:00 那根走完（没有振幅模型系数时用平常振幅）
+            f6 = tb[:6]
+            vv = sum((b["vol"] or 0) for b in f6)
+            vw10 = sum(b["close"] * (b["vol"] or 0) for b in f6) / vv if vv else f6[-1]["close"]
+            hs, lb = vw10 * (1 + A / 2), vw10 / (1 + A / 2)
+            out["refs"].update(high_sell=round(hs, 3), low_buy=round(lb, 3), vwap10=round(vw10, 3))
+            # 10:00 后第一次碰到压力线 / 支撑线：按偏离均价线和量能给经验比例
+            vols, seen = [tb[j]["vol"] or 0 for j in range(6)], set()
+            for x in use:
+                if x["j"] < 6:
+                    continue
+                b = tb[x["j"]]
                 med = sorted(vols)[len(vols) // 2] if vols else 1
                 vr = (sum(vols[-2:]) + (b["vol"] or 0)) / 3 / med if med else 1
-                for side, hit, line in (("hi", b["high"] >= l_ * (1 + A), l_ * (1 + A)), ("lo", b["low"] <= h_ / (1 + A), h_ / (1 + A))):
+                for side, hit, line in (("hi", b["high"] >= hs, hs), ("lo", b["low"] <= lb, lb)):
                     if hit and side not in seen:
                         seen.add(side)
                         prev_vw = use[max(0, use.index(x) - 1)]["vwap"]
                         dev = (line / prev_vw - 1) / A
                         q, note = touch_note(side, dev, vr)
                         out["touches"].append({"t": x["t"], "side": side, "line": round(line, 3), "dev": dev, "vr": vr, "quality": q, "note": note})
-            h_ = b["high"] if h_ is None else max(h_, b["high"])
-            l_ = b["low"] if l_ is None else min(l_, b["low"])
-            vols.append(b["vol"] or 0)
+                vols.append(b["vol"] or 0)
         last = use[-1]
         if last["top"] >= 5 and last["top_ok"]:
             out["trend_note"] = f"{last['t']} 出现明显见顶形态（{last['top']} 分：{'、'.join(last['top_why'])}）——一年数据里这种时候多半还会继续往上走，别急着高抛"

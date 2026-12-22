@@ -187,8 +187,8 @@ def test_tmodel_features_and_train(env, monkeypatch):
     monkeypatch.setattr(intraday, "market_series", lambda day: {})
     m5 = intraday.stored("600519.SH", "b5")
     v = tscore.live("600519.SH", m5=m5, closed_until="")
-    assert v["ok"] and v["series"] and -100 <= v["latest"]["score"] <= 100 and v["refs"]["high_sell"] > v["refs"]["day_low"]
-    assert v["refs"]["low_buy"] < v["refs"]["day_high"]
+    assert v["ok"] and v["series"] and -100 <= v["latest"]["score"] <= 100 and v["refs"]["high_sell"] > v["refs"]["vwap10"] > v["refs"]["low_buy"]
+    assert v["refs"]["fixed"]
 
 
 def test_tresearch3_macd(env):
@@ -282,3 +282,4 @@ def test_tresearch6_fixed_lines(env):
     out = tresearch.result6()
     assert out["state"]["msg"] == "完成", out["state"]
     assert len(out["result"]["results"]) == 5
+    assert "groups" in out["result"]

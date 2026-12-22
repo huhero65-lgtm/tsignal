@@ -838,6 +838,7 @@ def run6():
         V = ["开盘就定：开盘价 ± 半个平常振幅", "10:00 定：头半小时最低 ×（1+预计振幅）/ 最高 ÷（1+预计振幅）",
              "10:00 定：均价线 ± 半个预计振幅", "10:00 定：头半小时中点 ± 半个预计振幅", "现在的：跟着当天最高 / 最低移动"]
         rec = {v: [] for v in V}           # (day, hi_err, lo_err, hi_touch, lo_touch, hi_rev, lo_rev, trade_gross or None)
+        grp = []                           # 选中的画法（10:00 均价线）碰线时：(day, side, 偏离档, 量能档, 一小时后收益)
         alld = set()
         for s in syms:
             days = intraday.split_days(bsdata.load(s))
@@ -865,6 +866,11 @@ def run6():
                 fixed = {V[0]: (o * (1 + amp / 2), o / (1 + amp / 2)), V[1]: (lo6 * (1 + A), hi6 / (1 + A)),
                          V[2]: (vw * (1 + A / 2), vw / (1 + A / 2)), V[3]: ((hi6 * lo6) ** 0.5 * (1 + A / 2), (hi6 * lo6) ** 0.5 / (1 + A / 2))}
                 act_hi = max(b["high"] for b in tb[6:]); act_lo = min(b["low"] for b in tb[6:])
+                cvw, cp, cv = [], 0.0, 0.0
+                for b in tb:
+                    cp += b["close"] * (b["vol"] or 0); cv += b["vol"] or 0
+                    cvw.append(cp / cv if cv else b["close"])
+                vols = [b["vol"] or 0 for b in tb]
                 for v in V:
                     # 每根K线时刻的线价（固定的不变；移动的用这根之前的最高 / 最低）
                     lines = []
@@ -901,6 +907,17 @@ def run6():
                                 p1 = hs; break
                         trade = p0 / p1 - 1 if side == "hi" else p1 / p0 - 1
                     rec[v].append((d, hi_err, lo_err, ht is not None, lt is not None, rev(ht, "hi"), rev(lt, "lo"), trade))
+                    if v == V[2]:
+                        for side, t in (("hi", ht), ("lo", lt)):
+                            if t is None:
+                                continue
+                            m = t[0]
+                            pv = sorted(vols[:m]); med = pv[len(pv) // 2] or 1
+                            vr = (vols[m - 2] + vols[m - 1] + vols[m]) / 3 / med
+                            dv = abs((t[1] / cvw[m - 1] - 1) / A)
+                            db = "偏离小（< 1/4 振幅）" if dv < 0.25 else "偏离中（1/4–1/2）" if dv < 0.5 else "偏离大（> 1/2 振幅）"
+                            vb = "缩量（< 0.8 倍）" if vr < 0.8 else "放量（> 1.5 倍）" if vr > 1.5 else "平量"
+                            grp.append((d, side, db, vb, rev(t, side)))
         days_sorted = sorted(alld)
         split = days_sorted[len(days_sorted) // 2]
         out = {"meta": {"symbols": len(syms), "split": split, "at": market.now().isoformat(timespec="seconds"), "coef": coef}, "results": {}}
@@ -918,6 +935,12 @@ def run6():
                             "lo_rev60": sum(1 for g in lr if g > 0) / len(lr) if lr else None, "lo_gross60": sum(lr) / len(lr) if lr else None,
                             "trade": _stats(tr, MID)}
             out["results"][v] = o2
+        gs = {}
+        for d, side, db, vb, g in grp:
+            gs.setdefault((("压力线" if side == "hi" else "支撑线"), db, vb), []).append((d, g))
+        out["groups"] = [{"group": " · ".join(k), **{p: {"n": len(x), "rev60": sum(1 for _, g in x if g > 0) / len(x), "gross": sum(g for _, g in x) / len(x)}
+                                                      for p, x in (("train", [y for y in v if y[0] < split]), ("test", [y for y in v if y[0] >= split])) if x}}
+                         for k, v in sorted(gs.items())]
         (bsdata.folder() / "tresearch6.json").write_text(json.dumps(out, ensure_ascii=False))
         state6["msg"] = "完成"
     except Exception as e:      # noqa: BLE001

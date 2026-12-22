@@ -559,8 +559,9 @@ const Intra = (() => {
         <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
         到极端（前后 2%）标“偏强 / 偏弱”；只在 9:50–14:25 打分（模型只学过这一段）。一年回测里它能看出相对大盘的强弱，但看不出绝对涨跌——大盘往哪走要你自己判断：
         看空大盘、这只票又偏弱，是较好的高抛时机；看多大盘、这只票又偏强，是较好的低吸时机。<br>
-        <b>高抛 / 低吸参考价</b>：按这只票平常的日内振幅（前 5 天中位数）——今天低点出来后，高抛参考 = 今日最低 ×（1 + 平常振幅）；
-        高点出来后，低吸参考 = 今日最高 ÷（1 + 平常振幅）。是“按平常的振幅，今天高点 / 低点大概在哪”，不是一定会到。<br>
+        <b>高抛 / 低吸参考价</b>：<b>10:00 定下来，当天不再变</b>，可以提前挂单。先按开盘半小时的振幅、量能和跳空预计今天的振幅，
+        高抛参考 = 10:00 均价线 ×（1 + 预计振幅 / 2），低吸参考 = 10:00 均价线 ÷（1 + 预计振幅 / 2）。是“今天高点 / 低点大概在哪”，不是一定会到：
+        一年数据里离 10:00 后实际最高 / 最低的中位误差约 1%，各有约三分之一的天数会碰到。<br>
         MACD 金叉死叉、KDJ 照样画着供参考：一年数据里 5 分钟交叉出现时价格平均已经离高点 / 低点 1% 多，交叉之后到下一个交叉平均几乎不涨不跌，所以不当成买卖点。</div>
     </section>`;
   }
@@ -653,8 +654,8 @@ const Intra = (() => {
     } else if (S.msg) st += `<div class="small mute">${T.esc(S.msg)}</div>`;
     const AP = R.amp_pred || R.amp_usual;
     if (R.day_low) st += `<div class="small" style="margin-top:6px">今天已走振幅 <b>${(R.amp_today * 100).toFixed(1)}%</b>，平常 ${(R.amp_usual * 100).toFixed(1)}%${R.amp_adjusted ? `，按开盘半小时的走势和量能<b>预计今天 ${(AP * 100).toFixed(1)}%</b>（参考线按这个算）` : "（10:00 后按开盘半小时修正）"}。
-      高抛参考 <b style="color:var(--sell)">${T.px(R.high_sell)}</b>（今日最低 ${T.px(R.day_low)} 起算），低吸参考 <b style="color:var(--buy)">${T.px(R.low_buy)}</b>（今日最高 ${T.px(R.day_high)} 起算）。
-      ${R.amp_today >= AP && !(S.touches || []).length ? '<span class="mute">今天已经走出比预计大的振幅，两条参考价都在今天的波动范围里面了，今天参考意义不大。</span>' : ""}</div>`;
+      ${R.high_sell ? `高抛参考 <b style="color:var(--sell)">${T.px(R.high_sell)}</b>，低吸参考 <b style="color:var(--buy)">${T.px(R.low_buy)}</b>（10:00 均价线 ${T.px(R.vwap10)} 上下各半个预计振幅，<b>今天不再变</b>）。`
+        : '<span class="mute">高抛 / 低吸参考价 10:00 定下来（要用开盘半小时的数据），之后当天不再变。</span>'}</div>`;
     (S.touches || []).forEach(x => {
       st += `<div class="small" style="margin-top:4px"><b>${x.t}</b> 碰到${x.side === "hi" ? "高抛（压力）" : "低吸（支撑）"}线 ${T.px(x.line)}：离均价线 ${(Math.abs(x.dev) * 100).toFixed(0)}% 个振幅，量能 ${x.vr.toFixed(1)} 倍——
         <span style="color:${x.quality === "good" ? (x.side === "hi" ? "var(--sell)" : "var(--buy)") : "inherit"}">${T.esc(x.note)}</span></div>`;
