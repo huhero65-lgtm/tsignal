@@ -494,6 +494,19 @@ def tresearch4_result(u=Depends(admin_user)):
     return tresearch.result4()
 
 
+@r.post("/admin/tresearch6")
+def tresearch6_start(u=Depends(admin_user)):
+    """固定的高抛 / 低吸线：几种画法比精度和挂单做T效果。"""
+    from . import tresearch
+    return tresearch.start6()
+
+
+@r.get("/admin/tresearch6")
+def tresearch6_result(u=Depends(admin_user)):
+    from . import tresearch
+    return tresearch.result6()
+
+
 @r.post("/admin/tresearch5")
 def tresearch5_start(u=Depends(admin_user)):
     """缠论分 / 背驰分用到 5 分钟K上做T（逆着做、顺着做；一年数据）。"""

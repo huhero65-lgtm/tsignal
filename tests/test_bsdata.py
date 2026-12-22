@@ -263,3 +263,22 @@ def test_tscore_predicted_amp_and_touch_note():
     assert tscore.touch_note("hi", 0.7, 2.0)[0] == "bad"
     assert tscore.touch_note("lo", -0.7, 2.0)[0] == "good"
     assert tscore.touch_note("lo", -0.3, 0.5)[0] == "bad"
+
+
+def test_tresearch6_fixed_lines(env):
+    import random
+    from app import tresearch
+    random.seed(6)
+    days = [f"2026-11-{d:02d}" for d in (2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 23)]
+    raw, px = [], 10.0
+    for d in days:
+        cl = []
+        for k in range(48):
+            px *= 1 + random.gauss(0, 0.006)
+            cl.append(round(px, 2))
+        raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+    bsdata.save("600519.SH", bsdata.parse_rows(raw))
+    tresearch.run6()
+    out = tresearch.result6()
+    assert out["state"]["msg"] == "完成", out["state"]
+    assert len(out["result"]["results"]) == 5

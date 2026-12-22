@@ -818,3 +818,123 @@ def result5():
     from . import bsdata
     p = bsdata.folder() / "tresearch5.json"
     return {"state": state5, "result": json.loads(p.read_text()) if p.exists() else None}
+
+
+# ---------------- 固定的高抛 / 低吸线（2026-12-22 用户：线会变就没参考价值，要开盘后定下来、一天不动、能提前挂单） ----------------
+# 比较几种“定了就不变”的画法和现在跟着最高 / 最低移动的画法（都从 10:00 后开始算碰线）：
+#   精度：线和 10:00 后实际最高 / 最低差多少；碰到率；碰到后一小时回头的比例；
+#   挂单做T：两条线同时挂单，先碰到哪条就在那条线成交开仓，碰到另一条线还原，碰不到 14:50 还原（成交价按线价，偏保守）。
+state6 = {"running": False, "msg": "", "started": None, "finished": None}
+
+
+def run6():
+    import math
+    import statistics as st
+    from . import bsdata, tscore
+    state6.update(running=True, msg="计算", started=market.now().isoformat(timespec="seconds"), finished=None)
+    try:
+        coef = tscore.amp_coef()
+        syms = bsdata.symbols()
+        V = ["开盘就定：开盘价 ± 半个平常振幅", "10:00 定：头半小时最低 ×（1+预计振幅）/ 最高 ÷（1+预计振幅）",
+             "10:00 定：均价线 ± 半个预计振幅", "10:00 定：头半小时中点 ± 半个预计振幅", "现在的：跟着当天最高 / 最低移动"]
+        rec = {v: [] for v in V}           # (day, hi_err, lo_err, hi_touch, lo_touch, hi_rev, lo_rev, trade_gross or None)
+        alld = set()
+        for s in syms:
+            days = intraday.split_days(bsdata.load(s))
+            ds = sorted(days)
+            for k, d in enumerate(ds):
+                if k < 6 or len(days[d]) < 40:
+                    continue
+                tb = days[d]
+                _, amp = intraday.band_of([days[x] for x in ds[k - 5:k]])
+                if not amp:
+                    continue
+                pc = days[ds[k - 1]][-1]["close"]
+                ctx = intraday.ctx_from_days(days, d)
+                A, _ = tscore.predicted_amp(tb[:6], amp, pc, ctx.get("avg_amt"), coef)
+                times = [b["dt"][11:16] for b in tb]
+                end = next((m for m, t in enumerate(times) if t >= intraday.RULES["force"]), len(tb) - 1)
+                if end <= 7:
+                    continue
+                alld.add(d)
+                f6 = tb[:6]
+                hi6, lo6 = max(b["high"] for b in f6), min(b["low"] for b in f6)
+                pv = sum(b["close"] * (b["vol"] or 0) for b in f6); vv = sum((b["vol"] or 0) for b in f6)
+                vw = pv / vv if vv else f6[-1]["close"]
+                o = tb[0]["open"]
+                fixed = {V[0]: (o * (1 + amp / 2), o / (1 + amp / 2)), V[1]: (lo6 * (1 + A), hi6 / (1 + A)),
+                         V[2]: (vw * (1 + A / 2), vw / (1 + A / 2)), V[3]: ((hi6 * lo6) ** 0.5 * (1 + A / 2), (hi6 * lo6) ** 0.5 / (1 + A / 2))}
+                act_hi = max(b["high"] for b in tb[6:]); act_lo = min(b["low"] for b in tb[6:])
+                for v in V:
+                    # 每根K线时刻的线价（固定的不变；移动的用这根之前的最高 / 最低）
+                    lines = []
+                    rh, rl = hi6, lo6
+                    for m in range(6, end + 1):
+                        if v in fixed:
+                            lines.append(fixed[v])
+                        else:
+                            lines.append((rl * (1 + A), rh / (1 + A)))
+                        rh = max(rh, tb[m]["high"]); rl = min(rl, tb[m]["low"])
+                    last_hs, last_lb = lines[-1]
+                    hi_err = abs(math.log(fixed[v][0] / act_hi)) if v in fixed else abs(math.log(last_hs / act_hi))
+                    lo_err = abs(math.log(fixed[v][1] / act_lo)) if v in fixed else abs(math.log(last_lb / act_lo))
+                    ht = lt = None
+                    for i, m in enumerate(range(6, end + 1)):
+                        hs, lb = lines[i]
+                        if ht is None and tb[m]["high"] >= hs:
+                            ht = (m, hs)
+                        if lt is None and tb[m]["low"] <= lb:
+                            lt = (m, lb)
+                    rev = lambda t, side: None if t is None else (      # noqa: E731
+                        (t[1] / tb[min(t[0] + 12, end)]["close"] - 1) if side == "hi" else (tb[min(t[0] + 12, end)]["close"] / t[1] - 1))
+                    # 挂单做T：先碰到的一边开仓，碰到另一条线（之后的 K 线）还原，否则 14:50
+                    trade = None
+                    first = min([x for x in (("hi", ht), ("lo", lt)) if x[1]], key=lambda x: x[1][0], default=None)
+                    if first and not (ht and lt and ht[0] == lt[0]):
+                        side, (m0, p0) = first
+                        p1 = tb[end]["close"]
+                        for i, m in enumerate(range(m0 + 1, end + 1)):
+                            hs, lb = lines[m - 6]
+                            if side == "hi" and tb[m]["low"] <= lb:
+                                p1 = lb; break
+                            if side == "lo" and tb[m]["high"] >= hs:
+                                p1 = hs; break
+                        trade = p0 / p1 - 1 if side == "hi" else p1 / p0 - 1
+                    rec[v].append((d, hi_err, lo_err, ht is not None, lt is not None, rev(ht, "hi"), rev(lt, "lo"), trade))
+        days_sorted = sorted(alld)
+        split = days_sorted[len(days_sorted) // 2]
+        out = {"meta": {"symbols": len(syms), "split": split, "at": market.now().isoformat(timespec="seconds"), "coef": coef}, "results": {}}
+        for v, rs in rec.items():
+            o2 = {}
+            for part in ("train", "test"):
+                x = [r for r in rs if (r[0] < split) == (part == "train")]
+                if not x:
+                    continue
+                hr = [r[5] for r in x if r[5] is not None]; lr = [r[6] for r in x if r[6] is not None]
+                tr = [(r[0], r[7]) for r in x if r[7] is not None]
+                o2[part] = {"n": len(x), "hi_err_med": st.median(r[1] for r in x), "lo_err_med": st.median(r[2] for r in x),
+                            "hi_touch": sum(r[3] for r in x) / len(x), "lo_touch": sum(r[4] for r in x) / len(x),
+                            "hi_rev60": sum(1 for g in hr if g > 0) / len(hr) if hr else None, "hi_gross60": sum(hr) / len(hr) if hr else None,
+                            "lo_rev60": sum(1 for g in lr if g > 0) / len(lr) if lr else None, "lo_gross60": sum(lr) / len(lr) if lr else None,
+                            "trade": _stats(tr, MID)}
+            out["results"][v] = o2
+        (bsdata.folder() / "tresearch6.json").write_text(json.dumps(out, ensure_ascii=False))
+        state6["msg"] = "完成"
+    except Exception as e:      # noqa: BLE001
+        log.exception("固定参考线研究失败")
+        state6["msg"] = f"失败：{type(e).__name__} {e}"[:200]
+    finally:
+        state6.update(running=False, finished=market.now().isoformat(timespec="seconds"))
+
+
+def start6():
+    if state6["running"]:
+        return {"ok": False, "msg": "已经在跑了"}
+    threading.Thread(target=run6, daemon=True).start()
+    return {"ok": True, "msg": "开始（大约 1 分钟）"}
+
+
+def result6():
+    from . import bsdata
+    p = bsdata.folder() / "tresearch6.json"
+    return {"state": state6, "result": json.loads(p.read_text()) if p.exists() else None}
