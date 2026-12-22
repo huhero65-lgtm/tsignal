@@ -152,3 +152,29 @@ def test_tresearch2_runs(env, monkeypatch):
     assert out["state"]["msg"] == "完成", out["state"]
     r = out["result"]
     assert "开盘区间突破（10:00 后，拿到尾盘）" in r["results"] and "600519.SH" in r["mine"] and r["meta"]["stock_days"] >= 1
+
+
+def test_tmodel_features_and_train(env, monkeypatch):
+    """评分模型：特征只用当时以前的数据、数量和名字对得上；小数据上能训练并出检验结果。"""
+    import random
+    from app import tmodel
+    random.seed(1)
+    days = [f"2026-11-{d:02d}" for d in (2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 23, 24, 25, 26, 27)] + \
+           [f"2026-12-{d:02d}" for d in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 28)]
+    for sym in ("600519.SH", "000001.SZ", "300386.SZ"):
+        raw, px = [], 10.0
+        for d in days:
+            cl = []
+            for k in range(48):
+                px *= 1 + random.gauss(0, 0.004)
+                cl.append(round(px, 2))
+            raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+        bsdata.save(sym, bsdata.parse_rows(raw))
+    rows = tmodel.day_features([b for b in intraday.stored("600519.SH", "b5") if b["dt"][:10] <= days[5]], days[5], {"prev_close": 10.0})
+    assert rows and all(len(f) == len(tmodel.FEATURES) for _, _, _, f in rows)
+    monkeypatch.setattr(tmodel, "H", 6)
+    tmodel.run()
+    out = tmodel.result()
+    assert out["state"]["msg"] == "完成", out["state"]
+    r = out["result"]
+    assert r["meta"]["rows"] > 1000 and len(r["deciles_test"]) == 10 and "前后各 2%" in r["trades"]

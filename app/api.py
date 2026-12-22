@@ -444,6 +444,19 @@ def tresearch2_result(u=Depends(admin_user)):
     return tresearch.result2()
 
 
+@r.post("/admin/tmodel")
+def tmodel_start(u=Depends(admin_user)):
+    """盘中高抛低吸评分模型：一年 5 分钟线算特征、前半年训练、后半年检验（后台跑）。"""
+    from . import tmodel
+    return tmodel.start()
+
+
+@r.get("/admin/tmodel")
+def tmodel_result(u=Depends(admin_user)):
+    from . import tmodel
+    return tmodel.result()
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""
