@@ -181,6 +181,14 @@ def test_tmodel_features_and_train(env, monkeypatch):
     tmodel.run("v2")
     r2 = tmodel.result("v2")["result"]
     assert r2["meta"]["target"] == "excess" and "mkt" not in r2["meta"]["features"] and r2.get("ic_test_excess")
+    assert len(r2["pred_quantiles"]) == 101
+    # 实时打分：用存下来的模型给最后一天打分、出参考价
+    from app import tscore
+    monkeypatch.setattr(intraday, "market_series", lambda day: {})
+    m5 = intraday.stored("600519.SH", "b5")
+    v = tscore.live("600519.SH", m5=m5, closed_until="")
+    assert v["ok"] and v["series"] and -100 <= v["latest"]["score"] <= 100 and v["refs"]["high_sell"] > v["refs"]["day_low"]
+    assert v["refs"]["low_buy"] < v["refs"]["day_high"]
 
 
 def test_tresearch3_macd(env):

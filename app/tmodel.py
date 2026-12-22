@@ -214,6 +214,7 @@ def evaluate(p, Y, M, train_mask, test_mask, split):
             trades.setdefault(f"前后各 {int(qn * 100)}%", {})[part] = {c: _st(rs, c) for c in (0.001, 0.0013, 0.0017)}
             trades[f"前后各 {int(qn * 100)}%"]["thresholds"] = [lo_t, hi_t]
     out["trades"] = trades
+    out["pred_quantiles"] = [float(x) for x in np.quantile(ptr, np.linspace(0, 1, 101))]     # 实时打分换算成百分位用
     return out
 
 

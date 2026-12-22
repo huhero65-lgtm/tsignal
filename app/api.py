@@ -342,15 +342,26 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     except Exception as e:      # noqa: BLE001
         raise HTTPException(502, f"分钟K取不到：{type(e).__name__}")
     out["name"] = store.name_of(symbol)
+    try:
+        from . import tscore
+        out["strength"] = tscore.live(symbol)
+    except Exception as e:      # noqa: BLE001
+        out["strength"] = {"ok": False, "msg": f"强弱分没算出来：{type(e).__name__}"}
     return out
 
 
 @r.get("/holdings/tstatus")
 def holding_tstatus(u=Depends(current_user)):
     """持仓页每行的做T状态（今天的提示、没还原的那一笔、不做的原因），盘中页面每 30 秒取一次。"""
-    from . import talerts
+    from . import talerts, tscore
     syms = _hold_symbols(u)
     st = talerts.status(syms)
+    for s in syms:
+        try:
+            v = tscore.live(s)
+            st.setdefault(s, {})["strength"] = {k: v.get(k) for k in ("latest", "refs", "trend_note", "msg", "marks")}
+        except Exception as e:      # noqa: BLE001
+            st.setdefault(s, {})["strength"] = {"msg": type(e).__name__}
     sent = {(r["symbol"], r["t"], r["kind"]): r["pushed_at"] for r in db.q("SELECT symbol, t, kind, pushed_at FROM t_alert WHERE date=?", (str(market.today()),))}
     for s, v in st.items():
         for x in v.get("hints", []):

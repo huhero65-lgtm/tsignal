@@ -54,13 +54,13 @@
       <div class="mcards pad" id="mrows"></div>
       </div>
       <div id="hold-pane" hidden>
-        <div class="row pad" style="padding-top:0"><span class="small mute">持仓票手动添加，和自选分开；可做T股数 = 持仓的三分之一。点股票前面的 ＋ 展开分时 / 分钟K线和做T提示（买卖点画在分时图上，不推送）。</span>
+        <div class="row pad" style="padding-top:0"><span class="small mute">持仓票手动添加，和自选分开；可做T股数 = 持仓的三分之一。点股票前面的 ＋ 展开分时 / 分钟K线、相对大盘强弱分和高抛 / 低吸参考价（只在页面上显示，不推送）。</span>
           <span class="spacer"></span><button class="btn primary" id="add-hold">＋ 添加持仓</button></div>
         <div class="scroll desk">
           <table>
             <thead><tr>
               <th style="width:34px"></th><th>股票</th><th class="r">现价</th><th class="r">涨跌</th><th class="r">持仓（股）</th><th class="r">成本价</th><th class="r">浮动盈亏</th>
-              <th class="r" title="做T仓位不超过持仓的三分之一，按 100 股取整">可做T（≤ 1/3）</th><th>今天的做T提示</th>
+              <th class="r" title="做T仓位不超过持仓的三分之一，按 100 股取整">可做T（≤ 1/3）</th><th>相对大盘强弱 · 参考价</th>
               <th><span class="main-h2">量价</span>分</th><th>结论</th><th>信号跟踪</th><th></th>
             </tr></thead>
             <tbody id="hrows"><tr><td colspan="13" class="empty">加载中…</td></tr></tbody>
@@ -171,15 +171,14 @@ function setTab(t) {
   document.getElementById("hold-pane").hidden = t !== "hold";
   document.getElementById("watch-tools").style.visibility = t === "watch" ? "" : "hidden";
   document.getElementById("add").hidden = t === "hold";        // 页头按钮只管自选；持仓页里有自己的“添加持仓”
-  document.getElementById("trial").hidden = t !== "hold";
+  document.getElementById("trial").hidden = true;
   if (t === "hold") loadHold().catch(e => T.toast(e.message, true)); else render();
 }
 
 async function loadHold() {
   HOLD = await T.api("/api/holdings");
   renderHold();
-  Promise.all([T.api("/api/holdings/trial"), T.api("/api/holdings/backtest").catch(() => null)])
-    .then(([t, b]) => renderTrial(t, b)).catch(() => { document.getElementById("trial").hidden = true; });
+  document.getElementById("trial").hidden = true;      // 2026-12-22 起不再给自动买卖点，试运行只在后台记账
   quoteTick();
   TStat.tick();
 }
@@ -232,6 +231,12 @@ const TStat = (() => {
   const seen = () => { try { return new Set(JSON.parse(sessionStorage.getItem(SEEN) || "[]")); } catch (e) { return new Set(); } };
   const saveSeen = s => { try { sessionStorage.setItem(SEEN, JSON.stringify([...s])); } catch (e) { /* 提醒去重只在这一页 */ } };
   const cell = (v) => {
+    const S = (v || {}).strength || {}, L = S.latest, R = S.refs || {};
+    if (!L && !R.day_low) return `<span class="small mute">${S.msg ? T.esc(S.msg) : "—"}</span>`;
+    const pill = L ? `<span class="pill ${L.pct >= 98 ? "bad" : L.pct <= 2 ? "ok" : "gray"}">${L.pct >= 98 ? "明显偏强" : L.pct <= 2 ? "明显偏弱" : (L.score > 0 ? "+" : "") + L.score}</span> <span class="tiny mute">${L.t}</span>` : "";
+    return `${pill}<div class="tiny">${R.high_sell ? `高抛参考 ${T.px(R.high_sell)}` : ""}${R.low_buy ? ` · 低吸参考 ${T.px(R.low_buy)}` : ""}</div>`;
+  };
+  const cellOld = (v) => {
     if (!v || v.error) return '<span class="small mute">—</span>';
     const O = v.open, H = v.hints || [], closed = H.filter(h => h.pnl != null);
     if (O) {
@@ -253,20 +258,20 @@ const TStat = (() => {
     const S = seen(), fresh = [];
     for (const [sym, v] of Object.entries(D.rows || {})) {
       document.querySelectorAll(`[data-tst="${sym}"],[data-tst-m="${sym}"]`).forEach(el => el.innerHTML = cell(v));
-      for (const h of (v.hints || [])) {
-        const k = `${sym}|${h.t}|${h.kind}`;
-        if (!S.has(k)) { S.add(k); if (!first) fresh.push([sym, h]); }
+      for (const m of ((v.strength || {}).marks || [])) {
+        const k = `${sym}|${m.t}|${m.label}`;
+        if (!S.has(k)) { S.add(k); if (!first) fresh.push([sym, m]); }
       }
     }
     saveSeen(S);
     first = false;
     for (const [sym, h] of fresh) {
       const r = HOLD.rows.find(x => x.symbol === sym) || { name: sym };
-      T.toast(`做T提示：${r.name} ${h.t} ${h.kind} @ ${T.px(h.price)}`);
+      T.toast(`${r.name} ${h.t} 相对大盘${h.label === "偏强" ? "明显偏强" : "明显偏弱"}（${h.score > 0 ? "+" : ""}${h.score}）`);
       const tr = document.querySelector(`[data-hrow="${sym}"]`);
       if (tr) { tr.style.background = "#FFF4E5"; setTimeout(() => { tr.style.background = ""; }, 60000); }
     }
-    if (fresh.length) document.title = `(${fresh.length}) 做T提示 · 我的自选`;
+    if (fresh.length) document.title = `(${fresh.length}) 强弱变化 · 我的自选`;
     if (D.live) timer = setTimeout(tick, 30000);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { document.title = "我的自选 · 做T信号"; tick(); } });
@@ -545,18 +550,18 @@ const Intra = (() => {
   const kindCls = h => h.side === "sell" ? "sell-l" : "buy-l";      // 页面配色：卖 = 绿（--sell）、买 = 红（--buy）
   function card(r) {
     return `<section id="intra-${r.symbol}" style="margin:4px 0 10px">
-      <div class="card-h"><h2>${T.esc(r.name)} <span class="small mute">${r.code} · 分时 / 分钟K · 做T提示</span></h2>
+      <div class="card-h"><h2>${T.esc(r.name)} <span class="small mute">${r.code} · 分时 / 分钟K · 相对大盘强弱 · 高抛 / 低吸参考价</span></h2>
         <div class="row"><span class="small" data-px2="${r.symbol}"></span><div class="seg"><button data-f="line" class="on">分时</button><button data-f="m1">1 分</button><button data-f="m5">5 分</button><button data-f="m15">15 分</button><button data-f="m30">30 分</button><button data-f="m60">60 分</button></div></div></div>
       <div class="pad" data-st></div>
-      <div data-ch style="height:440px;position:relative"></div>
-      <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1、5 分钟K看当天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。
-        下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）；黄线 = 均价线（每天重新算）。
-        箭头 = 做T提示（向下绿 = 卖，向上红 = 买），按 5 分钟K、只用走完的K线算，盘中每 30 秒刷新。<br>
-        现在用的是<b>顺势版（试运行）</b>：每根 5 分钟K按偏离均价线、量价背离、MACD 背离、KDJ 高低位交叉、顶底分型打“见顶分 / 见底分”。
-        回测里分数高的地方多半不是转折、而是波段还在走，所以见底分 ≥ 5 → 先卖、尾盘接回；见顶分 ≥ 5 → 先买、尾盘卖出；中间只看止损，14:50 一定还原。
-        <b>2026-12-23 起加大盘过滤</b>：大盘（中证1000）近 30 分钟也在同方向走、个股比大盘更弱（先卖）/ 更强（先买）才提示。
-        结构走坏、平台突破日、量能极端、昨天止损过不做；一天最多一轮。成绩只算 2026-12-22 起，攒够 20 个交易日再决定能不能照着做。</div>
-      <div class="scroll"><table class="tight"><thead><tr><th>时间</th><th>提示</th><th class="r">价格</th><th class="r">数量</th><th>理由</th><th class="r">这一轮净收益</th></tr></thead><tbody data-hl></tbody></table></div>
+      <div data-ch style="height:520px;position:relative"></div>
+      <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1、5 分钟K看当天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。黄线 = 均价线（每天重新算）。
+        下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）。<br>
+        <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
+        到极端（前后 2%）标“偏强 / 偏弱”。一年回测里它能看出相对大盘的强弱，但看不出绝对涨跌——大盘往哪走要你自己判断：
+        看空大盘、这只票又偏弱，是较好的高抛时机；看多大盘、这只票又偏强，是较好的低吸时机。<br>
+        <b>高抛 / 低吸参考价</b>：按这只票平常的日内振幅（前 5 天中位数）——今天低点出来后，高抛参考 = 今日最低 ×（1 + 平常振幅）；
+        高点出来后，低吸参考 = 今日最高 ÷（1 + 平常振幅）。是“按平常的振幅，今天高点 / 低点大概在哪”，不是一定会到。<br>
+        MACD 金叉死叉、KDJ 照样画着供参考：一年数据里 5 分钟交叉出现时价格平均已经离高点 / 低点 1% 多，交叉之后到下一个交叉平均几乎不涨不跌，所以不当成买卖点。</div>
     </section>`;
   }
   function build(sym) {
@@ -565,7 +570,7 @@ const Intra = (() => {
     const ch = LightweightCharts.createChart(el, { autoSize: true,
       layout: { background: { color: "#FFFFFF" }, textColor: "#5F6368", fontFamily: "Inter, PingFang SC, sans-serif", fontSize: 11 },
       grid: { vertLines: { color: "#F4F4F1" }, horzLines: { color: "#F4F4F1" } }, crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: "#E4E4E0", minimumWidth: 64, scaleMargins: { top: 0.04, bottom: 0.44 } },
+      rightPriceScale: { borderColor: "#E4E4E0", minimumWidth: 64, scaleMargins: { top: 0.03, bottom: 0.50 } },
       timeScale: { borderColor: "#E4E4E0", timeVisible: true, secondsVisible: false },
       localization: { locale: "zh-CN", timeFormatter: t => { const d = new Date(t * 1000); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; } } });
     const no = { lastValueVisible: false, priceLineVisible: false };
@@ -574,15 +579,18 @@ const Intra = (() => {
     c.ln = ch.addLineSeries({ color: "#1A73E8", lineWidth: 2, priceLineVisible: false });
     c.vw = ch.addLineSeries({ color: "#E3A008", lineWidth: 1, ...no });
     c.vol = ch.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, ...no });
-    ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.58, bottom: 0.30 } });
+    ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.52, bottom: 0.38 } });
     c.mh = ch.addHistogramSeries({ priceScaleId: "macd", ...no });
     c.dif = ch.addLineSeries({ priceScaleId: "macd", color: "#1A73E8", lineWidth: 1, ...no });
     c.dea = ch.addLineSeries({ priceScaleId: "macd", color: "#E8710A", lineWidth: 1, ...no });
-    ch.priceScale("macd").applyOptions({ scaleMargins: { top: 0.72, bottom: 0.15 } });
+    ch.priceScale("macd").applyOptions({ scaleMargins: { top: 0.64, bottom: 0.25 } });
     c.kk = ch.addLineSeries({ priceScaleId: "kdj", color: "#1A73E8", lineWidth: 1, ...no });
     c.dd = ch.addLineSeries({ priceScaleId: "kdj", color: "#E8710A", lineWidth: 1, ...no });
     c.jj = ch.addLineSeries({ priceScaleId: "kdj", color: "#9AA0A6", lineWidth: 1, ...no });
-    ch.priceScale("kdj").applyOptions({ scaleMargins: { top: 0.87, bottom: 0.01 } });
+    ch.priceScale("kdj").applyOptions({ scaleMargins: { top: 0.77, bottom: 0.13 } });
+    c.sc = ch.addLineSeries({ priceScaleId: "score", color: "#7B1FA2", lineWidth: 2, ...no });
+    c.sc0 = ch.addLineSeries({ priceScaleId: "score", color: "#C9C9C4", lineWidth: 1, lineStyle: 2, ...no });
+    ch.priceScale("score").applyOptions({ scaleMargins: { top: 0.89, bottom: 0.01 } });
     c.lines = [];
   }
   async function refresh(sym) {
@@ -607,40 +615,34 @@ const Intra = (() => {
     c.kk.setData(D.k.map((v, i) => ({ time: tt[i], value: v })));
     c.dd.setData(D.d.map((v, i) => ({ time: tt[i], value: v })));
     c.jj.setData(D.j.map((v, i) => ({ time: tt[i], value: v })));
-    // 提示按 5 分钟K出：画到当天第一根结束时间 ≥ 提示时间的K线上（分时 / 1 分钟正好对上）
+    // 相对大盘强弱分（5 分钟一个点）：画到当天第一根结束时间 ≥ 打分时间的K线上（分时 / 1 分钟正好对上）
     const todayBars = B.filter(b => (b.d || day) === day);
     const at = t => { const b = todayBars.find(x => x.t >= t); return b ? ts(day, b.t) : null; };
-    const mk = D.hints.map(h => ({ h, time: at(h.t) })).filter(x => x.time).map(({ h, time }) => ({ time, position: h.side === "sell" ? "aboveBar" : "belowBar",
-      color: h.side === "sell" ? SELL : BUY, shape: h.side === "sell" ? "arrowDown" : "arrowUp", text: h.kind }));
+    const S = D.strength || {};
+    const ser = (S.series || []).map(x => ({ time: at(x.t), value: x.score })).filter(x => x.time);
+    c.sc.setData(ser);
+    c.sc0.setData(ser.length ? [{ time: ser[0].time, value: 0 }, { time: ser[ser.length - 1].time, value: 0 }] : []);
+    const mk = (S.marks || []).map(m => ({ time: at(m.t), position: m.label === "偏强" ? "belowBar" : "aboveBar",
+      color: m.label === "偏强" ? BUY : SELL, shape: "circle", text: m.label })).filter(x => x.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
     c.lines.forEach(([s0, l]) => s0.removePriceLine(l)); c.lines = [];
-    const O = D.open;
-    if (O) {
-      const short = O.side === "sell";
-      const pl = o => c.lines.push([main, main.createPriceLine(o)]);
-      pl({ price: O.price, color: "#5F6368", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: short ? "已抛" : "已吸" });
-      if (O.take) pl({ price: O.take, color: short ? BUY : SELL, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: short ? "接回目标" : "卖出目标" });
-      pl({ price: O.stop, color: "#B06000", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "止损" });
-    }
+    const R = S.refs || {};
+    const pl = o => c.lines.push([main, main.createPriceLine(o)]);
+    if (R.high_sell) pl({ price: R.high_sell, color: SELL, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "高抛参考" });
+    if (R.low_buy) pl({ price: R.low_buy, color: BUY, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "低吸参考" });
     if (!c.fitted) { c.chart.timeScale().fitContent(); c.fitted = true; }
     // 当前状态
-    const last = D.hints[D.hints.length - 1];
-    const closed = D.hints.filter(h => h.pnl != null);
-    const net = closed.reduce((a, h) => a + h.pnl, 0);
-    let st;
-    if (O) {
-      const short = O.side === "sell";
-      st = `<div class="banner warn"><b>${short ? "已先卖，等接回" : "已先买，等卖出还原"}</b>：${O.t} ${short ? "卖出" : "买入"} ${fmtQty(D.t_cap)} @ ${T.px(O.price)}。
-        ${O.take ? `${short ? "接回" : "卖出"}目标 ${short ? "≤" : "≥"} ${T.px(O.take)}（出反向信号时），` : `顺势：拿到尾盘再${short ? "接回" : "卖出"}，`}止损 ${short ? "≥" : "≤"} ${T.px(O.stop)}，14:50 前一定还原。</div>`;
-    } else if (last) {
-      st = `<div class="banner info">今天 ${closed.length} 轮都已还原${closed.length ? `，合计净 ${T.pctc(net, 2)}（做T那部分，已扣 ${(D.rules.cost * 100).toFixed(1)}% 成本）` : ""}。现在没有要做的。</div>`;
-    } else st = `<div class="small mute">今天还没有做T提示。带宽 ${D.band ? (D.band * 100).toFixed(1) + "%" : "—"}（偏离均价线超过这个幅度才算到了区间上沿 / 下沿）${D.amp ? `，前几天日内振幅中位数 ${(D.amp * 100).toFixed(1)}%` : ""}。</div>`;
-    const BL = (D.blocks || []).filter(Boolean);
-    if (BL.length && !O) st += `<div class="banner ${BL.some(x => /停|不做T/.test(x)) ? "bad" : "warn"}" style="margin-top:6px"><b>现在不做：</b>${BL.map(T.esc).join("；")}</div>`;
-    c.el.querySelector("[data-st]").innerHTML = st + `<div class="tiny mute" style="margin-top:4px">规则 ${T.esc(D.rules.version)}，还没用实盘验证，只做参考。</div>`;
-    c.el.querySelector("[data-hl]").innerHTML = D.hints.slice().reverse().map(h => `<tr><td class="num">${h.t}</td><td><span class="pill ${kindCls(h)}">${T.esc(h.kind)}</span></td>
-      <td class="r num">${T.px(h.price)}</td><td class="r num">${fmtQty(h.qty)}</td><td class="small">${T.esc(h.reason)}</td><td class="r num">${h.pnl != null ? T.pctc(h.pnl, 2) : "—"}</td></tr>`).join("")
-      || '<tr><td colspan="6" class="empty">今天还没有提示</td></tr>';
+    const L = S.latest;
+    let st = "";
+    if (L) {
+      const lab = L.pct >= 98 ? "明显强于大盘" : L.pct <= 2 ? "明显弱于大盘" : L.score >= 40 ? "偏强" : L.score <= -40 ? "偏弱" : "和大盘差不多";
+      st += `<div class="banner ${L.pct >= 98 ? "warn" : L.pct <= 2 ? "info" : ""}" style="${L.pct > 2 && L.pct < 98 ? "background:var(--bg,#FAFAF8)" : ""}">
+        <b>相对大盘强弱分 ${L.score > 0 ? "+" : ""}${L.score}</b>（${L.t}，${lab}）：模型判断接下来一小时这只票${L.score >= 0 ? "比大盘强" : "比大盘弱"}的可能更大。</div>`;
+    } else if (S.msg) st += `<div class="small mute">${T.esc(S.msg)}</div>`;
+    if (R.day_low) st += `<div class="small" style="margin-top:6px">今天已走振幅 <b>${(R.amp_today * 100).toFixed(1)}%</b>，平常 ${(R.amp_usual * 100).toFixed(1)}%。
+      高抛参考 <b style="color:var(--sell)">${T.px(R.high_sell)}</b>（今日最低 ${T.px(R.day_low)} 起算），低吸参考 <b style="color:var(--buy)">${T.px(R.low_buy)}</b>（今日最高 ${T.px(R.day_high)} 起算）。</div>`;
+    if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
+    c.el.querySelector("[data-st]").innerHTML = st || '<div class="small mute">还没有当天走完的 5 分钟K。</div>';
   }
   function tick() {
     clearTimeout(timer);
