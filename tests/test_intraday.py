@@ -254,6 +254,8 @@ def test_talerts_scan_push_once_and_status(env, monkeypatch):
     monkeypatch.setitem(intraday.LIVE, "opts", {"flip": False, "min_score": 4, "exit": "A"})       # 让假数据在 10:50 左右出一条
     monkeypatch.setattr(market, "is_trading_day", lambda d: True)
     monkeypatch.setattr(push, "route", lambda u: ("group", None))
+    assert talerts.scan(now=dt.datetime(2026, 12, 18, 11, 0, 5)) == 0          # 推送开关默认关（2026-12-22 用户：不用推送）
+    db.put_setting("push_switches", {"t_alert": True})
     sent = []
     monkeypatch.setattr(push, "send", lambda payloads, **k: sent.extend(payloads))
     first = intraday.hints(m5, day="2026-12-18", mode="v2", opts={"flip": False, "min_score": 4, "exit": "A"})["hints"][0]

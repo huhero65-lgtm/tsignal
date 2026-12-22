@@ -135,3 +135,20 @@ def test_tresearch_runs_on_b5(env, monkeypatch):
 def array_f(xs):
     from array import array
     return array("f", xs)
+
+
+def test_tresearch2_runs(env, monkeypatch):
+    from app import store, tresearch
+    monkeypatch.setattr(store, "universe", lambda: ["600519.SH"])
+    for sym in ("600519.SH", "000001.SZ"):
+        raw = []
+        for d in ("2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"):
+            raw += _raw(d, [10.0 + (0.2 if (k // 6) % 2 else -0.2) for k in range(48)], [1000] * 48)
+        cl = [10.0 - 0.02 * k for k in range(13)] + [9.78, 9.80, 9.81, 9.80] + [9.78 - 0.009 * k for k in range(31)]
+        raw += _raw("2026-12-18", cl, [5000] + [1500] * 12 + [500] * 4 + [1500] * 31)
+        bsdata.save(sym, bsdata.parse_rows(raw))
+    tresearch.run2()
+    out = tresearch.result2()
+    assert out["state"]["msg"] == "完成", out["state"]
+    r = out["result"]
+    assert "开盘区间突破（10:00 后，拿到尾盘）" in r["results"] and "600519.SH" in r["mine"] and r["meta"]["stock_days"] >= 1

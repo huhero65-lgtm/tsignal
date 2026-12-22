@@ -52,7 +52,7 @@ def market_proxy(symbols):
 def extract(symbols, proxy):
     """候选点和每只每天的走势。events：元组；paths：{(sym, day): (closes, vwaps, times)}。"""
     R1 = intraday.RULES_V1
-    events, paths = [], {}
+    events, paths, dayinfo = [], {}, {}
     for s in symbols:
         days = _days(s)
         ds = sorted(days)
@@ -74,6 +74,14 @@ def extract(symbols, proxy):
             paths[(s, d)] = (array("f", [x["close"] for x in bars]), array("f", [x["vwap"] for x in bars]), times)
             above, cum = 0, 0.0
             gap = tb[0]["open"] / pc - 1 if pc else 0
+            if len(tb) > 6 and pc:
+                f6 = tb[:6]
+                hi6, lo6 = max(b["high"] for b in f6), min(b["low"] for b in f6)
+                amt6 = sum(b["close"] * (b["vol"] or 0) for b in f6)
+                dayinfo[(s, d)] = {"gap_b": gap / band, "r30_b": (hi6 / lo6 - 1) / band if lo6 > 0 else None,
+                                   "pace30": amt6 / (ctx["avg_amt"] * intraday._frac(tb[5]["dt"][11:16])) if ctx.get("avg_amt") else None,
+                                   "orb_hi": hi6, "orb_lo": lo6, "band": band, "pc": pc, "up": up, "dn": dn,
+                                   "blocked": bool(ctx.get("broken"))}
             for x in bars:
                 j, t, c = x["j"], x["t"], x["close"]
                 above += c > x["vwap"]
@@ -98,16 +106,16 @@ def extract(symbols, proxy):
                     score = x["bot"] if sd == "sell" else x["top"]
                     events.append((s, d, j, t, sd, score, x["dev"] / band, band, blocked, trend_up, trend_down,
                                    m_now, m30, c / pc - 1, gap))
-    return events, paths
+    return events, paths, dayinfo
 
 
 E = {k: i for i, k in enumerate(("sym", "day", "j", "t", "side", "score", "devb", "band", "blocked", "tup", "tdown", "mkt", "m30", "ret", "gap"))}
 
 
-def pnl(ev, path, exit_, cost=COST):
+def pnl(ev, path, exit_, cost=COST, reverse=False):
     """按卖点规则算这一轮的收益（做T那部分）；cost 默认 0.2%，gross=True 时不扣成本。"""
     closes, vwaps, times = path
-    j, short, band = ev[E["j"]], ev[E["side"]] == "sell", ev[E["band"]]
+    j, short, band = ev[E["j"]], (ev[E["side"]] == "sell") != reverse, ev[E["band"]]
     p0 = closes[j]
     stop = max(intraday.RULES["stop_min"], band * intraday.RULES["stop_band"])
     best = 0.0
@@ -126,6 +134,8 @@ def pnl(ev, path, exit_, cost=COST):
         if kind == "time" and n - j >= arg:
             return g - cost
         if kind == "vwap" and ((short and c > vwaps[n]) or (not short and c < vwaps[n])) and n - j >= 2:
+            return g - cost
+        if kind == "touch" and ((short and c <= vwaps[n]) or (not short and c >= vwaps[n])):      # 高抛低吸：回到均价线就还原
             return g - cost
     return 0.0 - cost
 
@@ -187,7 +197,7 @@ def run():
         syms = bsdata.symbols()
         proxy = market_proxy(syms)
         state["msg"] = "找候选点"
-        events, paths = extract(syms, proxy)
+        events, paths, _ = extract(syms, proxy)
         events.sort(key=lambda e: (e[E["sym"]], e[E["day"]], e[E["j"]]))
         days = sorted({e[E["day"]] for e in events})
         split = days[len(days) // 2]
@@ -234,3 +244,154 @@ def result():
     from . import bsdata
     p = bsdata.folder() / "tresearch.json"
     return {"state": state, "result": json.loads(p.read_text()) if p.exists() else None}
+
+
+# ---------------- 新方向（2026-12-22 用户：效果不行要接着优化） ----------------
+# 1. 10:00 按开盘缺口、头 30 分钟振幅和量预判震荡日 / 单边日：震荡日按文章高抛低吸（回到均价线还原），单边日顺势拿到尾盘
+# 2. 每只票分开：前半年看这只票高抛低吸和顺势哪个扣成本后为正，后半年按选的做
+# 3. 开盘区间突破：10:00 后收盘突破头 30 分钟高点先买、跌破低点先卖，拿到尾盘（可加大盘同向）
+state2 = {"running": False, "msg": "", "started": None, "finished": None}
+MID = 0.0013
+
+
+def _range_day(di):
+    """10:00 的预判：缺口小于半个带宽、头 30 分钟振幅不到 1 个带宽、量不到平时 1.3 倍 → 震荡日。"""
+    return (di.get("r30_b") is not None and abs(di["gap_b"]) < 0.5 and di["r30_b"] < 1.0 and (di["pace30"] or 0) < 1.3)
+
+
+def _first(events, ok):
+    """每只每天第一个满足 ok 的候选点（events 按 sym, day, j 排好）。"""
+    seen, out = set(), []
+    for ev in events:
+        k = (ev[E["sym"]], ev[E["day"]])
+        if k in seen or not ok(ev):
+            continue
+        seen.add(k)
+        out.append(ev)
+    return out
+
+
+def _orb(paths, dayinfo, proxy, mkt=False):
+    out = []
+    for (s, d), (closes, vwaps, times) in paths.items():
+        di = dayinfo.get((s, d))
+        if not di or di["blocked"] or len(times) < 8:
+            continue
+        stop = max(intraday.RULES["stop_min"], di["band"] * intraday.RULES["stop_band"])
+        end = next((n for n in range(len(times)) if times[n] >= intraday.RULES["force"]), len(times) - 1)
+        for j in range(6, end):
+            if times[j] >= intraday.RULES["last_open"]:
+                break
+            c = closes[j]
+            side = "buy" if c > di["orb_hi"] else "sell" if c < di["orb_lo"] else None
+            if not side or c >= di["up"] * 0.99 or c <= di["dn"] * 1.01:
+                continue
+            if mkt:
+                m_now, m_prev = proxy.get((d, times[j])), proxy.get((d, times[max(0, j - 6)]))
+                if m_now is None or m_prev is None or (side == "buy") != (m_now > m_prev):
+                    continue
+            g = 0.0
+            for n in range(j + 1, end + 1):
+                g = (closes[n] / c - 1) if side == "buy" else (c / closes[n] - 1)
+                if g <= -stop:
+                    break
+            out.append((s, d, g))
+            break
+    return out
+
+
+def _st(rs, split, cost=MID):
+    tr = [(d, g) for _, d, g in rs if d < split]
+    te = [(d, g) for _, d, g in rs if d >= split]
+    return {"train": _stats(tr, cost), "test": _stats(te, cost), "train_lo": _stats(tr, 0.001), "test_lo": _stats(te, 0.001),
+            "train_hi": _stats(tr, 0.0017), "test_hi": _stats(te, 0.0017)}
+
+
+def run2():
+    from . import bsdata
+    state2.update(running=True, msg="算大盘", started=market.now().isoformat(timespec="seconds"), finished=None)
+    try:
+        syms = bsdata.symbols()
+        proxy = market_proxy(syms)
+        state2["msg"] = "找候选点"
+        events, paths, dayinfo = extract(syms, proxy)
+        events.sort(key=lambda e: (e[E["sym"]], e[E["day"]], e[E["j"]]))
+        days = sorted({d for _, d in paths})
+        split = days[len(days) // 2]
+        after10 = lambda e: e[E["j"]] >= 6      # noqa: E731
+        notblk = lambda e: not e[E["blocked"]]   # noqa: E731
+        rng = lambda e: _range_day(dayinfo.get((e[E["sym"]], e[E["day"]]), {}))      # noqa: E731
+        res = {}
+        # 高抛低吸（文章）= 候选点反过来做：见顶分高先卖、见底分高先买，回到均价线还原
+        def contra(ok):
+            return [(e[E["sym"]], e[E["day"]], pnl(e, paths[(e[E["sym"]], e[E["day"]])], ("touch", None), 0.0, reverse=True)) for e in _first(events, ok)]
+        def follow(ok):
+            return [(e[E["sym"]], e[E["day"]], pnl(e, paths[(e[E["sym"]], e[E["day"]])], ("close", None), 0.0)) for e in _first(events, ok)]
+        base_c = lambda e: notblk(e) and after10(e) and e[E["score"]] >= 4      # noqa: E731
+        base_f = lambda e: notblk(e) and after10(e) and e[E["score"]] >= 5 and not ((e[E["side"]] == "sell" and e[E["tup"]]) or (e[E["side"]] == "buy" and e[E["tdown"]]))  # noqa: E731
+        c_all, c_rng, c_trd = contra(base_c), contra(lambda e: base_c(e) and rng(e)), contra(lambda e: base_c(e) and not rng(e))
+        f_all, f_rng, f_trd = follow(base_f), follow(lambda e: base_f(e) and rng(e)), follow(lambda e: base_f(e) and not rng(e))
+        res["高抛低吸（文章，4 分，回到均价线还原）·所有日子"] = _st(c_all, split)
+        res["高抛低吸·只在预判震荡日"] = _st(c_rng, split)
+        res["高抛低吸·只在预判单边日（对照）"] = _st(c_trd, split)
+        res["顺势（5 分，拿到尾盘）·所有日子"] = _st(f_all, split)
+        res["顺势·只在预判单边日"] = _st(f_trd, split)
+        res["顺势·只在预判震荡日（对照）"] = _st(f_rng, split)
+        mix = {(s_, d_): g for s_, d_, g in c_rng}
+        for s_, d_, g in f_trd:
+            mix.setdefault((s_, d_), g)
+        res["组合：震荡日高抛低吸 + 单边日顺势"] = _st([(s_, d_, g) for (s_, d_), g in mix.items()], split)
+        res["开盘区间突破（10:00 后，拿到尾盘）"] = _st(_orb(paths, dayinfo, proxy), split)
+        res["开盘区间突破 + 大盘同向"] = _st(_orb(paths, dayinfo, proxy, mkt=True), split)
+        # 每只票分开定做法（前半年选，后半年验）
+        per = {}
+        for name, rs in (("高抛低吸", c_all), ("顺势", f_all), ("开盘突破", _orb(paths, dayinfo, proxy, mkt=True))):
+            for s_, d_, g in rs:
+                per.setdefault(s_, {}).setdefault(name, []).append((d_, g))
+        chosen, test_rs, picks = {}, [], {"高抛低吸": 0, "顺势": 0, "开盘突破": 0, "不做": 0}
+        for s_, modes in per.items():
+            best, bv = None, 0.0
+            for name, rs in modes.items():
+                tr = [g for d_, g in rs if d_ < split]
+                if len(tr) >= 15:
+                    v = sum(tr) / len(tr) - MID
+                    if v > bv:
+                        best, bv = name, v
+            chosen[s_] = {"mode": best or "不做", "train_avg": bv if best else None}
+            picks[best or "不做"] += 1
+            if best:
+                test_rs += [(s_, d_, g) for d_, g in modes[best] if d_ >= split]
+        res["每只票分开定做法（前半年选、后半年验）"] = {"test": _stats([(d_, g) for _, d_, g in test_rs], MID),
+                                               "test_lo": _stats([(d_, g) for _, d_, g in test_rs], 0.001),
+                                               "test_hi": _stats([(d_, g) for _, d_, g in test_rs], 0.0017), "picks": picks}
+        from . import store
+        mine = {}
+        have = set(syms)
+        for s_ in store.universe():
+            if s_ in have:
+                mine[s_] = {"name": store.name_of(s_), "chosen": chosen.get(s_, {"mode": "不做", "train_avg": None}),
+                            "modes": {n: {"train": _stats([(d_, g) for d_, g in rs if d_ < split], MID),
+                                          "test": _stats([(d_, g) for d_, g in rs if d_ >= split], MID)} for n, rs in per.get(s_, {}).items()}}
+        rd = sum(1 for k in paths if _range_day(dayinfo.get(k, {})))
+        out = {"meta": {"symbols": len(syms), "stock_days": len(paths), "split": split, "range_days": rd, "cost_mid": MID,
+                        "at": market.now().isoformat(timespec="seconds")}, "results": res, "mine": mine}
+        (bsdata.folder() / "tresearch2.json").write_text(json.dumps(out, ensure_ascii=False))
+        state2["msg"] = "完成"
+    except Exception as e:      # noqa: BLE001
+        log.exception("新方向研究失败")
+        state2["msg"] = f"失败：{type(e).__name__} {e}"[:200]
+    finally:
+        state2.update(running=False, finished=market.now().isoformat(timespec="seconds"))
+
+
+def start2():
+    if state2["running"]:
+        return {"ok": False, "msg": "已经在跑了"}
+    threading.Thread(target=run2, daemon=True).start()
+    return {"ok": True, "msg": "开始（大约 3–5 分钟）"}
+
+
+def result2():
+    from . import bsdata
+    p = bsdata.folder() / "tresearch2.json"
+    return {"state": state2, "result": json.loads(p.read_text()) if p.exists() else None}

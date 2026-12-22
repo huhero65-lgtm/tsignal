@@ -96,7 +96,7 @@ def zz500_sample(bs, n):
     return [symbol_of(c) for c in codes[::step][:n]]
 
 
-def download(days=370, extra=100, bs=None, sleep=time.sleep):
+def download(days=370, extra=100, bs=None, sleep=time.sleep, only=None):
     """下自选 + 持仓（store.universe）+ 中证 500 抽 extra 只，过去 days 天的 5 分钟线。在后台线程里跑，进度在 state。"""
     if bs is None:
         import baostock as bs      # noqa: PLC0415
@@ -107,7 +107,7 @@ def download(days=370, extra=100, bs=None, sleep=time.sleep):
         lg = bs.login()
         if lg.error_code != "0":
             raise RuntimeError(f"BaoStock 登录失败：{lg.error_msg}")
-        syms = list(dict.fromkeys(store.universe() + zz500_sample(bs, extra)))
+        syms = list(only) if only else list(dict.fromkeys(store.universe() + zz500_sample(bs, extra)))
         end = str(market.today())
         start = str(market.today() - dt.timedelta(days=days))
         state.update(phase="下载", total=len(syms))
@@ -132,10 +132,10 @@ def download(days=370, extra=100, bs=None, sleep=time.sleep):
     return dict(state)
 
 
-def start_download(days=370, extra=100):
+def start_download(days=370, extra=100, only=None):
     if state["running"]:
         return {"ok": False, "msg": "已经在下载了"}
-    threading.Thread(target=download, kwargs={"days": days, "extra": extra}, daemon=True).start()
+    threading.Thread(target=download, kwargs={"days": days, "extra": extra, "only": only}, daemon=True).start()
     return {"ok": True, "msg": "开始下载"}
 
 

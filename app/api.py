@@ -366,10 +366,16 @@ def holding_trial(u=Depends(current_user)):
 
 
 @r.post("/admin/b5/download")
-def b5_download(days: int = 370, extra: int = 100, u=Depends(admin_user)):
-    """BaoStock 5 分钟历史线：自选 + 持仓 + 中证 500 抽 extra 只，过去 days 天（后台下载）。"""
+def b5_download(days: int = 370, extra: int = 100, missing: int = 0, u=Depends(admin_user)):
+    """BaoStock 5 分钟历史线：自选 + 持仓 + 中证 500 抽 extra 只，过去 days 天（后台下载）。missing=1 只补自选 / 持仓里还没下的。"""
     from . import bsdata
-    return bsdata.start_download(max(30, min(days, 800)), max(0, min(extra, 500)))
+    only = None
+    if missing:
+        have = set(bsdata.symbols())
+        only = [s for s in store.universe() if s not in have]
+        if not only:
+            return {"ok": True, "msg": "自选 / 持仓都已经有了"}
+    return bsdata.start_download(max(30, min(days, 800)), max(0, min(extra, 500)), only)
 
 
 @r.get("/admin/b5/status")
@@ -423,6 +429,19 @@ def tresearch_result(full: int = 0, u=Depends(admin_user)):
     if out.get("result") and not full:
         out["result"] = {k: v for k, v in out["result"].items() if k != "rows"}
     return out
+
+
+@r.post("/admin/tresearch2")
+def tresearch2_start(u=Depends(admin_user)):
+    """日内做T新方向：按开盘预判震荡 / 单边日、每只票分开定做法、开盘区间突破（一年数据，前半年定、后半年验）。"""
+    from . import tresearch
+    return tresearch.start2()
+
+
+@r.get("/admin/tresearch2")
+def tresearch2_result(u=Depends(admin_user)):
+    from . import tresearch
+    return tresearch.result2()
 
 
 @r.get("/admin/intraday/backtest")
