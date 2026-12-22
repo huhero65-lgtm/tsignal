@@ -210,3 +210,24 @@ def test_tresearch3_macd(env):
     assert out["state"]["msg"] == "完成", out["state"]
     r = out["result"]
     assert "+ 30 分钟定方向" in r["results"] and r["lag"]["n"] > 0 and r["lag"]["dead_from_high_avg"] >= 0
+
+
+def test_tresearch4_lines(env):
+    import random
+    from app import tresearch
+    random.seed(3)
+    days = [f"2026-11-{d:02d}" for d in (2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 23)]
+    for sym in ("600519.SH", "000001.SZ"):
+        raw, px = [], 10.0
+        for d in days:
+            cl = []
+            for k in range(48):
+                px *= 1 + random.gauss(0, 0.005)
+                cl.append(round(px, 2))
+            raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+        bsdata.save(sym, bsdata.parse_rows(raw))
+    tresearch.run4()
+    out = tresearch.result4()
+    assert out["state"]["msg"] == "完成", out["state"]
+    r = out["result"]
+    assert r["amp_model"]["train"]["n"] > 0 and "base" in r["touch"] and r["touch"]["base"]["groups"]

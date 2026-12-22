@@ -481,6 +481,19 @@ def tresearch3_result(u=Depends(admin_user)):
     return tresearch.result3()
 
 
+@r.post("/admin/tresearch4")
+def tresearch4_start(u=Depends(admin_user)):
+    """高抛 / 低吸参考线：预测当天振幅、碰线时按偏离和量能分组看回头 / 突破（一年数据）。"""
+    from . import tresearch
+    return tresearch.start4()
+
+
+@r.get("/admin/tresearch4")
+def tresearch4_result(u=Depends(admin_user)):
+    from . import tresearch
+    return tresearch.result4()
+
+
 @r.get("/admin/intraday/backtest")
 def intraday_backtest(symbols: str = "", u=Depends(admin_user)):
     """用已存的 5 分钟K回测做T提示规则（默认全部自选 + 持仓）。"""

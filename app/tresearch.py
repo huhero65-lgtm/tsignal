@@ -535,3 +535,162 @@ def result3():
     from . import bsdata
     p = bsdata.folder() / "tresearch3.json"
     return {"state": state3, "result": json.loads(p.read_text()) if p.exists() else None}
+
+
+# ---------------- 高抛 / 低吸参考线（压力 / 支撑）检验和改进（2026-12-22 用户：结合偏离均价线和量能把两根线做得更准） ----------------
+# A. 线画得更准：10:00 用开盘缺口、头 30 分钟振幅、量能节奏预测“今天的振幅”（对数线性回归，前半年拟合、后半年检验），
+#    和“前 5 天振幅中位数”比误差。
+# B. 碰到线时判断：10:00 后价格第一次碰到压力线（今日最低 ×（1+振幅））/ 支撑线（今日最高 ÷（1+振幅）），
+#    按偏离均价线（以振幅为单位）和量能（最近 3 根平均量 / 当天中位数）分组，看之后是回头还是突破；
+#    在线上挂单做T（碰到压力线卖、碰到支撑线买），回到均价线或 14:50 还原，突破线再走 1/3 个振幅止损。
+state4 = {"running": False, "msg": "", "started": None, "finished": None}
+
+
+def _fit(rows):
+    """最小二乘 y = a + b·x1 + c·x2 + d·x3。rows = [(x1, x2, x3, y)]。"""
+    import numpy as np
+    if len(rows) < 50:
+        return None
+    A = np.array([[1.0, r[0], r[1], r[2]] for r in rows])
+    y = np.array([r[3] for r in rows])
+    coef, *_ = np.linalg.lstsq(A, y, rcond=None)
+    return coef.tolist()
+
+
+def run4():
+    import math
+    from . import bsdata
+    state4.update(running=True, msg="计算", started=market.now().isoformat(timespec="seconds"), finished=None)
+    try:
+        syms = bsdata.symbols()
+        days_all, amp_rows, sd = set(), [], []          # sd：每只每天的数据（第二遍用）
+        for s in syms:
+            days = intraday.split_days(bsdata.load(s))
+            ds = sorted(days)
+            for k, d in enumerate(ds):
+                if k < 6 or len(days[d]) < 40:
+                    continue
+                tb = days[d]
+                _, amp = intraday.band_of([days[x] for x in ds[k - 5:k]])
+                if not amp:
+                    continue
+                pc = days[ds[k - 1]][-1]["close"]
+                ctx = intraday.ctx_from_days(days, d)
+                f6 = tb[:6]
+                hi6, lo6 = max(b["high"] for b in f6), min(b["low"] for b in f6)
+                amt6 = sum(b["close"] * (b["vol"] or 0) for b in f6)
+                pace = amt6 / (ctx["avg_amt"] * intraday._frac(f6[-1]["dt"][11:16])) if ctx.get("avg_amt") else 1.0
+                r30 = hi6 / lo6 - 1 if lo6 > 0 else amp
+                gap = abs(tb[0]["open"] / pc - 1) if pc else 0
+                act = max(b["high"] for b in tb) / min(b["low"] for b in tb) - 1
+                x = (math.log(max(r30, 1e-4) / amp), math.log(max(pace, 0.05)), gap / amp)
+                amp_rows.append((d, x, math.log(max(act, 1e-4) / amp)))
+                sd.append((s, d, tb, amp, x))
+                days_all.add(d)
+        days_sorted = sorted(days_all)
+        split = days_sorted[len(days_sorted) // 2]
+        coef = _fit([(x[0], x[1], x[2], y) for d, x, y in amp_rows if d < split])
+        pred = lambda x: coef[0] + coef[1] * x[0] + coef[2] * x[1] + coef[3] * x[2] if coef else 0.0      # noqa: E731
+        def err(part):
+            rs = [(abs(y), abs(y - pred(x))) for d, x, y in amp_rows if (d < split) == (part == "train")]
+            n = len(rs) or 1
+            return {"n": len(rs), "baseline_mae": sum(a for a, _ in rs) / n, "model_mae": sum(b for _, b in rs) / n}
+        out = {"meta": {"symbols": len(syms), "stock_days": len(sd), "split": split, "at": market.now().isoformat(timespec="seconds")},
+               "amp_model": {"coef": coef, "train": err("train"), "test": err("test"),
+                             "note": "误差是 |ln(实际振幅 / 预测振幅)|，越小越准；baseline = 直接用前 5 天中位数"}}
+        # B. 碰线事件
+        ev = {"base": [], "model": []}
+        for s, d, tb, amp, x in sd:
+            for which, A in (("base", amp), ("model", amp * math.exp(pred(x)))):
+                cum_pv = cum_v = 0.0
+                hi = lo = None
+                vols = []
+                done = {"hi": False, "lo": False}
+                end = next((n for n, b in enumerate(tb) if b["dt"][11:16] >= intraday.RULES["force"]), len(tb) - 1)
+                vw = []
+                for n, b in enumerate(tb):
+                    cum_pv += b["close"] * (b["vol"] or 0)
+                    cum_v += b["vol"] or 0
+                    vw.append(cum_pv / cum_v if cum_v else b["close"])
+                for n, b in enumerate(tb):
+                    t = b["dt"][11:16]
+                    if n >= 6 and t < intraday.RULES["last_open"] and hi is not None:
+                        line_hi, line_lo = lo * (1 + A), hi / (1 + A)
+                        med = sorted(vols)[len(vols) // 2] if vols else 1
+                        p3 = sum(v for v in (vols[-2:] + [b["vol"] or 0])) / 3
+                        vr = p3 / med if med else 1
+                        for side, hit, line in (("hi", b["high"] >= line_hi, line_hi), ("lo", b["low"] <= line_lo, line_lo)):
+                            if done[side] or not hit:
+                                continue
+                            done[side] = True
+                            dev = (line / vw[n - 1] - 1) / A        # 碰线时离均价线多远（以振幅为单位）
+                            short = side == "hi"
+                            stop = line * (1 + A / 3) if short else line / (1 + A / 3)
+                            g = None
+                            for m in range(n, end + 1):
+                                c = tb[m]["close"]
+                                if m > n and ((short and c >= stop) or (not short and c <= stop)):
+                                    g = (line / c - 1) if short else (c / line - 1)
+                                    break
+                                if m > n and ((short and c <= vw[m]) or (not short and c >= vw[m])):
+                                    g = (line / c - 1) if short else (c / line - 1)
+                                    break
+                                if m == end:
+                                    g = (line / c - 1) if short else (c / line - 1)
+                            c60 = tb[min(n + 12, end)]["close"]
+                            rev = (c60 < line) if short else (c60 > line)
+                            ev[which].append((d, side, dev, vr, g, rev))
+                    hi = b["high"] if hi is None else max(hi, b["high"])
+                    lo = b["low"] if lo is None else min(lo, b["low"])
+                    vols.append(b["vol"] or 0)
+        def bucket(e):
+            dv = abs(e[2])
+            db = "偏离小（< 1/4 振幅）" if dv < 0.25 else "偏离中（1/4–1/2）" if dv < 0.5 else "偏离大（> 1/2 振幅）"
+            vb = "缩量（< 0.8 倍）" if e[3] < 0.8 else "放量（> 1.5 倍）" if e[3] > 1.5 else "平量"
+            return db, vb
+        res = {}
+        for which, es in ev.items():
+            tab = {}
+            for e in es:
+                key = ("压力线" if e[1] == "hi" else "支撑线",) + bucket(e)
+                g = tab.setdefault(" · ".join(key), {"train": [], "test": []})
+                g["train" if e[0] < split else "test"].append(e)
+            rows = []
+            for k_, g in sorted(tab.items()):
+                row = {"group": k_}
+                for part in ("train", "test"):
+                    xs = g[part]
+                    n = len(xs)
+                    row[part] = {"n": n, "rev60": sum(1 for e in xs if e[5]) / n if n else None,
+                                 "gross": sum(e[4] for e in xs) / n if n else None,
+                                 "net_mid": sum(e[4] for e in xs) / n - MID if n else None,
+                                 "net_lo": sum(e[4] for e in xs) / n - 0.001 if n else None}
+                rows.append(row)
+            allp = {}
+            for part in ("train", "test"):
+                xs = [e for e in es if (e[0] < split) == (part == "train")]
+                n = len(xs)
+                allp[part] = {"n": n, "rev60": sum(1 for e in xs if e[5]) / n if n else None,
+                              "gross": sum(e[4] for e in xs) / n if n else None}
+            res[which] = {"all": allp, "groups": rows}
+        out["touch"] = res
+        (bsdata.folder() / "tresearch4.json").write_text(json.dumps(out, ensure_ascii=False))
+        state4["msg"] = "完成"
+    except Exception as e:      # noqa: BLE001
+        log.exception("参考线研究失败")
+        state4["msg"] = f"失败：{type(e).__name__} {e}"[:200]
+    finally:
+        state4.update(running=False, finished=market.now().isoformat(timespec="seconds"))
+
+
+def start4():
+    if state4["running"]:
+        return {"ok": False, "msg": "已经在跑了"}
+    threading.Thread(target=run4, daemon=True).start()
+    return {"ok": True, "msg": "开始（大约 3 分钟）"}
+
+
+def result4():
+    from . import bsdata
+    p = bsdata.folder() / "tresearch4.json"
+    return {"state": state4, "result": json.loads(p.read_text()) if p.exists() else None}
