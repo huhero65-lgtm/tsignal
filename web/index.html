@@ -577,6 +577,8 @@ const Intra = (() => {
     c.chart = ch;
     c.k = ch.addCandlestickSeries({ upColor: UP, downColor: DN, borderUpColor: UP, borderDownColor: DN, wickUpColor: UP, wickDownColor: DN });
     c.ln = ch.addLineSeries({ color: "#1A73E8", lineWidth: 2, priceLineVisible: false });
+    // 看不见的线：让价格轴把高抛 / 低吸参考价也包进来（不然参考线画到下面成交量 / MACD 那一栏去了）
+    c.refs = ch.addLineSeries({ color: "rgba(0,0,0,0)", lineVisible: false, pointMarkersVisible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false });
     c.vw = ch.addLineSeries({ color: "#E3A008", lineWidth: 1, ...no });
     c.vol = ch.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, ...no });
     ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.52, bottom: 0.38 } });
@@ -630,6 +632,8 @@ const Intra = (() => {
     const pl = o => c.lines.push([main, main.createPriceLine(o)]);
     if (R.high_sell) pl({ price: R.high_sell, color: SELL, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "高抛参考" });
     if (R.low_buy) pl({ price: R.low_buy, color: BUY, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "低吸参考" });
+    const tdT = todayBars.map(b => ts(day, b.t));
+    c.refs.setData(R.high_sell && R.low_buy && tdT.length > 1 ? [{ time: tdT[0], value: R.high_sell }, { time: tdT[tdT.length - 1], value: R.low_buy }] : []);
     if (!c.fitted) { c.chart.timeScale().fitContent(); c.fitted = true; }
     // 当前状态
     const L = S.latest;
