@@ -1,16 +1,12 @@
-# 部署 a124a349 · 2026-12-23 17:01:27 · success
+# 部署 0c38238c · 2026-12-23 17:16:11 · success
 
-提交：信号中心默认只看缠论（今日信号、做T进行中、历史买卖对的指标下拉默认缠论，可改回全部）；做T进行中加指标筛选
+提交：量化三个模拟账户的持仓股都补日K、进每日更新范围（市场任务后、收盘任务前自动补），个股详情页能打开；管理员可手动补
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-    warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
-
-tests/test_app.py::test_close_job_pushes_per_user_with_mentions
-  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_close_job_pushes_per_user_with_mentions 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 tests/test_app.py::test_close_job_waits_and_alerts_when_no_data
@@ -63,6 +59,10 @@ tests/test_app.py::test_intraday_halted_not_missing
 
 tests/test_app.py::test_watch_groups
   /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_watch_groups 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
+    warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
+
+tests/test_app.py::test_quant_positions_get_daily_bars
+  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_quant_positions_get_daily_bars 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 tests/test_bsdata.py::test_tmodel_features_and_train
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-136 passed, 164 warnings in 160.05s (0:02:40)
+137 passed, 167 warnings in 167.57s (0:02:47)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.4G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-136 passed, 164 warnings in 283.03s (0:04:43)
+137 passed, 167 warnings in 280.52s (0:04:40)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 a124a349d3be7a00cca36f423aaa51e5eff2fdf4
+✓ 已启用版本 0c38238c890722fd37c1626461487b3c8888d3ac
 ```
 
 ## 服务器状态
 
 ```
-版本：a124a349d3be7a00cca36f423aaa51e5eff2fdf4
+版本：0c38238c890722fd37c1626461487b3c8888d3ac
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,16 +174,17 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 17:10:00 CST     8min Tue 2026-12-22 17:40:00 CST      23h ago tsignal-sector-export.timer tsignal-sector-export.service
-Wed 2026-12-23 18:00:30 CST    58min Tue 2026-12-22 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-23 20:30:00 CST 3h 28min Tue 2026-12-22 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Thu 2026-12-24 09:00:05 CST      15h Wed 2026-12-23 14:59:05 CST  2h 2min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-24 09:14:00 CST      16h Wed 2026-12-23 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
+Wed 2026-12-23 17:40:00 CST    23min Wed 2026-12-23 17:10:00 CST     6min ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-23 18:00:30 CST    44min Tue 2026-12-22 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-23 20:30:00 CST 3h 13min Tue 2026-12-22 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
+Thu 2026-12-24 09:00:05 CST      15h Wed 2026-12-23 14:59:05 CST 2h 17min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-24 09:14:00 CST      15h Wed 2026-12-23 09:14:00 CST       8h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
-/srv/tsignal/releases/8b5a8918b57343c94fa40afc655fdd99a5f5a296/app/factors.py:348: RuntimeWarning: Mean of empty slice
-  mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
-[market] 因子分 ok 打分 4991 只（2026-12-23），日K 330 天 5583 只，当天用腾讯补
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[market] 板块数据导出 ok 4 个板块，已写进 Supabase
+[market] 竞价结果 ok 全市场收盘 5573 只
+warn 
 板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -193,10 +194,9 @@ Thu 2026-12-24 09:14:00 CST      16h Wed 2026-12-23 09:14:00 CST       7h ago ts
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[market] 板块数据导出 ok 4 个板块，已写进 Supabase
-[market] 竞价结果 ok 全市场收盘 5573 只
-warn 
+[sector_export] 导出 ok 4 个板块，已写进 Supabase
+ok 
 
 /dev/vda2        40G   34G  4.4G  89% /
-Mem:            3723        1141        1487           3        1357        2581
+Mem:            3723        1150        1472           3        1363        2572
 ```
