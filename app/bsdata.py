@@ -18,8 +18,9 @@ state = {"running": False, "phase": "", "done": 0, "total": 0, "rows": 0, "error
 _lock = threading.Lock()
 
 
-def folder():
-    d = Path(config.S.db_path).parent / "b5"
+def folder(name="b5"):
+    """b5 = 一年数据（2026-12-21 下的）；b5h = 多年数据（2026-12-23 起，app/b5hist.py 下，研究日内模型跨行情用）。"""
+    d = Path(config.S.db_path).parent / name
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -60,17 +61,17 @@ def fetch(bs, symbol, start, end):
     return parse_rows(raw)
 
 
-def save(symbol, rows):
+def save(symbol, rows, name="b5"):
     import pandas as pd
     if not rows:
         return 0
-    pd.DataFrame(rows).to_parquet(folder() / f"{symbol}.parquet", index=False)
+    pd.DataFrame(rows).to_parquet(folder(name) / f"{symbol}.parquet", index=False)
     return len(rows)
 
 
-def load(symbol):
+def load(symbol, name="b5"):
     import pandas as pd
-    p = folder() / f"{symbol}.parquet"
+    p = folder(name) / f"{symbol}.parquet"
     if not p.exists():
         return []
     df = pd.read_parquet(p)
@@ -79,8 +80,8 @@ def load(symbol):
             for r in df.itertuples(index=False)]
 
 
-def symbols():
-    return sorted(p.stem for p in folder().glob("*.parquet"))
+def symbols(name="b5"):
+    return sorted(p.stem for p in folder(name).glob("*.parquet"))
 
 
 def zz500_sample(bs, n):

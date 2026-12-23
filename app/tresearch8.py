@@ -13,7 +13,8 @@
 - 成功标准（事先定）：10:00、LightGBM 或岭回归、某个 X 下，后半年**扣万一（0.13%）为正**，且**毛收益比随机方向高出 2 倍标准差以上**，
   且后半年 6 个月里**至少 4 个月**比随机方向好，前半年也为正。达标才在页面上给“今天先买 / 先卖”的明显提示。
 
-后台低优先级跑（nice 19、单线程）：python -m app.tresearch8
+后台低优先级跑（nice 19、单线程）：python -m app.tresearch8 [b5 | b5h]
+多年数据（b5h，2026-12-23 起）：最后约一年（242 个交易日）检验，之前 42 个交易日早停，再之前全部训练；其余规则和成功标准不变。
 """
 import json
 import logging
@@ -33,10 +34,15 @@ DECS = ("10:00", "10:30")
 XS = (10, 20, 33, 50)
 
 
-def _paths():
+SRC = "b5"
+
+
+def _paths(src=None):
     from . import bsdata
+    src = src or SRC
     d = bsdata.folder()
-    return d / "tresearch8.json", d / "tresearch8_state.json"
+    sfx = "" if src == "b5" else "_" + src
+    return d / f"tresearch8{sfx}.json", d / f"tresearch8{sfx}_state.json"
 
 
 def _state(**kw):
@@ -58,7 +64,7 @@ def build():
     R = intraday.RULES
     rows = []
     for s in bsdata.symbols():
-        bars = bsdata.load(s)
+        bars = bsdata.load(s, SRC)
         if len(bars) < 1500:
             continue
         df = pd.DataFrame({"date": [b["dt"] for b in bars], "open": [b["open"] for b in bars], "high": [b["high"] for b in bars],
@@ -166,9 +172,12 @@ def run():
     try:
         P = build()
         alld = sorted(P.day.unique())
-        split = alld[len(alld) // 2]; es_from = alld[max(0, len(alld) // 2 - 21)]
+        if SRC == "b5":
+            split = alld[len(alld) // 2]; es_from = alld[max(0, len(alld) // 2 - 21)]
+        else:
+            split = alld[-242]; es_from = alld[-242 - 42]
         feats = [c for c in P.columns if c not in ("sym", "day", "dec", "rs", "rb", "y")]
-        res = {"meta": {"rows": int(len(P)), "symbols": int(P.sym.nunique()), "split": split, "early_stop_from": es_from,
+        res = {"meta": {"src": SRC, "first_day": alld[0], "rows": int(len(P)), "symbols": int(P.sym.nunique()), "split": split, "early_stop_from": es_from,
                         "days": len(alld), "features": len(feats)}, "baselines": {}, "results": []}
         rng = np.random.default_rng(11)
         for dec in DECS:
@@ -215,29 +224,32 @@ def run():
         _state(running=False, msg=f"失败：{type(e).__name__} {e}"[:300], finished=market.now().isoformat(timespec="seconds"))
 
 
-def start():
+def start(src="b5"):
     import subprocess
-    st = status()["state"]
+    st = status(src)["state"]
     if st.get("running") and st.get("pid"):
         try:
             os.kill(st["pid"], 0)
             return {"ok": False, "msg": "已经在跑了"}
         except OSError:
             pass
+    global SRC
+    SRC = src
     _state(running=True, msg="启动", pid=None)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    p = subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "app.tresearch8"], cwd=root,
+    p = subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "app.tresearch8", src], cwd=root,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     _state(pid=p.pid)
     return {"ok": True, "msg": f"开始（低优先级后台进程 {p.pid}，大约 5 分钟）"}
 
 
-def status():
-    p1, sp = _paths()
+def status(src="b5"):
+    p1, sp = _paths(src)
     st = json.loads(sp.read_text()) if sp.exists() else {}
     return {"state": st, "result": json.loads(p1.read_text()) if p1.exists() else None}
 
 
 if __name__ == "__main__":
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+    SRC = sys.argv[1] if len(sys.argv) > 1 else "b5"
     run()

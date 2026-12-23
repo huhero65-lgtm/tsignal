@@ -500,16 +500,41 @@ def tresearch4_result(u=Depends(admin_user)):
 
 
 @r.post("/admin/tresearch8")
-def tresearch8_start(u=Depends(admin_user)):
-    """每天先判断今天先买还是先卖、10:00 固定开仓（事先定好规则），低优先级子进程。"""
+def tresearch8_start(src: str = "b5", u=Depends(admin_user)):
+    """每天先判断今天先买还是先卖、10:00 固定开仓（事先定好规则），低优先级子进程。src=b5h 用多年数据。"""
     from . import tresearch8
-    return tresearch8.start()
+    if src not in ("b5", "b5h"):
+        raise HTTPException(400, "src 只能是 b5 / b5h")
+    return tresearch8.start(src)
 
 
 @r.get("/admin/tresearch8")
-def tresearch8_result(u=Depends(admin_user)):
+def tresearch8_result(src: str = "b5", u=Depends(admin_user)):
     from . import tresearch8
-    return tresearch8.status()
+    return tresearch8.status(src)
+
+
+@r.get("/admin/b5h/probe")
+def b5h_probe(u=Depends(admin_user)):
+    """BaoStock 5 分钟K最早能取到哪年 + 磁盘剩余（多年数据下载前先看）。"""
+    from . import b5hist
+    return b5hist.probe()
+
+
+@r.post("/admin/b5h/download")
+def b5h_download(start: str = "2019-01-01", u=Depends(admin_user)):
+    """给研究用的 125 只下多年 5 分钟K（低优先级子进程，存 data/b5h）。"""
+    from . import b5hist
+    try:
+        return b5hist.start(start)
+    except ValueError:
+        raise HTTPException(400, "start 要是 YYYY-MM-DD")
+
+
+@r.get("/admin/b5h/status")
+def b5h_status(u=Depends(admin_user)):
+    from . import b5hist
+    return b5hist.status()
 
 
 @r.post("/admin/tresearch7")

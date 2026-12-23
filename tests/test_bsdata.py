@@ -361,3 +361,30 @@ def test_tresearch8_day_direction(env):
     r = out["result"]
     assert {x["dec"] for x in r["results"]} == {"10:00", "10:30"} and "passed" in r["meta"]
     assert "NaN" not in json.dumps(r)
+
+
+def test_b5hist_probe_and_download(env, monkeypatch):
+    from app import b5hist, config
+    monkeypatch.setenv("TSIGNAL_TODAY", "2026-12-23")
+    config.reload()
+
+    class BSRange(_BS):
+        def query_history_k_data_plus(self, code, fields, start_date=None, end_date=None, frequency="d", adjustflag="3"):
+            self.calls.append((code, start_date, end_date))
+            return _RS([r for r in self.bars if start_date <= r[0] <= end_date])
+
+    raw = []
+    for d in ("2025-12-29", "2025-12-30", "2025-12-31", "2026-01-05", "2026-01-06", "2026-07-06"):
+        raw += _raw(d, [10.0 + 0.01 * k for k in range(48)], [1000] * 48)
+    bsdata.save("600519.SH", bsdata.parse_rows(raw[:48]))          # 研究用的股票列表来自 data/b5
+    fake = BSRange(raw)
+    pr = b5hist.probe(bs=fake)
+    assert pr["ok"] and pr["earliest"] == "2026-01" and pr["disk_free_gb"] > 0
+    b5hist.download("2025-12-29", bs=fake, sleep=lambda s: None)
+    st = b5hist.status()
+    assert not st["running"] and st["done"] == 1 and st["files"] == 1 and not st["errors"], st
+    rows = bsdata.load("600519.SH", "b5h")
+    assert len(rows) == 6 * 48 and rows[0]["dt"].startswith("2025-12-29")          # 跨年分段取、不重复
+    assert len({r["dt"] for r in rows}) == len(rows)
+    b5hist.download("2025-12-29", bs=fake, sleep=lambda s: None)          # 已经覆盖：跳过
+    assert b5hist.status()["skipped"] == 1
