@@ -1,3 +1,4 @@
+import json
 """BaoStock 5 分钟历史线：解析、存 parquet、中证 500 抽样、后台下载（假的 bs 模块，不联网）、用这份数据回测。"""
 from app import bsdata, intraday
 
@@ -284,3 +285,30 @@ def test_tresearch6_fixed_lines(env):
     assert out["state"]["msg"] == "完成", out["state"]
     assert len(out["result"]["results"]) == 5
     assert "groups" in out["result"]
+
+
+def test_tresearch7_vp_on_5min(env):
+    import datetime as _dt
+    import random
+    from app import tresearch7
+    random.seed(7)
+    d0, days = _dt.date(2026, 6, 1), []
+    while len(days) < 60:
+        if d0.weekday() < 5:
+            days.append(d0.isoformat())
+        d0 += _dt.timedelta(days=1)
+    for sym in ("600519.SH", "000001.SZ"):
+        raw, px = [], 10.0
+        for d in days:
+            cl = []
+            for k in range(48):
+                px *= 1 + random.gauss(0, 0.004)
+                cl.append(round(px, 2))
+            raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+        bsdata.save(sym, bsdata.parse_rows(raw))
+    tresearch7.run()
+    out = tresearch7.status()
+    assert out["state"]["msg"] == "完成", out["state"]
+    names = [r["name"] for r in out["result"]["results"]]
+    assert any(n.startswith("A ") for n in names) and any(n.startswith("B ") for n in names)
+    assert "NaN" not in json.dumps(out["result"])

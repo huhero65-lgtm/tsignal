@@ -494,6 +494,19 @@ def tresearch4_result(u=Depends(admin_user)):
     return tresearch.result4()
 
 
+@r.post("/admin/tresearch7")
+def tresearch7_start(u=Depends(admin_user)):
+    """量价 v2 的方法用到 5 分钟K（日线模型原样 / 5 分钟重训），低优先级子进程。"""
+    from . import tresearch7
+    return tresearch7.start()
+
+
+@r.get("/admin/tresearch7")
+def tresearch7_result(u=Depends(admin_user)):
+    from . import tresearch7
+    return tresearch7.status()
+
+
 @r.post("/admin/tresearch6")
 def tresearch6_start(u=Depends(admin_user)):
     """固定的高抛 / 低吸线：几种画法比精度和挂单做T效果。"""
