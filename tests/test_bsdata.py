@@ -312,3 +312,24 @@ def test_tresearch7_vp_on_5min(env):
     names = [r["name"] for r in out["result"]["results"]]
     assert any(n.startswith("A ") for n in names) and any(n.startswith("B ") for n in names)
     assert "NaN" not in json.dumps(out["result"])
+
+
+def test_vp5_compute_on_m5():
+    import random
+    from app import vp5
+    random.seed(5)
+    m5, px = [], 20.0
+    for d in ("2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"):
+        for k in range(48):
+            mm = 9 * 60 + 35 + 5 * k + (90 if k >= 24 else 0)
+            o = px; px *= 1 + random.gauss(0, 0.006)
+            m5.append({"dt": f"{d} {mm // 60:02d}:{mm % 60:02d}", "open": o, "high": max(o, px) * 1.002, "low": min(o, px) * 0.998,
+                       "close": px, "vol": random.randint(1000, 9000)})
+    v = vp5.compute("600519.SH", m5=m5, closed_until="")
+    assert v["ok"] and v["day"] == "2026-12-23" and len(v["series"]) > 40
+    assert v["thresholds"] == [88, -60] and v["rounds"] <= 2
+    for p in v["pairs"]:
+        assert p["t1"] > p["t0"]
+    # 只用走完的K线
+    v2 = vp5.compute("600519.SH", m5=m5, closed_until="10:30")
+    assert all(x["t"] <= "10:30" for x in v2["series"])

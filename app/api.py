@@ -347,6 +347,11 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
         out["strength"] = tscore.live(symbol)
     except Exception as e:      # noqa: BLE001
         out["strength"] = {"ok": False, "msg": f"强弱分没算出来：{type(e).__name__}"}
+    try:
+        from . import vp5
+        out["vp"] = vp5.compute(symbol)
+    except Exception as e:      # noqa: BLE001
+        out["vp"] = {"ok": False, "msg": f"量价分没算出来：{type(e).__name__}"}
     return out
 
 

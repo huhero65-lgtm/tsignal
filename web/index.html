@@ -550,12 +550,15 @@ const Intra = (() => {
   const kindCls = h => h.side === "sell" ? "sell-l" : "buy-l";      // 页面配色：卖 = 绿（--sell）、买 = 红（--buy）
   function card(r) {
     return `<section id="intra-${r.symbol}" style="margin:4px 0 10px">
-      <div class="card-h"><h2>${T.esc(r.name)} <span class="small mute">${r.code} · 分时 / 分钟K · 相对大盘强弱 · 高抛 / 低吸参考价</span></h2>
+      <div class="card-h"><h2>${T.esc(r.name)} <span class="small mute">${r.code} · 分时 / 分钟K · 量价 · 相对大盘强弱 · 高抛 / 低吸参考价</span></h2>
         <div class="row"><span class="small" data-px2="${r.symbol}"></span><div class="seg"><button data-f="line" class="on">分时</button><button data-f="m1">1 分</button><button data-f="m5">5 分</button><button data-f="m15">15 分</button><button data-f="m30">30 分</button><button data-f="m60">60 分</button></div></div></div>
       <div class="pad" data-st></div>
-      <div data-ch style="height:520px;position:relative"></div>
+      <div data-ch style="height:640px;position:relative"></div>
       <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1、5 分钟K看当天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。黄线 = 均价线（每天重新算）。
-        下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）。<br>
+        下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）、<b>量价分</b>（黑线）。<br>
+        <b>量价分（5 分钟）</b>：把日线的量价 v2 模型原样用到 5 分钟K，每根走完的 5 分钟K打一次分，画法同自选股页面：≥ 88（卖出线）先卖 = 正T，≤ −60（底部线）先买 = 反T，
+        9:45–14:30 才开，下一根开盘成交；止盈 1 个带宽、止损 max(1%, 1.5 个带宽)，14:50 收盘还原，一天最多两轮。图上箭头标开仓 / 平仓，
+        连线 = 一轮（红 = 赚、绿 = 亏、灰虚线 = 还没还原）。<b>这是日线模型直接搬到 5 分钟，效果还没验证（回测进行中），先当参考。</b><br>
         <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
         到极端（前后 2%）标“偏强 / 偏弱”；只在 9:50–14:25 打分（模型只学过这一段）。一年回测里它能看出相对大盘的强弱，但看不出绝对涨跌——大盘往哪走要你自己判断：
         看空大盘、这只票又偏弱，是较好的高抛时机；看多大盘、这只票又偏强，是较好的低吸时机。<br>
@@ -571,7 +574,7 @@ const Intra = (() => {
     const ch = LightweightCharts.createChart(el, { autoSize: true,
       layout: { background: { color: "#FFFFFF" }, textColor: "#5F6368", fontFamily: "Inter, PingFang SC, sans-serif", fontSize: 11 },
       grid: { vertLines: { color: "#F4F4F1" }, horzLines: { color: "#F4F4F1" } }, crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: "#E4E4E0", minimumWidth: 64, scaleMargins: { top: 0.03, bottom: 0.50 } },
+      rightPriceScale: { borderColor: "#E4E4E0", minimumWidth: 64, scaleMargins: { top: 0.02, bottom: 0.53 } },
       timeScale: { borderColor: "#E4E4E0", timeVisible: true, secondsVisible: false },
       localization: { locale: "zh-CN", timeFormatter: t => { const d = new Date(t * 1000); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; } } });
     const no = { lastValueVisible: false, priceLineVisible: false };
@@ -582,18 +585,22 @@ const Intra = (() => {
     c.refs = ch.addLineSeries({ color: "rgba(0,0,0,0)", lineVisible: false, pointMarkersVisible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false });
     c.vw = ch.addLineSeries({ color: "#E3A008", lineWidth: 1, ...no });
     c.vol = ch.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, ...no });
-    ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.52, bottom: 0.38 } });
+    ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.49, bottom: 0.43 } });
     c.mh = ch.addHistogramSeries({ priceScaleId: "macd", ...no });
     c.dif = ch.addLineSeries({ priceScaleId: "macd", color: "#1A73E8", lineWidth: 1, ...no });
     c.dea = ch.addLineSeries({ priceScaleId: "macd", color: "#E8710A", lineWidth: 1, ...no });
-    ch.priceScale("macd").applyOptions({ scaleMargins: { top: 0.64, bottom: 0.25 } });
+    ch.priceScale("macd").applyOptions({ scaleMargins: { top: 0.59, bottom: 0.33 } });
     c.kk = ch.addLineSeries({ priceScaleId: "kdj", color: "#1A73E8", lineWidth: 1, ...no });
     c.dd = ch.addLineSeries({ priceScaleId: "kdj", color: "#E8710A", lineWidth: 1, ...no });
     c.jj = ch.addLineSeries({ priceScaleId: "kdj", color: "#9AA0A6", lineWidth: 1, ...no });
-    ch.priceScale("kdj").applyOptions({ scaleMargins: { top: 0.77, bottom: 0.13 } });
+    ch.priceScale("kdj").applyOptions({ scaleMargins: { top: 0.69, bottom: 0.23 } });
     c.sc = ch.addLineSeries({ priceScaleId: "score", color: "#7B1FA2", lineWidth: 2, ...no });
     c.sc0 = ch.addLineSeries({ priceScaleId: "score", color: "#C9C9C4", lineWidth: 1, lineStyle: 2, ...no });
-    ch.priceScale("score").applyOptions({ scaleMargins: { top: 0.89, bottom: 0.01 } });
+    ch.priceScale("score").applyOptions({ scaleMargins: { top: 0.79, bottom: 0.12 } });
+    // 量价分（5 分钟）：画法同自选股页面——黑线 + 卖出 / 底部两条阈值线
+    c.vp = ch.addLineSeries({ priceScaleId: "vp", color: "#1A1A1A", lineWidth: 1.5, lastValueVisible: true, priceLineVisible: false });
+    ch.priceScale("vp").applyOptions({ scaleMargins: { top: 0.90, bottom: 0.01 } });
+    c.vpLines = []; c.pairs = [];
     c.lines = [];
   }
   async function refresh(sym) {
@@ -633,6 +640,28 @@ const Intra = (() => {
       if (tm) mk.push({ time: tm, position: x.side === "hi" ? "aboveBar" : "belowBar", shape: x.side === "hi" ? "arrowDown" : "arrowUp",
         color: x.quality === "good" ? (x.side === "hi" ? SELL : BUY) : "#9AA0A6", text: x.tag });
     });
+    // 量价分（5 分钟）的开仓 / 平仓点和每一轮的连线（同自选股页面：卖在上方、买在下方；红 = 赚、绿 = 亏、灰虚线 = 没还原）
+    const VP = D.vp || {};
+    c.vp.setData((VP.series || []).map(x => ({ time: at(x.t), value: x.score })).filter(x => x.time));
+    c.vpLines.forEach(l => c.vp.removePriceLine(l)); c.vpLines = [];
+    if (VP.thresholds) {
+      c.vpLines.push(c.vp.createPriceLine({ price: VP.thresholds[0], color: SELL, lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "卖出" }));
+      c.vpLines.push(c.vp.createPriceLine({ price: VP.thresholds[1], color: BUY, lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "底部" }));
+    }
+    (VP.marks || []).forEach(m => {
+      const tm = at(m.t);
+      if (tm) mk.push(m.side === "sell" ? { time: tm, position: "aboveBar", color: SELL, shape: "arrowDown", text: m.text }
+                                        : { time: tm, position: "belowBar", color: BUY, shape: "arrowUp", text: m.text });
+    });
+    c.pairs.forEach(s0 => { try { c.chart.removeSeries(s0); } catch (e) { /* 已删 */ } }); c.pairs = [];
+    (VP.pairs || []).forEach(p => {
+      const t0 = at(p.t0), t1 = at(p.t1);
+      if (!t0 || !t1 || t1 <= t0) return;
+      const s0 = c.chart.addLineSeries({ color: p.open ? "#6B7280" : p.ret >= 0 ? "#DC2626" : "#16A34A", lineWidth: 2, lineStyle: p.open ? 2 : 0,
+        lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, pointMarkersVisible: true });
+      s0.setData([{ time: t0, value: p.p0 }, { time: t1, value: p.p1 }]);
+      c.pairs.push(s0);
+    });
     mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
     c.lines.forEach(([s0, l]) => s0.removePriceLine(l)); c.lines = [];
@@ -660,6 +689,13 @@ const Intra = (() => {
         <span style="color:${x.quality === "good" ? (x.side === "hi" ? "var(--sell)" : "var(--buy)") : "inherit"}">${T.esc(x.note)}</span></div>`;
     });
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
+    if (VP.ok) {
+      const P = VP.position, lv = VP.latest;
+      const done = (VP.pairs || []).filter(p => !p.open);
+      st += `<div class="small" style="margin-top:6px"><b>量价分（5 分钟）${lv ? `${lv.score > 0 ? "+" : ""}${lv.score}</b>（${lv.t}）` : "</b>还没有"}：≥ 88 先卖、≤ −60 先买（日线模型直接用到 5 分钟，效果待验证）。
+        今天 ${VP.rounds || 0} 轮${done.length ? "：" + done.map(p => `${p.t0} ${p.dir} → ${p.t1} ${p.why} ${(p.ret * 100).toFixed(2)}%`).join("；") : ""}。
+        ${P ? `<b>持有中：${P.dir}</b>（${P.t0} 发出${P.p0 ? `，成交 ${T.px(P.p0)}；止盈 ${T.px(P.tp_price)}、止损 ${T.px(P.sl_price)}，14:50 没碰到就收盘还原` : "，下一根开盘成交"}）` : ""}</div>`;
+    } else if (VP.msg) st += `<div class="small mute" style="margin-top:6px">${T.esc(VP.msg)}</div>`;
     c.el.querySelector("[data-st]").innerHTML = st || '<div class="small mute">还没有当天走完的 5 分钟K。</div>';
   }
   function tick() {
