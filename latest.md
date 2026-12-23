@@ -1,6 +1,6 @@
-# 部署 9cde86ea · 2026-12-23 17:36:54 · success
+# 部署 3c00d6f1 · 2026-12-23 18:02:29 · success
 
-提交：多年 5 分钟K下载：断线（10002007）自动重新登录重试；研究：分时顶背离（价格新高 MACD 没新高 + 死叉 / 金叉失败）事先定好规则的检验
+提交：持仓分时图标 MACD 顶背离高抛点（价格碰前高、DIF 不到前高九成即标，橙色虚线连两个高点和两个 DIF 峰，死叉 / 金叉失败再确认）；分时 / 1 分钟 MACD 每天从开盘算；顶背离研究加 V0（不等死叉）和按明显程度分组
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-140 passed, 167 warnings in 237.77s (0:03:57)
+141 passed, 167 warnings in 194.71s (0:03:14)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.4G（已用 89%）
+磁盘剩余 4.2G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-140 passed, 167 warnings in 309.14s (0:05:09)
+141 passed, 167 warnings in 282.27s (0:04:42)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 9cde86eaf0948858698bb797a4b389a1248ec330
+✓ 已启用版本 3c00d6f1a3c368167b6dd446f6847110fefef41f
 ```
 
 ## 服务器状态
 
 ```
-版本：9cde86eaf0948858698bb797a4b389a1248ec330
+版本：3c00d6f1a3c368167b6dd446f6847110fefef41f
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,15 +174,13 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 17:40:00 CST  3min 0s Wed 2026-12-23 17:10:00 CST    26min ago tsignal-sector-export.timer tsignal-sector-export.service
-Wed 2026-12-23 18:00:30 CST    23min Tue 2026-12-22 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-23 20:30:00 CST 2h 53min Tue 2026-12-22 20:30:00 CST      21h ago tsignal-backup.timer        tsignal-backup.service
-Thu 2026-12-24 09:00:05 CST      15h Wed 2026-12-23 14:59:05 CST 2h 37min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Wed 2026-12-23 18:05:30 CST 2min 57s Wed 2026-12-23 18:00:30 CST  2min 2s ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-23 20:30:00 CST 2h 27min Tue 2026-12-22 20:30:00 CST      21h ago tsignal-backup.timer        tsignal-backup.service
+Thu 2026-12-24 09:00:05 CST      14h Wed 2026-12-23 14:59:05 CST  3h 3min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
 Thu 2026-12-24 09:14:00 CST      15h Wed 2026-12-23 09:14:00 CST       8h ago tsignal-auction.timer       tsignal-auction.service
+Thu 2026-12-24 11:00:00 CST      16h Wed 2026-12-23 14:30:00 CST 3h 32min ago tsignal-intraday.timer      tsignal-intraday.service
 
 最近任务日志：
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[market] 板块数据导出 ok 4 个板块，已写进 Supabase
 [market] 竞价结果 ok 全市场收盘 5573 只
 warn 
 板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
@@ -196,7 +194,9 @@ warn
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 [sector_export] 导出 ok 4 个板块，已写进 Supabase
 ok 
+[sector_export] 导出 ok 4 个板块，已写进 Supabase
+ok 
 
-/dev/vda2        40G   34G  4.3G  89% /
-Mem:            3723        2578         715           3         692        1144
+/dev/vda2        40G   34G  4.2G  89% /
+Mem:            3723        1203        1833           3         956        2519
 ```
