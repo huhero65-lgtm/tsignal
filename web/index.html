@@ -837,7 +837,9 @@ const Intra = (() => {
     const AMB = "#D97706";
     (TD.events || []).forEach(e => {
       const tm = atd(e.d || day, e.t);
-      if (tm) mk.push(e.var === "V0" ? { time: tm, position: "aboveBar", color: AMB, shape: "arrowDown", text: "顶背离·高抛" }
+      // 一年数据：缩量背离（新高附近的量不到前高时 8 成）之后更容易回落；量没缩的背离之后平均还在涨
+      const shrink = e.vol_ratio != null && e.vol_ratio < 0.8;
+      if (tm) mk.push(e.var === "V0" ? { time: tm, position: "aboveBar", color: shrink ? AMB : "#9AA0A6", shape: "arrowDown", text: shrink ? "顶背离·高抛" : "背离·量没缩" }
                                      : { time: tm, position: "aboveBar", color: AMB, shape: "circle", text: e.kind });
       if (e.var !== "V0") return;
       const a0 = atd(e.d || day, e.p1.t), a1 = atd(e.d || day, e.p2.t), d0 = atd(e.d || day, e.p1.dif_t), d1 = atd(e.d || day, e.p2.dif_t);
@@ -890,7 +892,8 @@ const Intra = (() => {
             ? `<b>${e.t} 顶背离·高抛</b>（价格碰到 ${e.p1.t} 的前高 ${T.px(e.p1.price)}，DIF 只有那时的 ${pct(e.dif_ratio)}${e.vol_ratio != null ? `，量是那时的 ${pct(e.vol_ratio)}` : ""}）`
             : `${e.t} ${e.kind}`).join("；") +
           (TD.pending && !ev.some(e => e.var === "V2") ? `${ev.length ? "；" : ""}${TD.pending.since} 起背离成立（DIF 只有前高时的 ${pct(TD.pending.dif_ratio)}），等死叉确认` : "") +
-          `。<span class="small">只用来挑高抛点：一年数据里在背离处卖，比同一天随便卖平均好约 0.25%；卖完不一定马上跌。</span></div>`;
+          `。<span class="small">一年数据（125 只）：在背离处卖比同一天随便卖平均好约 0.3%；明显背离（DIF 不到前高时 6 成且缩量）之后 1 小时下跌的占 53%、平均跌 0.08%；
+          量没缩的背离之后平均还涨 0.13%——量能比 DIF 更关键。</span></div>`;
       }
     }
     if (VP.ok) {
