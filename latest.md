@@ -1,6 +1,6 @@
-# 部署 8b5a8918 · 2026-12-23 15:10:50 · success
+# 部署 9c647539 · 2026-12-23 15:58:54 · success
 
-提交：研究：每天先判断今天先买还是先卖、10:00 固定开仓（事先写定规则和成功标准），低优先级子进程跑
+提交：多年 5 分钟K：BaoStock 可取年份探测 + 低优先级子进程下载到 data/b5h（断点续下）；日内方向研究支持多年数据（最后一年检验）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -97,7 +97,7 @@ tests/test_bsdata.py::test_tresearch8_day_direction
 tests/test_bsdata.py::test_tresearch8_day_direction
 tests/test_bsdata.py::test_tresearch8_day_direction
 tests/test_bsdata.py::test_tresearch8_day_direction
-  /home/runner/work/tsignal/tsignal/app/tresearch8.py:194: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+  /home/runner/work/tsignal/tsignal/app/tresearch8.py:203: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
     ic = {"early_stop": float(spearmanr(f(es), es.y).correlation), "test": float(spearmanr(f(te), te.y).correlation)}
 
 tests/test_factors.py::test_refresh_panel_and_score
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-133 passed, 155 warnings in 162.93s (0:02:42)
+134 passed, 155 warnings in 227.71s (0:03:47)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.4G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-133 passed, 155 warnings in 268.51s (0:04:28)
+134 passed, 155 warnings in 274.63s (0:04:34)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 8b5a8918b57343c94fa40afc655fdd99a5f5a296
+✓ 已启用版本 9c647539ce2eba07444078056480068cc40f862f
 ```
 
 ## 服务器状态
 
 ```
-版本：8b5a8918b57343c94fa40afc655fdd99a5f5a296
+版本：9c647539ce2eba07444078056480068cc40f862f
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,29 +174,29 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 15:30:00 CST    19min Tue 2026-12-22 15:30:00 CST      23h ago tsignal-close.timer         tsignal-close.service
-Wed 2026-12-23 15:35:00 CST    24min Tue 2026-12-22 15:35:00 CST      23h ago tsignal-market.timer        tsignal-market.service
-Wed 2026-12-23 17:10:00 CST 1h 59min Tue 2026-12-22 17:40:00 CST      21h ago tsignal-sector-export.timer tsignal-sector-export.service
-Wed 2026-12-23 18:00:30 CST 2h 49min Tue 2026-12-22 21:55:30 CST      17h ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-23 20:30:00 CST 5h 19min Tue 2026-12-22 20:30:00 CST      18h ago tsignal-backup.timer        tsignal-backup.service
+Wed 2026-12-23 17:10:00 CST 1h 11min Tue 2026-12-22 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-23 18:00:30 CST  2h 1min Tue 2026-12-22 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-23 20:30:00 CST 4h 31min Tue 2026-12-22 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
+Thu 2026-12-24 09:00:05 CST      17h Wed 2026-12-23 14:59:05 CST    59min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-24 09:14:00 CST      17h Wed 2026-12-23 09:14:00 CST       6h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
-[auction] 同花顺核对 ok 官方竞价终态 5221 只
-ok 
-2026-12-23 09:30:06 到价提醒 2 条
-2026-12-23 09:32:06 到价提醒 1 条
-[intraday] 交易日检查 ok 
-[intraday] 取实时行情 ok 26/26（1 只停牌：珂玛科技）
-[intraday] 估算分 ok 13 条预警，按现价收盘会出 5 个信号
-[intraday] 推送 ok 2 条
-ok 
-2026-12-23 14:10:06 到价提醒 1 条
-[intraday] 交易日检查 ok 
-[intraday] 取实时行情 ok 26/26（1 只停牌：珂玛科技）
-[intraday] 估算分 ok 29 条预警，按现价收盘会出 11 个信号
-[intraday] 推送 skipped 今天 14:30 已推送
-ok 
+/srv/tsignal/releases/8b5a8918b57343c94fa40afc655fdd99a5f5a296/app/factors.py:348: RuntimeWarning: Mean of empty slice
+  mret = np.nanmean(np.where(P.U, P.close / pc - 1, np.nan), axis=1)
+[market] 因子分 ok 打分 4991 只（2026-12-23），日K 330 天 5583 只，当天用腾讯补
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[market] 板块数据导出 ok 4 个板块，已写进 Supabase
+[market] 竞价结果 ok 全市场收盘 5573 只
+warn 
 
-/dev/vda2        40G   34G  4.5G  89% /
-Mem:            3723        1121        1524           3        1340        2601
+/dev/vda2        40G   34G  4.4G  89% /
+Mem:            3723        1139        1568           3        1279        2584
 ```
