@@ -14,7 +14,7 @@
       <div><div class="crumb" id="crumb">—</div><h1>我的自选</h1></div>
       <div class="row">
         <div class="seg" role="group" aria-label="分数口径">
-          <button id="b-close" class="on">收盘确认分</button><button id="b-est" title="14:30 后可选">14:30 估算分</button>
+          <button id="b-close" class="on">收盘确认分</button><button id="b-est" title="11:00 / 14:30 盘中预警跑过后可选">盘中估算分</button>
         </div>
         <button class="btn primary" id="add">＋ 添加自选</button>
       </div>
@@ -381,7 +381,7 @@ async function load() {
   document.getElementById("crumb").textContent = `数据日期 ${OV.date}${OV.trading_day ? "" : " · 今天非交易日"}`;
   const cn = OV.counted.map(k => OV.short[k]).join("、");
   const dl = OV.date === OV.today ? "今日" : OV.date.slice(5);
-  const E = OV.est;      // 14:30 之后、收盘确认之前：顶部看“按 14:30 价格收盘会出的信号”
+  const E = OV.est;      // 11:00 / 14:30 之后、收盘确认之前：顶部看“按那时价格收盘会出的信号”
   if (E) {
     document.getElementById("k-sell").textContent = `今日 ${E.time} 估算卖出（${cn}）`;
     document.getElementById("k-buy").textContent = `今日 ${E.time} 估算买入（${cn}）`;
@@ -536,8 +536,8 @@ function applyQuotes(q, live) {
     document.querySelectorAll(`[data-chg="${r.symbol}"]`).forEach(el => el.innerHTML = T.pctc(chg(r), 2));
   }
 }
-// 14:30 估算和 15:30 收盘确认出来后自动刷新顶部（页面一直开着也能看到）
-setInterval(() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); if (m >= 14 * 60 + 30 && m <= 16 * 60 + 30 && !document.hidden) load().catch(() => { }); }, 3 * 60 * 1000);
+// 11:00 / 14:30 估算和 15:30 收盘确认出来后自动刷新顶部（页面一直开着也能看到）
+setInterval(() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); if (((m >= 11 * 60 && m <= 11 * 60 + 15) || (m >= 14 * 60 + 30 && m <= 16 * 60 + 30)) && !document.hidden) load().catch(() => { }); }, 3 * 60 * 1000);
 const quoteTick = T.liveQuotes(() => [...new Set([...(DATA ? DATA.rows.map(r => r.symbol) : []), ...(HOLD ? HOLD.rows.map(r => r.symbol) : [])])], applyQuotes);
 
 // ---------------- 持仓票当天分钟K + 做T提示（2026-12-21 起，规则 v0 待验证） ----------------
@@ -554,7 +554,7 @@ const Intra = (() => {
         <div class="row"><span class="small" data-px2="${r.symbol}"></span><div class="seg"><button data-f="line" class="on">分时</button><button data-f="m1">1 分</button><button data-f="m5">5 分</button><button data-f="m15">15 分</button><button data-f="m30">30 分</button><button data-f="m60">60 分</button></div></div></div>
       <div class="pad" data-st></div>
       <div data-ch style="height:640px;position:relative"></div>
-      <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1、5 分钟K看当天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。黄线 = 均价线（每天重新算）。
+      <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1 分钟K看当天，5 分钟看 3 天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。黄线 = 均价线（每天重新算）。
         下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）、<b>量价分</b>（黑线）。<br>
         <b>量价分（5 分钟）</b>：把日线的量价 v2 模型原样用到 5 分钟K，每根走完的 5 分钟K打一次分，画法同自选股页面：≥ 88（卖出线）先卖 = 正T，≤ −60（底部线）先买 = 反T，
         9:45–14:30 才开，下一根开盘成交；止盈 1 个带宽、止损 max(1%, 1.5 个带宽)，14:50 收盘还原，一天最多两轮。图上箭头标开仓 / 平仓，
@@ -642,20 +642,22 @@ const Intra = (() => {
     });
     // 量价分（5 分钟）的开仓 / 平仓点和每一轮的连线（同自选股页面：卖在上方、买在下方；红 = 赚、绿 = 亏、灰虚线 = 没还原）
     const VP = D.vp || {};
-    c.vp.setData((VP.series || []).map(x => ({ time: at(x.t), value: x.score })).filter(x => x.time));
+    // 量价分给最近 3 天（5 分钟K图也是 3 天）：按“那天、那个时刻”对到图上的K线；图上没有那天（分时 / 1 分钟只有当天）就不画
+    const atd = (d, t) => { const b = B.find(x => (x.d || day) === d && x.t >= t); return b ? ts(b.d || day, b.t) : null; };
+    c.vp.setData((VP.series || []).map(x => ({ time: atd(x.d || day, x.t), value: x.score })).filter(x => x.time));
     c.vpLines.forEach(l => c.vp.removePriceLine(l)); c.vpLines = [];
     if (VP.thresholds) {
       c.vpLines.push(c.vp.createPriceLine({ price: VP.thresholds[0], color: SELL, lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "卖出" }));
       c.vpLines.push(c.vp.createPriceLine({ price: VP.thresholds[1], color: BUY, lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "底部" }));
     }
     (VP.marks || []).forEach(m => {
-      const tm = at(m.t);
+      const tm = atd(m.d || day, m.t);
       if (tm) mk.push(m.side === "sell" ? { time: tm, position: "aboveBar", color: SELL, shape: "arrowDown", text: m.text }
                                         : { time: tm, position: "belowBar", color: BUY, shape: "arrowUp", text: m.text });
     });
     c.pairs.forEach(s0 => { try { c.chart.removeSeries(s0); } catch (e) { /* 已删 */ } }); c.pairs = [];
     (VP.pairs || []).forEach(p => {
-      const t0 = at(p.t0), t1 = at(p.t1);
+      const t0 = atd(p.d || day, p.t0), t1 = atd(p.d || day, p.t1);
       if (!t0 || !t1 || t1 <= t0) return;
       const s0 = c.chart.addLineSeries({ color: p.open ? "#6B7280" : p.ret >= 0 ? "#DC2626" : "#16A34A", lineWidth: 2, lineStyle: p.open ? 2 : 0,
         lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, pointMarkersVisible: true });
@@ -691,7 +693,7 @@ const Intra = (() => {
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
     if (VP.ok) {
       const P = VP.position, lv = VP.latest;
-      const done = (VP.pairs || []).filter(p => !p.open);
+      const done = (VP.pairs || []).filter(p => !p.open && (p.d || VP.day) === VP.day);
       st += `<div class="small" style="margin-top:6px"><b>量价分（5 分钟）${lv ? `${lv.score > 0 ? "+" : ""}${lv.score}</b>（${lv.t}）` : "</b>还没有"}：≥ 88 先卖、≤ −60 先买（日线模型直接用到 5 分钟，效果待验证）。
         今天 ${VP.rounds || 0} 轮${done.length ? "：" + done.map(p => `${p.t0} ${p.dir} → ${p.t1} ${p.why} ${(p.ret * 100).toFixed(2)}%`).join("；") : ""}。
         ${P ? `<b>持有中：${P.dir}</b>（${P.t0} 发出${P.p0 ? `，成交 ${T.px(P.p0)}；止盈 ${T.px(P.tp_price)}、止损 ${T.px(P.sl_price)}，14:50 没碰到就收盘还原` : "，下一根开盘成交"}）` : ""}</div>`;

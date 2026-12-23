@@ -145,7 +145,7 @@ ReadWritePaths=$D/db $D/logs $D/backup $D/reviews
 [Install]
 WantedBy=multi-user.target
 C
-unit tsignal-intraday "做T信号 14:30 盘中预警" intraday
+unit tsignal-intraday "做T信号 11:00 / 14:30 盘中预警" intraday
 unit tsignal-close "做T信号 15:30 收盘确认" close
 unit tsignal-market "做T信号 15:35 市场部分（板块、量化结算）" market
 unit tsignal-auction "做T信号 竞价抢筹记录（9:15–9:26 每分钟快照）" auction
@@ -154,19 +154,20 @@ unit tsignal-review-push "做T信号 大盘复盘推送（复盘同步后由 Git
 unit tsignal-sector-export "做T信号 板块数据导出（收盘任务也会做；供 Claude 写板块点评）" export-sectors
 unit tsignal-feed "做T信号 取回复盘和板块点评（Supabase 中转）" feed-pull
 unit tsignal-quant-tick "做T信号 量化交易盘中撮合（交易时段每分钟）" quant-tick
-timer() {  # timer <名字> <说明> <OnCalendar>
-  cat > /etc/systemd/system/$1.timer <<C
+timer() {  # timer <名字> <说明> <OnCalendar> [更多 OnCalendar ...]
+  local name=$1 desc=$2; shift 2
+  local cals=""; for c in "$@"; do cals+="OnCalendar=$c"$'\n'; done
+  cat > /etc/systemd/system/$name.timer <<C
 [Unit]
-Description=$2
+Description=$desc
 [Timer]
-OnCalendar=$3
-Persistent=false
+${cals}Persistent=false
 AccuracySec=10s
 [Install]
 WantedBy=timers.target
 C
 }
-timer tsignal-intraday "工作日 14:30 盘中预警（非交易日任务自动跳过）" "Mon..Fri 14:30"
+timer tsignal-intraday "工作日 11:00 / 14:30 盘中预警（非交易日任务自动跳过）" "Mon..Fri 11:00" "Mon..Fri 14:30"
 timer tsignal-close "工作日 15:30 收盘确认（等数据最晚到 19:00）" "Mon..Fri 15:30"
 timer tsignal-market "工作日 15:35 市场部分：板块、量化结算（不等自选股数据）" "Mon..Fri 15:35"
 timer tsignal-auction "工作日 9:14 启动竞价抢筹记录（跑到 9:26）" "Mon..Fri 09:14:00"
@@ -176,6 +177,8 @@ timer tsignal-quant-tick "工作日 9:30–15:00 每分钟量化交易撮合（�
 timer tsignal-sector-export "工作日 17:10 / 17:40 导出跟踪板块数据给 Claude 写板块点评（非交易日自动跳过）" "Mon..Fri *-*-* 17:10,40:00"
 timer tsignal-feed "工作日 18:00–22:00 每 5 分钟取回复盘和板块点评（Supabase 中转）" "Mon..Fri *-*-* 18..21:00/5:30"
 systemctl daemon-reload
+# 定时器时间改过时，已经在跑的定时器要重启才按新时间算下一次（Persistent=false，重启不会补跑）
+systemctl is-active --quiet tsignal-intraday.timer && systemctl restart tsignal-intraday.timer || true
 if [[ -L $D/app ]]; then
   systemctl enable --now tsignal-intraday.timer tsignal-close.timer tsignal-market.timer tsignal-auction.timer tsignal-backup.timer tsignal-quant-tick.timer tsignal-feed.timer tsignal-sector-export.timer >/dev/null
 fi

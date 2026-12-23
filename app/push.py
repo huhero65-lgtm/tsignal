@@ -325,8 +325,8 @@ def build_close(date, failed_symbols=()):
     return payloads, mobiles, summary
 
 
-def build_intraday(date, est):
-    """14:30 预警。est: {symbol: [{indicator, kind('sell'|'buy'|'near_buy'), score, text}]}"""
+def build_intraday(date, est, slot="14:30"):
+    """盘中预警（11:00 / 14:30）。est: {symbol: [{indicator, kind('sell'|'buy'|'near_buy'), score, text}]}"""
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
     pk = set(params.push_indicators())
     per_user = []
@@ -337,7 +337,7 @@ def build_intraday(date, est):
             per_user.append((u, [f"> {store.name_of(sym)}　{e['text']}" for sym, e in rows]))
     if not per_user:
         return [], []
-    header = f"**做T信号 · {date} 14:30 盘中预警**\n"
+    header = f"**做T信号 · {date} {slot} 盘中预警**\n"
     foot = ["以 15:30 收盘确认为准；回测显示当天操作平均不如次日开盘"]
     return _assemble(per_user, header, foot, False)
 

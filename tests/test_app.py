@@ -976,3 +976,14 @@ def test_intraday_halted_not_missing(app_env, monkeypatch):
     rid = jobs.run_intraday()
     st = db.q1("SELECT status, note FROM run_step WHERE run_id=? AND step='取实时行情'", (rid,))
     assert st["status"] == "ok" and "1/1" in st["note"] and "停牌" in st["note"], st
+
+
+def test_intraday_two_slots():
+    """盘中预警一天两场：11:00 和 14:30，推送各记各的（互不挡）。"""
+    import datetime as dt
+    from app import jobs
+    assert jobs.intraday_slot(dt.datetime(2026, 12, 23, 11, 0, 3)) == ("11:00", "intraday_am")
+    assert jobs.intraday_slot(dt.datetime(2026, 12, 23, 14, 30, 2)) == ("14:30", "intraday")
+    import inspect
+    from app import push
+    assert "slot" in inspect.signature(push.build_intraday).parameters

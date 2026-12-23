@@ -214,10 +214,10 @@ T.shell("signals.html").then(async me => {
   await Promise.all([loadToday(), loadTracks(), loadPairs(), loadSuit()]).catch(e => T.toast(e.message, true));
   try { const last = sessionStorage.getItem("tsignal.sigq") || ""; buildStockOptions(); if (last && [...qSel.options].some(o => o.value === last)) { qSel.value = last; renderAll(); } } catch (e) { buildStockOptions(); }
   T.liveQuotes(() => [...new Set(TR.map(t => t.symbol))], q => { QT = Object.assign(QT, q); renderTracks(); })();
-  // 14:30–16:30 每 3 分钟刷新：14:30 出估算，收盘确认后换成正式信号
+  // 11:00–11:15、14:30–16:30 每 3 分钟刷新：11:00 / 14:30 出估算，收盘确认后换成正式信号
   setInterval(() => {
     const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
-    if (m >= 870 && m <= 990 && document.visibilityState === "visible") loadToday().catch(() => {});
+    if (((m >= 660 && m <= 675) || (m >= 870 && m <= 990)) && document.visibilityState === "visible") loadToday().catch(() => {});
   }, 180000);
   if (location.hash) document.querySelector(location.hash === "#buy" ? "#sell" : location.hash)?.scrollIntoView();
 });

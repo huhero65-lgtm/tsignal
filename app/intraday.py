@@ -390,7 +390,7 @@ def hints_v0(m5, day=None, prev_close=None, up=None, down=None, closed_until=Non
     return {"hints": out, "open": opened, "band": band, "amp": amp, "stop": stop}
 
 
-SHOW_DAYS = {"line": 1, "m1": 1, "m5": 1, "m15": 5, "m30": 10, "m60": 20}     # 画图显示几天
+SHOW_DAYS = {"line": 1, "m1": 1, "m5": 3, "m15": 5, "m30": 10, "m60": 20}     # 画图显示几天（5 分钟 3 天：2026-12-23 用户）
 
 
 def series(bars, ndays=1):

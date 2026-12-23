@@ -327,9 +327,10 @@ def test_vp5_compute_on_m5():
                        "close": px, "vol": random.randint(1000, 9000)})
     v = vp5.compute("600519.SH", m5=m5, closed_until="")
     assert v["ok"] and v["day"] == "2026-12-23" and len(v["series"]) > 40
+    assert sorted({x["d"] for x in v["series"]}) == ["2026-12-21", "2026-12-22", "2026-12-23"]      # 最近 3 天
     assert v["thresholds"] == [88, -60] and v["rounds"] <= 2
     for p in v["pairs"]:
-        assert p["t1"] > p["t0"]
+        assert p["t1"] > p["t0"] and p["d"] in ("2026-12-21", "2026-12-22", "2026-12-23")
     # 只用走完的K线
     v2 = vp5.compute("600519.SH", m5=m5, closed_until="10:30")
-    assert all(x["t"] <= "10:30" for x in v2["series"])
+    assert all(x["t"] <= "10:30" for x in v2["series"] if x["d"] == "2026-12-23")

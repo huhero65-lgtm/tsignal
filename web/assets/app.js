@@ -85,7 +85,7 @@ const T = {
   runText(run) {
     if (!run) return "今天还没有运行记录";
     const m = { ok: "已完成", warn: "已完成（有提醒）", failed: "失败", running: "运行中", skipped: "已跳过" };
-    return `${run.task === "intraday" ? "14:30 估算" : "收盘算分"} ${m[run.status] || run.status}${run.note ? "：" + run.note : ""}`;
+    return `${run.task === "intraday" ? `${(run.started || "").slice(11, 16) || "盘中"} 估算` : "收盘算分"} ${m[run.status] || run.status}${run.note ? "：" + run.note : ""}`;
   },
 };
 

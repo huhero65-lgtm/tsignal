@@ -1,4 +1,4 @@
-"""定时任务：14:30 盘中预警、15:30 收盘确认、手动重算、备份。每一步写运行记录。"""
+"""定时任务：11:00 / 14:30 盘中预警、15:30 收盘确认、手动重算、备份。每一步写运行记录。"""
 import json
 import logging
 import shutil
@@ -431,9 +431,16 @@ def _push_close(R, date, failed, manual):
         R.step("推送", "failed", str(e))
 
 
+def intraday_slot(now=None):
+    """盘中预警是哪一场：上午 11:00（2026-12-23 用户加）还是下午 14:30。推送各记各的，互不挡。"""
+    n = now or market.now()
+    return ("11:00", "intraday_am") if n.hour < 12 else ("14:30", "intraday")
+
+
 def run_intraday():
     R = Run("intraday")
     date = R.date
+    slot, push_kind = intraday_slot()
     try:
         if not market.is_trading_day(market.today()):
             R.step("交易日检查", "skipped", "非交易日")
@@ -465,7 +472,7 @@ def run_intraday():
                             est_sig.append((date, s, k, e.side, e.direction, e.role, e.reason or "",
                                             None if e.score is None else round(float(e.score), 2), round(float(e.close), 3)))
             except Exception:          # noqa: BLE001
-                log.exception("14:30 回放失败 %s", s)
+                log.exception("%s 回放失败 %s", slot, s)
                 g = ind.compute_all(b)
             i = len(g) - 1
             atr = float(g["atr"].iat[i]) if g["atr"].iat[i] == g["atr"].iat[i] else None
@@ -528,7 +535,7 @@ def run_intraday():
         if syms and nolive and len(nolive) + len(halted) == len(syms):
             R.step("取实时行情", "failed", "没有拿到实时行情")
             R.finish("failed", "无实时行情")
-            _alert("14:30 盘中预警", "没有拿到实时行情（TSP 行情服务未运行或非交易时段）")
+            _alert(f"{slot} 盘中预警", "没有拿到实时行情（TSP 行情服务未运行或非交易时段）")
             return R.id
         R.step("取实时行情", "ok" if not nolive else "warn",
                f"{len(syms) - len(nolive) - len(halted)}/{len(syms) - len(halted)}" + (f"，缺 {len(nolive)} 只" if nolive else "") +
@@ -536,10 +543,10 @@ def run_intraday():
         R.step("估算分", "ok", f"{sum(len(v) for v in est.values())} 条预警，按现价收盘会出 {len(est_sig)} 个信号")
         if not params.push_switches().get("intraday"):
             R.step("推送", "skipped", "推送开关已关")
-        elif push.already_sent(date, "intraday"):
-            R.step("推送", "skipped", "今天已推送")
+        elif push.already_sent(date, push_kind):
+            R.step("推送", "skipped", f"今天 {slot} 已推送")
         else:
-            payloads, mobiles = push.build_intraday(date, est)
+            payloads, mobiles = push.build_intraday(date, est, slot)
             if not payloads:
                 R.step("推送", "skipped", "没有预警")
             else:
@@ -547,11 +554,11 @@ def run_intraday():
                     payloads.append(push.mobile_mention(mobiles))
                 try:
                     push.send(payloads, retries=0)
-                    push.record(date, "intraday", "ok")
+                    push.record(date, push_kind, "ok")
                     R.step("推送", "ok", f"{len(payloads)} 条")
                 except push.PushError as e:
-                    push.record(date, "intraday", "failed")
-                    R.step("推送", "failed", str(e))     # 14:30 允许失败，只记录不重试
+                    push.record(date, push_kind, "failed")
+                    R.step("推送", "failed", str(e))     # 盘中预警允许失败，只记录不重试
         R.finish("ok")
     except Exception as e:
         log.exception("盘中预警失败")
