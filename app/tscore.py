@@ -105,10 +105,28 @@ def touch_note(side, dev, vr):
     return "mid", "碰支撑", "碰到支撑线——一年数据里支撑线回头不到一半，各种量能情况都没有明显优势，别急着吸，等止跌再说"
 
 
+_live_cache = {}
+
+
 def live(symbol, m5=None, closed_until=None):
-    """今天每根走完的 5 分钟K的强弱分 + 参考价 + 延续提醒。"""
-    from . import tmodel
+    """今天每根走完的 5 分钟K的强弱分 + 参考价 + 延续提醒。同一批K线 60 秒内只算一次（切换周期时不用重算）。"""
+    import time as _t
     m5 = m5 if m5 is not None else intraday.fetch(symbol, "m5")
+    if not m5:
+        return _live(symbol, m5, closed_until)
+    day = m5[-1]["dt"][:10]
+    cu = closed_until if closed_until is not None else intraday._closed_until(day)
+    key = (len(m5), m5[-1]["dt"], m5[-1]["close"], sum(b["close"] for b in m5[-48:]), cu)
+    hit = _live_cache.get(symbol)
+    if hit and hit[0] == key and _t.time() - hit[1] < 60:
+        return hit[2]
+    out = _live(symbol, m5, cu)
+    _live_cache[symbol] = (key, _t.time(), out)
+    return out
+
+
+def _live(symbol, m5, closed_until=None):
+    from . import tmodel
     days = intraday.split_days(m5)
     if not days:
         return {"ok": False, "msg": "还没有分钟K"}

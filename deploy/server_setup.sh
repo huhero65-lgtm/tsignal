@@ -137,6 +137,8 @@ EnvironmentFile=$D/secrets.env
 ExecStart=$D/venv/bin/python -m app.cli serve
 Restart=always
 RestartSec=5
+# 重启只停网站主进程：网站点起来的低优先级研究 / 下载子进程（app/b5hist.py、tresearch7/8）不跟着被杀（2026-12-23）
+KillMode=process
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

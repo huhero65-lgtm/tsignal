@@ -64,6 +64,11 @@ CREATE TABLE IF NOT EXISTS holding (          -- 我的持仓（2026-12-21 起�
   added_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), updated_at TEXT,
   PRIMARY KEY (user_id, symbol)
 );
+CREATE TABLE IF NOT EXISTS watch_group (      -- 自选分组（2026-12-23 起；股票的分组仍记在 watchlist.group_name，这里存分组本身和顺序，空分组也能有）
+  user_id INTEGER NOT NULL, name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  PRIMARY KEY (user_id, name)
+);
 CREATE TABLE IF NOT EXISTS watchlist (
   user_id INTEGER NOT NULL,
   symbol TEXT NOT NULL,

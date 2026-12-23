@@ -987,3 +987,27 @@ def test_intraday_two_slots():
     import inspect
     from app import push
     assert "slot" in inspect.signature(push.build_intraday).parameters
+
+
+def test_watch_groups(app_env):
+    a = client(app_env, "admin", "Admin1234")
+    assert a.post("/api/watch-groups", json={"name": "半导体"}).status_code == 200
+    assert a.post("/api/watch-groups", json={"name": "半导体"}).status_code == 409
+    assert a.post("/api/watch-groups", json={"name": "未分组"}).status_code == 400
+    assert a.post("/api/watch-groups", json={"name": "  "}).status_code == 400
+    a.post("/api/watch-groups", json={"name": "观察"})
+    a.post("/api/watchlist", json={"code": "600519", "group": "半导体"})
+    a.post("/api/watchlist", json={"code": "000001"})
+    g = a.get("/api/watch-groups").json()
+    assert [x["name"] for x in g["groups"]] == ["半导体", "观察"] and g["groups"][0]["count"] == 1 and g["ungrouped"] == 1 and g["total"] == 2
+    assert a.put("/api/watchlist/000001.SZ", json={"group": "新组"}).json()["ok"]          # 放进不存在的组：自动建
+    assert "新组" in [x["name"] for x in a.get("/api/watch-groups").json()["groups"]]
+    assert a.put("/api/watch-groups/半导体", json={"name": "芯片"}).json()["name"] == "芯片"
+    rows = {r["symbol"]: r for r in a.get("/api/watchlist").json()["rows"]}
+    assert rows["600519.SH"]["group"] == "芯片"
+    assert a.put("/api/watch-groups", json={"names": ["新组", "芯片", "观察"]}).json()["ok"]
+    assert [x["name"] for x in a.get("/api/watch-groups").json()["groups"]] == ["新组", "芯片", "观察"]
+    assert a.delete("/api/watch-groups/芯片").json()["moved"] == 1
+    rows = {r["symbol"]: r for r in a.get("/api/watchlist").json()["rows"]}
+    assert rows["600519.SH"]["group"] == ""
+    assert a.put("/api/watchlist/300750.SZ", json={"group": "x"}).status_code == 404

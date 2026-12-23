@@ -625,6 +625,7 @@ def add_watch(body: WatchIn, u=Depends(current_user)):
     if db.q1("SELECT COUNT(*) n FROM watchlist WHERE user_id=?", (u["id"],))["n"] >= MAX_WATCH:
         raise HTTPException(400, f"自选最多 {MAX_WATCH} 只")
     try:
+        _ensure_group(u["id"], body.group.strip()[:20])
         jobs.add_stock(u["id"], sym, body.group.strip()[:20])
     except datasource.SourceError as e:
         raise HTTPException(502, f"补齐日K失败：{e}")
@@ -648,9 +649,94 @@ class GroupIn(BaseModel):
     group: str
 
 
+MAX_GROUPS = 30
+
+
+def _ensure_group(uid, name):
+    """股票放进一个还不存在的分组时顺手建上（排在最后）。"""
+    if name and not db.q1("SELECT 1 FROM watch_group WHERE user_id=? AND name=?", (uid, name)):
+        n = db.q1("SELECT COALESCE(MAX(sort), 0) m FROM watch_group WHERE user_id=?", (uid,))["m"]
+        db.ex("INSERT OR IGNORE INTO watch_group(user_id, name, sort) VALUES(?,?,?)", (uid, name, n + 1))
+
+
 @r.put("/watchlist/{symbol}")
 def set_group(symbol: str, body: GroupIn, u=Depends(current_user)):
-    db.ex("UPDATE watchlist SET group_name=? WHERE user_id=? AND symbol=?", (body.group.strip()[:20], u["id"], symbol))
+    g = body.group.strip()[:20]
+    if not db.q1("SELECT 1 FROM watchlist WHERE user_id=? AND symbol=?", (u["id"], symbol)):
+        raise HTTPException(404, "不在你的自选里")
+    _ensure_group(u["id"], g)
+    db.ex("UPDATE watchlist SET group_name=? WHERE user_id=? AND symbol=?", (g, u["id"], symbol))
+    return {"ok": True}
+
+
+# ---------------- 自选分组（2026-12-23 用户：我的自选页面要能添加分组） ----------------
+class GroupName(BaseModel):
+    name: str
+
+
+@r.get("/watch-groups")
+def watch_groups(u=Depends(current_user)):
+    """我的分组（按顺序）和每组几只；股票上写着、但分组表里没有的（老数据）也补进来。未分组单独给数。"""
+    uid = u["id"]
+    for x in db.q("SELECT DISTINCT group_name g FROM watchlist WHERE user_id=? AND group_name<>''", (uid,)):
+        _ensure_group(uid, x["g"])
+    cnt = {x["g"]: x["n"] for x in db.q("SELECT group_name g, COUNT(*) n FROM watchlist WHERE user_id=? GROUP BY group_name", (uid,))}
+    groups = [{"name": x["name"], "count": cnt.get(x["name"], 0)}
+              for x in db.q("SELECT name FROM watch_group WHERE user_id=? ORDER BY sort, created_at", (uid,))]
+    return {"groups": groups, "ungrouped": cnt.get("", 0), "total": sum(cnt.values()), "max": MAX_GROUPS}
+
+
+def _group_name(raw):
+    name = (raw or "").strip()[:20]
+    if not name:
+        raise HTTPException(400, "分组名不能为空")
+    if name in ("全部", "未分组", "__none__"):
+        raise HTTPException(400, f"“{name}”是系统保留的名字，换一个")
+    return name
+
+
+@r.post("/watch-groups")
+def add_watch_group(body: GroupName, u=Depends(current_user)):
+    name = _group_name(body.name)
+    if db.q1("SELECT 1 FROM watch_group WHERE user_id=? AND name=?", (u["id"], name)):
+        raise HTTPException(409, "已经有这个分组了")
+    if db.q1("SELECT COUNT(*) n FROM watch_group WHERE user_id=?", (u["id"],))["n"] >= MAX_GROUPS:
+        raise HTTPException(400, f"分组最多 {MAX_GROUPS} 个")
+    _ensure_group(u["id"], name)
+    return {"ok": True, "name": name}
+
+
+@r.put("/watch-groups/{name}")
+def rename_watch_group(name: str, body: GroupName, u=Depends(current_user)):
+    new = _group_name(body.name)
+    uid = u["id"]
+    if not db.q1("SELECT 1 FROM watch_group WHERE user_id=? AND name=?", (uid, name)):
+        raise HTTPException(404, "没有这个分组")
+    if new != name and db.q1("SELECT 1 FROM watch_group WHERE user_id=? AND name=?", (uid, new)):
+        raise HTTPException(409, "已经有这个分组了")
+    db.ex("UPDATE watch_group SET name=? WHERE user_id=? AND name=?", (new, uid, name))
+    db.ex("UPDATE watchlist SET group_name=? WHERE user_id=? AND group_name=?", (new, uid, name))
+    return {"ok": True, "name": new}
+
+
+@r.delete("/watch-groups/{name}")
+def del_watch_group(name: str, u=Depends(current_user)):
+    """删分组：组里的股票不删，改成“未分组”。"""
+    uid = u["id"]
+    n = db.q1("SELECT COUNT(*) n FROM watchlist WHERE user_id=? AND group_name=?", (uid, name))["n"]
+    db.ex("UPDATE watchlist SET group_name='' WHERE user_id=? AND group_name=?", (uid, name))
+    db.ex("DELETE FROM watch_group WHERE user_id=? AND name=?", (uid, name))
+    return {"ok": True, "moved": n}
+
+
+class GroupOrder(BaseModel):
+    names: list[str]
+
+
+@r.put("/watch-groups")
+def order_watch_groups(body: GroupOrder, u=Depends(current_user)):
+    for i, nm in enumerate(body.names):
+        db.ex("UPDATE watch_group SET sort=? WHERE user_id=? AND name=?", (i + 1, u["id"], nm))
     return {"ok": True}
 
 

@@ -32,7 +32,7 @@ def compute(symbol, m5=None, closed_until=None):
     ds = sorted(days)
     day = ds[-1]
     cu = closed_until if closed_until is not None else intraday._closed_until(day)
-    key = (symbol, m5[-1]["dt"], m5[-1]["close"], cu)
+    key = (symbol, len(m5), m5[-1]["dt"], m5[-1]["close"], sum(b["close"] for b in m5[-48:]), cu)
     hit = _cache.get(symbol)
     if hit and hit[0] == key and time.time() - hit[1] < 60:
         return hit[2]

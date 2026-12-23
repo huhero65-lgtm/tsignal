@@ -34,13 +34,13 @@
         </div><span class="mute small" id="cnt"></span></div>
         <div class="row" id="watch-tools">
           <input class="input" id="f-q" placeholder="筛选：代码 / 名称 / 简拼" aria-label="筛选自选股" style="width:190px" autocomplete="off">
-          <select class="input" id="f-group" aria-label="分组"><option value="">全部分组</option></select>
           <select class="input" id="f-label" aria-label="结论">
             <option value="">全部结论</option><option>顶部区域</option><option>偏顶</option><option>中性</option><option>偏底</option><option>底部区域</option><option value="sig">今日有信号</option><option value="track">做T进行中</option>
           </select>
         </div>
       </div>
       <div id="watch-pane">
+      <div class="row" id="grp-bar" role="tablist" aria-label="自选分组" style="gap:6px;flex-wrap:wrap;padding:4px 16px 8px"></div>
       <div class="scroll desk">
         <table>
           <thead><tr>
@@ -110,9 +110,10 @@ function render() {
   if (TAB === "hold") { renderHold(); return; }
   const main = DATA.main, ks = DATA.enabled;
   document.getElementById("main-h").textContent = OV.short[main];
-  const g = document.getElementById("f-group").value, lf = document.getElementById("f-label").value;
+  const lf = document.getElementById("f-label").value;
   const fq = document.getElementById("f-q").value;
-  let rows = DATA.rows.filter(r => (!g || r.group === g) && T.match(r, fq));
+  renderGroups();
+  let rows = DATA.rows.filter(r => inGroup(r) && T.match(r, fq));
   const sc = r => { const s = basis === "est" ? r.est[main] : r.scores[main]; return s ? s : {}; };
   if (lf === "sig") rows = rows.filter(r => r.today_signals.length);
   else if (lf === "track") rows = rows.filter(r => Object.values(r.tracks).some(t => t.state === "short" || t.state === "long"));
@@ -139,7 +140,7 @@ function render() {
       ${pxCells(r)}
       <td>${T.scoreBar(s.score)}</td><td>${s.label ? T.labelPill(s.label) : "—"}${basis === "est" ? ' <span class="small mute">估算</span>' : ""}</td>
       <td>${others}</td><td>${trackCell(r, main)}</td>
-      <td class="small mute">${T.esc(r.group || "")}</td>
+      <td><select class="input" data-setgrp="${r.symbol}" aria-label="分组" style="height:26px;font-size:12px;max-width:110px;padding:0 4px">${grpOptions(r.group)}</select></td>
       <td class="r"><a class="btn sm" href="stock.html?s=${r.symbol}">详情</a> <button class="btn sm danger" data-del="${r.symbol}" data-name="${T.esc(r.name)}">移除</button></td>
     </tr>`;
   }).join("") || `<tr><td colspan="${DATA && DATA.rl_on ? 10 : 9}" class="empty">没有符合条件的股票</td></tr>`;
@@ -154,6 +155,99 @@ function render() {
     if (!confirm(`从自选中移除 ${b.dataset.name}？历史信号会保留，重新加入后照常显示。`)) return;
     await T.api("/api/watchlist/" + b.dataset.del, { method: "DELETE" });
     T.toast("已移除"); load();
+  });
+  tb.querySelectorAll("[data-setgrp]").forEach(sel => sel.onchange = async () => {
+    const r = DATA.rows.find(x => x.symbol === sel.dataset.setgrp), g = sel.value;
+    try {
+      await T.api("/api/watchlist/" + sel.dataset.setgrp, { method: "PUT", body: { group: g } });
+      r.group = g; await loadGroups(); render();
+      T.toast(g ? `已放进“${g}”` : "已移出分组");
+    } catch (e) { T.toast(e.message, true); sel.value = r.group || ""; }
+  });
+}
+
+// ---------------- 自选分组（2026-12-23 用户：我的自选页面要能添加分组） ----------------
+let GROUPS = { groups: [], ungrouped: 0, total: 0 };
+let GROUP = (() => { try { return localStorage.getItem("watch_group") || ""; } catch (e) { return ""; } })();      // "" = 全部，"__none__" = 未分组
+const NONE = "__none__";
+const inGroup = r => GROUP === "" || (GROUP === NONE ? !r.group : r.group === GROUP);
+const grpOptions = cur => `<option value="">未分组</option>` + GROUPS.groups.map(g => `<option value="${T.esc(g.name)}"${g.name === cur ? " selected" : ""}>${T.esc(g.name)}</option>`).join("");
+async function loadGroups() { GROUPS = await T.api("/api/watch-groups"); }
+function setGroup(g) {
+  GROUP = g;
+  try { localStorage.setItem("watch_group", g); } catch (e) { /* 只是记住上次看的分组 */ }
+  render();
+}
+function renderGroups() {
+  const bar = document.getElementById("grp-bar");
+  if (!bar) return;
+  if (GROUP && GROUP !== NONE && !GROUPS.groups.some(g => g.name === GROUP)) GROUP = "";
+  const chip = (val, label, n) => `<button class="btn sm${GROUP === val ? " primary" : ""}" data-g="${T.esc(val)}" role="tab" aria-selected="${GROUP === val}">${T.esc(label)} <span class="small" style="opacity:.75">${n}</span></button>`;
+  bar.innerHTML = chip("", "全部", GROUPS.total || DATA.rows.length) + GROUPS.groups.map(g => chip(g.name, g.name, g.count)).join("") +
+    (GROUPS.ungrouped && GROUPS.groups.length ? chip(NONE, "未分组", GROUPS.ungrouped) : "") +
+    `<button class="btn sm" id="g-new" title="新建一个自选分组">＋ 新建分组</button>` +
+    (GROUPS.groups.length ? `<button class="btn sm" id="g-man" title="改名、删除、调整顺序">管理分组</button>` : "");
+  bar.querySelectorAll("[data-g]").forEach(b => b.onclick = () => setGroup(b.dataset.g));
+  bar.querySelector("#g-new").onclick = () => newGroup();
+  const m = bar.querySelector("#g-man"); if (m) m.onclick = manageGroups;
+}
+function newGroup(after) {
+  T.dialog(`<h3>新建自选分组</h3>
+    <label class="f">分组名（最多 20 个字）<input class="input" id="gn" maxlength="20" placeholder="例如 半导体、观察、短线"></label>
+    <div class="small mute">建好后，在列表“分组”一栏或添加自选时把股票放进去；一只股票只属于一个分组。</div>
+    <div class="row"><span class="spacer"></span><button class="btn" id="cancel">取消</button><button class="btn primary" id="ok">新建</button></div>`, (d, close) => {
+    const inp = d.querySelector("#gn"); inp.focus();
+    d.querySelector("#cancel").onclick = close;
+    const go = async () => {
+      try {
+        const r = await T.api("/api/watch-groups", { method: "POST", body: { name: inp.value } });
+        close(); await loadGroups(); T.toast(`已新建分组“${r.name}”`);
+        if (after) after(r.name); else setGroup(r.name);
+      } catch (e) { T.toast(e.message, true); }
+    };
+    d.querySelector("#ok").onclick = go;
+    inp.onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+}
+function manageGroups() {
+  const body = () => GROUPS.groups.map((g, i) => `<div class="row" style="gap:6px;margin:6px 0" data-row="${T.esc(g.name)}">
+      <input class="input" value="${T.esc(g.name)}" maxlength="20" data-rn style="flex:1;min-width:0">
+      <span class="small mute" style="width:42px">${g.count} 只</span>
+      <button class="btn sm" data-up ${i === 0 ? "disabled" : ""} title="上移">↑</button><button class="btn sm" data-down ${i === GROUPS.groups.length - 1 ? "disabled" : ""} title="下移">↓</button>
+      <button class="btn sm danger" data-rm>删除</button></div>`).join("");
+  T.dialog(`<h3>管理自选分组</h3><div id="glist">${body()}</div>
+    <div class="small mute">改名后点别处就保存；删除分组不会删股票，组里的股票变成“未分组”。</div>
+    <div class="row"><button class="btn" id="g-add">＋ 新建分组</button><span class="spacer"></span><button class="btn primary" id="done">完成</button></div>`, (d, close) => {
+    const refresh = async () => { await loadGroups(); d.querySelector("#glist").innerHTML = body(); wire(); render(); };
+    const order = async names => { await T.api("/api/watch-groups", { method: "PUT", body: { names } }); await refresh(); };
+    function wire() {
+      d.querySelectorAll("[data-row]").forEach(row => {
+        const name = row.dataset.row, names = GROUPS.groups.map(g => g.name), i = names.indexOf(name);
+        row.querySelector("[data-rn]").onchange = async e => {
+          const nv = e.target.value.trim();
+          if (!nv || nv === name) { e.target.value = name; return; }
+          try {
+            await T.api("/api/watch-groups/" + encodeURIComponent(name), { method: "PUT", body: { name: nv } });
+            if (GROUP === name) GROUP = nv;
+            DATA.rows.forEach(r => { if (r.group === name) r.group = nv; });
+            T.toast(`已改名为“${nv}”`); await refresh();
+          } catch (err) { T.toast(err.message, true); e.target.value = name; }
+        };
+        row.querySelector("[data-up]").onclick = () => { const n = names.slice(); [n[i - 1], n[i]] = [n[i], n[i - 1]]; order(n); };
+        row.querySelector("[data-down]").onclick = () => { const n = names.slice(); [n[i + 1], n[i]] = [n[i], n[i + 1]]; order(n); };
+        row.querySelector("[data-rm]").onclick = async () => {
+          const g = GROUPS.groups.find(x => x.name === name);
+          if (!confirm(`删除分组“${name}”？${g && g.count ? `组里的 ${g.count} 只股票会变成“未分组”，股票本身不删。` : ""}`)) return;
+          await T.api("/api/watch-groups/" + encodeURIComponent(name), { method: "DELETE" });
+          DATA.rows.forEach(r => { if (r.group === name) r.group = ""; });
+          if (GROUP === name) GROUP = "";
+          T.toast("已删除分组"); await refresh();
+        };
+      });
+    }
+    wire();
+    d.querySelector("#g-add").onclick = () => { close(); newGroup(() => manageGroups()); };
+    d.querySelector("#done").onclick = close;
   });
 }
 
@@ -381,7 +475,7 @@ function rlTag(r) {        // TRS 股票限制名单：受限就标注（只有�
 }
 
 async function load() {
-  [OV, DATA] = await Promise.all([T.api("/api/overview"), T.api("/api/watchlist")]);
+  [OV, DATA, GROUPS] = await Promise.all([T.api("/api/overview"), T.api("/api/watchlist"), T.api("/api/watch-groups")]);
   T.api("/api/auction/summary").then(A => {
     const today = A.date && A.date === A.today;
     document.getElementById("k-auc").textContent = A.date ? `${today ? "今日" : A.date.slice(5)}竞价抢筹（自选股）` : "竞价抢筹（自选股）";
@@ -426,15 +520,11 @@ async function load() {
   const hasEst = DATA.rows.some(r => Object.keys(r.est).length);
   document.getElementById("b-est").disabled = !hasEst;
   if (!hasEst && basis === "est") basis = "close";
-  const groups = [...new Set(DATA.rows.map(r => r.group).filter(Boolean))];
-  const gs = document.getElementById("f-group"), cur = gs.value;
-  gs.innerHTML = `<option value="">全部分组</option>` + groups.map(g => `<option ${g === cur ? "selected" : ""}>${T.esc(g)}</option>`).join("");
   render();
 }
 
 document.getElementById("b-close").onclick = () => { basis = "close"; document.getElementById("b-close").classList.add("on"); document.getElementById("b-est").classList.remove("on"); render(); };
 document.getElementById("b-est").onclick = () => { basis = "est"; document.getElementById("b-est").classList.add("on"); document.getElementById("b-close").classList.remove("on"); render(); };
-document.getElementById("f-group").onchange = render;
 T.filterBox(document.getElementById("f-q"), render);
 // 按 / 键快速聚焦筛选框
 document.addEventListener("keydown", e => { if ((e.key === "/" || e.code === "Slash") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector(".dlg-back")) { e.preventDefault(); document.getElementById("f-q").focus(); } });
@@ -455,8 +545,7 @@ function openAdd(mode) {
     <label class="f">成本价（可选）<input class="input" id="co" type="number" min="0" step="0.001"></label>
     <label class="f">备注（可选）<input class="input" id="nt" maxlength="60"></label>
     <div class="small mute">持仓和自选分开，只记在你自己名下；可做T股数按持仓的三分之一算。</div>`
-    : `<label class="f">分组（可选）<input class="input" id="grp" maxlength="20" list="grps"></label>
-    <datalist id="grps">${[...new Set(DATA.rows.map(r => r.group).filter(Boolean))].map(g => `<option>${T.esc(g)}</option>`).join("")}</datalist>
+    : `<label class="f">分组<select class="input" id="grp">${grpOptions(GROUP && GROUP !== NONE ? GROUP : "")}</select></label>
     <div class="small mute">加入的是你自己的自选；这只股票若已有其他人关注，信号和历史买卖对直接沿用。</div>`}
     <div class="row"><span class="spacer"></span><button class="btn" id="cancel">取消</button><button class="btn primary" id="ok" disabled>${hold ? "加入持仓" : "加入自选"}</button></div>`,
     (d, close) => {
@@ -570,6 +659,7 @@ const Intra = (() => {
             <button class="btn sm" data-sw-next aria-label="下一只">›</button></span><div class="seg"><button data-f="line" class="on">分时</button><button data-f="m1">1 分</button><button data-f="m5">5 分</button><button data-f="m15">15 分</button><button data-f="m30">30 分</button><button data-f="m60">60 分</button></div></div></div>
       <div class="pad" data-st></div>
       <div style="position:relative"><div data-lg style="position:absolute;left:8px;top:4px;z-index:3;font-size:12px;line-height:1.5;background:rgba(255,255,255,.9);padding:2px 8px;border-radius:4px;pointer-events:none"></div>
+        <div data-ld style="position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(255,255,255,.6);font-size:14px;color:var(--mute)">加载中…</div>
         <div data-ch style="height:640px;position:relative"></div></div>
       <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1 分钟K看当天，5 分钟看 3 天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。黄线 = 均价线（每天重新算）。
         下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）、<b>量价分</b>（黑线）。<br>
@@ -636,11 +726,51 @@ const Intra = (() => {
         `　量 ${Math.round(b.v).toLocaleString("zh-CN")}` + (vp !== undefined ? `　量价分 <b>${vp > 0 ? "+" : ""}${vp}</b>` : "") + (sg !== undefined ? `　强弱分 ${sg > 0 ? "+" : ""}${sg}` : "");
     });
   }
-  async function refresh(sym) {
+  // 切换周期（2026-12-23 用户：分时 / 5 分钟切换交互很差）：
+  // 1) 每个周期的数据在本页缓存，切回去立即画出来，旧了再在后台更新；2) 没缓存时图上盖一层“加载中”，不再像没反应；
+  // 3) 连点几个周期只画最后点的那个（先发的请求晚回来也不会把图盖掉）；4) 打开后顺手预取分时和 5 分钟。
+  const FRESH = 25000;
+  const CACHE = {};                                  // {symbol: {freq: {t, D}}}：换股票再换回来也不用等
+  const fetchD = (sym, f) => T.api(`/api/holdings/intraday?symbol=${sym}&freq=${f}`);
+  function loading(c, on, f) {
+    const el = c.el.querySelector("[data-ld]");
+    if (!el) return;
+    el.style.display = on ? "flex" : "none";
+    if (on) el.textContent = `正在加载${{ line: "分时", m1: "1 分钟K", m5: "5 分钟K", m15: "15 分钟K", m30: "30 分钟K", m60: "60 分钟K" }[f] || ""}…`;
+  }
+  async function refresh(sym, force) {
     const c = C[sym];
+    if (!c) return;
+    const f = c.freq, hit = c.cache[f];
+    if (hit) draw(sym, hit.D);
+    if (hit && !force && Date.now() - hit.t < FRESH) return;
+    const my = ++c.seq;
+    if (!hit) loading(c, true, f);
     let D;
-    try { D = await T.api(`/api/holdings/intraday?symbol=${sym}&freq=${c.freq}`); }
-    catch (e) { c.el.querySelector("[data-st]").innerHTML = `<div class="banner bad">${T.esc(e.message)}</div>`; return; }
+    try { D = await fetchD(sym, f); }
+    catch (e) {
+      if (C[sym] === c && my === c.seq) { loading(c, false); c.el.querySelector("[data-st]").innerHTML = `<div class="banner bad">${T.esc(e.message)}</div>`; }
+      return;
+    }
+    if (C[sym] !== c) return;                       // 已经收起 / 换了股票
+    c.cache[f] = { t: Date.now(), D };
+    if (my !== c.seq || c.freq !== f) return;       // 这期间又点了别的周期：不画旧的
+    loading(c, false);
+    draw(sym, D);
+    if (!c.prefetched) {                            // 第一次画完：后台把分时、5 分钟也取好，切过去不用等
+      c.prefetched = true;
+      ["line", "m5"].filter(x => x !== f && !c.cache[x]).forEach(x => fetchD(sym, x).then(d => { if (!c.cache[x]) c.cache[x] = { t: Date.now(), D: d }; }).catch(() => {}));
+      // 上一只 / 下一只持仓也按当前周期取好，用“‹ ›”换股票时马上出来
+      const list = (HOLD && HOLD.rows || []).map(x => x.symbol), i = list.indexOf(sym);
+      if (list.length > 1) [list[(i + 1) % list.length], list[(i - 1 + list.length) % list.length]].forEach(s2 => {
+        const cc = (CACHE[s2] = CACHE[s2] || {});
+        if (!cc[f]) fetchD(s2, f).then(d => { if (!cc[f]) cc[f] = { t: Date.now(), D: d }; }).catch(() => {});
+      });
+    }
+  }
+  function draw(sym, D) {
+    const c = C[sym];
+    if (!c) return;
     if (!c.chart) build(sym);
     const day = D.day, B = D.bars || [];
     if (!day || !B.length) { c.el.querySelector("[data-st]").innerHTML = '<div class="banner info">还没有当天的分钟K（9:30 开盘后才有）。</div>'; return; }
@@ -741,7 +871,7 @@ const Intra = (() => {
     clearTimeout(timer);
     const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
     const live = n.getDay() >= 1 && n.getDay() <= 5 && m >= 9 * 60 + 25 && m <= 15 * 60 + 5;
-    if (TAB === "hold" && !document.hidden) Object.keys(C).forEach(s => refresh(s));
+    if (TAB === "hold" && !document.hidden) Object.keys(C).forEach(s => refresh(s, true));
     if (live) timer = setTimeout(tick, 30000);
   }
   function unmount(sym) {
@@ -757,15 +887,17 @@ const Intra = (() => {
       unmount(r.symbol);
       box.innerHTML = card(r);
       const el = box.firstElementChild;
-      C[r.symbol] = { el, box, freq: freq || "line" };
+      C[r.symbol] = { el, box, freq: freq || "line", cache: (CACHE[r.symbol] = CACHE[r.symbol] || {}), seq: 0 };
       el.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x.dataset.f === C[r.symbol].freq));
       const list = (HOLD && HOLD.rows || []).map(x => x.symbol), at = list.indexOf(r.symbol);
       el.querySelector("[data-sw]").onchange = e => switchHold(r.symbol, e.target.value);
       el.querySelector("[data-sw-prev]").onclick = () => list.length > 1 && switchHold(r.symbol, list[(at - 1 + list.length) % list.length]);
       el.querySelector("[data-sw-next]").onclick = () => list.length > 1 && switchHold(r.symbol, list[(at + 1) % list.length]);
       el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
-        el.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b));
-        C[r.symbol].freq = b.dataset.f; C[r.symbol].fitted = false; refresh(r.symbol);
+        const c = C[r.symbol];
+        if (!c || c.freq === b.dataset.f) return;
+        el.querySelectorAll("[data-f]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        c.freq = b.dataset.f; c.fitted = false; refresh(r.symbol);
       });
       refresh(r.symbol);
       tick();
