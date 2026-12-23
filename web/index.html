@@ -187,23 +187,35 @@ async function loadHold() {
 const OPEN_KEY = "hold_open";
 const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]")); } catch (e) { return new Set(); } };
 const saveOpen = s => { try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch (e) { /* 只是记住展开状态 */ } };
-function toggleRow(sym, open, mobile) {
+function toggleRow(sym, open, mobile, freq) {
   const r = (HOLD.rows || []).find(x => x.symbol === sym);
   if (!r) return;
   const S = openSet();
   if (mobile) {
     const box = document.querySelector(`[data-ibox-m="${sym}"]`), b = document.querySelector(`[data-tog-m="${sym}"]`);
-    if (open) Intra.mount(r, box); else Intra.unmount(sym);
+    if (open) Intra.mount(r, box, freq); else Intra.unmount(sym);
     if (b) b.textContent = open ? "－ 收起" : "＋ 分时 / 做T提示";
   } else {
     const row = document.querySelector(`[data-irow="${sym}"]`), b = document.querySelector(`[data-tog="${sym}"]`);
     if (!row) return;
     row.hidden = !open;
     if (b) { b.textContent = open ? "－" : "＋"; b.setAttribute("aria-expanded", open ? "true" : "false"); }
-    if (open) { fitBox(row.querySelector("[data-ibox]")); Intra.mount(r, row.querySelector("[data-ibox]")); } else Intra.unmount(sym);
+    if (open) { fitBox(row.querySelector("[data-ibox]")); Intra.mount(r, row.querySelector("[data-ibox]"), freq); } else Intra.unmount(sym);
   }
   open ? S.add(sym) : S.delete(sym);
   saveOpen(S);
+}
+// 在图上直接换股票（2026-12-23 用户）：收起这只、展开那只，周期不变，并把页面滚到新图和原来的图同一个位置——看起来就是图里换了股票
+function switchHold(from, to) {
+  if (!to || to === from) return;
+  const mobile = window.matchMedia("(max-width: 860px)").matches;
+  const old = document.getElementById(`intra-${from}`);
+  const top = old ? old.getBoundingClientRect().top : null;
+  const freq = Intra.freqOf(from);
+  toggleRow(from, false, mobile);
+  toggleRow(to, true, mobile, freq);
+  const nw = document.getElementById(`intra-${to}`);
+  if (nw && top !== null) window.scrollBy(0, nw.getBoundingClientRect().top - top);
 }
 // 展开的图固定成表格可见区域那么宽、横向滚动时贴在左边（不然会被表格撑到两三千像素宽，图跑到右边看不见）
 function fitBox(box) {
@@ -546,14 +558,19 @@ const Intra = (() => {
   let rows = [], timer = null;
   const UP = "#D93025", DN = "#188038", SELL = "#15803D", BUY = "#DC2626";
   const ts = (day, t) => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), +t.slice(0, 2), +t.slice(3, 5)) / 1000;
+  const fmtStamp = t => { const d = new Date(t * 1000), p = x => String(x).padStart(2, "0"); return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
   const fmtQty = n => n ? `${Math.round(n).toLocaleString("zh-CN")} 股` : "（先在持仓里填股数）";
   const kindCls = h => h.side === "sell" ? "sell-l" : "buy-l";      // 页面配色：卖 = 绿（--sell）、买 = 红（--buy）
   function card(r) {
     return `<section id="intra-${r.symbol}" style="margin:4px 0 10px">
       <div class="card-h"><h2>${T.esc(r.name)} <span class="small mute">${r.code} · 分时 / 分钟K · 量价 · 相对大盘强弱 · 高抛 / 低吸参考价</span></h2>
-        <div class="row"><span class="small" data-px2="${r.symbol}"></span><div class="seg"><button data-f="line" class="on">分时</button><button data-f="m1">1 分</button><button data-f="m5">5 分</button><button data-f="m15">15 分</button><button data-f="m30">30 分</button><button data-f="m60">60 分</button></div></div></div>
+        <div class="row"><span class="small" data-px2="${r.symbol}"></span>
+          <span class="row" style="gap:4px" title="直接换成另一只持仓股（周期不变）"><button class="btn sm" data-sw-prev aria-label="上一只">‹</button>
+            <select data-sw style="max-width:150px">${(HOLD && HOLD.rows || []).map(x => `<option value="${x.symbol}"${x.symbol === r.symbol ? " selected" : ""}>${T.esc(x.name)} ${x.code || ""}</option>`).join("")}</select>
+            <button class="btn sm" data-sw-next aria-label="下一只">›</button></span><div class="seg"><button data-f="line" class="on">分时</button><button data-f="m1">1 分</button><button data-f="m5">5 分</button><button data-f="m15">15 分</button><button data-f="m30">30 分</button><button data-f="m60">60 分</button></div></div></div>
       <div class="pad" data-st></div>
-      <div data-ch style="height:640px;position:relative"></div>
+      <div style="position:relative"><div data-lg style="position:absolute;left:8px;top:4px;z-index:3;font-size:12px;line-height:1.5;background:rgba(255,255,255,.9);padding:2px 8px;border-radius:4px;pointer-events:none"></div>
+        <div data-ch style="height:640px;position:relative"></div></div>
       <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1 分钟K看当天，5 分钟看 3 天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。黄线 = 均价线（每天重新算）。
         下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）、<b>量价分</b>（黑线）。<br>
         <b>量价分（5 分钟）</b>：把日线的量价 v2 模型原样用到 5 分钟K，每根走完的 5 分钟K打一次分，画法同自选股页面：≥ 88（卖出线）先卖 = 正T，≤ −60（底部线）先买 = 反T，
@@ -576,7 +593,8 @@ const Intra = (() => {
       grid: { vertLines: { color: "#F4F4F1" }, horzLines: { color: "#F4F4F1" } }, crosshair: { mode: 0 },
       rightPriceScale: { borderColor: "#E4E4E0", minimumWidth: 64, scaleMargins: { top: 0.02, bottom: 0.53 } },
       timeScale: { borderColor: "#E4E4E0", timeVisible: true, secondsVisible: false },
-      localization: { locale: "zh-CN", timeFormatter: t => { const d = new Date(t * 1000); return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; } } });
+      localization: { locale: "zh-CN", timeFormatter: t => { const d = new Date(t * 1000), p = x => String(x).padStart(2, "0");
+        return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; } } });
     const no = { lastValueVisible: false, priceLineVisible: false };
     c.chart = ch;
     c.k = ch.addCandlestickSeries({ upColor: UP, downColor: DN, borderUpColor: UP, borderDownColor: DN, wickUpColor: UP, wickDownColor: DN });
@@ -602,6 +620,21 @@ const Intra = (() => {
     ch.priceScale("vp").applyOptions({ scaleMargins: { top: 0.90, bottom: 0.01 } });
     c.vpLines = []; c.pairs = [];
     c.lines = [];
+    // 十字线选中某根K线：左上角显示日期时间、开高低收、量和两个分数（2026-12-23 用户：不知道是今天还是昨天的K线）
+    const lg = c.el.querySelector("[data-lg]");
+    const fmtT = t => { const d = new Date(t * 1000), p = x => String(x).padStart(2, "0"); return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
+    ch.subscribeCrosshairMove(p => {
+      const L = c.leg;
+      if (!L || !p || !p.time) { lg.innerHTML = L && L.last ? L.last : ""; return; }
+      const i = L.tt.indexOf(p.time);
+      const b = i >= 0 ? L.B[i] : null;
+      if (!b) { lg.innerHTML = ""; return; }
+      const chg = L.pc[i] ? (b.c / L.pc[i] - 1) * 100 : null;
+      const vp = L.vp.get(p.time), sg = L.sg.get(p.time);
+      lg.innerHTML = `<b>${fmtT(p.time)}</b>${(b.d || L.day) === L.day ? ' <span class="pill">今天</span>' : ""}　开 ${T.px(b.o)} 高 ${T.px(b.h)} 低 ${T.px(b.l)} 收 <b>${T.px(b.c)}</b>` +
+        (chg !== null ? ` <span style="color:${chg >= 0 ? UP : DN}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%</span>` : "") +
+        `　量 ${Math.round(b.v).toLocaleString("zh-CN")}` + (vp !== undefined ? `　量价分 <b>${vp > 0 ? "+" : ""}${vp}</b>` : "") + (sg !== undefined ? `　强弱分 ${sg > 0 ? "+" : ""}${sg}` : "");
+    });
   }
   async function refresh(sym) {
     const c = C[sym];
@@ -666,6 +699,10 @@ const Intra = (() => {
     });
     mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
+    c.leg = { B, tt, day, pc: B.map((b, i) => i ? B[i - 1].c : null),
+              vp: new Map((VP.series || []).map(x => [atd(x.d || day, x.t), x.score])), sg: new Map(ser.map(x => [x.time, x.value])) };
+    c.leg.last = (() => { const i = B.length - 1; return i >= 0 ? `<span class="mute">最新 ${fmtStamp(tt[i])}</span>　收 <b>${T.px(B[i].c)}</b>` : ""; })();
+    c.el.querySelector("[data-lg]").innerHTML = c.leg.last;
     c.lines.forEach(([s0, l]) => s0.removePriceLine(l)); c.lines = [];
     const R = S.refs || {};
     const pl = o => c.lines.push([main, main.createPriceLine(o)]);
@@ -715,12 +752,17 @@ const Intra = (() => {
     delete C[sym];
   }
   return {
-    mount(r, box) {
+    mount(r, box, freq) {
       if (!box) return;
       unmount(r.symbol);
       box.innerHTML = card(r);
       const el = box.firstElementChild;
-      C[r.symbol] = { el, box, freq: "line" };
+      C[r.symbol] = { el, box, freq: freq || "line" };
+      el.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x.dataset.f === C[r.symbol].freq));
+      const list = (HOLD && HOLD.rows || []).map(x => x.symbol), at = list.indexOf(r.symbol);
+      el.querySelector("[data-sw]").onchange = e => switchHold(r.symbol, e.target.value);
+      el.querySelector("[data-sw-prev]").onclick = () => list.length > 1 && switchHold(r.symbol, list[(at - 1 + list.length) % list.length]);
+      el.querySelector("[data-sw-next]").onclick = () => list.length > 1 && switchHold(r.symbol, list[(at + 1) % list.length]);
       el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
         el.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b));
         C[r.symbol].freq = b.dataset.f; C[r.symbol].fitted = false; refresh(r.symbol);
@@ -731,6 +773,7 @@ const Intra = (() => {
     unmount,
     unmountAll() { Object.keys(C).forEach(unmount); },
     mounted(sym) { return !!C[sym]; },
+    freqOf(sym) { return C[sym] ? C[sym].freq : "line"; },
   };
 })();
 let ME = null;
