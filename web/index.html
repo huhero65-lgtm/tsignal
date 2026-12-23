@@ -892,8 +892,8 @@ const Intra = (() => {
             ? `<b>${e.t} 顶背离·高抛</b>（价格碰到 ${e.p1.t} 的前高 ${T.px(e.p1.price)}，DIF 只有那时的 ${pct(e.dif_ratio)}${e.vol_ratio != null ? `，量是那时的 ${pct(e.vol_ratio)}` : ""}）`
             : `${e.t} ${e.kind}`).join("；") +
           (TD.pending && !ev.some(e => e.var === "V2") ? `${ev.length ? "；" : ""}${TD.pending.since} 起背离成立（DIF 只有前高时的 ${pct(TD.pending.dif_ratio)}），等死叉确认` : "") +
-          `。<span class="small">一年数据（125 只）：在背离处卖比同一天随便卖平均好约 0.3%；明显背离（DIF 不到前高时 6 成且缩量）之后 1 小时下跌的占 53%、平均跌 0.08%；
-          量没缩的背离之后平均还涨 0.13%——量能比 DIF 更关键。</span></div>`;
+          `。<span class="small">七年数据（125 只，2020–2026，4 万多次）：在背离处卖比同一天随便卖平均好约 0.25%，七年每年都成立；
+          明显背离（DIF 不到前高时 6 成且缩量）之后 1 小时下跌的占 54%、平均跌 0.10%；量没缩的背离之后平均还涨 0.16%——量能比 DIF 更关键。</span></div>`;
       }
     }
     if (VP.ok) {
