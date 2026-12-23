@@ -38,7 +38,8 @@
       </section>
 
       <section class="card" id="track" aria-labelledby="h-track">
-        <div class="card-h"><h2 id="h-track">做T进行中 <span class="small mute">· 正T 等买回、反T 等卖出，触发任一平仓条件即发出信号</span></h2></div>
+        <div class="card-h"><h2 id="h-track">做T进行中 <span class="small mute">· 正T 等买回、反T 等卖出，触发任一平仓条件即发出信号</span></h2>
+          <select class="input" id="t-ind" aria-label="按指标筛选"><option value="">全部指标</option></select></div>
         <div class="scroll"><table>
           <thead><tr><th>股票</th><th>指标</th><th>方向</th><th>开仓日</th><th class="r">基准价</th><th class="r">现价</th><th class="r">这一轮（按现价）</th><th>位置（止盈价 ← 现价 → 止损价）</th><th class="r">剩余天数</th></tr></thead>
           <tbody id="tracks"></tbody>
@@ -132,7 +133,8 @@ function renderTracks() {
   const live = t => { const q = QT[t.symbol]; if (!q || q.price == null) return t;
     const since = t.base ? q.price / t.base - 1 : t.since_pct;
     return { ...t, close: q.price, since_pct: since, pnl_pct: since == null ? null : (t.state === "short" ? -since : since) }; };
-  document.getElementById("tracks").innerHTML = TR.filter(t => T.match(t, Q())).map(live).map(t => `<tr>
+  const ti = document.getElementById("t-ind").value;
+  document.getElementById("tracks").innerHTML = TR.filter(t => (!ti || t.indicator === ti) && T.match(t, Q())).map(live).map(t => `<tr>
     <td><a href="stock.html?s=${t.symbol}"><b>${T.esc(t.name)}</b></a></td><td>${t.short}</td><td><span class="pill ${t.state === "short" ? "sell-l" : "buy-l"}">${t.direction_name}</span></td><td>${t.open_date}</td>
     <td class="r num">${t.pending_open ? '<span class="mute">待开盘</span>' : T.px(t.base)}</td><td class="r num">${T.px(t.close)}</td>
     <td class="r num">${T.pctc(t.pnl_pct)}</td><td>${posBar(t)}</td><td class="r num">${t.days_left ?? "—"}</td></tr>`).join("")
@@ -209,8 +211,10 @@ T.shell("signals.html").then(async me => {
     document.getElementById("est-banner").innerHTML = `<div class="banner info">今日 ${E.time} 估算：按这个价格收盘不会出${OV.counted.map(k => OV.short[k]).join("、")}信号（以 15:30 收盘确认为准）。</div>`;
   }
   const opts = Object.entries(OV.short).map(([k, v]) => `<option value="${k}">${v}${OV.enabled.includes(k) ? "" : "（只上排行榜）"}</option>`).join("");
-  document.getElementById("f-ind").innerHTML += opts;
-  document.getElementById("h-ind").innerHTML += opts;
+  // 默认只看缠论（2026-12-23 用户：信号中心默认展示缠论信号）；下拉里还能选“全部指标”或别的指标
+  const DEF = OV.short.chan ? "chan" : (OV.main || "");
+  ["f-ind", "t-ind", "h-ind"].forEach(id => { const el = document.getElementById(id); el.innerHTML += opts; el.value = DEF; });
+  document.getElementById("t-ind").onchange = renderTracks;
   await Promise.all([loadToday(), loadTracks(), loadPairs(), loadSuit()]).catch(e => T.toast(e.message, true));
   try { const last = sessionStorage.getItem("tsignal.sigq") || ""; buildStockOptions(); if (last && [...qSel.options].some(o => o.value === last)) { qSel.value = last; renderAll(); } } catch (e) { buildStockOptions(); }
   T.liveQuotes(() => [...new Set(TR.map(t => t.symbol))], q => { QT = Object.assign(QT, q); renderTracks(); })();
