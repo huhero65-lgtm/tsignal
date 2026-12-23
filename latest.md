@@ -1,16 +1,12 @@
-# 部署 5b18ea6c · 2026-12-23 16:18:01 · success
+# 部署 e9c2c61b · 2026-12-23 16:47:14 · success
 
-提交：日内 5 分钟重训研究支持多年数据（两遍：先训练、再逐只给检验期打分），最后一年检验
+提交：自选分组：新建 / 改名 / 删除 / 排序，分组标签切换，列表里直接改股票分组；持仓分钟图切换周期：本页缓存 + 加载提示 + 只画最后点的周期 + 预取分时 / 5 分钟和上下一只；强弱分结果 60 秒缓存；网站服务 KillMode=process（部署不杀研究 / 下载子进程）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-    return self.router.on_event(event_type)  # ty: ignore[deprecated]
-
-tests/test_app.py::test_multi_user_watchlists_and_isolation
-  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_multi_user_watchlists_and_isolation 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 tests/test_app.py::test_close_job_pushes_per_user_with_mentions
@@ -63,6 +59,10 @@ tests/test_app.py::test_perf_indicators_live_vs_backtest_and_freeze
 
 tests/test_app.py::test_intraday_halted_not_missing
   /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_intraday_halted_not_missing 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
+    warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
+
+tests/test_app.py::test_watch_groups
+  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_watch_groups 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 tests/test_bsdata.py::test_tmodel_features_and_train
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-135 passed, 161 warnings in 169.65s (0:02:49)
+136 passed, 164 warnings in 190.60s (0:03:10)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.4G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-135 passed, 161 warnings in 271.49s (0:04:31)
+136 passed, 164 warnings in 279.63s (0:04:39)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 5b18ea6ca803692bb315884c0626a95c9f00c756
+✓ 已启用版本 e9c2c61b4c9b73378b8ded87efdf83889009151a
 ```
 
 ## 服务器状态
 
 ```
-版本：5b18ea6ca803692bb315884c0626a95c9f00c756
+版本：e9c2c61b4c9b73378b8ded87efdf83889009151a
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,10 +174,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 17:10:00 CST    51min Tue 2026-12-22 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
-Wed 2026-12-23 18:00:30 CST 1h 42min Tue 2026-12-22 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-23 20:30:00 CST 4h 11min Tue 2026-12-22 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
-Thu 2026-12-24 09:00:05 CST      16h Wed 2026-12-23 14:59:05 CST 1h 18min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Wed 2026-12-23 17:10:00 CST    22min Tue 2026-12-22 17:40:00 CST      23h ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-23 18:00:30 CST 1h 13min Tue 2026-12-22 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-23 20:30:00 CST 3h 42min Tue 2026-12-22 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
+Thu 2026-12-24 09:00:05 CST      16h Wed 2026-12-23 14:59:05 CST 1h 48min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
 Thu 2026-12-24 09:14:00 CST      16h Wed 2026-12-23 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
@@ -198,5 +198,5 @@ Thu 2026-12-24 09:14:00 CST      16h Wed 2026-12-23 09:14:00 CST       7h ago ts
 warn 
 
 /dev/vda2        40G   34G  4.4G  89% /
-Mem:            3723        1205        1480           3        1300        2517
+Mem:            3723        1376        1265           3        1345        2347
 ```
