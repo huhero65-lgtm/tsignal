@@ -1,6 +1,6 @@
-# 部署 0c38238c · 2026-12-23 17:16:11 · success
+# 部署 9cde86ea · 2026-12-23 17:36:54 · success
 
-提交：量化三个模拟账户的持仓股都补日K、进每日更新范围（市场任务后、收盘任务前自动补），个股详情页能打开；管理员可手动补
+提交：多年 5 分钟K下载：断线（10002007）自动重新登录重试；研究：分时顶背离（价格新高 MACD 没新高 + 死叉 / 金叉失败）事先定好规则的检验
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-137 passed, 167 warnings in 167.57s (0:02:47)
+140 passed, 167 warnings in 237.77s (0:03:57)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.4G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-137 passed, 167 warnings in 280.52s (0:04:40)
+140 passed, 167 warnings in 309.14s (0:05:09)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 0c38238c890722fd37c1626461487b3c8888d3ac
+✓ 已启用版本 9cde86eaf0948858698bb797a4b389a1248ec330
 ```
 
 ## 服务器状态
 
 ```
-版本：0c38238c890722fd37c1626461487b3c8888d3ac
+版本：9cde86eaf0948858698bb797a4b389a1248ec330
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,10 +174,10 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 17:40:00 CST    23min Wed 2026-12-23 17:10:00 CST     6min ago tsignal-sector-export.timer tsignal-sector-export.service
-Wed 2026-12-23 18:00:30 CST    44min Tue 2026-12-22 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-23 20:30:00 CST 3h 13min Tue 2026-12-22 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Thu 2026-12-24 09:00:05 CST      15h Wed 2026-12-23 14:59:05 CST 2h 17min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Wed 2026-12-23 17:40:00 CST  3min 0s Wed 2026-12-23 17:10:00 CST    26min ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-23 18:00:30 CST    23min Tue 2026-12-22 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-23 20:30:00 CST 2h 53min Tue 2026-12-22 20:30:00 CST      21h ago tsignal-backup.timer        tsignal-backup.service
+Thu 2026-12-24 09:00:05 CST      15h Wed 2026-12-23 14:59:05 CST 2h 37min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
 Thu 2026-12-24 09:14:00 CST      15h Wed 2026-12-23 09:14:00 CST       8h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
@@ -197,6 +197,6 @@ warn
 [sector_export] 导出 ok 4 个板块，已写进 Supabase
 ok 
 
-/dev/vda2        40G   34G  4.4G  89% /
-Mem:            3723        1150        1472           3        1363        2572
+/dev/vda2        40G   34G  4.3G  89% /
+Mem:            3723        2578         715           3         692        1144
 ```
