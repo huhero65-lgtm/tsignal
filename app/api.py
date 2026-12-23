@@ -538,16 +538,18 @@ def b5h_status(u=Depends(admin_user)):
 
 
 @r.post("/admin/tresearch7")
-def tresearch7_start(u=Depends(admin_user)):
-    """量价 v2 的方法用到 5 分钟K（日线模型原样 / 5 分钟重训），低优先级子进程。"""
+def tresearch7_start(src: str = "b5", u=Depends(admin_user)):
+    """量价 v2 的方法用到 5 分钟K（日线模型原样 / 5 分钟重训），低优先级子进程；src=b5h 用多年数据重训。"""
     from . import tresearch7
-    return tresearch7.start()
+    if src not in ("b5", "b5h"):
+        raise HTTPException(400, "src 只能是 b5 / b5h")
+    return tresearch7.start(src)
 
 
 @r.get("/admin/tresearch7")
-def tresearch7_result(u=Depends(admin_user)):
+def tresearch7_result(src: str = "b5", u=Depends(admin_user)):
     from . import tresearch7
-    return tresearch7.status()
+    return tresearch7.status(src)
 
 
 @r.post("/admin/tresearch6")

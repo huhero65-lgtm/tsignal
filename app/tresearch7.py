@@ -26,10 +26,15 @@ COSTS = {"0.10%": 0.0010, "0.13%（万一）": 0.0013, "0.17%": 0.0017}
 ROUNDS = 2
 
 
-def _paths():
+SRC = "b5"
+
+
+def _paths(src=None):
     from . import bsdata
+    src = src or SRC
     d = bsdata.folder()
-    return d / "tresearch7.json", d / "tresearch7_state.json"
+    sfx = "" if src == "b5" else "_" + src
+    return d / f"tresearch7{sfx}.json", d / f"tresearch7{sfx}_state.json"
 
 
 def _state(**kw):
@@ -77,61 +82,69 @@ def outcome(o, h, l, c, m, end, side, tp, sl):
     return 0.0, end
 
 
-def build():
-    """每只股票：特征表 + 每根K线的标签和日内信息。"""
+def stock(s, src="b5", with_a=True):
+    """一只股票：特征表 + 每根K线的标签和日内信息（数据不够返回 None）。"""
     from indicators import core
     from . import bsdata
     R = intraday.RULES
+    bars = bsdata.load(s, src)
+    if len(bars) < 1500:
+        return None
+    df = pd.DataFrame({"date": [b["dt"] for b in bars], "open": [b["open"] for b in bars], "high": [b["high"] for b in bars],
+                       "low": [b["low"] for b in bars], "close": [b["close"] for b in bars],
+                       "amount": [b["close"] * (b["vol"] or 0) for b in bars]})
+    g = core.base_features(df)
+    Fm = core.ml_features(g).astype(np.float32)
+    score_a = core.score_composite_v2(g) if with_a else None
+    o, h, l, c = (g[k].to_numpy(float) for k in ("open", "high", "low", "close"))
+    v = (g["amount"] / g["close"].replace(0, np.nan)).fillna(0).to_numpy(float)
+    dts = g["date"].astype(str).to_numpy()
+    days = {}
+    for i, d in enumerate(dts):
+        days.setdefault(d[:10], []).append(i)
+    ds = sorted(days)
+    n = len(g)
+    tod = np.full(n, np.nan, np.float32); dayret = np.full(n, np.nan, np.float32); vwd = np.full(n, np.nan, np.float32)
+    gap = np.full(n, np.nan, np.float32); bandv = np.full(n, np.nan, np.float32)
+    ys = np.full(n, np.nan); rs_ = np.full(n, np.nan); rb_ = np.full(n, np.nan); js_ = np.full(n, -1, int); jb_ = np.full(n, -1, int)
+    day_of = np.empty(n, dtype=object); ok = np.zeros(n, bool); endix = np.full(n, -1, int)
+    tp_ = np.full(n, np.nan); sl_ = np.full(n, np.nan)
+    for k, d in enumerate(ds):
+        ids = days[d]
+        if k < 6 or len(ids) < 40:
+            continue
+        prev = [[{"high": h[i], "low": l[i]} for i in days[x]] for x in ds[k - 5:k]]
+        band, _ = intraday.band_of(prev)
+        tp, sl = band, max(R["stop_min"], band * R["stop_band"])
+        pc = c[days[ds[k - 1]][-1]]
+        times = [dts[i][11:16] for i in ids]
+        end = next((m for m, t in enumerate(times) if t >= R["force"]), len(ids) - 1)
+        cp = cv = 0.0
+        for m, i in enumerate(ids):
+            cp += c[i] * v[i]; cv += v[i]
+            vw = cp / cv if cv else c[i]
+            tod[i] = m / 48; dayret[i] = (c[i] / pc - 1) / band; vwd[i] = (c[i] / vw - 1) / band
+            gap[i] = (o[ids[0]] / pc - 1) / band; bandv[i] = band; day_of[i] = d; endix[i] = ids[end]
+            tp_[i], sl_[i] = tp, sl
+            if m < end and "09:35" <= times[m] <= R["last_open"]:
+                a, ja = outcome(o, h, l, c, i, ids[end], 1, tp, sl)
+                b, jb = outcome(o, h, l, c, i, ids[end], -1, tp, sl)
+                rb_[i], jb_[i], rs_[i], js_[i] = a, ja, b, jb
+                ys[i] = b - a
+                ok[i] = "09:45" <= times[m] <= R["last_open"]
+    Fm["tod"] = tod; Fm["dayret"] = dayret; Fm["vwd"] = vwd; Fm["gap_d"] = gap; Fm["band"] = bandv
+    return {"symbol": s, "F": Fm, "y": ys, "rs": rs_, "rb": rb_, "js": js_, "jb": jb_, "day": day_of, "ok": ok,
+                "end": endix, "score_a": score_a, "o": o, "c": c, "times": np.array([x[11:16] for x in dts])}
+
+
+def build():
+    """每只股票：特征表 + 每根K线的标签和日内信息。"""
+    from . import bsdata
     out = []
     for s in bsdata.symbols():
-        bars = bsdata.load(s)
-        if len(bars) < 1500:
-            continue
-        df = pd.DataFrame({"date": [b["dt"] for b in bars], "open": [b["open"] for b in bars], "high": [b["high"] for b in bars],
-                           "low": [b["low"] for b in bars], "close": [b["close"] for b in bars],
-                           "amount": [b["close"] * (b["vol"] or 0) for b in bars]})
-        g = core.base_features(df)
-        Fm = core.ml_features(g).astype(np.float32)
-        score_a = core.score_composite_v2(g)
-        o, h, l, c = (g[k].to_numpy(float) for k in ("open", "high", "low", "close"))
-        v = (g["amount"] / g["close"].replace(0, np.nan)).fillna(0).to_numpy(float)
-        dts = g["date"].astype(str).to_numpy()
-        days = {}
-        for i, d in enumerate(dts):
-            days.setdefault(d[:10], []).append(i)
-        ds = sorted(days)
-        n = len(g)
-        tod = np.full(n, np.nan, np.float32); dayret = np.full(n, np.nan, np.float32); vwd = np.full(n, np.nan, np.float32)
-        gap = np.full(n, np.nan, np.float32); bandv = np.full(n, np.nan, np.float32)
-        ys = np.full(n, np.nan); rs_ = np.full(n, np.nan); rb_ = np.full(n, np.nan); js_ = np.full(n, -1, int); jb_ = np.full(n, -1, int)
-        day_of = np.empty(n, dtype=object); ok = np.zeros(n, bool); endix = np.full(n, -1, int)
-        tp_ = np.full(n, np.nan); sl_ = np.full(n, np.nan)
-        for k, d in enumerate(ds):
-            ids = days[d]
-            if k < 6 or len(ids) < 40:
-                continue
-            prev = [[{"high": h[i], "low": l[i]} for i in days[x]] for x in ds[k - 5:k]]
-            band, _ = intraday.band_of(prev)
-            tp, sl = band, max(R["stop_min"], band * R["stop_band"])
-            pc = c[days[ds[k - 1]][-1]]
-            times = [dts[i][11:16] for i in ids]
-            end = next((m for m, t in enumerate(times) if t >= R["force"]), len(ids) - 1)
-            cp = cv = 0.0
-            for m, i in enumerate(ids):
-                cp += c[i] * v[i]; cv += v[i]
-                vw = cp / cv if cv else c[i]
-                tod[i] = m / 48; dayret[i] = (c[i] / pc - 1) / band; vwd[i] = (c[i] / vw - 1) / band
-                gap[i] = (o[ids[0]] / pc - 1) / band; bandv[i] = band; day_of[i] = d; endix[i] = ids[end]
-                tp_[i], sl_[i] = tp, sl
-                if m < end and "09:35" <= times[m] <= R["last_open"]:
-                    a, ja = outcome(o, h, l, c, i, ids[end], 1, tp, sl)
-                    b, jb = outcome(o, h, l, c, i, ids[end], -1, tp, sl)
-                    rb_[i], jb_[i], rs_[i], js_[i] = a, ja, b, jb
-                    ys[i] = b - a
-                    ok[i] = "09:45" <= times[m] <= R["last_open"]
-        Fm["tod"] = tod; Fm["dayret"] = dayret; Fm["vwd"] = vwd; Fm["gap_d"] = gap; Fm["band"] = bandv
-        out.append({"symbol": s, "F": Fm, "y": ys, "rs": rs_, "rb": rb_, "js": js_, "jb": jb_, "day": day_of, "ok": ok,
-                    "end": endix, "score_a": score_a, "o": o, "c": c, "times": np.array([x[11:16] for x in dts])})
+        st = stock(s)
+        if st is not None:
+            out.append(st)
     return out
 
 
@@ -285,10 +298,92 @@ def run():
         _state(running=False, msg=f"失败：{type(e).__name__} {e}"[:300], finished=market.now().isoformat(timespec="seconds"))
 
 
-def start():
-    """低优先级子进程跑（nice 19），不占用网页进程。"""
+def run_multi(src="b5h"):
+    """多年数据版 B（2026-12-23）：最后约一年（242 个交易日）检验，之前 42 个交易日早停，再之前训练；规则同 run() 的 B。
+    数据大，分两遍：第一遍只留训练（每 4 根取 1 根）和早停样本，训练完；第二遍逐只重算特征、只对检验期打分并模拟交易。"""
+    import lightgbm as lgb
+    from scipy.stats import spearmanr
+    from . import bsdata
+    global SRC
+    SRC = src
+    _state(running=True, msg="准备数据", started=market.now().isoformat(timespec="seconds"), finished=None, pid=os.getpid())
+    t0 = time.time()
+    try:
+        syms = bsdata.symbols()
+        ref = max(syms, key=lambda x: (bsdata.folder(src) / f"{x}.parquet").stat().st_size if (bsdata.folder(src) / f"{x}.parquet").exists() else 0)
+        alld = sorted({b["dt"][:10] for b in bsdata.load(ref, src)})
+        split, es_from = alld[-242], alld[-242 - 42]
+        Xs, Ys, Xe, Ye = [], [], [], []
+        feats = None
+        for n, s in enumerate(syms):
+            st = stock(s, src, with_a=False)
+            if st is None:
+                continue
+            feats = feats or list(st["F"].columns)
+            good = st["ok"] & ~np.isnan(st["y"])
+            d = st["day"]
+            itr = np.flatnonzero(good & np.array([x is not None and x < es_from for x in d]))[::4]
+            ies = np.flatnonzero(good & np.array([x is not None and es_from <= x < split for x in d]))[::2]
+            Xs.append(st["F"].iloc[itr].to_numpy(np.float32)); Ys.append(st["y"][itr])
+            Xe.append(st["F"].iloc[ies].to_numpy(np.float32)); Ye.append(st["y"][ies])
+            if n % 10 == 0:
+                _state(msg=f"第一遍 {n}/{len(syms)}")
+        Xtr, ytr = np.concatenate(Xs), np.concatenate(Ys); Xes, yes = np.concatenate(Xe), np.concatenate(Ye)
+        del Xs, Xe
+        _state(msg=f"训练（{len(ytr)} 行）")
+        params = dict(objective="huber", alpha=0.01, learning_rate=0.03, num_leaves=31, min_data_in_leaf=1000, feature_fraction=0.7,
+                      bagging_fraction=0.7, bagging_freq=1, lambda_l2=10.0, verbose=-1, num_threads=1, seed=3)
+        bst = lgb.train(params, lgb.Dataset(Xtr, np.clip(ytr, -0.05, 0.05), feature_name=feats), 3000,
+                        valid_sets=[lgb.Dataset(Xes, np.clip(yes, -0.05, 0.05), feature_name=feats)],
+                        callbacks=[lgb.early_stopping(150, verbose=False)])
+        q = np.quantile(bst.predict(Xtr, num_iteration=bst.best_iteration), np.linspace(0, 1, 201))
+        ic_es = float(spearmanr(bst.predict(Xes, num_iteration=bst.best_iteration), yes).correlation)
+        del Xtr, Xes
+        S, px, py = [], [], []
+        for n, s in enumerate(syms):
+            st = stock(s, src, with_a=False)
+            if st is None:
+                continue
+            d = st["day"]
+            idx = np.flatnonzero(np.array([x is not None and x >= split for x in d]))
+            if not len(idx):
+                continue
+            a = int(idx[0])
+            p = bst.predict(st["F"].iloc[a:].to_numpy(np.float32), num_iteration=bst.best_iteration)
+            sl = slice(a, None)
+            S.append({"symbol": s, "y": st["y"][sl], "rs": st["rs"][sl], "rb": st["rb"][sl], "js": st["js"][sl] - a, "jb": st["jb"][sl] - a,
+                      "day": d[sl], "ok": st["ok"][sl], "score": np.interp(p, q, np.linspace(-100, 100, len(q)))})
+            m = st["ok"][sl] & ~np.isnan(st["y"][sl])
+            px.append(p[m]); py.append(st["y"][sl][m])
+            if n % 10 == 0:
+                _state(msg=f"第二遍 {n}/{len(syms)}")
+        ic_te = float(spearmanr(np.concatenate(px), np.concatenate(py)).correlation)
+        test_days = {x for st in S for x in st["day"][st["ok"]]}
+        nd = sum(len(set(st["day"][st["ok"]])) for st in S)
+        imp = sorted(zip(bst.feature_importance("gain"), feats), reverse=True)[:12]
+        res = {"meta": {"src": src, "symbols": len(S), "first_day": alld[0], "split": split, "early_stop_from": es_from,
+                        "train_rows": int(len(ytr)), "trees": bst.best_iteration, "ic_earlystop": ic_es, "ic_test": ic_te,
+                        "top_features": [n for _, n in imp], "test_stock_days": nd, "seconds": round(time.time() - t0),
+                        "at": market.now().isoformat(timespec="seconds")}, "results": []}
+        sc = [st["score"] for st in S]
+        for pct in (1, 2, 5, 10):
+            hi = float(np.interp(100 - pct, np.linspace(0, 100, 201), np.linspace(-100, 100, 201)))
+            res["results"].append({"name": f"B 多年数据重训 · 分数最高 / 最低 {pct}% 才做", "threshold": [hi, -hi],
+                                   "test": evaluate(S, sc, hi, -hi, False, test_days, nd)})
+        p1, _ = _paths()
+        p1.write_text(json.dumps(_clean(res), ensure_ascii=False))
+        _state(running=False, msg="完成", finished=market.now().isoformat(timespec="seconds"))
+    except Exception as e:      # noqa: BLE001
+        log.exception("tresearch7 多年失败")
+        _state(running=False, msg=f"失败：{type(e).__name__} {e}"[:300], finished=market.now().isoformat(timespec="seconds"))
+
+
+def start(src="b5"):
+    """低优先级子进程跑（nice 19），不占用网页进程。src=b5h 用多年数据（run_multi）。"""
     import subprocess
-    st = status()["state"]
+    global SRC
+    SRC = src
+    st = status(src)["state"]
     if st.get("running") and st.get("pid"):
         try:
             os.kill(st["pid"], 0)
@@ -297,18 +392,19 @@ def start():
             pass
     _state(running=True, msg="启动", pid=None)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    p = subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "app.tresearch7"], cwd=root,
+    p = subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "app.tresearch7", src], cwd=root,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     _state(pid=p.pid)
     return {"ok": True, "msg": f"开始（低优先级后台进程 {p.pid}，大约 10 分钟）"}
 
 
-def status():
-    p1, sp = _paths()
+def status(src="b5"):
+    p1, sp = _paths(src)
     st = json.loads(sp.read_text()) if sp.exists() else {}
     return {"state": st, "result": json.loads(p1.read_text()) if p1.exists() else None}
 
 
 if __name__ == "__main__":
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    run()
+    SRC = sys.argv[1] if len(sys.argv) > 1 else "b5"
+    run() if SRC == "b5" else run_multi(SRC)

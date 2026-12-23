@@ -388,3 +388,36 @@ def test_b5hist_probe_and_download(env, monkeypatch):
     assert len({r["dt"] for r in rows}) == len(rows)
     b5hist.download("2025-12-29", bs=fake, sleep=lambda s: None)          # 已经覆盖：跳过
     assert b5hist.status()["skipped"] == 1
+
+
+def test_multi_year_research(env):
+    import datetime as _dt
+    import random
+    from app import tresearch7, tresearch8
+    random.seed(9)
+    d0, days = _dt.date(2025, 3, 3), []
+    while len(days) < 330:
+        if d0.weekday() < 5:
+            days.append(d0.isoformat())
+        d0 += _dt.timedelta(days=1)
+    for sym in ("600519.SH", "000001.SZ"):
+        raw, px = [], 10.0
+        for d in days:
+            cl = []
+            for k in range(48):
+                px *= 1 + random.gauss(0, 0.004)
+                cl.append(round(px, 2))
+            raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+        rows = bsdata.parse_rows(raw)
+        bsdata.save(sym, rows[:2000])                 # 研究股票列表来自 data/b5
+        bsdata.save(sym, rows, "b5h")
+    tresearch7.run_multi("b5h")
+    out = tresearch7.status("b5h")
+    assert out["state"]["msg"] == "完成", out["state"]
+    assert out["result"]["meta"]["split"] == days[-242] and len(out["result"]["results"]) == 4
+    tresearch8.SRC = "b5h"
+    tresearch8.run()
+    r8 = tresearch8.status("b5h")
+    assert r8["state"]["msg"] == "完成", r8["state"]
+    assert r8["result"]["meta"]["split"] == days[-242]
+    tresearch8.SRC = "b5"
