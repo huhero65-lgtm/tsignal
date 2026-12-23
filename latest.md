@@ -1,19 +1,12 @@
-# 部署 6cf6517a · 2026-12-23 12:08:56 · success
+# 部署 8b5a8918 · 2026-12-23 15:10:50 · success
 
-提交：持仓分钟图：十字线显示日期时间和开高低收 / 量 / 两个分数（标“今天”），时间轴标签带日期；图上直接换持仓股（下拉 + 上一只 / 下一只，周期不变）
+提交：研究：每天先判断今天先买还是先卖、10:00 固定开仓（事先写定规则和成功标准），低优先级子进程跑
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-
-tests/test_app.py: 29 warnings
-tests/test_auction.py: 1 warning
-tests/test_bsdata.py: 1 warning
-tests/test_bvol.py: 5 warnings
-tests/test_dbl.py: 3 warnings
-tests/test_factors.py: 2 warnings
 tests/test_hithink.py: 1 warning
 tests/test_intraday.py: 1 warning
 tests/test_quant.py: 12 warnings
@@ -100,6 +93,13 @@ tests/test_bsdata.py::test_tresearch7_vp_on_5min
   /home/runner/work/tsignal/tsignal/app/tresearch7.py:260: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
     ic_te = float(spearmanr(np.concatenate(ic_te_x), np.concatenate(ic_te_y)).correlation)
 
+tests/test_bsdata.py::test_tresearch8_day_direction
+tests/test_bsdata.py::test_tresearch8_day_direction
+tests/test_bsdata.py::test_tresearch8_day_direction
+tests/test_bsdata.py::test_tresearch8_day_direction
+  /home/runner/work/tsignal/tsignal/app/tresearch8.py:194: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+    ic = {"early_stop": float(spearmanr(f(es), es.y).correlation), "test": float(spearmanr(f(te), te.y).correlation)}
+
 tests/test_factors.py::test_refresh_panel_and_score
 tests/test_factors.py::test_daily_tag_track_and_api
   /home/runner/work/tsignal/tsignal/app/factors.py:245: RuntimeWarning: Mean of empty slice
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-132 passed, 151 warnings in 135.15s (0:02:15)
+133 passed, 155 warnings in 162.93s (0:02:42)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.3G（已用 89%）
+磁盘剩余 4.4G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-132 passed, 151 warnings in 269.18s (0:04:29)
+133 passed, 155 warnings in 268.51s (0:04:28)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 6cf6517a464ae5ae91f839f26534ca86174fd2f9
+✓ 已启用版本 8b5a8918b57343c94fa40afc655fdd99a5f5a296
 ```
 
 ## 服务器状态
 
 ```
-版本：6cf6517a464ae5ae91f839f26534ca86174fd2f9
+版本：8b5a8918b57343c94fa40afc655fdd99a5f5a296
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,19 +174,13 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 12:09:05 CST       6s Wed 2026-12-23 12:08:05 CST      53s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Wed 2026-12-23 14:30:00 CST 2h 21min Wed 2026-12-23 11:35:44 CST    33min ago tsignal-intraday.timer      tsignal-intraday.service
-Wed 2026-12-23 15:30:00 CST 3h 21min Tue 2026-12-22 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
-Wed 2026-12-23 15:35:00 CST 3h 26min Tue 2026-12-22 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
-Wed 2026-12-23 17:10:00 CST  5h 1min Tue 2026-12-22 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-23 15:30:00 CST    19min Tue 2026-12-22 15:30:00 CST      23h ago tsignal-close.timer         tsignal-close.service
+Wed 2026-12-23 15:35:00 CST    24min Tue 2026-12-22 15:35:00 CST      23h ago tsignal-market.timer        tsignal-market.service
+Wed 2026-12-23 17:10:00 CST 1h 59min Tue 2026-12-22 17:40:00 CST      21h ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-23 18:00:30 CST 2h 49min Tue 2026-12-22 21:55:30 CST      17h ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-23 20:30:00 CST 5h 19min Tue 2026-12-22 20:30:00 CST      18h ago tsignal-backup.timer        tsignal-backup.service
 
 最近任务日志：
-[sector_export] 导出 ok 2 个板块，已写进 Supabase
-ok 
-[auction] 交易日检查 ok 
-[auction] 竞价快照 ok 12 次，平均每次 5582 只；自选股 9:20 后加拍 15 次；同花顺实时竞价对照 275 条
-[auction] 竞价指标 ok 5429 只有竞价成交；按 v2（v1 + 匹配量按全市场前 30%、未匹配买单 ≥ 100 万，待验证） 标记抢筹 4 只，自选股没有
-[auction] 同花顺异动标签 ok 795 条，其中竞价抢筹 265 只，自选股 3 只：天通股份、京仪装备、恒而达
 [auction] 同花顺核对 ok 官方竞价终态 5221 只
 ok 
 2026-12-23 09:30:06 到价提醒 2 条
@@ -196,7 +190,13 @@ ok
 [intraday] 估算分 ok 13 条预警，按现价收盘会出 5 个信号
 [intraday] 推送 ok 2 条
 ok 
+2026-12-23 14:10:06 到价提醒 1 条
+[intraday] 交易日检查 ok 
+[intraday] 取实时行情 ok 26/26（1 只停牌：珂玛科技）
+[intraday] 估算分 ok 29 条预警，按现价收盘会出 11 个信号
+[intraday] 推送 skipped 今天 14:30 已推送
+ok 
 
-/dev/vda2        40G   34G  4.3G  89% /
-Mem:            3723        1120        1472           3        1393        2602
+/dev/vda2        40G   34G  4.5G  89% /
+Mem:            3723        1121        1524           3        1340        2601
 ```
