@@ -1,6 +1,6 @@
-# 部署 c3c69c1d · 2026-12-23 18:15:25 · success
+# 部署 7a4fc234 · 2026-12-23 21:30:11 · success
 
-提交：顶背离标记区分缩量（橙色“顶背离·高抛”）和量没缩（灰色），说明里写一年数据的分组结果
+提交：文档 4.43 日内方向多年重测（未达标）、4.44 分时顶背离多年检验（高抛点可靠、单独做T打平）；页面说明换成七年数据
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-141 passed, 167 warnings in 243.88s (0:04:03)
+141 passed, 167 warnings in 144.91s (0:02:24)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.2G（已用 89%）
+磁盘剩余 4.0G（已用 90%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-141 passed, 167 warnings in 278.31s (0:04:38)
+141 passed, 167 warnings in 298.52s (0:04:58)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 c3c69c1de087653caa38a4fca8e293467d24940c
+✓ 已启用版本 7a4fc234fa8478ecdd34d5d54dc346fdcaa2b04a
 ```
 
 ## 服务器状态
 
 ```
-版本：c3c69c1de087653caa38a4fca8e293467d24940c
+版本：7a4fc234fa8478ecdd34d5d54dc346fdcaa2b04a
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,19 +173,14 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 18:15:30 CST       1s Wed 2026-12-23 18:10:30 CST 4min 58s ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-23 20:30:00 CST 2h 14min Tue 2026-12-22 20:30:00 CST      21h ago tsignal-backup.timer        tsignal-backup.service
-Thu 2026-12-24 09:00:05 CST      14h Wed 2026-12-23 14:59:05 CST 3h 16min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-24 09:14:00 CST      14h Wed 2026-12-23 09:14:00 CST       9h ago tsignal-auction.timer       tsignal-auction.service
-Thu 2026-12-24 11:00:00 CST      16h Wed 2026-12-23 14:30:00 CST 3h 45min ago tsignal-intraday.timer      tsignal-intraday.service
+NEXT                        LEFT LAST                              PASSED UNIT                        ACTIVATES
+Wed 2026-12-23 21:30:30 CST  13s Wed 2026-12-23 21:25:30 CST 4min 46s ago tsignal-feed.timer          tsignal-feed.service
+Thu 2026-12-24 09:00:05 CST  11h Wed 2026-12-23 14:59:05 CST       6h ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-24 09:14:00 CST  11h Wed 2026-12-23 09:14:00 CST      12h ago tsignal-auction.timer       tsignal-auction.service
+Thu 2026-12-24 11:00:00 CST  13h Wed 2026-12-23 14:30:00 CST       7h ago tsignal-intraday.timer      tsignal-intraday.service
+Thu 2026-12-24 15:30:00 CST  17h Wed 2026-12-23 15:30:00 CST       6h ago tsignal-close.timer         tsignal-close.service
 
 最近任务日志：
-[market] 竞价结果 ok 全市场收盘 5573 只
-warn 
-板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
 成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
@@ -196,7 +191,12 @@ warn
 ok 
 [sector_export] 导出 ok 4 个板块，已写进 Supabase
 ok 
+取回文章：复盘 ['2026-12-23']，板块点评 []
+[review_push] 找文章 ok 全文发群
+[review_push] 推送 ok 1 条（文字）
+取回文章：复盘 []，板块点评 ['2026-12-23']
+/srv/tsignal/backup/tsignal-20261223.db
 
-/dev/vda2        40G   34G  4.2G  89% /
-Mem:            3723        1186        1765           3        1041        2536
+/dev/vda2        40G   34G  4.0G  90% /
+Mem:            3723        1072        1870           3        1042        2650
 ```
