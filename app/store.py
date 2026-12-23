@@ -23,11 +23,28 @@ def ensure_stock(symbol, name=""):
     return db.q1("SELECT * FROM stocks WHERE symbol=?", (symbol,))
 
 
+QUANT_POS = ("q_pos", "dbl_pos", "bv_pos")      # 热点主线 / 双涨停 / 底部放量的模拟持仓
+
+
+def quant_symbols():
+    """量化三个模拟账户当前的持仓股（2026-12-23 用户：量化里所有持仓股都要抓日K，个股详情页才看得到）。表还没建的跳过。"""
+    out = set()
+    for t in QUANT_POS:
+        try:
+            out |= {r["symbol"] for r in db.q(f"SELECT DISTINCT symbol FROM {t}")}
+        except Exception:      # noqa: BLE001
+            pass
+    return sorted(out)
+
+
 def universe():
-    """所有启用用户自选股和持仓股的并集（日K、信号、分钟线都按这个范围更新）。"""
-    return [r["symbol"] for r in db.q(
+    """所有启用用户自选股和持仓股、加上量化模拟账户持仓股的并集（日K、信号、分钟线都按这个范围更新）。"""
+    base = [r["symbol"] for r in db.q(
         "SELECT w.symbol FROM watchlist w JOIN users u ON u.id=w.user_id WHERE u.enabled=1 "
         "UNION SELECT h.symbol FROM holding h JOIN users u ON u.id=h.user_id WHERE u.enabled=1 ORDER BY 1")]
+    have = {r["symbol"] for r in db.q("SELECT symbol FROM stocks")}
+    extra = [s for s in quant_symbols() if s in have and s not in base]      # 还没补过日K的先由 jobs.ensure_quant_data 补
+    return sorted(base + extra)
 
 
 def load_bars(symbol, start=None):

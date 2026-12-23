@@ -126,7 +126,13 @@ def _my_symbols(u):
 
 def _can_see(u, symbol):
     return u["role"] == "admin" or bool(db.q1("SELECT 1 FROM watchlist WHERE user_id=? AND symbol=? UNION SELECT 1 FROM holding WHERE user_id=? AND symbol=?",
-                                              (u["id"], symbol, u["id"], symbol)))
+                                              (u["id"], symbol, u["id"], symbol))) or symbol in store.quant_symbols()
+
+
+@r.post("/admin/quant/ensure-bars")
+def quant_ensure_bars(u=Depends(admin_user)):
+    """量化三个模拟账户的持仓股：没补过日K的现在补（同加自选：日K、信号回放、历史评估）。"""
+    return jobs.ensure_quant_data()
 
 
 def _quote(symbol):

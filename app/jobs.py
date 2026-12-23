@@ -98,6 +98,10 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
             R.finish("skipped", "非交易日")
             return R.id
         R.step("交易日检查", "ok")
+        try:
+            ensure_quant_data()          # 量化持仓股还没补日K的先补上，再一起进 universe
+        except Exception:      # noqa: BLE001
+            log.exception("量化持仓补日K失败")
         syms = store.universe()
         if not syms:
             R.step("等待数据", "skipped", "没有自选股")
@@ -393,6 +397,16 @@ def run_market(date=None, force=False):
         except Exception as e:
             log.warning("证券列表刷新失败：%s", e)
             R.step("证券列表", "warn", type(e).__name__)
+        # 量化三个账户今天新买的持仓股：补日K（个股详情页能看；明天起随收盘任务更新）
+        try:
+            if config.S.data_source != "parquet":
+                qd = ensure_quant_data()
+                if qd["added"] or qd["failed"]:
+                    R.step("量化持仓日K", "warn" if qd["failed"] else "ok",
+                           f"补了 {len(qd['added'])} 只" + (f"，{len(qd['failed'])} 只失败" if qd["failed"] else ""))
+        except Exception as e:      # noqa: BLE001
+            log.exception("量化持仓补日K失败")
+            R.step("量化持仓日K", "warn", type(e).__name__)
         steps = db.q("SELECT status FROM run_step WHERE run_id=?", (R.id,))
         R.finish("warn" if any(x["status"] in ("warn", "failed") for x in steps) else "ok")
     except Exception as e:
@@ -670,6 +684,21 @@ def ensure_data(symbol):
         except Exception:
             log.exception("评估失败 %s", symbol)
     return st
+
+
+def ensure_quant_data():
+    """量化模拟账户的持仓股：没补过日K的补上（补齐日K、回放信号、历史评估，同加自选），之后每天收盘随 universe 一起更新。"""
+    done, bad = [], []
+    for s in store.quant_symbols():
+        if db.q1("SELECT 1 FROM stocks WHERE symbol=?", (s,)) and db.q1("SELECT 1 FROM bars WHERE symbol=? LIMIT 1", (s,)):
+            continue
+        try:
+            ensure_data(s)
+            done.append(s)
+        except Exception as e:      # noqa: BLE001
+            log.warning("量化持仓补日K失败 %s：%s", s, e)
+            bad.append(s)
+    return {"added": done, "failed": bad}
 
 
 def add_stock(user_id, symbol, group=""):

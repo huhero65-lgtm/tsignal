@@ -1011,3 +1011,20 @@ def test_watch_groups(app_env):
     rows = {r["symbol"]: r for r in a.get("/api/watchlist").json()["rows"]}
     assert rows["600519.SH"]["group"] == ""
     assert a.put("/api/watchlist/300750.SZ", json={"group": "x"}).status_code == 404
+
+
+def test_quant_positions_get_daily_bars(app_env):
+    """量化模拟账户的持仓股（不在任何人的自选 / 持仓里）也补日K、进 universe，个股详情页能打开。"""
+    from app import db, jobs, store
+    a = client(app_env, "admin", "Admin1234")
+    db.ex("INSERT INTO q_pos(account_id, symbol, shares, cost_total, buy_date, buy_px) VALUES(1, '000001.SZ', 1000, 10000, '2026-12-22', 10)")
+    assert "000001.SZ" in store.quant_symbols()
+    assert "000001.SZ" not in store.universe()                       # 还没补日K
+    assert a.get("/api/stocks/000001.SZ").status_code == 404
+    r = a.post("/api/admin/quant/ensure-bars").json()
+    assert r["added"] == ["000001.SZ"] and not r["failed"]
+    assert "000001.SZ" in store.universe()
+    assert db.q1("SELECT COUNT(*) n FROM bars WHERE symbol='000001.SZ'")["n"] > 100
+    d = a.get("/api/stocks/000001.SZ").json()
+    assert d["bars"] and d["scores"]
+    assert jobs.ensure_quant_data()["added"] == []                    # 已补过：不重复
