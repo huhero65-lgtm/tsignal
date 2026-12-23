@@ -1,24 +1,12 @@
-# 部署 9c647539 · 2026-12-23 15:58:54 · success
+# 部署 5b18ea6c · 2026-12-23 16:18:01 · success
 
-提交：多年 5 分钟K：BaoStock 可取年份探测 + 低优先级子进程下载到 data/b5h（断点续下）；日内方向研究支持多年数据（最后一年检验）
+提交：日内 5 分钟重训研究支持多年数据（两遍：先训练、再逐只给检验期打分），最后一年检验
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-tests/test_hithink.py: 1 warning
-tests/test_intraday.py: 1 warning
-tests/test_quant.py: 12 warnings
-tests/test_restricted.py: 3 warnings
-tests/test_sources.py: 1 warning
-tests/test_vp.py: 1 warning
-  /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py:5037: DeprecationWarning: 
-          on_event is deprecated, use lifespan dependencies instead.
-  
-          Read more about it in the
-          [FastAPI docs for Lifespan Dependencies](https://fastapi.tiangolo.com/advanced/lifespan/).
-          
     return self.router.on_event(event_type)  # ty: ignore[deprecated]
 
 tests/test_app.py::test_multi_user_watchlists_and_isolation
@@ -86,19 +74,31 @@ tests/test_bsdata.py::test_tmodel_features_and_train
     c /= stddev[None, :]
 
 tests/test_bsdata.py::test_tresearch7_vp_on_5min
-  /home/runner/work/tsignal/tsignal/app/tresearch7.py:247: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+  /home/runner/work/tsignal/tsignal/app/tresearch7.py:260: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
     ic_es = float(spearmanr(bst.predict(Xes, num_iteration=bst.best_iteration), yes).correlation)
 
 tests/test_bsdata.py::test_tresearch7_vp_on_5min
-  /home/runner/work/tsignal/tsignal/app/tresearch7.py:260: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+  /home/runner/work/tsignal/tsignal/app/tresearch7.py:273: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
     ic_te = float(spearmanr(np.concatenate(ic_te_x), np.concatenate(ic_te_y)).correlation)
 
 tests/test_bsdata.py::test_tresearch8_day_direction
 tests/test_bsdata.py::test_tresearch8_day_direction
 tests/test_bsdata.py::test_tresearch8_day_direction
 tests/test_bsdata.py::test_tresearch8_day_direction
+tests/test_bsdata.py::test_multi_year_research
+tests/test_bsdata.py::test_multi_year_research
+tests/test_bsdata.py::test_multi_year_research
+tests/test_bsdata.py::test_multi_year_research
   /home/runner/work/tsignal/tsignal/app/tresearch8.py:203: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
     ic = {"early_stop": float(spearmanr(f(es), es.y).correlation), "test": float(spearmanr(f(te), te.y).correlation)}
+
+tests/test_bsdata.py::test_multi_year_research
+  /home/runner/work/tsignal/tsignal/app/tresearch7.py:340: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+    ic_es = float(spearmanr(bst.predict(Xes, num_iteration=bst.best_iteration), yes).correlation)
+
+tests/test_bsdata.py::test_multi_year_research
+  /home/runner/work/tsignal/tsignal/app/tresearch7.py:360: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+    ic_te = float(spearmanr(np.concatenate(px), np.concatenate(py)).correlation)
 
 tests/test_factors.py::test_refresh_panel_and_score
 tests/test_factors.py::test_daily_tag_track_and_api
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-134 passed, 155 warnings in 227.71s (0:03:47)
+135 passed, 161 warnings in 169.65s (0:02:49)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 4.4G（已用 89%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-134 passed, 155 warnings in 274.63s (0:04:34)
+135 passed, 161 warnings in 271.49s (0:04:31)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 9c647539ce2eba07444078056480068cc40f862f
+✓ 已启用版本 5b18ea6ca803692bb315884c0626a95c9f00c756
 ```
 
 ## 服务器状态
 
 ```
-版本：9c647539ce2eba07444078056480068cc40f862f
+版本：5b18ea6ca803692bb315884c0626a95c9f00c756
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,11 +174,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 17:10:00 CST 1h 11min Tue 2026-12-22 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
-Wed 2026-12-23 18:00:30 CST  2h 1min Tue 2026-12-22 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
-Wed 2026-12-23 20:30:00 CST 4h 31min Tue 2026-12-22 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
-Thu 2026-12-24 09:00:05 CST      17h Wed 2026-12-23 14:59:05 CST    59min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-24 09:14:00 CST      17h Wed 2026-12-23 09:14:00 CST       6h ago tsignal-auction.timer       tsignal-auction.service
+Wed 2026-12-23 17:10:00 CST    51min Tue 2026-12-22 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
+Wed 2026-12-23 18:00:30 CST 1h 42min Tue 2026-12-22 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
+Wed 2026-12-23 20:30:00 CST 4h 11min Tue 2026-12-22 20:30:00 CST      19h ago tsignal-backup.timer        tsignal-backup.service
+Thu 2026-12-24 09:00:05 CST      16h Wed 2026-12-23 14:59:05 CST 1h 18min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-24 09:14:00 CST      16h Wed 2026-12-23 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
 /srv/tsignal/releases/8b5a8918b57343c94fa40afc655fdd99a5f5a296/app/factors.py:348: RuntimeWarning: Mean of empty slice
@@ -198,5 +198,5 @@ Thu 2026-12-24 09:14:00 CST      17h Wed 2026-12-23 09:14:00 CST       6h ago ts
 warn 
 
 /dev/vda2        40G   34G  4.4G  89% /
-Mem:            3723        1139        1568           3        1279        2584
+Mem:            3723        1205        1480           3        1300        2517
 ```
