@@ -14,6 +14,11 @@
   V2、V3 触发时价格离今天最高不超过 1 个带宽；都在 9:45–14:30。
 - 交易：下一根开盘先卖（正T），止盈 1 个带宽买回、止损 max(1%, 1.5 个带宽)、14:50 收盘买回（同 tresearch7）；另记 30 / 60 分钟后涨跌。
 - 对照：同一天随机时点先卖（20 次取平均）；B1 = 价格在今天高点 1 个带宽内的第一个死叉（不要求背离）。
+- 补充 V0（2026-12-23 用户：“不一定等死叉，明显背离了就可以卖”，看结果前加的）：不等高点确认，
+  当天价格一碰到 ≥ 前高（P1 × 0.999、相隔 ≥ 15 分钟、P1 处 DIF > 0）而这根K线的 DIF < P1 处 DIF 的 90%，这根走完就卖（卖在新高附近）。
+- 补充（2026-12-23 用户：“明显的顶背离肯定会跌”，看结果前定好分组）：V1 / V2 / V3 再按背离有多明显分组——
+  DIF 比值 = P2 附近 DIF 最高 / P1 附近 DIF 最高：< 0.5 / 0.5–0.7 / 0.7–0.9；量能：P2 前后 ±k 根成交量 / P1 前后（< 0.8 = 缩量背离）；
+  “明显” = DIF 比值 < 0.6 且缩量背离。分组只描述，不改上面的成功标准。
 - 成功标准：b5h 上 V2 或 V3：毛收益 ≥ 0.13%（够万一成本）、比同一天随机时点高 2 倍标准差以上、至少 2/3 的年份好过随机。
   达标才在持仓分时图上标“分时顶背离”。
 
@@ -33,7 +38,7 @@ from .tresearch7 import _clean, outcome
 log = logging.getLogger("tsignal.tresearch9")
 COST = 0.0013
 SRC = "b5h"
-VARS = ("V1", "V2", "V3", "B1")
+VARS = ("V0", "V1", "V2", "V3", "B1")
 
 
 def _paths(src=None):
@@ -70,8 +75,10 @@ def load(s, src):
     return bsdata.load(s, src)
 
 
-def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold):
-    """一只股票一天：返回 {变体: 触发那根的下标}（没有就不在里面）。"""
+def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold, info=None):
+    """一只股票一天：返回 {变体: 触发那根的下标}（没有就不在里面）。
+    info（可选，页面画线用）：info["armed"] = 最近一次背离 {p1, p2, until}，info[变体] = 触发时对应的那次背离；
+    p1 / p2 = (第几根, 价格, 附近 DIF 最高, DIF 最高在第几根)。"""
     R = intraday.RULES
     out = {}
     n = len(ids)
@@ -88,14 +95,26 @@ def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold):
             win = [ids[x] for x in range(p - k, p + k + 1)]
             ip = ids[p]
             if h[ip] >= max(h[x] for x in win):
-                dpk = max(dif[x] for x in win)
+                dm = max(range(p - k, p + k + 1), key=lambda x: dif[ids[x]])
+                dpk = dif[ids[dm]]
+                P2 = (p, h[ip], dpk, dm)
                 if pivots:
                     P1 = max(pivots, key=lambda z: z[1])
                     if (h[ip] >= P1[1] * 0.999 and p - P1[0] >= gap and P1[2] > 0 and dpk < 0.9 * P1[2]):
                         armed_until = m + hold
+                        if info is not None:
+                            info["armed"] = {"p1": P1, "p2": P2, "until": armed_until, "confirmed": m}
                         if in_win and "V1" not in out:
                             out["V1"] = i
-                pivots.append((p, h[ip], dpk))
+                            if info is not None:
+                                info["V1"] = info["armed"]
+                pivots.append(P2)
+        if in_win and "V0" not in out and pivots:
+            P1 = max(pivots, key=lambda z: z[1])
+            if h[i] >= P1[1] * 0.999 and m - P1[0] >= gap and P1[2] > 0 and dif[i] < 0.9 * P1[2] and m > P1[0] + k:
+                out["V0"] = i
+                if info is not None:
+                    info["V0"] = {"p1": P1, "p2": (m, h[i], dif[i], m), "until": m, "confirmed": m}
         if m == 0 or not in_win:
             continue
         dead = dif[ids[m - 1]] >= dea[ids[m - 1]] and dif[i] < dea[i]
@@ -107,10 +126,14 @@ def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold):
         if m <= armed_until and near:
             if "V2" not in out:
                 out["V2"] = i
+                if info is not None:
+                    info["V2"] = info.get("armed")
             if "V3" not in out:
                 gc = any(dif[ids[g - 1]] < dea[ids[g - 1]] and dif[ids[g]] >= dea[ids[g]] for g in range(max(1, m - golden_win), m))
                 if gc:
                     out["V3"] = i
+                    if info is not None:
+                        info["V3"] = info.get("armed")
     return out
 
 
@@ -130,6 +153,7 @@ def run():
             if len(bars) < (2000 if one else 1500):
                 continue
             o, h, l, c = (np.array([b[x] for b in bars], float) for x in ("open", "high", "low", "close"))
+            vv = np.array([b.get("vol") or 0 for b in bars], float)
             dts = [b["dt"] for b in bars]
             days = {}
             for i, d in enumerate(dts):
@@ -154,7 +178,8 @@ def run():
                 endm = next((m for m, t in enumerate(times) if t >= R["force"]), len(ids) - 1)
                 end = ids[endm]
                 nd += 1
-                hits = scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, gwin, hold)
+                info = {}
+                hits = scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, gwin, hold, info)
                 if not hits:
                     continue
                 cand = [ids[m] for m in range(len(ids)) if "09:45" <= times[m] <= R["last_open"] and ids[m] < end]
@@ -166,7 +191,15 @@ def run():
                     r, _ = outcome(o, h, l, c, i, end, -1, tp, sl)
                     f30 = c[min(i + 30 // step, end)] / o[i + 1] - 1
                     f60 = c[min(i + 60 // step, end)] / o[i + 1] - 1
-                    rec[v].append((d, float(r), float(f30), float(f60), rm))
+                    dr = vr = None
+                    pair = info.get(v)
+                    if pair:
+                        p1, p2 = pair["p1"], pair["p2"]
+                        dr = p2[2] / p1[2] if p1[2] else None
+                        w1 = vv[[ids[x] for x in range(max(0, p1[0] - k), min(len(ids), p1[0] + k + 1))]].sum()
+                        w2 = vv[[ids[x] for x in range(max(0, p2[0] - k), min(len(ids), p2[0] + k + 1))]].sum()
+                        vr = w2 / w1 if w1 > 0 else None
+                    rec[v].append((d, float(r), float(f30), float(f60), rm, dr, vr))
             if si % 10 == 0:
                 _state(msg=f"扫描 {si}/{len(syms)}")
         res = {"meta": {"src": SRC, "symbols": len(syms), "stock_days": nd, "seconds": round(time.time() - t0),
@@ -175,9 +208,9 @@ def run():
             if not rows:
                 res["results"][v] = {"n": 0}
                 continue
-            A = np.array([x[1:] for x in rows])
+            A = np.array([x[1:5] for x in rows])
             yrs = {}
-            for d, r, _, _, rm in rows:
+            for d, r, _, _, rm, *_ in rows:
                 yrs.setdefault(d[:4], []).append((r, rm))
             diff = A[:, 0] - A[:, 3]
             out = {"n": len(rows), "per_stock_day": len(rows) / max(1, nd), "gross": float(A[:, 0].mean()), "net": float(A[:, 0].mean() - COST),
@@ -187,6 +220,19 @@ def run():
                    "years": {y: {"n": len(z), "gross": float(np.mean([a for a, _ in z])), "rand": float(np.mean([b for _, b in z]))}
                              for y, z in sorted(yrs.items())}}
             out["years_beat_rand"] = sum(1 for z in out["years"].values() if z["gross"] > z["rand"])
+            groups = {}
+            for d, r, _, f60, rm, dr, vr in rows:
+                if dr is None:
+                    continue
+                gs = ["DIF 比值 < 0.5" if dr < 0.5 else "DIF 比值 0.5–0.7" if dr < 0.7 else "DIF 比值 0.7–0.9",
+                      "缩量背离（< 0.8 倍）" if vr is not None and vr < 0.8 else "没缩量"]
+                if dr < 0.6 and vr is not None and vr < 0.8:
+                    gs.append("明显（DIF 比值 < 0.6 且缩量）")
+                for gname in gs:
+                    groups.setdefault(gname, []).append((r, f60, rm))
+            out["groups"] = {gname: {"n": len(z), "gross": float(np.mean([a for a, _, _ in z])), "rand": float(np.mean([b for _, _, b in z])),
+                                     "fwd60": float(np.mean([b for _, b, _ in z])), "down60_share": float(np.mean([b < 0 for _, b, _ in z]))}
+                             for gname, z in groups.items()}
             out["pass"] = bool(SRC == "b5h" and v in ("V2", "V3") and out["gross"] >= COST and (out["z"] or 0) >= 2
                                and out["years_beat_rand"] >= len(out["years"]) * 2 / 3)
             res["results"][v] = out

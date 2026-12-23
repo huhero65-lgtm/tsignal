@@ -665,7 +665,10 @@ const Intra = (() => {
         下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）、<b>量价分</b>（黑线）。<br>
         <b>量价分（5 分钟）</b>：把日线的量价 v2 模型原样用到 5 分钟K，每根走完的 5 分钟K打一次分，画法同自选股页面：≥ 88（卖出线）先卖 = 正T，≤ −60（底部线）先买 = 反T，
         9:45–14:30 才开，下一根开盘成交；止盈 1 个带宽、止损 max(1%, 1.5 个带宽)，14:50 收盘还原，一天最多两轮。图上箭头标开仓 / 平仓，
-        连线 = 一轮（红 = 赚、绿 = 亏、灰虚线 = 还没还原）。<b>一年回测（125 只，后半年检验）：照这些箭头做，每轮扣万一成本平均亏约 0.2%，比随机时点还差——只作参考，别照着做。</b><br>
+        连线 = 一轮（红 = 赚、绿 = 亏、灰虚线 = 还没还原）。<br>
+        <b>MACD 顶背离（橙色）</b>：分时 / 1 分钟 / 5 分钟图上，价格碰到当天前高、MACD 的 DIF 却不到前高时的九成 = 顶背离，标“顶背离·高抛”，
+        并用橙色虚线连起价格的两个高点和 DIF 的两个峰（同看盘软件上画的背离线）；之后 DIF 下穿 DEA 再标“死叉确认”（刚金叉又死叉的标“金叉失败”）。
+        只用来挑高抛点：涨的时候在背离处卖，比同一天随便什么时候卖好；分时 / 1 分钟的 MACD 每天从开盘重新算（同看盘软件分时）。<b>一年回测（125 只，后半年检验）：照这些箭头做，每轮扣万一成本平均亏约 0.2%，比随机时点还差——只作参考，别照着做。</b><br>
         <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
         到极端（前后 2%）标“偏强 / 偏弱”；只在 9:50–14:25 打分（模型只学过这一段）。一年回测里它能看出相对大盘的强弱，但看不出绝对涨跌——大盘往哪走要你自己判断：
         看空大盘、这只票又偏弱，是较好的高抛时机；看多大盘、这只票又偏强，是较好的低吸时机。<br>
@@ -708,7 +711,7 @@ const Intra = (() => {
     // 量价分（5 分钟）：画法同自选股页面——黑线 + 卖出 / 底部两条阈值线
     c.vp = ch.addLineSeries({ priceScaleId: "vp", color: "#1A1A1A", lineWidth: 1.5, lastValueVisible: true, priceLineVisible: false });
     ch.priceScale("vp").applyOptions({ scaleMargins: { top: 0.90, bottom: 0.01 } });
-    c.vpLines = []; c.pairs = [];
+    c.vpLines = []; c.pairs = []; c.divs = [];
     c.lines = [];
     // 十字线选中某根K线：左上角显示日期时间、开高低收、量和两个分数（2026-12-23 用户：不知道是今天还是昨天的K线）
     const lg = c.el.querySelector("[data-lg]");
@@ -827,6 +830,26 @@ const Intra = (() => {
       s0.setData([{ time: t0, value: p.p0 }, { time: t1, value: p.p1 }]);
       c.pairs.push(s0);
     });
+    // 顶背离高抛点（2026-12-23 用户：涨了才高抛，MACD 用来判断高抛点；明显背离就可以卖，不一定等死叉）：
+    // 价格上连前高 → 新高、MACD 上连前高时 DIF 峰 → 新高时 DIF（虚线，同用户在看盘软件上画的箭头），新高处标“顶背离·高抛”，之后死叉再标“死叉确认 / 金叉失败”
+    const TD = D.topdiv || {};
+    c.divs.forEach(s0 => { try { c.chart.removeSeries(s0); } catch (e) { /* 已删 */ } }); c.divs = [];
+    const AMB = "#D97706";
+    (TD.events || []).forEach(e => {
+      const tm = atd(e.d || day, e.t);
+      if (tm) mk.push(e.var === "V0" ? { time: tm, position: "aboveBar", color: AMB, shape: "arrowDown", text: "顶背离·高抛" }
+                                     : { time: tm, position: "aboveBar", color: AMB, shape: "circle", text: e.kind });
+      if (e.var !== "V0") return;
+      const a0 = atd(e.d || day, e.p1.t), a1 = atd(e.d || day, e.p2.t), d0 = atd(e.d || day, e.p1.dif_t), d1 = atd(e.d || day, e.p2.dif_t);
+      const seg = (t0, v0, t1, v1, scale) => {
+        if (!t0 || !t1 || t1 <= t0) return;
+        const s0 = c.chart.addLineSeries({ color: AMB, lineWidth: 2, lineStyle: 2, priceScaleId: scale, lastValueVisible: false, priceLineVisible: false,
+          crosshairMarkerVisible: false, pointMarkersVisible: true });
+        s0.setData([{ time: t0, value: v0 }, { time: t1, value: v1 }]); c.divs.push(s0);
+      };
+      seg(a0, e.p1.price, a1, e.p2.price, "right");
+      seg(d0, e.p1.dif, d1, e.p2.dif, "macd");
+    });
     mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
     c.leg = { B, tt, day, pc: B.map((b, i) => i ? B[i - 1].c : null),
@@ -858,6 +881,18 @@ const Intra = (() => {
         <span style="color:${x.quality === "good" ? (x.side === "hi" ? "var(--sell)" : "var(--buy)") : "inherit"}">${T.esc(x.note)}</span></div>`;
     });
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
+    if (TD.ok) {
+      const ev = (TD.events || []).filter(e => (e.d || day) === day);
+      const pct = x => x == null ? "—" : Math.round(x * 100) + "%";
+      if (ev.length || TD.pending) {
+        st += `<div class="banner warn" style="margin-top:6px"><b>MACD 顶背离（高抛参考）</b>：` +
+          ev.map(e => e.var === "V0"
+            ? `<b>${e.t} 顶背离·高抛</b>（价格碰到 ${e.p1.t} 的前高 ${T.px(e.p1.price)}，DIF 只有那时的 ${pct(e.dif_ratio)}${e.vol_ratio != null ? `，量是那时的 ${pct(e.vol_ratio)}` : ""}）`
+            : `${e.t} ${e.kind}`).join("；") +
+          (TD.pending && !ev.some(e => e.var === "V2") ? `${ev.length ? "；" : ""}${TD.pending.since} 起背离成立（DIF 只有前高时的 ${pct(TD.pending.dif_ratio)}），等死叉确认` : "") +
+          `。<span class="small">只用来挑高抛点：一年数据里在背离处卖，比同一天随便卖平均好约 0.25%；卖完不一定马上跌。</span></div>`;
+      }
+    }
     if (VP.ok) {
       const P = VP.position, lv = VP.latest;
       const done = (VP.pairs || []).filter(p => !p.open && (p.d || VP.day) === VP.day);

@@ -496,5 +496,36 @@ def test_tresearch9_run_b5(env):
     tresearch9.run()
     out = tresearch9.status("b5")
     assert out["state"]["msg"] == "完成", out["state"]
-    assert set(out["result"]["results"]) == {"V1", "V2", "V3", "B1"} and "NaN" not in json.dumps(out["result"])
+    assert set(out["result"]["results"]) == {"V0", "V1", "V2", "V3", "B1"} and "NaN" not in json.dumps(out["result"])
     tresearch9.SRC = "b5h"
+
+
+def test_topdiv_compute_m5():
+    from app import topdiv
+    times = []
+    for start, end in (((9, 35), (11, 30)), ((13, 5), (15, 0))):
+        hh, mm = start
+        while (hh, mm) <= end:
+            times.append(f"{hh:02d}:{mm:02d}")
+            mm += 5
+            if mm >= 60:
+                hh, mm = hh + 1, mm - 60
+    m5 = []
+    for d in ("2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22"):
+        for k, t in enumerate(times):
+            p = 10 + 0.02 * ((k % 6) - 3)
+            m5.append({"dt": f"{d} {t}", "open": p, "high": p + 0.01, "low": p - 0.01, "close": p, "vol": 1000})
+    cl = [10 + 0.06 * k for k in range(8)] + [10.42 - 0.03 * k for k in range(6)] + [10.27 + 0.02 * k for k in range(9)] + \
+         [10.43 - 0.03 * k for k in range(25)]
+    prev = 10.0
+    for k, t in enumerate(times):
+        c = cl[k] if k < len(cl) else cl[-1]
+        m5.append({"dt": f"2026-12-23 {t}", "open": prev, "high": max(prev, c) + 0.005, "low": min(prev, c) - 0.005, "close": c,
+                   "vol": 3000 if k < 8 else 1000})
+        prev = c
+    r = topdiv.compute("600519.SH", "m5", m5=m5, closed_until="")
+    ev = [e for e in r["events"] if e["d"] == "2026-12-23"]
+    assert r["ok"] and {e["var"] for e in ev} >= {"V0", "V2"}, r
+    e0 = [e for e in ev if e["var"] == "V0"][0]
+    assert e0["dif_ratio"] < 0.9 and e0["p2"]["price"] >= e0["p1"]["price"] * 0.999 and e0["vol_ratio"] < 1
+    assert topdiv.compute("600519.SH", "m30")["ok"] is False

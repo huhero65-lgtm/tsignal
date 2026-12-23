@@ -393,15 +393,21 @@ def hints_v0(m5, day=None, prev_close=None, up=None, down=None, closed_until=Non
 SHOW_DAYS = {"line": 1, "m1": 1, "m5": 3, "m15": 5, "m30": 10, "m60": 20}     # 画图显示几天（5 分钟 3 天：2026-12-23 用户）
 
 
-def series(bars, ndays=1):
-    """画图用：最近 ndays 天的 K 线、均价线（每天重新算）、成交量、MACD、KDJ（bars 含更早的，用来让指标先跑稳）。"""
+def series(bars, ndays=1, daily_macd=False):
+    """画图用：最近 ndays 天的 K 线、均价线（每天重新算）、成交量、MACD、KDJ（bars 含更早的，用来让指标先跑稳）。
+    daily_macd：分时 / 1 分钟按看盘软件的分时口径，MACD 每天从开盘重新算（2026-12-23 起，和顶背离判断一致）。"""
     if not bars:
         return {"day": None, "bars": []}
     days = split_days(bars)
     day = max(days)
     show = set(sorted(days)[-ndays:])
     closes = [b["close"] for b in bars]
-    dif, dea, mh = macd(closes)
+    if daily_macd:
+        from .topdiv import daily_macd as _dm
+        dif, dea = _dm(bars)
+        mh = [2 * (a - b) for a, b in zip(dif, dea)]
+    else:
+        dif, dea, mh = macd(closes)
     K, D, J = kdj(bars)
     idx = [i for i, b in enumerate(bars) if b["dt"][:10] in show]
     tb = [bars[i] for i in idx]
@@ -482,7 +488,7 @@ def view(symbol, freq="m1", t_cap=0, quote=None):
     if prev:
         lim = 0.2 if symbol[:3] in ("300", "301", "688", "689") else 0.1
         up, dn = round(prev * (1 + lim), 2), round(prev * (1 - lim), 2)
-    s = series(show, SHOW_DAYS.get(freq, 1))
+    s = series(show, SHOW_DAYS.get(freq, 1), daily_macd=freq in ("line", "m1"))
     day = max(split_days(m5)) if m5 else s["day"]
     ctx = live_ctx(symbol, day) if day else {}
     L = live_for(day)

@@ -358,6 +358,11 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
         out["vp"] = vp5.compute(symbol)
     except Exception as e:      # noqa: BLE001
         out["vp"] = {"ok": False, "msg": f"量价分没算出来：{type(e).__name__}"}
+    try:
+        from . import topdiv
+        out["topdiv"] = topdiv.compute(symbol, freq)
+    except Exception as e:      # noqa: BLE001
+        out["topdiv"] = {"ok": False, "msg": f"顶背离没算出来：{type(e).__name__}"}
     return out
 
 
