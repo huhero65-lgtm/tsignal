@@ -499,6 +499,19 @@ def tresearch4_result(u=Depends(admin_user)):
     return tresearch.result4()
 
 
+@r.post("/admin/tresearch8")
+def tresearch8_start(u=Depends(admin_user)):
+    """每天先判断今天先买还是先卖、10:00 固定开仓（事先定好规则），低优先级子进程。"""
+    from . import tresearch8
+    return tresearch8.start()
+
+
+@r.get("/admin/tresearch8")
+def tresearch8_result(u=Depends(admin_user)):
+    from . import tresearch8
+    return tresearch8.status()
+
+
 @r.post("/admin/tresearch7")
 def tresearch7_start(u=Depends(admin_user)):
     """量价 v2 的方法用到 5 分钟K（日线模型原样 / 5 分钟重训），低优先级子进程。"""

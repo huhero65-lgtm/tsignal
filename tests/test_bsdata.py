@@ -334,3 +334,30 @@ def test_vp5_compute_on_m5():
     # 只用走完的K线
     v2 = vp5.compute("600519.SH", m5=m5, closed_until="10:30")
     assert all(x["t"] <= "10:30" for x in v2["series"] if x["d"] == "2026-12-23")
+
+
+def test_tresearch8_day_direction(env):
+    import datetime as _dt
+    import random
+    from app import tresearch8
+    random.seed(8)
+    d0, days = _dt.date(2026, 3, 2), []
+    while len(days) < 100:
+        if d0.weekday() < 5:
+            days.append(d0.isoformat())
+        d0 += _dt.timedelta(days=1)
+    for sym in ("600519.SH", "000001.SZ", "300750.SZ"):
+        raw, px = [], 10.0
+        for d in days:
+            cl = []
+            for k in range(48):
+                px *= 1 + random.gauss(0, 0.004)
+                cl.append(round(px, 2))
+            raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+        bsdata.save(sym, bsdata.parse_rows(raw))
+    tresearch8.run()
+    out = tresearch8.status()
+    assert out["state"]["msg"] == "完成", out["state"]
+    r = out["result"]
+    assert {x["dec"] for x in r["results"]} == {"10:00", "10:30"} and "passed" in r["meta"]
+    assert "NaN" not in json.dumps(r)
