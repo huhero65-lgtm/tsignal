@@ -1,0 +1,228 @@
+"""分时顶背离：价格创新高、MACD 没跟着创新高（动能背离），之后 MACD 死叉 / 金叉失败 → 分时顶，先卖
+（2026-12-23 用户看菲沃泰、茂莱光学当天分时：“这种一般就是分时顶了”）。
+
+事先定好、跑之前写下的规则（跑完不改）：
+- 数据：b5h（2020 年起多年 5 分钟K）为主；b5（一年 5 分钟K）、m1（库里攒的 1 分钟K = 分时，只有几十天，样本少只作参考）。
+- MACD(12,26,9)：1 分钟按“分时”每天从开盘重新算；5 分钟K连续算（同看盘软件）。
+- 高点：第 i 根的最高价是前后各 k 根里最高（5 分钟 k = 2，1 分钟 k = 5），i + k 根走完才算确认（不偷看）。
+- 顶背离：当天新确认的高点 P2 不低于之前当天最高的那个高点 P1（≥ P1 × 0.999），相隔 ≥ 15 分钟，P1 附近（±k 根）DIF 最高值 > 0，
+  P2 附近 DIF 最高值 < P1 附近 DIF 最高值的 90%。
+- 三种进场（每只每天各取第一次）：
+  V1 背离一确认就卖（P2 确认那根走完）；
+  V2 背离后 60 分钟内 DIF 下穿 DEA（死叉）那根走完；
+  V3 = V2 里死叉前不久刚金叉过的（“金叉失败”：5 分钟 6 根 / 1 分钟 15 根内）。
+  V2、V3 触发时价格离今天最高不超过 1 个带宽；都在 9:45–14:30。
+- 交易：下一根开盘先卖（正T），止盈 1 个带宽买回、止损 max(1%, 1.5 个带宽)、14:50 收盘买回（同 tresearch7）；另记 30 / 60 分钟后涨跌。
+- 对照：同一天随机时点先卖（20 次取平均）；B1 = 价格在今天高点 1 个带宽内的第一个死叉（不要求背离）。
+- 成功标准：b5h 上 V2 或 V3：毛收益 ≥ 0.13%（够万一成本）、比同一天随机时点高 2 倍标准差以上、至少 2/3 的年份好过随机。
+  达标才在持仓分时图上标“分时顶背离”。
+
+后台低优先级跑：python -m app.tresearch9 [b5h | b5 | m1]
+"""
+import json
+import logging
+import os
+import sys
+import time
+
+import numpy as np
+
+from . import intraday, market
+from .tresearch7 import _clean, outcome
+
+log = logging.getLogger("tsignal.tresearch9")
+COST = 0.0013
+SRC = "b5h"
+VARS = ("V1", "V2", "V3", "B1")
+
+
+def _paths(src=None):
+    from . import bsdata
+    src = src or SRC
+    d = bsdata.folder()
+    return d / f"tresearch9_{src}.json", d / f"tresearch9_{src}_state.json"
+
+
+def _state(**kw):
+    _, sp = _paths()
+    st = {}
+    if sp.exists():
+        try:
+            st = json.loads(sp.read_text())
+        except Exception:      # noqa: BLE001
+            st = {}
+    st.update(kw)
+    sp.write_text(json.dumps(st, ensure_ascii=False))
+    return st
+
+
+def symbols(src):
+    from . import bsdata, db
+    if src == "m1":
+        return [r["symbol"] for r in db.q("SELECT DISTINCT symbol FROM minute_bar WHERE freq='m1' ORDER BY symbol")]
+    return bsdata.symbols()
+
+
+def load(s, src):
+    from . import bsdata
+    if src == "m1":
+        return intraday.stored(s, "m1")
+    return bsdata.load(s, src)
+
+
+def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold):
+    """一只股票一天：返回 {变体: 触发那根的下标}（没有就不在里面）。"""
+    R = intraday.RULES
+    out = {}
+    n = len(ids)
+    pivots = []                      # (高点下标, 价格, 附近 DIF 最高)
+    armed_until, day_hi = -1, -1e18
+    for m in range(n):
+        i = ids[m]
+        day_hi = max(day_hi, h[i])
+        t = times[m]
+        in_win = "09:45" <= t <= R["last_open"]
+        # 第 m-k 根成为确认的高点
+        p = m - k
+        if p >= k:
+            win = [ids[x] for x in range(p - k, p + k + 1)]
+            ip = ids[p]
+            if h[ip] >= max(h[x] for x in win):
+                dpk = max(dif[x] for x in win)
+                if pivots:
+                    P1 = max(pivots, key=lambda z: z[1])
+                    if (h[ip] >= P1[1] * 0.999 and p - P1[0] >= gap and P1[2] > 0 and dpk < 0.9 * P1[2]):
+                        armed_until = m + hold
+                        if in_win and "V1" not in out:
+                            out["V1"] = i
+                pivots.append((p, h[ip], dpk))
+        if m == 0 or not in_win:
+            continue
+        dead = dif[ids[m - 1]] >= dea[ids[m - 1]] and dif[i] < dea[i]
+        if not dead:
+            continue
+        near = day_hi / c[i] - 1 <= band
+        if near and "B1" not in out:
+            out["B1"] = i
+        if m <= armed_until and near:
+            if "V2" not in out:
+                out["V2"] = i
+            if "V3" not in out:
+                gc = any(dif[ids[g - 1]] < dea[ids[g - 1]] and dif[ids[g]] >= dea[ids[g]] for g in range(max(1, m - golden_win), m))
+                if gc:
+                    out["V3"] = i
+    return out
+
+
+def run():
+    _state(running=True, msg="扫描", started=market.now().isoformat(timespec="seconds"), finished=None, pid=os.getpid())
+    t0 = time.time()
+    R = intraday.RULES
+    one = SRC == "m1"
+    k, gap, gwin, hold, step = (5, 15, 15, 60, 1) if one else (2, 3, 6, 12, 5)
+    rng = np.random.default_rng(13)
+    rec = {v: [] for v in VARS}          # (day, ret, fwd30, fwd60, rand_mean)
+    try:
+        syms = symbols(SRC)
+        nd = 0
+        for si, s in enumerate(syms):
+            bars = load(s, SRC)
+            if len(bars) < (2000 if one else 1500):
+                continue
+            o, h, l, c = (np.array([b[x] for b in bars], float) for x in ("open", "high", "low", "close"))
+            dts = [b["dt"] for b in bars]
+            days = {}
+            for i, d in enumerate(dts):
+                days.setdefault(d[:10], []).append(i)
+            ds = sorted(days)
+            if one:
+                dif = np.zeros(len(c)); dea = np.zeros(len(c))
+                for d in ds:
+                    ids = days[d]
+                    a, b, _ = intraday.macd([c[i] for i in ids])
+                    dif[ids], dea[ids] = a, b
+            else:
+                a, b, _ = intraday.macd(list(c))
+                dif, dea = np.array(a), np.array(b)
+            for kk, d in enumerate(ds):
+                ids = days[d]
+                if kk < 5 or len(ids) < (200 if one else 40):
+                    continue
+                band, _ = intraday.band_of([[{"high": h[i], "low": l[i]} for i in days[x]] for x in ds[kk - 5:kk]])
+                tp, sl = band, max(R["stop_min"], band * R["stop_band"])
+                times = [dts[i][11:16] for i in ids]
+                endm = next((m for m, t in enumerate(times) if t >= R["force"]), len(ids) - 1)
+                end = ids[endm]
+                nd += 1
+                hits = scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, gwin, hold)
+                if not hits:
+                    continue
+                cand = [ids[m] for m in range(len(ids)) if "09:45" <= times[m] <= R["last_open"] and ids[m] < end]
+                # 同一天随机时点先卖的平均（这一天所有变体共用，抽 20 次）
+                rm = float(np.mean([outcome(o, h, l, c, j, end, -1, tp, sl)[0] for j in rng.choice(cand, size=20)])) if cand else 0.0
+                for v, i in hits.items():
+                    if i >= end:
+                        continue
+                    r, _ = outcome(o, h, l, c, i, end, -1, tp, sl)
+                    f30 = c[min(i + 30 // step, end)] / o[i + 1] - 1
+                    f60 = c[min(i + 60 // step, end)] / o[i + 1] - 1
+                    rec[v].append((d, float(r), float(f30), float(f60), rm))
+            if si % 10 == 0:
+                _state(msg=f"扫描 {si}/{len(syms)}")
+        res = {"meta": {"src": SRC, "symbols": len(syms), "stock_days": nd, "seconds": round(time.time() - t0),
+                        "at": market.now().isoformat(timespec="seconds")}, "results": {}}
+        for v, rows in rec.items():
+            if not rows:
+                res["results"][v] = {"n": 0}
+                continue
+            A = np.array([x[1:] for x in rows])
+            yrs = {}
+            for d, r, _, _, rm in rows:
+                yrs.setdefault(d[:4], []).append((r, rm))
+            diff = A[:, 0] - A[:, 3]
+            out = {"n": len(rows), "per_stock_day": len(rows) / max(1, nd), "gross": float(A[:, 0].mean()), "net": float(A[:, 0].mean() - COST),
+                   "win": float((A[:, 0] > COST).mean()), "rand_gross": float(A[:, 3].mean()), "vs_rand": float(diff.mean()),
+                   "z": float(diff.mean() / (diff.std(ddof=1) / np.sqrt(len(diff)))) if len(diff) > 2 and diff.std() > 0 else None,
+                   "fwd30": float(A[:, 1].mean()), "fwd60": float(A[:, 2].mean()), "down60_share": float((A[:, 2] < 0).mean()),
+                   "years": {y: {"n": len(z), "gross": float(np.mean([a for a, _ in z])), "rand": float(np.mean([b for _, b in z]))}
+                             for y, z in sorted(yrs.items())}}
+            out["years_beat_rand"] = sum(1 for z in out["years"].values() if z["gross"] > z["rand"])
+            out["pass"] = bool(SRC == "b5h" and v in ("V2", "V3") and out["gross"] >= COST and (out["z"] or 0) >= 2
+                               and out["years_beat_rand"] >= len(out["years"]) * 2 / 3)
+            res["results"][v] = out
+        p1, _ = _paths()
+        p1.write_text(json.dumps(_clean(res), ensure_ascii=False))
+        _state(running=False, msg="完成", finished=market.now().isoformat(timespec="seconds"))
+    except Exception as e:      # noqa: BLE001
+        log.exception("tresearch9 失败")
+        _state(running=False, msg=f"失败：{type(e).__name__} {e}"[:300], finished=market.now().isoformat(timespec="seconds"))
+
+
+def start(src="b5h"):
+    import subprocess
+    global SRC
+    SRC = src
+    st = status(src)["state"]
+    if st.get("running") and st.get("pid"):
+        try:
+            os.kill(st["pid"], 0)
+            return {"ok": False, "msg": "已经在跑了"}
+        except OSError:
+            pass
+    _state(running=True, msg="启动", pid=None)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    p = subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "app.tresearch9", src], cwd=root,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    _state(pid=p.pid)
+    return {"ok": True, "msg": f"开始（低优先级后台进程 {p.pid}）"}
+
+
+def status(src="b5h"):
+    p1, sp = _paths(src)
+    st = json.loads(sp.read_text()) if sp.exists() else {}
+    return {"state": st, "result": json.loads(p1.read_text()) if p1.exists() else None}
+
+
+if __name__ == "__main__":
+    SRC = sys.argv[1] if len(sys.argv) > 1 else "b5h"
+    run()

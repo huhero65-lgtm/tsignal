@@ -74,6 +74,17 @@ def covered(symbol, start):
     return bool(rows) and rows[0]["dt"][:10] <= (dt.date.fromisoformat(start) + dt.timedelta(days=15)).isoformat()
 
 
+def _relogin(bs):
+    try:
+        bs.logout()
+    except Exception:      # noqa: BLE001
+        pass
+    try:
+        bs.login()
+    except Exception:      # noqa: BLE001
+        pass
+
+
 def download(start, bs=None, sleep=time.sleep):
     if bs is None:
         import baostock as bs      # noqa: PLC0415
@@ -98,19 +109,23 @@ def download(start, bs=None, sleep=time.sleep):
             try:
                 while y0 <= end:
                     y1 = min(end, dt.date(y0.year, 12, 31))
-                    for k in range(3):
+                    for k in range(4):
                         try:
                             got += bsdata.fetch(bs, s, str(y0), str(y1))
                             break
                         except Exception:      # noqa: BLE001
-                            if k == 2:
+                            if k == 3:
                                 raise
-                            sleep(2)
+                            # 2026-12-23 第一次下载跑到一半连接断了（10002007 网络接收错误），后面全失败：重新登录再试
+                            sleep(5 * (k + 1))
+                            _relogin(bs)
                     y0 = y1 + dt.timedelta(days=1)
                     sleep(0.1)
                 rows += bsdata.save(s, got, NAME)
             except Exception as e:      # noqa: BLE001
                 errors.append(f"{s}：{type(e).__name__} {e}"[:120])
+                sleep(30)                  # 连着失败多半是对方限流 / 断线：歇一会儿、重新登录
+                _relogin(bs)
             done += 1
             _state(done=done, rows=rows, errors=errors[-20:], msg=f"下载中 {done}/{len(syms)}")
         _state(msg=f"完成：{done - len(errors) - skipped} 只新下载，{skipped} 只已有，{len(errors)} 只失败，{rows} 根 5 分钟K（{start} ~ {end}）")

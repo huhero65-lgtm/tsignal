@@ -421,3 +421,80 @@ def test_multi_year_research(env):
     assert r8["state"]["msg"] == "完成", r8["state"]
     assert r8["result"]["meta"]["split"] == days[-242]
     tresearch8.SRC = "b5"
+
+
+def test_b5hist_relogin_after_network_error(env, monkeypatch):
+    from app import b5hist, config
+    monkeypatch.setenv("TSIGNAL_TODAY", "2026-01-10")
+    config.reload()
+
+    class Flaky(_BS):
+        logins = 0
+        fails = 2
+
+        def login(self):
+            Flaky.logins += 1
+            return _RS([])
+
+        def query_history_k_data_plus(self, code, fields, start_date=None, end_date=None, frequency="d", adjustflag="3"):
+            if Flaky.fails > 0:
+                Flaky.fails -= 1
+                r = _RS([]); r.error_code, r.error_msg = "10002007", "网络接收错误。"
+                return r
+            return _RS([x for x in self.bars if start_date <= x[0] <= end_date])
+
+    raw = _raw("2026-01-05", [10.0] * 48, [1000] * 48)
+    bsdata.save("600519.SH", bsdata.parse_rows(raw))
+    b5hist.download("2026-01-01", bs=Flaky(raw), sleep=lambda s: None)
+    st = b5hist.status()
+    assert not st["errors"] and st["files"] == 1 and Flaky.logins >= 3, st
+
+
+def test_tresearch9_divergence_scan():
+    """人工做一天：10:00 前冲高（DIF 大），10:40 再创一点新高但很慢（DIF 小）→ 顶背离；之后回落死叉。"""
+    from app import intraday, tresearch9
+    cl = [10 + 0.06 * k for k in range(8)] + [10.42 - 0.03 * k for k in range(6)] + [10.27 + 0.02 * k for k in range(9)] + \
+         [10.43 - 0.03 * k for k in range(25)]
+    n = len(cl)
+    times = []
+    for start, end in (((9, 35), (11, 30)), ((13, 5), (15, 0))):
+        hh, mm = start
+        while (hh, mm) <= end:
+            times.append(f"{hh:02d}:{mm:02d}")
+            mm += 5
+            if mm >= 60:
+                hh, mm = hh + 1, mm - 60
+    times = times[:n]
+    import numpy as np
+    pre = [10.0] * 60
+    c = np.array(pre + cl); o = np.r_[c[0], c[:-1]]; h = np.maximum(o, c) + 0.005; l = np.minimum(o, c) - 0.005
+    a, b, _ = intraday.macd(list(c))
+    ids = list(range(60, 60 + n))
+    hits = tresearch9.scan_day(o, h, l, c, np.array(a), np.array(b), ids, times, 0.02, 2, 3, 6, 12)
+    assert "V1" in hits and "V2" in hits and hits["V2"] > hits["V1"] - 1
+
+
+def test_tresearch9_run_b5(env):
+    import datetime as _dt
+    import random
+    from app import tresearch9
+    random.seed(19)
+    d0, days = _dt.date(2026, 6, 1), []
+    while len(days) < 40:
+        if d0.weekday() < 5:
+            days.append(d0.isoformat())
+        d0 += _dt.timedelta(days=1)
+    raw, px = [], 10.0
+    for d in days:
+        cl = []
+        for k in range(48):
+            px *= 1 + random.gauss(0, 0.005)
+            cl.append(round(px, 2))
+        raw += _raw(d, cl, [random.randint(500, 3000) for _ in range(48)])
+    bsdata.save("600519.SH", bsdata.parse_rows(raw))
+    tresearch9.SRC = "b5"
+    tresearch9.run()
+    out = tresearch9.status("b5")
+    assert out["state"]["msg"] == "完成", out["state"]
+    assert set(out["result"]["results"]) == {"V1", "V2", "V3", "B1"} and "NaN" not in json.dumps(out["result"])
+    tresearch9.SRC = "b5h"

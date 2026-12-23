@@ -505,6 +505,21 @@ def tresearch4_result(u=Depends(admin_user)):
     return tresearch.result4()
 
 
+@r.post("/admin/tresearch9")
+def tresearch9_start(src: str = "b5h", u=Depends(admin_user)):
+    """分时顶背离（价格新高 MACD 没新高 + 死叉 / 金叉失败）事先定好规则的检验，低优先级子进程。src = b5h / b5 / m1。"""
+    from . import tresearch9
+    if src not in ("b5", "b5h", "m1"):
+        raise HTTPException(400, "src 只能是 b5 / b5h / m1")
+    return tresearch9.start(src)
+
+
+@r.get("/admin/tresearch9")
+def tresearch9_result(src: str = "b5h", u=Depends(admin_user)):
+    from . import tresearch9
+    return tresearch9.status(src)
+
+
 @r.post("/admin/tresearch8")
 def tresearch8_start(src: str = "b5", u=Depends(admin_user)):
     """每天先判断今天先买还是先卖、10:00 固定开仓（事先定好规则），低优先级子进程。src=b5h 用多年数据。"""
