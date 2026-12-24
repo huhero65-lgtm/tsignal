@@ -51,17 +51,25 @@ def score(I, j):
 
 
 def study(O, C, H, L, V, A, bad, start=121):
-    """历史上每次出现（同一只 20 天内只算第一次）次日开盘买，之后 5 / 10 / 20 天比同一天全部股票；20 天内最高涨过 20% 的比例。"""
-    M = (ma(C, 10), ma(C, 20), ma(C, 60)); T = len(C); last = np.full(C.shape[1], -99); ev = []
+    """历史上每次出现，次日开盘买（一字买不到），之后 5 / 10 / 20 天比同一天全部股票；20 天内最高涨过 20%、最低跌过 10% 的比例。
+    形态 = 第一次符合（20 天内只算一次）；高分 = 其中当天分数前一半；突破 = 符合后 5 天内，收盘过最低点以来最高、量 ≥ 前 5 天均量 1.5 倍、没封涨停。"""
+    M = (ma(C, 10), ma(C, 20), ma(C, 60)); T, N = C.shape; last = {k: np.full(N, -99) for k in "abc"}; ev = {k: [] for k in "abc"}
+    seen = np.full(N, -99); top = np.full(N, np.nan)
     for t in range(start, T - 21):
         F, I = at(C, H, L, V, A, t, M); hit = F.all(1) & ~bad
-        base_ok = F[:, 10] & ~bad & np.isfinite(O[t + 1]); buy = np.where(H[t + 1] > L[t + 1], O[t + 1], np.nan)
-        r = [C[t + n] / buy - 1 for n in (5, 10, 20)]; mx = np.nanmax(H[t + 1:t + 21], 0) / buy - 1; mn = np.nanmin(L[t + 1:t + 21], 0) / buy - 1
-        b = [np.nanmean(x[base_ok]) for x in r] + [np.nanmean(mx[base_ok] >= .2), np.nanmean(mn[base_ok] <= -.1)]
-        for j in np.flatnonzero(hit & (t - last > 20) & np.isfinite(buy)):
-            last[j] = t; ev.append([t, *[x[j] for x in r], mx[j] >= .2, mn[j] <= -.1, *b])
-        last[hit] = np.maximum(last[hit], np.where(t - last[hit] <= 20, last[hit], t))
-    return np.array(ev, float)
+        ok = F[:, 10] & ~bad & np.isfinite(O[t + 1]); buy = np.where(H[t + 1] > L[t + 1], O[t + 1], np.nan)
+        r = [C[t + n] / buy - 1 for n in (5, 10, 20)] + [np.nanmax(H[t + 1:t + 21], 0) / buy - 1 >= .2, np.nanmin(L[t + 1:t + 21], 0) / buy - 1 <= -.1]
+        b = [np.nanmean(x[ok]) for x in r]
+        sig = {"a": hit & (t - last["a"] > 20)}; j = np.flatnonzero(hit); g = np.zeros(N, bool)
+        if len(j):
+            sc = score(I, j); g[j[sc >= np.median(sc)]] = True
+        sig["b"] = g & (t - last["b"] > 20)
+        sig["c"] = (t - seen <= 5) & (C[t] > top) & (V[t] >= 1.5 * np.nanmean(V[t - 5:t], 0)) & (C[t] < H[t] * .9999) & (t - last["c"] > 20)
+        for k, m in sig.items():
+            for x in np.flatnonzero(m & np.isfinite(buy)):
+                last[k][x] = t; ev[k].append([t, *[z[x] for z in r], *b])
+        seen[hit] = t; top = np.where(hit, I["top"], np.fmax(top, H[t]))
+    return {k: np.array(v, float) for k, v in ev.items()}
 
 
 def panel():
@@ -102,15 +110,14 @@ def main(check="300674.SZ"):
         for i in np.argsort(-sc)[:40]:
             j = hit[i]
             print("R", P.syms[j], names[j], f"{C[t, j]:.2f} 今{(C[t, j] / C[t - 1, j] - 1) * 100:+.1f}% 分{sc[i]:.0f} 低点{I['lo'][j]:.2f}/{I['ago'][j]}天前 涨{I['gain'][j] * 100:.0f}% 量{I['vr'][j]:.1f}倍 涨跌量比{I['up'][j]:.1f} 平滑{I['r2'][j]:.2f} 5日幅{I['tight'][j] * 100:.1f}% 前高{I['top'][j]:.2f} MA10 {I['ma10'][j]:.2f} MA60 {I['ma60'][j]:.2f} 额{np.nanmean(A[t - 5:t, j]) / 1e8:.1f}亿", "限制名单" if lk.get(P.syms[j]) else "")
-    e = study(O, C, H, L, V, A, bad)
-    if len(e):
-        d = len(set(e[:, 0])); print("历史", len(e), "次", d, "天", P.dates[int(e[0, 0])], P.dates[int(e[-1, 0])])
+    for k, e in study(O, C, H, L, V, A, bad).items():
+        if len(e) < 30:
+            print(k, "次数太少", len(e)); continue
+        print("历史", {"a": "形态出现就买", "b": "高分一半", "c": "等放量突破再买"}[k], len(e), "次", len(set(e[:, 0])), "天", P.dates[int(e[0, 0])], P.dates[int(e[-1, 0])])
         for i, n in enumerate(("5天", "10天", "20天")):
-            x = e[:, 1 + i]; w = np.isfinite(x); ex = x[w] - e[w, 6 + i]; day = e[w, 0]; u, inv = np.unique(day, return_inverse=True); s = np.bincount(inv, weights=ex - ex.mean())
-            print(n, f"平均{x[w].mean() * 100:+.2f}% 中位{np.median(x[w]) * 100:+.2f}% 上涨{(x[w] > 0).mean() * 100:.0f}% 同日全部{e[w, 6 + i].mean() * 100:+.2f}% 多{ex.mean() * 100:+.2f}% 按天t{ex.mean() / (np.sqrt((s ** 2).sum()) / len(ex)):.1f}")
+            w = np.isfinite(e[:, 1 + i]); x = e[w, 1 + i]; ex = x - e[w, 6 + i]; _, inv = np.unique(e[w, 0], return_inverse=True); z = np.bincount(inv, weights=ex - ex.mean())
+            print(n, f"平均{x.mean() * 100:+.2f}% 中位{np.median(x) * 100:+.2f}% 上涨{(x > 0).mean() * 100:.0f}% 比同日全部{ex.mean() * 100:+.2f}% 按天t{ex.mean() / (np.sqrt((z ** 2).sum()) / len(ex)):.1f}")
         print(f"20天内涨过20%：{e[:, 4].mean() * 100:.0f}%（同日全部 {e[:, 9].mean() * 100:.0f}%）；跌过10%：{e[:, 5].mean() * 100:.0f}%（{e[:, 10].mean() * 100:.0f}%）")
-        for q in sorted({P.dates[int(z)][:7] for z in e[:, 0]}):
-            w = np.array([P.dates[int(z)][:7] == q for z in e[:, 0]]); print("M", q, int(w.sum()), f"{np.nanmean(e[w, 3]) * 100:+.1f}% 同日{np.nanmean(e[w, 8]) * 100:+.1f}%")
 
 
 if __name__ == "__main__":
