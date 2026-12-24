@@ -328,19 +328,31 @@ def build_close(date, failed_symbols=()):
 def build_intraday(date, est, slot="14:30", firm=()):
     """盘中预警（11:00 / 14:30）。est: {symbol: [{indicator, kind('sell'|'buy'|'near_buy'), score, text}]}，接近阈值的；
     firm：按现价收盘就会出的信号（run_intraday 的 est_sig），用户当天就按它下单（2026-12-24），放最前面。"""
+    from . import orders
     from .orders import KEEP
     from .signals import DIRECTION_NAMES, REASON_NAMES
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
     pk = set(params.push_indicators())
     F = sorted((r for r in firm if r[2] in pk), key=lambda r: (r[3] != "sell", order.get(r[2], 99), r[1]))
     done = {(r[1], r[2]) for r in F}
+    H = orders.history([r[1] for r in F]) if F else {}
+
+    def past(sym, direction, role, price):       # 这只票过去同类信号的结果，帮着决定要不要下单
+        if role == "close":
+            v = orders.round_now(sym, price)
+            return "" if v is None else f"\n> 这一轮到现在 {v:+.1%}"
+        h = H.get((sym, direction))
+        if not h:
+            return ""
+        me = f"这只过去 {h['n']} 次赚 {h['win']} 次，平均 {h['avg']:+.1%}" if h["n"] else "这只以前没有出过"
+        return f"\n> <font color=\"comment\">{me}；全部票平均 {h['all']['avg']:+.1%}</font>" if h["all"]["n"] else f"\n> <font color=\"comment\">{me}</font>"
     per_user = []
     for u in _users():
         mine = _user_symbols(u["id"]); ms = set(mine); lines = []
         for _, sym, k, side, direction, role, reason, _, price in F:
             if sym in ms:
                 why = f"平仓{'，' + REASON_NAMES[reason] if REASON_NAMES.get(reason) else ''}" if role == "close" else "开仓"
-                lines.append(f"> <font color=\"{'info' if side == 'sell' else 'warning'}\">**{store.name_of(sym)}　{params.signal_name(k, side)}　{price:.2f}**</font>　{DIRECTION_NAMES.get(direction, '')}{why}")
+                lines.append(f"> <font color=\"{'info' if side == 'sell' else 'warning'}\">**{store.name_of(sym)}　{params.signal_name(k, side)}　{price:.2f}**</font>　{DIRECTION_NAMES.get(direction, '')}{why}" + past(sym, direction, role, price))
         near = [(sym, e) for sym in mine for e in est.get(sym, []) if e["indicator"] in pk and (sym, e["indicator"]) not in done]
         near.sort(key=lambda x: (x[1]["kind"] != "sell", order.get(x[1]["indicator"], 99)))
         lines += [f"> 接近，还没出：{store.name_of(sym)}　{e['text']}" for sym, e in near]

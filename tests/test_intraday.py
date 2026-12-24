@@ -322,3 +322,26 @@ def test_order_plan_same_day(env, monkeypatch):
     monkeypatch.setattr(push, "_assemble", lambda per, h, f, e: got.update(lines=per[0][1], head=h, foot=f) or ([1], []))
     push.build_intraday(D, {A: [{"indicator": "chan", "kind": "sell", "score": 50, "text": "重复的"}], C: [{"indicator": "chan", "kind": "buy", "score": -36, "text": "估 -36"}]}, "14:30", pm)
     assert len(got["lines"]) == 2 and "10.20" in got["lines"][0] and "接近" in got["lines"][1] and "95%" in got["foot"][0]
+
+
+def test_order_history_and_ledger(env, monkeypatch):
+    """同类信号历史 + 模拟记账：当天做（没确认次日还原、收盘才出的平仓次日平）对比次日做。"""
+    from app import db, orders
+    S = "600519.SH"; ds = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"]; px = [(10, 10), (11, 11), (12, 12), (11, 10), (9, 9)]
+    db.ex("DELETE FROM bars WHERE symbol=?", (S,))
+    for d, (o, c) in zip(ds, px):
+        db.ex("INSERT INTO bars(symbol,date,open,high,low,close,amount) VALUES(?,?,?,?,?,?,1)", (S, d, o, max(o, c), min(o, c), c))
+        db.ex("INSERT INTO run(date, task, status, started) VALUES(?,'intraday','ok',?)", (d, d + "T14:30:01")); db.ex("INSERT INTO run(date, task, status, started) VALUES(?,'close','ok',?)", (d, d + "T15:31:01"))
+    def e(d, side, role, p):
+        with db.tx() as c:
+            orders.save(c, d, "14:30", [(d, S, "chan", side, "short", role, "", 50, p)])
+    sg = lambda d, side, role, n, no: db.ex("INSERT INTO signal(symbol,date,indicator,side,pair_no,direction,role,reason,score,close,next_open) VALUES(?,?,'chan',?,?,'short',?,'',50,10,?)", (S, d, side, n, role, no))      # noqa: E731
+    e(ds[0], "sell", "open", 10.5)                              # 没确认 → 次日开盘 11 还原，亏
+    e(ds[2], "sell", "open", 12.5); sg(ds[2], "sell", "open", 1, 11.0)      # 确认
+    sg(ds[3], "buy", "close", 1, 9.0)                          # 盘中没有、收盘才出 → 次日开盘 9 平
+    L = orders.ledger([S]); r = {x["d0"]: x for x in L["rounds"]}
+    assert L["start"] == ds[0] and L["A"]["n"] == 2 and L["B"]["n"] == 1 and L["open"] == 0
+    assert "没确认" in r[ds[0]]["why"] and abs(r[ds[0]]["ret"] - (1 - 11 / 10.5 - .0013)) < 1e-9 and abs(r[ds[2]]["ret"] - (1 - 9 / 12.5 - .0013)) < 1e-9
+    assert abs(L["B"]["avg"] - (1 - 9 / 11 - .0013)) < 1e-9
+    h = orders.history([S], pool=[])[(S, "short")]; assert h["n"] == h["win"] == 1 and abs(h["avg"] - L["B"]["avg"]) < 1e-9 and orders.history([S], pool=[])[(S, "long")]["n"] == 0
+    e(ds[4], "sell", "open", 9.2); sg(ds[4], "sell", "open", 2, None); assert orders.ledger([S])["open"] == 1 and orders.round_now(S, 9) is None

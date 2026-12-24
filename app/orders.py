@@ -9,6 +9,7 @@ from . import db, market, params
 
 SLOTS = ("11:00", "14:30")
 KEEP = {"11:00": 0.85, "14:30": 0.95}
+COST = 0.0013                       # 万一佣金来回 + 印花税 + 滑点
 
 
 def save(cx, date, slot, rows):
@@ -48,3 +49,91 @@ def plan(symbols):
     order = {"live": 0, "gone": 1, "confirmed": 2, "unconfirmed": 3, "late": 4}
     return {"date": d, "today": d == str(T), "ran": ran, "closed": closed, "keep": KEEP.get(ran[-1]) if ran else None,
             "rows": sorted(out.values(), key=lambda r: (order[r["state"]], r["side"] != "sell", r["symbol"]))}
+
+
+def _pairs(symbols):
+    """主指标已完成的每一轮（收盘确认、次日开盘成交）：{symbol, direction, d0, d1, ret（扣成本）}。"""
+    if not symbols:
+        return []
+    ph = ",".join("?" * len(symbols))
+    rows = db.q(f"SELECT o.symbol, o.direction, o.date d0, c.date d1, o.next_open p0, c.next_open p1 FROM signal o JOIN signal c ON c.symbol=o.symbol AND c.indicator=o.indicator "
+                f"AND c.pair_no=o.pair_no AND c.role='close' WHERE o.indicator=? AND o.role='open' AND o.next_open>0 AND c.next_open>0 AND o.symbol IN ({ph})", (params.main_indicator(), *symbols))
+    return [{**r, "ret": (r["p1"] / r["p0"] - 1) * (-1 if r["direction"] == "short" else 1) - COST} for r in rows]
+
+
+def _stat(x):
+    return {"n": len(x), "win": sum(v > 0 for v in x), "avg": sum(x) / len(x) if x else None}
+
+
+def history(symbols, pool=None):
+    """出预信号时给参考：{(symbol, 方向): {n, win, avg, since, all: {n, win, avg}}}。这只票过去同方向每一轮的结果 + pool（全部跟踪的票）的平均。"""
+    from . import store
+    P = _pairs(list(dict.fromkeys([*symbols, *(pool if pool is not None else store.universe())])))
+    al = {d: _stat([r["ret"] for r in P if r["direction"] == d]) for d in ("short", "long")}
+    out = {}
+    for s in symbols:
+        for d in al:
+            mine = [r for r in P if r["symbol"] == s and r["direction"] == d]
+            out[(s, d)] = {**_stat([r["ret"] for r in mine]), "since": min((r["d0"] for r in mine), default=None), "all": al[d]}
+    return out
+
+
+def running(symbol):
+    """正在进行的那一轮的开仓信号（平仓预信号用来算这一轮到现在赚多少）。"""
+    r = db.q1("SELECT * FROM signal WHERE symbol=? AND indicator=? AND role='open' ORDER BY date DESC LIMIT 1", (symbol, params.main_indicator()))
+    return r if r and r["next_open"] else None
+
+
+def round_now(symbol, price):
+    r = running(symbol)
+    return None if not r or not price else (price / r["next_open"] - 1) * (-1 if r["direction"] == "short" else 1) - COST
+
+
+def ledger(symbols):
+    """模拟记账（2026-12-24 用户同意）：两种做法，同样的票、同样的日子。每次现算，不占表。
+    A 当天做 = 14:30 预信号按当时价格成交；开仓的收盘没确认 → 次日开盘还原；平仓的盘中没预信号、收盘才出 → 次日开盘平。收盘才出的开仓不做。
+    B 次日做 = 收盘确认、次日开盘成交。只算有 14:30 预信号记录以来的。"""
+    main = params.main_indicator()
+    ph = ",".join("?" * len(symbols)) or "''"
+    est = {}
+    for r in db.q(f"SELECT * FROM est_signal WHERE indicator=? AND symbol IN ({ph}) AND substr(created_at,12,2)>='14'", (main, *symbols)):
+        est[(r["symbol"], r["date"])] = r
+    for r in db.q(f"SELECT * FROM est_log WHERE indicator=? AND symbol IN ({ph}) AND slot='14:30'", (main, *symbols)):
+        est[(r["symbol"], r["date"])] = r
+    runs = sorted({r["date"] for r in db.q("SELECT DISTINCT date FROM run WHERE task='intraday' AND status='ok' AND substr(started,12,2)>='14'")})
+    if not runs:
+        return {"start": None, "A": _stat([]), "B": _stat([]), "rounds": []}
+    start = runs[0]; sig = {}
+    for r in db.q(f"SELECT * FROM signal WHERE indicator=? AND date>=? AND symbol IN ({ph})", (main, start, *symbols)):
+        sig[(r["symbol"], r["date"])] = r
+    done = {r["date"] for r in db.q("SELECT DISTINCT date FROM run WHERE task IN ('close','rescore') AND status='ok' AND date>=?", (start,))}
+    rounds, b = [], []
+    for s in symbols:
+        days = db.q("SELECT date, open, close FROM bars WHERE symbol=? AND date>=? ORDER BY date", (s, start)); pos = None; todo = None; bp = None; btodo = None
+        sgn = lambda d: -1 if d == "short" else 1      # noqa: E731
+        def shut(day, px, why):
+            rounds.append({"symbol": s, "direction": pos["direction"], "d0": pos["d"], "p0": pos["p"], "d1": day, "p1": px, "why": why, "ret": (px / pos["p"] - 1) * sgn(pos["direction"]) - COST})
+        for x in days:
+            d = x["date"]; e, c = est.get((s, d)), sig.get((s, d))
+            if todo and pos:
+                shut(d, x["open"], todo); pos = None
+            todo = None
+            if btodo:
+                if btodo["role"] == "open":
+                    bp = {"direction": btodo["direction"], "p": x["open"]}
+                elif bp:
+                    b.append((x["open"] / bp["p"] - 1) * sgn(bp["direction"]) - COST); bp = None
+            btodo = c
+            if pos and e and e["role"] == "close" and e["direction"] == pos["direction"]:
+                shut(d, e["price"], "14:30 平仓"); pos = None
+            elif pos and c and c["role"] == "close" and c["direction"] == pos["direction"]:
+                todo = "收盘才出平仓，次日开盘平"
+            elif not pos and e and e["role"] == "open":
+                pos = {"direction": e["direction"], "d": d, "p": e["price"]}
+                if d in done and not (c and c["role"] == "open" and c["side"] == e["side"]):
+                    todo = "收盘没确认，次日开盘还原"
+        if pos and days:
+            px = days[-1]["close"]
+            rounds.append({"symbol": s, "direction": pos["direction"], "d0": pos["d"], "p0": pos["p"], "d1": None, "p1": px, "why": "进行中", "ret": (px / pos["p"] - 1) * sgn(pos["direction"]) - COST})
+    fin = [r["ret"] for r in rounds if r["d1"]]
+    return {"start": start, "A": _stat(fin), "B": _stat(b), "open": sum(1 for r in rounds if not r["d1"]), "rounds": sorted(rounds, key=lambda r: (r["d1"] or "9", r["d0"]), reverse=True)}

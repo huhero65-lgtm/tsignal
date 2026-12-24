@@ -165,6 +165,14 @@ CREATE TABLE IF NOT EXISTS est_signal (        -- 14:30 估算：按当时价格
   direction TEXT, role TEXT, reason TEXT, score REAL, price REAL, created_at TEXT,
   PRIMARY KEY (date, symbol, indicator, side)
 );
+CREATE TABLE IF NOT EXISTS relay_dev (         -- 学习站聊天：用户配对的电脑（app/relay.py），只存密钥哈希
+  user_id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, host TEXT, created_at TEXT, last_seen TEXT
+);
+CREATE TABLE IF NOT EXISTS relay_msg (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, chat TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL, error TEXT, title TEXT, prompt TEXT, session TEXT, created_at TEXT, updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS relay_msg_chat ON relay_msg(user_id, chat, id);
 CREATE TABLE IF NOT EXISTS est_log (           -- 11:00 / 14:30 两场预信号都留着（2026-12-24 起，app/orders.py）；est_signal 只留最后一场
   date TEXT NOT NULL, slot TEXT NOT NULL, symbol TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,
   direction TEXT, role TEXT, reason TEXT, score REAL, price REAL, created_at TEXT, PRIMARY KEY (date, slot, symbol, indicator, side)

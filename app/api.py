@@ -375,9 +375,25 @@ def orders_plan(u=Depends(current_user)):
     """自选 + 持仓里，日K做T（缠论）当天的预信号清单：11:00 / 14:30 两场 + 收盘有没有确认。"""
     from . import orders
     p = orders.plan(_my_symbols(u))
+    H = orders.history([x["symbol"] for x in p["rows"]]) if p["rows"] else {}
     for x in p["rows"]:
         x["stock"] = store.name_of(x["symbol"])
+        last = list(x["slots"].values())[-1] if x["slots"] else x.get("close")
+        x["hist"] = H.get((x["symbol"], {"正T": "short", "反T": "long"}.get(x["direction"]))) if x["role"] == "open" else None
+        x["round"] = orders.round_now(x["symbol"], last) if x["role"] == "close" else None
+    L = orders.ledger(_my_symbols(u))
+    p["ledger"] = {k: L.get(k) for k in ("start", "A", "B", "open")}
     return p
+
+
+@r.get("/orders/ledger")
+def orders_ledger(u=Depends(current_user)):
+    """模拟记账：14:30 预信号当天做，和收盘确认次日开盘做对比。"""
+    from . import orders
+    L = orders.ledger(_my_symbols(u))
+    for x in L["rounds"]:
+        x["stock"] = store.name_of(x["symbol"]); x["direction"] = DIRECTION_NAMES.get(x["direction"], "")
+    return L
 
 
 @r.get("/holdings/tstatus")
@@ -2070,3 +2086,107 @@ def rl_check(symbols: str = "", u=Depends(admin_user)):
     """symbols=600519.SH,000001.SZ → 在名单里的那些及最严的限制级别（自选、个股页提示用）。"""
     from . import restricted
     return restricted.lookup([s.strip() for s in symbols.split(",") if s.strip()][:500])
+
+
+# ---------------- 学习站聊天 ↔ 自己电脑上的 Claude（app/relay.py；学习站 nginx 把 /_chat/ 转到这里） ----------------
+class RelayAsk(BaseModel):
+    chat: str
+    text: str
+    title: str = ""
+    page: str = ""
+
+
+class RelayChat(BaseModel):
+    chat: str
+
+
+class RelayDev(BaseModel):
+    host: str = ""
+    id: int = 0
+    text: str = ""
+    done: bool = False
+    error: str = ""
+    session: str | None = None
+
+
+def _relay(fn, *a, **k):
+    from . import relay
+    try:
+        return getattr(relay, fn)(*a, **k)
+    except relay.RelayError as e:
+        raise HTTPException(e.code, str(e))
+
+
+def relay_device(request: Request):
+    h = request.headers.get("authorization") or ""
+    return _relay("device", h[7:] if h.startswith("Bearer ") else "")
+
+
+@r.get("/relay/status")
+def relay_status(u=Depends(admin_user)):
+    return _relay("status", u["id"])
+
+
+@r.post("/relay/pair")
+def relay_pair(u=Depends(admin_user)):
+    """换新密钥，返回电脑端程序（下载即用）。"""
+    return Response(_relay("pair", u["id"]), media_type="text/x-python; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="claude-bridge.py"', "Cache-Control": "no-store"})
+
+
+@r.post("/relay/unpair")
+def relay_unpair(u=Depends(admin_user)):
+    _relay("unpair", u["id"])
+    return {"ok": True}
+
+
+@r.post("/relay/ask")
+def relay_ask(body: RelayAsk, u=Depends(admin_user)):
+    return {"id": _relay("ask", u["id"], body.chat, body.text, body.title, body.page)}
+
+
+@r.get("/relay/messages")
+def relay_messages(chat: str, after: int = 0, u=Depends(admin_user)):
+    return {"rows": _relay("messages", u["id"], chat, after), **_relay("status", u["id"])}
+
+
+@r.get("/relay/chats")
+def relay_chats(u=Depends(admin_user)):
+    return {"rows": _relay("chats", u["id"])}
+
+
+@r.post("/relay/cancel")
+def relay_cancel(body: RelayChat, u=Depends(admin_user)):
+    _relay("cancel", u["id"], body.chat)
+    return {"ok": True}
+
+
+@r.post("/relay/delete")
+def relay_delete(body: RelayChat, u=Depends(admin_user)):
+    _relay("delete", u["id"], body.chat)
+    return {"ok": True}
+
+
+@r.post("/relay/dev/hello")
+def relay_hello(body: RelayDev, uid=Depends(relay_device)):
+    return {"ok": True}
+
+
+@r.post("/relay/dev/next")
+async def relay_next(body: RelayDev, request: Request, uid=Depends(relay_device)):
+    """电脑来取问题：没有就挂着等最多 20 秒。"""
+    import asyncio
+    from starlette.concurrency import run_in_threadpool
+    for _ in range(20):
+        job = await run_in_threadpool(_relay, "take", uid, body.host)
+        if job:
+            return {"job": job}
+        if await request.is_disconnected():
+            break
+        await asyncio.sleep(1)
+    return {"job": None}
+
+
+@r.post("/relay/dev/reply")
+def relay_reply(body: RelayDev, uid=Depends(relay_device)):
+    return {"ok": _relay("reply", uid, body.id, body.text, body.done, body.error, body.session)}
