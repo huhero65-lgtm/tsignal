@@ -325,9 +325,9 @@ def build_close(date, failed_symbols=()):
     return payloads, mobiles, summary
 
 
-def build_intraday(date, est, slot="14:30", firm=(), gone=()):
+def build_intraday(date, est, slot="14:30", firm=()):
     """盘中预警（11:00 / 14:30）。est: {symbol: [{indicator, kind('sell'|'buy'|'near_buy'), score, text}]}，接近阈值的；
-    firm：按现价收盘就会出的信号（run_intraday 的 est_sig），用户当天就按它下单（2026-12-24），放最前面；gone：11:00 有、现在没了的。"""
+    firm：按现价收盘就会出的信号（run_intraday 的 est_sig），用户当天就按它下单（2026-12-24），放最前面。"""
     from .orders import KEEP
     from .signals import DIRECTION_NAMES, REASON_NAMES
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
@@ -341,9 +341,6 @@ def build_intraday(date, est, slot="14:30", firm=(), gone=()):
             if sym in ms:
                 why = f"平仓{'，' + REASON_NAMES[reason] if REASON_NAMES.get(reason) else ''}" if role == "close" else "开仓"
                 lines.append(f"> <font color=\"{'info' if side == 'sell' else 'warning'}\">**{store.name_of(sym)}　{params.signal_name(k, side)}　{price:.2f}**</font>　{DIRECTION_NAMES.get(direction, '')}{why}")
-        for sym, k, side, price in gone:
-            if sym in ms and k in pk:
-                lines.append(f"> {store.name_of(sym)}　11:00 的{params.signal_name(k, side)}（{price:.2f}）**已消失**，现价收盘不会出信号")
         near = [(sym, e) for sym in mine for e in est.get(sym, []) if e["indicator"] in pk and (sym, e["indicator"]) not in done]
         near.sort(key=lambda x: (x[1]["kind"] != "sell", order.get(x[1]["indicator"], 99)))
         lines += [f"> 接近，还没出：{store.name_of(sym)}　{e['text']}" for sym, e in near]

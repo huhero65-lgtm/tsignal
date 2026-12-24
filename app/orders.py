@@ -18,15 +18,6 @@ def save(cx, date, slot, rows):
                    [(*r, slot) for r in rows])
 
 
-def vanished(date, slot, est_sig):
-    """14:30 时：11:00 有、现在没了的预信号 [(symbol, indicator, side, price)]。"""
-    if slot != "14:30":
-        return []
-    now = {(r[1], r[2], r[3]) for r in est_sig}
-    return [(r["symbol"], r["indicator"], r["side"], r["price"]) for r in db.q("SELECT * FROM est_log WHERE date=? AND slot='11:00'", (date,))
-            if (r["symbol"], r["indicator"], r["side"]) not in now]
-
-
 def plan(symbols):
     """{date, ran: [跑过的场次], closed, rows: [{symbol, side, state, slots: {场次: 价格}, …}]}。今天还没跑过预警时给最近一个交易日的。"""
     from .signals import DIRECTION_NAMES, REASON_NAMES

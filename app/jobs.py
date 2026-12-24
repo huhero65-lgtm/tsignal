@@ -541,8 +541,6 @@ def run_intraday():
                 if hint:
                     est.setdefault(s, []).append({"indicator": k, "kind": kind, "score": sc, "text": hint})
         from . import orders
-        gone = orders.vanished(date, slot, est_sig)      # 11:00 有、现在没了的（没取到行情的票不算）
-        gone = [x for x in gone if x[0] not in set(nolive)]
         if rows:
             with db.tx() as c:
                 orders.save(c, date, slot, est_sig)
@@ -570,10 +568,12 @@ def run_intraday():
         R.step("估算分", "ok", f"{sum(len(v) for v in est.values())} 条预警，按现价收盘会出 {len(est_sig)} 个信号")
         if not params.push_switches().get("intraday"):
             R.step("推送", "skipped", "推送开关已关")
+        elif slot == "11:00":                            # 2026-12-24 用户：14:30 推送就够了；11:00 只在页面显示
+            R.step("推送", "skipped", "11:00 只在页面显示，14:30 才推送")
         elif push.already_sent(date, push_kind):
             R.step("推送", "skipped", f"今天 {slot} 已推送")
         else:
-            payloads, mobiles = push.build_intraday(date, est, slot, est_sig, gone)
+            payloads, mobiles = push.build_intraday(date, est, slot, est_sig)
             if not payloads:
                 R.step("推送", "skipped", "没有预警")
             else:

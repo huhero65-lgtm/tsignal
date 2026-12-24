@@ -308,7 +308,7 @@ def test_order_plan_same_day(env, monkeypatch):
         orders.save(c, D, "11:00", am)
     run("11:00"); p = orders.plan(syms)
     assert p["today"] and p["ran"] == ["11:00"] and {x["symbol"]: x["state"] for x in p["rows"]} == {A: "live", B: "live"} and p["rows"][0]["slots"] == {"11:00": 10.0}
-    pm = [row(A, "sell", 10.2)]; gone = orders.vanished(D, "14:30", pm); assert gone == [(B, "chan", "buy", 5.0)] and orders.vanished(D, "11:00", pm) == []
+    pm = [row(A, "sell", 10.2)]
     with db.tx() as c:
         orders.save(c, D, "14:30", pm)
     run("14:30"); p = orders.plan(syms); assert {x["symbol"]: x["state"] for x in p["rows"]} == {A: "live", B: "gone"} and p["rows"][0]["slots"] == {"11:00": 10.0, "14:30": 10.2}
@@ -320,5 +320,5 @@ def test_order_plan_same_day(env, monkeypatch):
     monkeypatch.setattr(push, "_users", lambda: [{"id": 1, "username": "a", "display_name": "a"}]); monkeypatch.setattr(push, "_user_symbols", lambda u: syms)
     got = {}
     monkeypatch.setattr(push, "_assemble", lambda per, h, f, e: got.update(lines=per[0][1], head=h, foot=f) or ([1], []))
-    push.build_intraday(D, {A: [{"indicator": "chan", "kind": "sell", "score": 50, "text": "重复的"}], C: [{"indicator": "chan", "kind": "buy", "score": -36, "text": "估 -36"}]}, "14:30", pm, gone)
-    assert len(got["lines"]) == 3 and "10.20" in got["lines"][0] and "已消失" in got["lines"][1] and "接近" in got["lines"][2] and "95%" in got["foot"][0]
+    push.build_intraday(D, {A: [{"indicator": "chan", "kind": "sell", "score": 50, "text": "重复的"}], C: [{"indicator": "chan", "kind": "buy", "score": -36, "text": "估 -36"}]}, "14:30", pm)
+    assert len(got["lines"]) == 2 and "10.20" in got["lines"][0] and "接近" in got["lines"][1] and "95%" in got["foot"][0]
