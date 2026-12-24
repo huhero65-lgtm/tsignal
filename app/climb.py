@@ -101,7 +101,7 @@ def like(O, C, H, L, V, A, t, M, tpl):
         k = t - int(I["ago"][j]); x = slice(k, t + 1); c = C[x, j]; o = O[x, j]; ret = c[1:] / C[k:t, j] - 1
         if not np.isfinite(C[k - 21:t + 1, j]).all() or not np.isfinite(V[k - 21:t + 1, j]).all():
             continue
-        if ret[:3].max() < .05 or ret.min() < -.06 or (c[1:] >= o[1:]).mean() < .55:       # 见底后 3 天内有大阳、没有大阴、阳线多
+        if ret[:3].max() < .05 or ret.min() < -.07 or (c[1:] >= o[1:]).mean() < .55:       # 见底后 3 天内有大阳、没有大阴、阳线多
             continue
         if (c[4:] < M[0][k + 4:t + 1, j] * .985).sum() > 1:                                # 基本没跌破 10 日线
             continue
