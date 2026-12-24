@@ -496,7 +496,7 @@ def test_tresearch9_run_b5(env):
     tresearch9.run()
     out = tresearch9.status("b5")
     assert out["state"]["msg"] == "完成", out["state"]
-    assert set(out["result"]["results"]) == {"V0", "V1", "V2", "V3", "B1"} and "NaN" not in json.dumps(out["result"])
+    assert set(out["result"]["results"]) == {"V0", "V1", "V2", "V3", "B1", "O1", "O2", "K1", "K2"} and "NaN" not in json.dumps(out["result"])
     tresearch9.SRC = "b5h"
 
 

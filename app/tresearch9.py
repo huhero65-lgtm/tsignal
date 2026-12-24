@@ -16,6 +16,13 @@
 - 对照：同一天随机时点先卖（20 次取平均）；B1 = 价格在今天高点 1 个带宽内的第一个死叉（不要求背离）。
 - 补充 V0（2026-12-23 用户：“不一定等死叉，明显背离了就可以卖”，看结果前加的）：不等高点确认，
   当天价格一碰到 ≥ 前高（P1 × 0.999、相隔 ≥ 15 分钟、P1 处 DIF > 0）而这根K线的 DIF < P1 处 DIF 的 90%，这根走完就卖（卖在新高附近）。
+- 补充 OBV / KDJ（2026-12-24 用户问分时 OBV、KDJ；跑之前写下）：
+  OBV 每天从开盘累计（这根收盘高于上一根加量、低于减量，第一根和昨天收盘比）；KDJ(9,3,3) 连续算（同图上）。
+  O1 OBV 背离：同 V0 的价格条件（碰到当天前高、相隔 ≥ 15 分钟、前高已确认），这根 OBV 低于前高附近 OBV 最高值；
+  O2 双背离：V0 条件 + O1 条件同时成立；
+  K1 KDJ 高位死叉：K 在 80 以上下穿 D、价格在今天高点 1 个带宽内；
+  K2 KDJ 顶背离：同 V0 的价格条件，前高附近 K 最高 ≥ 80，这根 K 比它低 10 以上。
+  加到图上的标准：比 V0 “比随机好得多”且“1 小时后下跌占比更高”，7 年里至少 5 年都这样（years_better_than_V0）。
 - 补充（2026-12-23 用户：“明显的顶背离肯定会跌”，看结果前定好分组）：V1 / V2 / V3 再按背离有多明显分组——
   DIF 比值 = P2 附近 DIF 最高 / P1 附近 DIF 最高：< 0.5 / 0.5–0.7 / 0.7–0.9；量能：P2 前后 ±k 根成交量 / P1 前后（< 0.8 = 缩量背离）；
   “明显” = DIF 比值 < 0.6 且缩量背离。分组只描述，不改上面的成功标准。
@@ -38,7 +45,7 @@ from .tresearch7 import _clean, outcome
 log = logging.getLogger("tsignal.tresearch9")
 COST = 0.0013
 SRC = "b5h"
-VARS = ("V0", "V1", "V2", "V3", "B1")
+VARS = ("V0", "V1", "V2", "V3", "B1", "O1", "O2", "K1", "K2")
 
 
 def _paths(src=None):
@@ -75,7 +82,7 @@ def load(s, src):
     return bsdata.load(s, src)
 
 
-def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold, info=None):
+def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold, info=None, obv=None, kk=None, kd=None):
     """一只股票一天：返回 {变体: 触发那根的下标}（没有就不在里面）。
     info（可选，页面画线用）：info["armed"] = 最近一次背离 {p1, p2, until}，info[变体] = 触发时对应的那次背离；
     p1 / p2 = (第几根, 价格, 附近 DIF 最高, DIF 最高在第几根)。"""
@@ -109,14 +116,30 @@ def scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, golden_win, hold, i
                             if info is not None:
                                 info["V1"] = info["armed"]
                 pivots.append(P2)
-        if in_win and "V0" not in out and pivots:
+        if in_win and pivots:
             P1 = max(pivots, key=lambda z: z[1])
-            if h[i] >= P1[1] * 0.999 and m - P1[0] >= gap and P1[2] > 0 and dif[i] < 0.9 * P1[2] and m > P1[0] + k:
+            price_ok = h[i] >= P1[1] * 0.999 and m - P1[0] >= gap and m > P1[0] + k
+            v0 = price_ok and P1[2] > 0 and dif[i] < 0.9 * P1[2]
+            if v0 and "V0" not in out:
                 out["V0"] = i
                 if info is not None:
                     info["V0"] = {"p1": P1, "p2": (m, h[i], dif[i], m), "until": m, "confirmed": m}
+            if price_ok and obv is not None:
+                w1 = [ids[x] for x in range(P1[0] - k, min(len(ids), P1[0] + k + 1))]
+                o_div = obv[i] < max(obv[x] for x in w1)
+                if o_div and "O1" not in out:
+                    out["O1"] = i
+                if o_div and v0 and "O2" not in out:
+                    out["O2"] = i
+                if kk is not None and "K2" not in out:
+                    kp = max(kk[x] for x in w1)
+                    if kp >= 80 and kk[i] <= kp - 10:
+                        out["K2"] = i
         if m == 0 or not in_win:
             continue
+        if kk is not None and "K1" not in out and kk[ids[m - 1]] >= 80 and kk[ids[m - 1]] >= kd[ids[m - 1]] and kk[i] < kd[i] \
+                and day_hi / c[i] - 1 <= band:
+            out["K1"] = i
         dead = dif[ids[m - 1]] >= dea[ids[m - 1]] and dif[i] < dea[i]
         if not dead:
             continue
@@ -168,6 +191,18 @@ def run():
             else:
                 a, b, _ = intraday.macd(list(c))
                 dif, dea = np.array(a), np.array(b)
+            # OBV（每天从开盘累计）、KDJ(9,3,3)（连续）
+            obv = np.zeros(len(c))
+            for n_, d in enumerate(ds):
+                ids = days[d]
+                pc = c[days[ds[n_ - 1]][-1]] if n_ else o[ids[0]]
+                acc = 0.0
+                for i in ids:
+                    acc += vv[i] if c[i] > pc else -vv[i] if c[i] < pc else 0.0
+                    obv[i] = acc
+                    pc = c[i]
+            K_, D_, _ = intraday.kdj(bars)
+            KK, KD = np.array(K_), np.array(D_)
             for kk, d in enumerate(ds):
                 ids = days[d]
                 if kk < 5 or len(ids) < (200 if one else 40):
@@ -179,7 +214,7 @@ def run():
                 end = ids[endm]
                 nd += 1
                 info = {}
-                hits = scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, gwin, hold, info)
+                hits = scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, gwin, hold, info, obv=obv, kk=KK, kd=KD)
                 if not hits:
                     continue
                 cand = [ids[m] for m in range(len(ids)) if "09:45" <= times[m] <= R["last_open"] and ids[m] < end]
@@ -236,6 +271,19 @@ def run():
             out["pass"] = bool(SRC == "b5h" and v in ("V2", "V3") and out["gross"] >= COST and (out["z"] or 0) >= 2
                                and out["years_beat_rand"] >= len(out["years"]) * 2 / 3)
             res["results"][v] = out
+        v0 = res["results"].get("V0", {})
+        for v in ("O1", "O2", "K1", "K2"):
+            r_ = res["results"].get(v, {})
+            if not r_.get("n") or not v0.get("n"):
+                continue
+            better = 0
+            for y, z in r_["years"].items():
+                z0 = v0["years"].get(y)
+                if z0 and z["gross"] - z["rand"] > z0["gross"] - z0["rand"]:
+                    better += 1
+            r_["years_better_than_V0"] = better
+            r_["better_than_V0"] = bool(r_["vs_rand"] > v0["vs_rand"] and r_["down60_share"] > v0["down60_share"]
+                                        and better >= max(1, round(len(r_["years"]) * 5 / 7)))
         p1, _ = _paths()
         p1.write_text(json.dumps(_clean(res), ensure_ascii=False))
         _state(running=False, msg="完成", finished=market.now().isoformat(timespec="seconds"))
