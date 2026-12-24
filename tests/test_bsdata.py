@@ -595,3 +595,30 @@ def test_tresearch11_no_edge_and_no_lookahead():
         if s >= 0:
             z = m.copy(); z[s + 1:] = 9
             assert t11.entry(z, rn, x) == s
+
+
+def test_tresearch12_live_matches_study_and_no_edge(tmp_path, monkeypatch):
+    """大盘转弱 + 顶部模型：特征不看后面；随机游走不达标；模拟跟踪算出来的和回测同一套。"""
+    import numpy as np
+    from app import tresearch12 as t12
+    from app.tresearch10 import SLOTS
+    rng = np.random.default_rng(4); days = [f"{y}-{m:02d}-{d:02d}" for y in (2022, 2024, 2025) for m in range(1, 13) for d in range(1, 13)]
+    mk = rng.normal(0, .0012, (len(days), 48))
+    def load(sym):
+        r = np.random.default_rng(int(sym)); p = 20.0; out = []
+        for i, d in enumerate(days):
+            for k, t in enumerate(SLOTS):
+                o = p; p = o * (1 + mk[i, k] + r.normal(0, .002))
+                out.append({"dt": f"{d} {t}:00", "open": o, "high": max(o, p) * 1.0005, "low": min(o, p) * .9995, "close": p, "vol": 1000 + r.integers(500)})
+        return out
+    res, bst = t12.study([str(i) for i in range(31)], load, None, params={"min_data_in_leaf": 200})
+    assert res["best"]["model"] == "B" and not res["best"]["pass"]
+    for d in range(3):
+        m = np.cumsum(mk[d]); g, f = t12.market_day(m); g2, f2 = t12.market_day(np.where(np.arange(48) <= 20, m, np.nan))
+        assert (g[:21] == g2[:21]).all() and np.allclose(f[:21], f2[:21], equal_nan=True) and not g2[21:].any()
+    b = load("1"); x = t12.prep(b); y = t12.prep(b[:48 * 30 + 25])
+    F = t12.features(x, np.zeros(len(b)))[:48 * 30 + 25]; F2 = t12.features(y, np.zeros(48 * 30 + 25))
+    assert np.allclose(F, F2, equal_nan=True)
+    m = {t: float(v) for t, v in zip(SLOTS, np.linspace(.01, -.02, 48))}
+    s = t12.signal(b[:48 * 9], days[8], m, {"model": "B", "th": -9, "gate": "any"}, bst)
+    assert s and "09:45" <= s["t"] <= "14:00" and abs(s["ret"]) < .1

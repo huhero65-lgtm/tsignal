@@ -363,6 +363,10 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
         out["topdiv"] = topdiv.compute(symbol, freq)
     except Exception as e:      # noqa: BLE001
         out["topdiv"] = {"ok": False, "msg": f"顶背离没算出来：{type(e).__name__}"}
+    try:
+        out["market"] = intraday.market_line(freq, out.get("days") or [])
+    except Exception as e:      # noqa: BLE001
+        out["market"] = {"ok": False, "msg": f"大盘线取不到：{type(e).__name__}"}
     return out
 
 
@@ -534,6 +538,19 @@ def tresearch11_start(u=Depends(admin_user)):
 def tresearch11_result(u=Depends(admin_user)):
     from . import tresearch11
     return tresearch11.status()
+
+
+@r.post("/admin/tresearch12")
+def tresearch12_start(u=Depends(admin_user)):
+    """分时顶、底分开分析（不偷看的对照），低优先级子进程。"""
+    from . import tresearch12
+    return tresearch12.start()
+
+
+@r.get("/admin/tresearch12")
+def tresearch12_result(u=Depends(admin_user)):
+    from . import tresearch12
+    return tresearch12.status()
 
 
 @r.post("/admin/tresearch9")

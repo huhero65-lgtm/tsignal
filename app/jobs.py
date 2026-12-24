@@ -247,6 +247,15 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("做T试运行记账失败：%s", e)
             R.step("做T试运行", "warn", type(e).__name__)
+        # 大盘转弱 + 顶部模型的模拟跟踪（2026-12-24 起，只记账，不推送、页面不当信号）
+        try:
+            from . import tresearch12
+            r12 = tresearch12.record(str(market.today()), syms) if syms else None
+            if r12:
+                R.step("大盘转弱先卖 模拟", "ok", f"{r12[0]} 只，做了 {r12[1]} 轮")
+        except Exception as e:
+            log.warning("大盘转弱先卖 模拟记账失败：%s", e)
+            R.step("大盘转弱先卖 模拟", "warn", type(e).__name__)
         # 数据不全就提醒管理员（一天一次）
         try:
             bad = health.problems(["daily", "minutes"], at_least="est")

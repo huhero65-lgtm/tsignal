@@ -470,6 +470,32 @@ def market_series(day):
     return {b["dt"][11:16]: b["close"] / pc - 1 for b in days[day]} if pc else {}
 
 
+def market_line(freq, days):
+    """分时图上叠加的大盘线（中证1000），和图上同样的周期、同样几天；加每天第一次“大盘转弱”
+    （9:45–14:00，走完的 5 分钟K创当天新低、低于当天均值、30 分钟在跌；app/tresearch11.py 的 low）。"""
+    f = "m1" if freq == "line" else freq
+    by = split_days(fetch(MKT_INDEX, f))
+    ds, out, marks = sorted(by), [], []
+    for d in days:
+        if d not in by:
+            continue
+        prev = [x for x in ds if x < d]
+        pc = by[prev[-1]][-1]["close"] if prev else None
+        out += [{"d": d, "t": b["dt"][11:16], "v": b["close"], "chg": round(b["close"] / pc - 1, 5) if pc else None} for b in by[d]]
+    m5 = split_days(fetch(MKT_INDEX, "m5"))
+    for d in days if freq in ("line", "m1", "m5") else []:
+        cu, c = _closed_until(d), []
+        for b in m5.get(d, []):
+            t = b["dt"][11:16]
+            if cu and t > cu:
+                break
+            c.append(b["close"])
+            if "09:45" <= t <= "14:00" and len(c) > 6 and c[-1] <= min(c) and c[-1] < sum(c) / len(c) and c[-1] < c[-7]:
+                marks.append({"d": d, "t": t, "v": b["close"]})
+                break
+    return {"ok": True, "name": "中证1000", "series": out, "marks": marks}
+
+
 def live_ctx(symbol, day, ctx=None):
     """规则要用的日线背景；新规则还要大盘走势。"""
     ctx = dict(ctx if ctx is not None else daily_ctx(symbol, day))

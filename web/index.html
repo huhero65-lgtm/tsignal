@@ -629,6 +629,8 @@ const Intra = (() => {
         <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
         到极端（前后 2%）标“偏强 / 偏弱”；只在 9:50–14:25 打分（模型只学过这一段）。一年回测里它能看出相对大盘的强弱，但看不出绝对涨跌——大盘往哪走要你自己判断：
         看空大盘、这只票又偏弱，是较好的高抛时机；看多大盘、这只票又偏强，是较好的低吸时机。<br>
+        <b>大盘线（灰）</b>：中证1000，用自己的刻度叠在主图上，只比走势形状。<b>大盘转弱</b> = 当天第一次创新低、低于当天均值、30 分钟还在跌（9:45–14:00）。
+        2025 年以来检验：这时先卖、14:50 买回，每轮毛赚约 0.09%，不够 0.13% 的成本，单独照做不赚钱，只作提醒。<br>
         <b>高抛 / 低吸参考价</b>：<b>10:00 定下来，当天不再变</b>，可以提前挂单。先按开盘半小时的振幅、量能和跳空预计今天的振幅，
         高抛参考 = 10:00 均价线 ×（1 + 预计振幅 / 2），低吸参考 = 10:00 均价线 ÷（1 + 预计振幅 / 2）。是“今天高点 / 低点大概在哪”，不是一定会到：
         一年数据里离 10:00 后实际最高 / 最低的中位误差约 1%，各有约三分之一的天数会碰到。<br>
@@ -651,6 +653,9 @@ const Intra = (() => {
     c.ln = ch.addLineSeries({ color: "#1A73E8", lineWidth: 2, priceLineVisible: false });
     // 看不见的线：让价格轴把高抛 / 低吸参考价也包进来（不然参考线画到下面成交量 / MACD 那一栏去了）
     c.refs = ch.addLineSeries({ color: "rgba(0,0,0,0)", lineVisible: false, pointMarkersVisible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false });
+    // 大盘线（中证1000，2026-12-24 用户：做T看大盘）：叠在主图上，用自己的刻度，只比形状
+    c.mkl = ch.addLineSeries({ priceScaleId: "mkt", color: "#8E99A8", lineWidth: 1, ...no });
+    ch.priceScale("mkt").applyOptions({ scaleMargins: { top: 0.05, bottom: 0.55 } });
     c.vw = ch.addLineSeries({ color: "#E3A008", lineWidth: 1, ...no });
     c.vol = ch.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, ...no });
     ch.priceScale("vol").applyOptions({ scaleMargins: { top: 0.49, bottom: 0.43 } });
@@ -768,6 +773,10 @@ const Intra = (() => {
     const VP = D.vp || {};
     // 量价分给最近 3 天（5 分钟K图也是 3 天）：按“那天、那个时刻”对到图上的K线；图上没有那天（分时 / 1 分钟只有当天）就不画
     const atd = (d, t) => { const b = B.find(x => (x.d || day) === d && x.t >= t); return b ? ts(b.d || day, b.t) : null; };
+    const MK = D.market || {}, mkAt = new Map();
+    (MK.series || []).forEach(x => { const t = atd(x.d, x.t); if (t) mkAt.set(t, x); });
+    c.mkl.setData([...mkAt].sort((a, b) => a[0] - b[0]).map(([time, x]) => ({ time, value: x.v })));
+    c.mkl.setMarkers((MK.marks || []).map(x => ({ time: atd(x.d, x.t), position: "aboveBar", color: "#475569", shape: "square", text: "大盘转弱" })).filter(x => x.time));
     c.vp.setData((VP.series || []).map(x => ({ time: atd(x.d || day, x.t), value: x.score })).filter(x => x.time));
     c.vpLines.forEach(l => c.vp.removePriceLine(l)); c.vpLines = [];
     if (VP.thresholds) {
@@ -809,7 +818,7 @@ const Intra = (() => {
     });
     mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
-    c.leg = { B, tt, day, D, pc: B.map((b, i) => i ? B[i - 1].c : null),
+    c.leg = { B, tt, day, D, mk: mkAt, pc: B.map((b, i) => i ? B[i - 1].c : null),
               vp: new Map((VP.series || []).map(x => [atd(x.d || day, x.t), x.score])), sg: new Map(ser.map(x => [x.time, x.value])) };
     c.leg.last = (() => { const i = B.length - 1; return i >= 0 ? `<span class="mute">最新 ${fmtStamp(tt[i])}</span>　收 <b>${T.px(B[i].c)}</b>` : ""; })();
     c.el.querySelector("[data-lg]").innerHTML = c.leg.last;
@@ -821,7 +830,9 @@ const Intra = (() => {
       const last = m => i >= 0 ? m.get(t) : [...m.values()].pop();
       const vp = last(L0.vp), sg = last(L0.sg);
       const row = (top, name, rest) => `<div style="position:absolute;left:6px;top:${top}%;background:rgba(255,255,255,.8);padding:0 4px"><b>${name}</b>${rest}</div>`;
+      const mv = last(L0.mk);
       c.el.querySelector("[data-lb]").innerHTML =
+        (mv ? row(4, `<span style="color:#64748B">— 大盘（中证1000）</span>`, sp(mv.chg >= 0 ? UP : DN, `${mv.v.toFixed(0)}${mv.chg == null ? "" : `　${mv.chg >= 0 ? "+" : ""}${(mv.chg * 100).toFixed(2)}%`}`)) : "") +
         row(48.2, "成交量", sp("#5F6368", b.v == null ? "—" : Math.round(b.v).toLocaleString("zh-CN"))) +
         row(57.6, "MACD(12,26,9)", sp("#1A73E8", "DIF " + n(g("dif"), 3)) + sp("#E8710A", "DEA " + n(g("dea"), 3)) + sp(hv >= 0 ? UP : DN, "柱 " + n(hv, 3))) +
         row(67.6, "KDJ(9,3,3)", sp("#1A73E8", "K " + n(g("k"), 1)) + sp("#E8710A", "D " + n(g("d"), 1)) + sp("#7A7F85", "J " + n(g("j"), 1))) +
