@@ -1,6 +1,6 @@
-# 部署 20788652 · 2026-12-24 16:33:26 · success
+# 部署 23dd5f7f · 2026-12-24 17:29:05 · success
 
-提交：日K做T和分时做T分开：分时图不画缠论，只标当天这一轮的下单位置；缠论下单计划放列表上方、点开看日K
+提交：日K做T按当天 11:00 / 14:30 预信号下单：清单、消失 / 确认状态、推送可下单的放最前
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-149 passed, 168 warnings in 152.38s (0:02:32)
+149 passed, 168 warnings in 154.97s (0:02:34)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 3.8G（已用 90%）
+磁盘剩余 3.9G（已用 90%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-149 passed, 168 warnings in 341.86s (0:05:41)
+149 passed, 168 warnings in 340.42s (0:05:40)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 20788652de53947ed4c8bed556046e0df8bfce40
+✓ 已启用版本 23dd5f7f065c99c55c07d15a669c99fb5e5df39b
 ```
 
 ## 服务器状态
 
 ```
-版本：20788652de53947ed4c8bed556046e0df8bfce40
+版本：23dd5f7f065c99c55c07d15a669c99fb5e5df39b
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,30 +173,30 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Thu 2026-12-24 17:10:00 CST    36min Wed 2026-12-23 17:40:00 CST      22h ago tsignal-sector-export.timer tsignal-sector-export.service
-Thu 2026-12-24 18:00:30 CST 1h 27min Wed 2026-12-23 21:55:30 CST      18h ago tsignal-feed.timer          tsignal-feed.service
-Thu 2026-12-24 20:30:00 CST 3h 56min Wed 2026-12-23 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
-Fri 2026-12-25 09:00:05 CST      16h Thu 2026-12-24 14:59:05 CST 1h 34min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Fri 2026-12-25 09:14:00 CST      16h Thu 2026-12-24 09:14:00 CST       7h ago tsignal-auction.timer       tsignal-auction.service
+NEXT                           LEFT LAST                              PASSED UNIT                        ACTIVATES
+Thu 2026-12-24 17:40:00 CST   10min Thu 2026-12-24 17:10:00 CST    19min ago tsignal-sector-export.timer tsignal-sector-export.service
+Thu 2026-12-24 18:00:30 CST   31min Wed 2026-12-23 21:55:30 CST      19h ago tsignal-feed.timer          tsignal-feed.service
+Thu 2026-12-24 20:30:00 CST 3h 0min Wed 2026-12-23 20:30:00 CST      20h ago tsignal-backup.timer        tsignal-backup.service
+Fri 2026-12-25 09:00:05 CST     15h Thu 2026-12-24 14:59:05 CST 2h 30min ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Fri 2026-12-25 09:14:00 CST     15h Thu 2026-12-24 09:14:00 CST       8h ago tsignal-auction.timer       tsignal-auction.service
 
 最近任务日志：
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[market] 板块数据导出 ok 5 个板块，已写进 Supabase
-[market] 竞价结果 ok 全市场收盘 5571 只
-腾讯日K取不到 603360.SH：腾讯行情连接失败（sh603360，HTTP 501），改用 BaoStock
-login success!
-logout success!
-腾讯日K取不到 603360.SH：腾讯行情连接失败（sh603360，HTTP 501），改用 BaoStock
-login success!
-logout success!
 [market] 量化持仓日K ok 补了 1 只
 warn 
+板块行情失败，改用成分股估算：东方财富不可用（ulist.np）：RemoteProtocolError
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
+[sector_export] 导出 ok 5 个板块，已写进 Supabase
+ok 
 
-/dev/vda2        40G   34G  3.8G  90% /
-Mem:            3723        1168        1459           3        1358        2554
+/dev/vda2        40G   34G  3.9G  90% /
+Mem:            3723        1180        1441           3        1364        2543
 ```
