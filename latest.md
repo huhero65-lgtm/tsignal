@@ -1,6 +1,6 @@
-# 部署 e7ea4cd0 · 2026-12-24 11:07:34 · success
+# 部署 da857d52 · 2026-12-24 11:21:26 · success
 
-提交：顶背离研究加 OBV 背离、双背离（MACD + OBV）、KDJ 高位死叉、KDJ 顶背离（规则和加到图上的标准跑之前写定）
+提交：分时顶底分开研究（同时刻对照，不偷看）；更正顶背离的错误对照和量能窗口，撤下页面上的旧数字
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-141 passed, 167 warnings in 139.08s (0:02:19)
+142 passed, 167 warnings in 247.21s (0:04:07)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 3.8G（已用 90%）
+磁盘剩余 3.8G（已用 91%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-141 passed, 167 warnings in 287.89s (0:04:47)
+142 passed, 167 warnings in 285.45s (0:04:45)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 e7ea4cd08ec6ea10d05acd290d14150ea85d3fb1
+✓ 已启用版本 da857d52acf163f28254bfb97f5e5ce807e81180
 ```
 
 ## 服务器状态
 
 ```
-版本：e7ea4cd08ec6ea10d05acd290d14150ea85d3fb1
+版本：da857d52acf163f28254bfb97f5e5ce807e81180
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,12 +173,12 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Thu 2026-12-24 11:08:05 CST      23s Thu 2026-12-24 11:07:05 CST      36s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-24 14:30:00 CST 3h 22min Thu 2026-12-24 11:00:00 CST     7min ago tsignal-intraday.timer      tsignal-intraday.service
-Thu 2026-12-24 15:30:00 CST 4h 22min Wed 2026-12-23 15:30:00 CST      19h ago tsignal-close.timer         tsignal-close.service
-Thu 2026-12-24 15:35:00 CST 4h 27min Wed 2026-12-23 15:35:00 CST      19h ago tsignal-market.timer        tsignal-market.service
-Thu 2026-12-24 17:10:00 CST       6h Wed 2026-12-23 17:40:00 CST      17h ago tsignal-sector-export.timer tsignal-sector-export.service
+NEXT                            LEFT LAST                             PASSED UNIT                        ACTIVATES
+Thu 2026-12-24 11:22:05 CST      35s Thu 2026-12-24 11:21:05 CST     24s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-24 14:30:00 CST  3h 8min Thu 2026-12-24 11:00:00 CST   21min ago tsignal-intraday.timer      tsignal-intraday.service
+Thu 2026-12-24 15:30:00 CST  4h 8min Wed 2026-12-23 15:30:00 CST     19h ago tsignal-close.timer         tsignal-close.service
+Thu 2026-12-24 15:35:00 CST 4h 13min Wed 2026-12-23 15:35:00 CST     19h ago tsignal-market.timer        tsignal-market.service
+Thu 2026-12-24 17:10:00 CST 5h 48min Wed 2026-12-23 17:40:00 CST     17h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
 ok 
@@ -198,5 +198,5 @@ ok
 ok 
 
 /dev/vda2        40G   34G  3.8G  90% /
-Mem:            3723        1159        1612           3        1214        2563
+Mem:            3723        1184        1372           3        1428        2538
 ```
