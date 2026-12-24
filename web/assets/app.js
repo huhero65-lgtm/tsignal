@@ -78,9 +78,54 @@ const T = {
     document.body.appendChild(back);
     const close = () => back.remove();
     back.addEventListener("click", e => { if (e.target === back) close(); });
-    document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
+    document.addEventListener("keydown", function k(e) { if (!back.isConnected) document.removeEventListener("keydown", k); else if (e.key === "Escape" && [...document.querySelectorAll(".dlg-back")].pop() === back) { close(); document.removeEventListener("keydown", k); } });
     onMount && onMount(back.querySelector(".dlg"), close);
     return close;
+  },
+  /* 大浮窗：看完关掉就回到原来的页面（位置、筛选都不变）。× / Esc / 点外面 / 浏览器后退都能关 */
+  popup(title, onMount, onClose) {
+    const back = document.createElement("div"), focus = document.activeElement, ov = document.body.style.overflow;
+    back.className = "dlg-back";
+    back.innerHTML = `<div class="pop" role="dialog" aria-modal="true" aria-label="${T.esc(title)}"><div class="pop-h"><b>${T.esc(title)}</b><span style="flex:1"></span><span class="small mute">Esc 关闭</span><button class="btn sm" data-x>✕ 关闭</button></div><div class="pop-b"></div></div>`;
+    document.body.appendChild(back); document.body.style.overflow = "hidden";
+    history.pushState({ pop: 1 }, "");
+    let done = false;
+    const close = fromBack => {
+      if (done) return; done = true;
+      document.removeEventListener("keydown", key); window.removeEventListener("popstate", pop);
+      onClose && onClose();
+      back.remove(); document.body.style.overflow = ov;
+      if (focus && focus.focus) focus.focus({ preventScroll: true });
+      if (fromBack !== true) history.back();
+    };
+    const key = e => { if (e.key === "Escape" && [...document.querySelectorAll(".dlg-back")].pop() === back) close(); };
+    const pop = () => close(true);
+    document.addEventListener("keydown", key); window.addEventListener("popstate", pop);
+    back.addEventListener("click", e => { if (e.target === back) close(); });
+    back.querySelector("[data-x]").onclick = () => close();
+    onMount(back.querySelector(".pop-b"), close);
+    return close;
+  },
+  /* 站内页面放进浮窗。浮窗里再点别的页面就在浮窗里走，左上角“‹ 返回”退一步，关掉回到最初的页面 */
+  openPage(url) {
+    const names = { "stock.html": "个股详情", "restricted.html": "TRS股票限制名单", "signals.html": "信号中心", "auction.html": "竞价抢筹", "report.html": "自选日报", "review.html": "每日大盘复盘",
+      "settings.html": "设置与运行状态", "quant.html": "量化 · 热点主线", "dbl.html": "量化 · 双涨停", "bvol.html": "量化 · 底部放量", "index.html": "我的自选" };
+    const nameOf = u => names[u.split(/[?#]/)[0].split("/").pop()] || "页面";
+    window.closePage = T.popup(nameOf(url), box => {
+      const head = box.parentElement.querySelector(".pop-h"), b = document.createElement("button"), f = document.createElement("iframe");
+      b.className = "btn sm"; b.textContent = "‹ 返回"; b.hidden = true; head.prepend(b);
+      let depth = -1;
+      b.onclick = () => f.contentWindow.history.back();
+      f.onload = () => {
+        const w = f.contentWindow;
+        if (w.location.href === "about:blank") return;
+        const nv = w.performance.getEntriesByType("navigation")[0];
+        depth = Math.max(0, depth + (nv && nv.type === "back_forward" ? -1 : nv && nv.type === "reload" ? 0 : 1));
+        b.hidden = depth < 1; head.querySelector("b").textContent = f.title = nameOf(w.location.pathname);
+        w.focus();
+      };
+      f.src = url; box.appendChild(f);
+    }, () => { window.closePage = null; });
   },
   runText(run) {
     if (!run) return "今天还没有运行记录";
@@ -88,6 +133,33 @@ const T = {
     return `${run.task === "intraday" ? `${(run.started || "").slice(11, 16) || "盘中"} 估算` : "收盘算分"} ${m[run.status] || run.status}${run.note ? "：" + run.note : ""}`;
   },
 };
+
+/* 页面正文里点到别的页面（个股详情、限制名单、信号中心……）都用浮窗打开，关掉就回到原处（2026-12-24 用户）。
+   左侧菜单、面包屑照旧整页切换；按住 Ctrl / ⌘ 或中键照旧开新标签 */
+T.embed = window.self !== window.top;
+if (T.embed) {
+  document.documentElement.classList.add("embed");
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.querySelector(".dlg-back")) try { window.parent.closePage(); } catch (x) { /* 不是浮窗 */ } }, true);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a[href]");
+  if (!a || T.embed || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.target) return;
+  const m = /^([a-z]+\.html)([?#]|$)/.exec(a.getAttribute("href"));
+  if (!m || a.closest("#side,#tabbar,.crumb") || location.pathname.endsWith("/" + m[1]) || /^(login|account)/.test(m[1])) return;
+  e.preventDefault(); T.openPage(a.getAttribute("href"));
+});
+/* 整页切换后按浏览器后退：回到离开时的滚动位置（内容是异步画的，浏览器自己恢复不了） */
+(() => {
+  const K = "scroll:" + location.pathname, nv = performance.getEntriesByType("navigation")[0];
+  window.addEventListener("pagehide", () => { try { sessionStorage.setItem(K, String(window.scrollY)); } catch (e) { /* 只是记位置 */ } });
+  if (!nv || nv.type !== "back_forward") return;
+  let y = 0; try { y = +sessionStorage.getItem(K) || 0; } catch (e) { /* 同上 */ }
+  if (!y) return;
+  const t0 = Date.now(); let stop = false;
+  ["wheel", "touchstart", "keydown", "mousedown"].forEach(n => window.addEventListener(n, () => { stop = true; }, { once: true, passive: true }));
+  const go = () => { if (stop) return; if (document.documentElement.scrollHeight - innerHeight >= y) window.scrollTo(0, y); else if (Date.now() - t0 < 8000) setTimeout(go, 100); };
+  go();
+})();
 
 /* 列表筛选：代码 / 名称 / 简拼（含多音字的其他读音）。和后端 instruments.matches 一致。 */
 T.match = function (row, q) {

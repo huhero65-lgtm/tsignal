@@ -528,6 +528,9 @@ def test_topdiv_compute_m5():
     assert r["ok"] and {e["var"] for e in ev} >= {"V0", "V2"}, r
     e0 = [e for e in ev if e["var"] == "V0"][0]
     assert e0["dif_ratio"] < 0.9 and e0["p2"]["price"] >= e0["p1"]["price"] * 0.999 and e0["vol_ratio"] < 1
+    inv = [{**b, "open": 100 / b["open"], "high": 100 / b["low"], "low": 100 / b["high"], "close": 100 / b["close"]} for b in m5]
+    bt = [e for e in topdiv.compute("600519.SH", "m5", m5=inv, closed_until="")["events"] if e["side"] == "bottom" and e["d"] == "2026-12-23"]
+    assert {e["var"] for e in bt} >= {"V0"} and bt[0]["p1"]["dif"] < 0      # 倒过来就是底背离
     assert topdiv.compute("600519.SH", "m30")["ok"] is False
 
 

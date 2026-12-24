@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的自选 · 做T信号</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/app.css?v=20261201">
+<link rel="stylesheet" href="assets/app.css?v=20261224a">
 </head>
 <body>
 <div class="layout">
@@ -74,7 +74,7 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261221h"></script>
+<script src="assets/app.js?v=20261224a"></script>
 <script src="assets/lightweight-charts.js"></script>
 <script>
 let DATA = null, OV = null, basis = "close", sortDesc = null, QT = {}, LIVE = false, HOLD = null;
@@ -277,58 +277,17 @@ async function loadHold() {
   TStat.tick();
 }
 
-// ---------------- ＋ 展开 / 收起：分时图放在对应股票下面（2026-12-22 用户要求） ----------------
-const OPEN_KEY = "hold_open";
-const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]")); } catch (e) { return new Set(); } };
-const saveOpen = s => { try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch (e) { /* 只是记住展开状态 */ } };
-function toggleRow(sym, open, mobile, freq) {
+// ---------------- 分时图用浮窗打开（2026-12-24 用户：看完关掉就回到列表） ----------------
+let HBOX = null;
+function openIntra(sym, freq) {
   const r = (HOLD.rows || []).find(x => x.symbol === sym);
   if (!r) return;
-  const S = openSet();
-  if (mobile) {
-    const box = document.querySelector(`[data-ibox-m="${sym}"]`), b = document.querySelector(`[data-tog-m="${sym}"]`);
-    if (open) Intra.mount(r, box, freq); else Intra.unmount(sym);
-    if (b) b.textContent = open ? "－ 收起" : "＋ 分时 / 做T提示";
-  } else {
-    const row = document.querySelector(`[data-irow="${sym}"]`), b = document.querySelector(`[data-tog="${sym}"]`);
-    if (!row) return;
-    row.hidden = !open;
-    if (b) { b.textContent = open ? "－" : "＋"; b.setAttribute("aria-expanded", open ? "true" : "false"); }
-    if (open) { fitBox(row.querySelector("[data-ibox]")); Intra.mount(r, row.querySelector("[data-ibox]"), freq); } else Intra.unmount(sym);
-  }
-  open ? S.add(sym) : S.delete(sym);
-  saveOpen(S);
+  if (HBOX) { Intra.unmountAll(); Intra.mount(r, HBOX, freq); return; }
+  T.popup("持仓分时图", box => { HBOX = box; Intra.mount(r, box, freq); }, () => { Intra.unmountAll(); HBOX = null; });
 }
-// 在图上直接换股票（2026-12-23 用户）：收起这只、展开那只，周期不变，并把页面滚到新图和原来的图同一个位置——看起来就是图里换了股票
-function switchHold(from, to) {
-  if (!to || to === from) return;
-  const mobile = window.matchMedia("(max-width: 860px)").matches;
-  const old = document.getElementById(`intra-${from}`);
-  const top = old ? old.getBoundingClientRect().top : null;
-  const freq = Intra.freqOf(from);
-  toggleRow(from, false, mobile);
-  toggleRow(to, true, mobile, freq);
-  const nw = document.getElementById(`intra-${to}`);
-  if (nw && top !== null) window.scrollBy(0, nw.getBoundingClientRect().top - top);
-}
-// 展开的图固定成表格可见区域那么宽、横向滚动时贴在左边（不然会被表格撑到两三千像素宽，图跑到右边看不见）
-function fitBox(box) {
-  const sc = box && box.closest(".scroll");
-  if (!sc) return;
-  box.style.width = sc.clientWidth + "px";
-  box.style.position = "sticky";
-  box.style.left = "0";
-}
-window.addEventListener("resize", () => document.querySelectorAll("[data-irow]:not([hidden]) [data-ibox]").forEach(fitBox));
-
-function wireToggles(rows) {
-  const mobile = window.matchMedia("(max-width: 860px)").matches;
-  document.querySelectorAll("[data-tog]").forEach(b => b.onclick = () => toggleRow(b.dataset.tog, b.getAttribute("aria-expanded") !== "true", false));
-  document.querySelectorAll("[data-tog-m]").forEach(b => b.onclick = () => toggleRow(b.dataset.togM, !Intra.mounted(b.dataset.togM), true));
-  const S = openSet();
-  Intra.unmountAll();
-  rows.forEach(r => { if (S.has(r.symbol)) toggleRow(r.symbol, true, mobile); });
-}
+// 在图上直接换股票：浮窗不关，周期不变
+function switchHold(from, to) { if (to && to !== from) openIntra(to, Intra.freqOf(from)); }
+function wireToggles() { document.querySelectorAll("[data-tog],[data-tog-m]").forEach(b => b.onclick = () => openIntra(b.dataset.tog || b.dataset.togM)); }
 
 // ---------------- 每行的做T状态 + 新提示提醒（盘中每 30 秒） ----------------
 const TStat = (() => {
@@ -397,21 +356,19 @@ function renderHold() {
   tb.innerHTML = rows.map(r => {
     const s = r.scores[main] || {};
     return `<tr data-hrow="${r.symbol}">
-      <td><button class="btn sm tog" data-tog="${r.symbol}" aria-expanded="false" title="展开 / 收起分时图和做T提示" style="min-width:28px;padding:0 6px">＋</button></td>
+      <td><button class="btn sm tog" data-tog="${r.symbol}" title="打开分时图（浮窗）" style="white-space:nowrap">分时</button></td>
       <td><a href="stock.html?s=${r.symbol}"><b>${T.esc(r.name)}</b></a> <span class="small mute">${r.code}</span>${flagHtml(r)}${r.in_watch ? ' <span class="pill gray" title="也在自选里">自选</span>' : ""}${r.note ? `<div class="tiny mute">${T.esc(r.note)}</div>` : ""}</td>
       ${pxCells(r)}
       <td class="r num">${num0(r.shares)}</td><td class="r num">${r.cost ? T.px(r.cost) : "—"}</td><td class="r num" data-pnl="${r.symbol}">${pnlHtml(r)}</td>
       <td class="r num"><b>${num0(r.t_cap)}</b></td><td data-tst="${r.symbol}"><span class="small mute">—</span></td>
       <td>${T.scoreBar(s.score)}</td><td>${s.label ? T.labelPill(s.label) : "—"}</td><td>${trackCell(r, main)}</td>
       <td class="r"><button class="btn sm" data-hedit="${r.symbol}">修改</button> <button class="btn sm danger" data-hdel="${r.symbol}" data-name="${T.esc(r.name)}">移除</button></td>
-    </tr>
-    <tr data-irow="${r.symbol}" hidden><td colspan="13" style="padding:0;background:var(--bg,#FAFAF8)"><div data-ibox="${r.symbol}"></div></td></tr>`;
+    </tr>`;
   }).join("");
   mb.innerHTML = rows.map(r => `<div class="mcard"><div class="row"><a href="stock.html?s=${r.symbol}"><b>${T.esc(r.name)}</b></a><span class="small mute">${r.code}</span><span class="spacer"></span><span class="num" data-px="${r.symbol}">${T.px(px(r))}</span> <span data-chg="${r.symbol}">${T.pctc(chg(r), 2)}</span></div>
       <div class="row small">持仓 ${num0(r.shares)} 股 · 成本 ${r.cost ? T.px(r.cost) : "—"} · 可做T <b>${num0(r.t_cap)}</b> 股<span class="spacer"></span><span data-pnl="${r.symbol}">${pnlHtml(r)}</span></div>
       <div class="row small" data-tst-m="${r.symbol}"></div>
-      <div class="row"><button class="btn sm tog" data-tog-m="${r.symbol}">＋ 分时 / 做T提示</button><span class="spacer"></span><button class="btn sm" data-hedit="${r.symbol}">修改</button><button class="btn sm danger" data-hdel="${r.symbol}" data-name="${T.esc(r.name)}">移除</button></div>
-      <div data-ibox-m="${r.symbol}"></div></div>`).join("");
+      <div class="row"><button class="btn sm tog" data-tog-m="${r.symbol}">分时图</button><span class="spacer"></span><button class="btn sm" data-hedit="${r.symbol}">修改</button><button class="btn sm danger" data-hdel="${r.symbol}" data-name="${T.esc(r.name)}">移除</button></div></div>`).join("");
   wireToggles(rows);
   document.querySelectorAll("[data-hdel]").forEach(b => b.onclick = async () => {
     if (!confirm(`从持仓中移除 ${b.dataset.name}？只是不再显示在“我的持仓”，不影响自选和历史信号。`)) return;
@@ -660,15 +617,15 @@ const Intra = (() => {
       <div class="pad" data-st></div>
       <div style="position:relative"><div data-lg style="position:absolute;left:8px;top:4px;z-index:3;font-size:12px;line-height:1.5;background:rgba(255,255,255,.9);padding:2px 8px;border-radius:4px;pointer-events:none"></div>
         <div data-ld style="position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(255,255,255,.6);font-size:14px;color:var(--mute)">加载中…</div>
-        <div data-ch style="height:640px;position:relative"></div></div>
+        <div data-lb style="position:absolute;left:0;top:0;right:70px;bottom:26px;z-index:2;pointer-events:none;font-size:11px;line-height:14px"></div>
+        <div data-ch style="height:700px;position:relative"></div></div>
       <div class="pad tiny mute">分时 = 当天每分钟的价格（蓝线）；1 分钟K看当天，5 分钟看 3 天，15 分钟看 5 天，30 分钟 10 天，60 分钟 20 天。黄线 = 均价线（每天重新算）。
         下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）、<b>量价分</b>（黑线）。<br>
         <b>量价分（5 分钟）</b>：把日线的量价 v2 模型原样用到 5 分钟K，每根走完的 5 分钟K打一次分，画法同自选股页面：≥ 88（卖出线）先卖 = 正T，≤ −60（底部线）先买 = 反T，
         9:45–14:30 才开，下一根开盘成交；止盈 1 个带宽、止损 max(1%, 1.5 个带宽)，14:50 收盘还原，一天最多两轮。图上箭头标开仓 / 平仓，
         连线 = 一轮（红 = 赚、绿 = 亏、灰虚线 = 还没还原）。<br>
-        <b>MACD 顶背离（橙色）</b>：分时 / 1 分钟 / 5 分钟图上，价格碰到当天前高、MACD 的 DIF 却不到前高时的九成 = 顶背离，标“顶背离·高抛”，
-        并用橙色虚线连起价格的两个高点和 DIF 的两个峰（同看盘软件上画的背离线）；之后 DIF 下穿 DEA 再标“死叉确认”（刚金叉又死叉的标“金叉失败”）。
-        只当高抛的提醒，效果在重测；分时 / 1 分钟的 MACD 每天从开盘重新算（同看盘软件分时）。<b>一年回测（125 只，后半年检验）：照这些箭头做，每轮扣万一成本平均亏约 0.2%，比随机时点还差——只作参考，别照着做。</b><br>
+        <b>MACD 背离</b>：分时 / 1 分钟 / 5 分钟图上，价格碰到当天前高、DIF 却不到前高时的九成 = 顶背离，标“顶背离 卖”；价格碰到当天前低、DIF 没有同样低 = 底背离，标“底背离 买”。每天每边标第一次，虚线连两个高 / 低点和对应的 DIF；之后死叉 / 金叉再标小圆点。分时 / 1 分钟的 MACD 每天从开盘重新算。只作提醒，检验里没有明显优势。<br>
+        <b>量价分的箭头</b>：<b>一年回测（125 只，后半年检验）：照这些箭头做，每轮扣万一成本平均亏约 0.2%，比随机时点还差——只作参考，别照着做。</b><br>
         <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
         到极端（前后 2%）标“偏强 / 偏弱”；只在 9:50–14:25 打分（模型只学过这一段）。一年回测里它能看出相对大盘的强弱，但看不出绝对涨跌——大盘往哪走要你自己判断：
         看空大盘、这只票又偏弱，是较好的高抛时机；看多大盘、这只票又偏强，是较好的低吸时机。<br>
@@ -718,6 +675,7 @@ const Intra = (() => {
     const fmtT = t => { const d = new Date(t * 1000), p = x => String(x).padStart(2, "0"); return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
     ch.subscribeCrosshairMove(p => {
       const L = c.leg;
+      c.lab && c.lab(p && p.time && L ? L.tt.indexOf(p.time) : -1);
       if (!L || !p || !p.time) { lg.innerHTML = L && L.last ? L.last : ""; return; }
       const i = L.tt.indexOf(p.time);
       const b = i >= 0 ? L.B[i] : null;
@@ -830,22 +788,19 @@ const Intra = (() => {
       s0.setData([{ time: t0, value: p.p0 }, { time: t1, value: p.p1 }]);
       c.pairs.push(s0);
     });
-    // 顶背离高抛点（2026-12-23 用户：涨了才高抛，MACD 用来判断高抛点；明显背离就可以卖，不一定等死叉）：
-    // 价格上连前高 → 新高、MACD 上连前高时 DIF 峰 → 新高时 DIF（虚线，同用户在看盘软件上画的箭头），新高处标“顶背离·高抛”，之后死叉再标“死叉确认 / 金叉失败”
+    // MACD 背离买卖点（2026-12-24 用户：背离要在主图上提示买卖点）：顶背离 = 卖（上方绿箭头）、底背离 = 买（下方红箭头），
+    // 虚线连价格的两个高 / 低点和 MACD 上对应的两个 DIF 峰 / 谷；之后死叉 / 金叉再标一个小圆点
     const TD = D.topdiv || {};
     c.divs.forEach(s0 => { try { c.chart.removeSeries(s0); } catch (e) { /* 已删 */ } }); c.divs = [];
-    const AMB = "#D97706";
     (TD.events || []).forEach(e => {
-      const tm = atd(e.d || day, e.t);
-      // 缩量 = 这根和前 2 根的量不到前高时同样 3 根的 8 成（不用后面的K线）
-      const shrink = e.vol_ratio != null && e.vol_ratio < 0.8;
-      if (tm) mk.push(e.var === "V0" ? { time: tm, position: "aboveBar", color: shrink ? AMB : "#9AA0A6", shape: "arrowDown", text: shrink ? "顶背离·高抛" : "背离·量没缩" }
-                                     : { time: tm, position: "aboveBar", color: AMB, shape: "circle", text: e.kind });
+      const tm = atd(e.d || day, e.t), top = e.side !== "bottom", col = top ? SELL : BUY, pos = top ? "aboveBar" : "belowBar";
+      if (tm) mk.push(e.var === "V0" ? { time: tm, position: pos, color: col, shape: top ? "arrowDown" : "arrowUp", size: 2, text: top ? "顶背离 卖" : "底背离 买" }
+                                     : { time: tm, position: pos, color: col, shape: "circle", text: e.kind });
       if (e.var !== "V0") return;
       const a0 = atd(e.d || day, e.p1.t), a1 = atd(e.d || day, e.p2.t), d0 = atd(e.d || day, e.p1.dif_t), d1 = atd(e.d || day, e.p2.dif_t);
       const seg = (t0, v0, t1, v1, scale) => {
         if (!t0 || !t1 || t1 <= t0) return;
-        const s0 = c.chart.addLineSeries({ color: AMB, lineWidth: 2, lineStyle: 2, priceScaleId: scale, lastValueVisible: false, priceLineVisible: false,
+        const s0 = c.chart.addLineSeries({ color: col, lineWidth: 2, lineStyle: 2, priceScaleId: scale, lastValueVisible: false, priceLineVisible: false,
           crosshairMarkerVisible: false, pointMarkersVisible: true });
         s0.setData([{ time: t0, value: v0 }, { time: t1, value: v1 }]); c.divs.push(s0);
       };
@@ -854,10 +809,26 @@ const Intra = (() => {
     });
     mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
-    c.leg = { B, tt, day, pc: B.map((b, i) => i ? B[i - 1].c : null),
+    c.leg = { B, tt, day, D, pc: B.map((b, i) => i ? B[i - 1].c : null),
               vp: new Map((VP.series || []).map(x => [atd(x.d || day, x.t), x.score])), sg: new Map(ser.map(x => [x.time, x.value])) };
     c.leg.last = (() => { const i = B.length - 1; return i >= 0 ? `<span class="mute">最新 ${fmtStamp(tt[i])}</span>　收 <b>${T.px(B[i].c)}</b>` : ""; })();
     c.el.querySelector("[data-lg]").innerHTML = c.leg.last;
+    // 每一栏副图左上角写指标名、线的颜色和当前（或十字线选中那根）的数值（2026-12-24 用户：副图没有指标名称）
+    c.lab = i => {
+      const L0 = c.leg, b = L0.B[i >= 0 ? i : L0.B.length - 1] || {}, t = L0.tt[i >= 0 ? i : L0.tt.length - 1];
+      const ix = i >= 0 ? i : L0.B.length - 1, g = k => (L0.D[k] || [])[ix], hv = g("hist");
+      const n = (x, d = 2) => x == null ? "—" : Number(x).toFixed(d), sp = (col, tx) => `<span style="color:${col};margin-left:8px">${tx}</span>`;
+      const last = m => i >= 0 ? m.get(t) : [...m.values()].pop();
+      const vp = last(L0.vp), sg = last(L0.sg);
+      const row = (top, name, rest) => `<div style="position:absolute;left:6px;top:${top}%;background:rgba(255,255,255,.8);padding:0 4px"><b>${name}</b>${rest}</div>`;
+      c.el.querySelector("[data-lb]").innerHTML =
+        row(48.2, "成交量", sp("#5F6368", b.v == null ? "—" : Math.round(b.v).toLocaleString("zh-CN"))) +
+        row(57.6, "MACD(12,26,9)", sp("#1A73E8", "DIF " + n(g("dif"), 3)) + sp("#E8710A", "DEA " + n(g("dea"), 3)) + sp(hv >= 0 ? UP : DN, "柱 " + n(hv, 3))) +
+        row(67.6, "KDJ(9,3,3)", sp("#1A73E8", "K " + n(g("k"), 1)) + sp("#E8710A", "D " + n(g("d"), 1)) + sp("#7A7F85", "J " + n(g("j"), 1))) +
+        row(77.6, "相对大盘强弱分", sp("#7B1FA2", sg == null ? "—" : (sg > 0 ? "+" : "") + sg)) +
+        row(88.2, "量价分（5 分钟）", sp("#1A1A1A", vp == null ? "—" : (vp > 0 ? "+" : "") + vp));
+    };
+    c.lab(-1);
     c.lines.forEach(([s0, l]) => s0.removePriceLine(l)); c.lines = [];
     const R = S.refs || {};
     const pl = o => c.lines.push([main, main.createPriceLine(o)]);
@@ -884,16 +855,11 @@ const Intra = (() => {
     });
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
     if (TD.ok) {
-      const ev = (TD.events || []).filter(e => (e.d || day) === day);
-      const pct = x => x == null ? "—" : Math.round(x * 100) + "%";
-      if (ev.length || TD.pending) {
-        st += `<div class="banner warn" style="margin-top:6px"><b>MACD 顶背离（高抛参考）</b>：` +
-          ev.map(e => e.var === "V0"
-            ? `<b>${e.t} 顶背离·高抛</b>（价格碰到 ${e.p1.t} 的前高 ${T.px(e.p1.price)}，DIF 只有那时的 ${pct(e.dif_ratio)}${e.vol_ratio != null ? `，量是那时的 ${pct(e.vol_ratio)}` : ""}）`
-            : `${e.t} ${e.kind}`).join("；") +
-          (TD.pending && !ev.some(e => e.var === "V2") ? `${ev.length ? "；" : ""}${TD.pending.since} 起背离成立（DIF 只有前高时的 ${pct(TD.pending.dif_ratio)}），等死叉确认` : "") +
-          `。<span class="small">只当提醒：之前写的“比随便卖好 0.25%”对照有误，已撤下，正在用不偷看的对照重测。</span></div>`;
-      }
+      const ev = (TD.events || []).filter(e => (e.d || day) === day), pct = x => x == null ? "—" : Math.round(x * 100) + "%";
+      if (ev.length) st += `<div class="banner warn" style="margin-top:6px"><b>MACD 背离</b>：` + ev.map(e => {
+        const top = e.side !== "bottom";
+        return e.var === "V0" ? `<b style="color:var(--${top ? "sell" : "buy"})">${e.t} ${top ? "顶背离 卖" : "底背离 买"} ${T.px(e.price)}</b>（前${top ? "高" : "低"} ${e.p1.t} ${T.px(e.p1.price)}，DIF 只有那时的 ${pct(e.dif_ratio)}，量 ${pct(e.vol_ratio)}）` : `${e.t} ${e.kind}`;
+      }).join("；") + `。<span class="small">只作提醒：2020–2026 年 125 只的检验里，在背离处做和同一时刻随便做差不多，单靠它做T不够成本。</span></div>`;
     }
     if (VP.ok) {
       const P = VP.position, lv = VP.latest;

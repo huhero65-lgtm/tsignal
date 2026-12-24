@@ -1,4 +1,5 @@
-"""持仓分时图上的“顶背离高抛点”（2026-12-23 用户：涨了才高抛，MACD 只要用来判断高抛点；明显的顶背离会跌）。
+"""持仓分时图上的 MACD 背离买卖点：顶背离 = 卖、底背离 = 买（底边 2026-12-24 加：价格取倒数、DIF 取负，走同一套规则）。
+“顶背离高抛点”（2026-12-23 用户：涨了才高抛，MACD 只要用来判断高抛点；明显的顶背离会跌）。
 
 规则和 app/tresearch9.py 完全一样（scan_day）：
 - 背离（V0，高抛点）：价格碰到当天前高（≥ 前高 × 0.999、相隔 ≥ 15 分钟、前高时 DIF > 0），这根的 DIF 不到前高时的 90%；
@@ -59,26 +60,28 @@ def compute(symbol, freq, m1=None, m5=None, closed_until=None):
         prev = [m5days[x] for x in m5ds if x < d][-5:]
         band, _ = intraday.band_of(prev)
         times = [tt[i] for i in ids]
-        info = {}
-        hits = scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, gwin, hold, info)
-        pt = lambda p: {"t": times[p[0]], "price": round(float(h[ids[p[0]]]), 3), "dif_t": times[p[3]], "dif": round(float(p[2]), 4)}  # noqa: E731
-        w = lambda p: float(sum(bars[ids[x]].get("vol") or 0 for x in range(max(0, p[0] - k), p[0] + 1)))  # noqa: E731  只用到高点那根，不看后面
-        # V0 = 价格碰到前高、这根 DIF 不到前高时的 90%：背离，可以高抛（用户：明显背离了就可以卖，不一定等死叉）；V2 = 之后死叉确认
-        for v, kind in (("V0", "背离"), ("V2", "死叉确认")):
-            if v not in hits or not info.get(v):
-                continue
-            i = hits[v]
-            p1, p2 = info[v]["p1"], info[v]["p2"]
-            v1, v2 = w(p1), w(p2)
-            events.append({"d": d, "t": tt[i], "price": round(float(c[i]), 3), "var": v,
-                           "kind": "金叉失败" if v == "V2" and hits.get("V3") == i else kind,
-                           "p1": pt(p1), "p2": pt(p2), "dif_ratio": round(float(p2[2] / p1[2]), 3) if p1[2] else None,
-                           "vol_ratio": round(v2 / v1, 3) if v1 > 0 else None})
-        arm = info.get("armed")
-        if d == day and arm and not any(e["d"] == day and e["var"] == "V2" for e in events):
-            m_now = len(ids) - 1
-            if m_now <= arm["until"]:
-                pending = {"since": times[arm["confirmed"]], "p1": times[arm["p1"][0]], "p2": times[arm["p2"][0]],
-                           "dif_ratio": round(float(arm["p2"][2] / arm["p1"][2]), 3) if arm["p1"][2] else None,
-                           "until": times[min(arm["until"], len(times) - 1)] if arm["until"] < len(times) else None}
+        for side, O_, H_, L_, C_, df, de, px, sg in (("top", o, h, l, c, dif, dea, h, 1), ("bottom", 1 / o, 1 / l, 1 / h, 1 / c, -dif, -dea, l, -1)):
+            info = {}
+            hits = scan_day(O_, H_, L_, C_, df, de, ids, times, band, k, gap, gwin, hold, info)
+            pt = lambda p: {"t": times[p[0]], "price": round(float(px[ids[p[0]]]), 3), "dif_t": times[p[3]], "dif": round(float(sg * p[2]), 4)}  # noqa: E731
+            w = lambda p: float(sum(bars[ids[x]].get("vol") or 0 for x in range(max(0, p[0] - k), p[0] + 1)))  # noqa: E731  只用到高点那根，不看后面
+            # V0 = 价格碰到前高、这根 DIF 不到前高时的 90%：背离，可以高抛（用户：明显背离了就可以卖，不一定等死叉）；V2 = 之后死叉确认
+            for v, kind in (("V0", "背离"), ("V2", "死叉确认")):
+                if v not in hits or not info.get(v):
+                    continue
+                i = hits[v]
+                p1, p2 = info[v]["p1"], info[v]["p2"]
+                v1, v2 = w(p1), w(p2)
+                events.append({"d": d, "t": tt[i], "price": round(float(c[i]), 3), "var": v, "side": side,
+                               "kind": ("金叉失败" if side == "top" else "死叉失败") if v == "V2" and hits.get("V3") == i else kind if side == "top" else {"背离": "底背离", "死叉确认": "金叉确认"}[kind],
+                               "p1": pt(p1), "p2": pt(p2), "dif_ratio": round(float(p2[2] / p1[2]), 3) if p1[2] else None,
+                               "vol_ratio": round(v2 / v1, 3) if v1 > 0 else None})
+            arm = info.get("armed")
+            if side == "top" and d == day and arm and not any(e["side"] == side and e["d"] == day and e["var"] == "V2" for e in events):
+                m_now = len(ids) - 1
+                if m_now <= arm["until"]:
+                    pending = {"since": times[arm["confirmed"]], "p1": times[arm["p1"][0]], "p2": times[arm["p2"][0]],
+                               "dif_ratio": round(float(arm["p2"][2] / arm["p1"][2]), 3) if arm["p1"][2] else None,
+                               "until": times[min(arm["until"], len(times) - 1)] if arm["until"] < len(times) else None}
+    events.sort(key=lambda e: (e["d"], e["t"]))
     return {"ok": True, "events": events, "pending": pending, "freq": key}

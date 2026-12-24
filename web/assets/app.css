@@ -68,6 +68,14 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu
 .dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .dlg{background:#FFF;border-radius:14px;width:520px;max-width:100%;max-height:90vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
 .dlg h3{margin:0;font-size:17px}
+.pop{background:#FFF;border-radius:14px;width:min(1320px,96vw);height:94vh;display:flex;flex-direction:column;overflow:hidden}
+.pop-h [hidden]{display:none}
+.pop-h{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 18px;border-bottom:1px solid var(--line);flex:none}
+.pop-b{flex:1;min-height:0;overflow:auto}
+.pop-b iframe{display:block;width:100%;height:100%;border:0}
+.embed .side,.embed #tabbar,.embed .crumb a{display:none}
+.embed main{max-width:none;padding:14px 20px 30px}
+@media (max-width:860px){.dlg-back:has(.pop){padding:0}.pop{width:100vw;height:100dvh;border-radius:0}}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#FFF;padding:10px 16px;border-radius:10px;font-size:13px;z-index:60;max-width:90vw}
 .toast.err{background:var(--bad)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
