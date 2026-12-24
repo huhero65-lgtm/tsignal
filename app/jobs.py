@@ -540,8 +540,12 @@ def run_intraday():
                             hint = f"现价 {close:.2f} / 止损价 {sl:.2f}　接近{name}卖出（止损）"
                 if hint:
                     est.setdefault(s, []).append({"indicator": k, "kind": kind, "score": sc, "text": hint})
+        from . import orders
+        gone = orders.vanished(date, slot, est_sig)      # 11:00 有、现在没了的（没取到行情的票不算）
+        gone = [x for x in gone if x[0] not in set(nolive)]
         if rows:
             with db.tx() as c:
+                orders.save(c, date, slot, est_sig)
                 c.execute("DELETE FROM score WHERE date=? AND basis='est'", (date,))
                 c.executemany("INSERT OR REPLACE INTO score VALUES(?,?,?,?,?,?,?,?)", rows)
                 c.execute("DELETE FROM est_signal WHERE date=?", (date,))
@@ -569,7 +573,7 @@ def run_intraday():
         elif push.already_sent(date, push_kind):
             R.step("推送", "skipped", f"今天 {slot} 已推送")
         else:
-            payloads, mobiles = push.build_intraday(date, est, slot)
+            payloads, mobiles = push.build_intraday(date, est, slot, est_sig, gone)
             if not payloads:
                 R.step("推送", "skipped", "没有预警")
             else:

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的自选 · 做T信号</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/app.css?v=20261224d">
+<link rel="stylesheet" href="assets/app.css?v=20261224e">
 </head>
 <body>
 <div class="layout">
@@ -75,7 +75,7 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261224d"></script>
+<script src="assets/app.js?v=20261224e"></script>
 <script src="assets/lightweight-charts.js"></script>
 <script>
 document.querySelectorAll(".scroll.desk").forEach(x => x.addEventListener("scroll", () => x.classList.toggle("moved", x.scrollLeft > 0), { passive: true }));
@@ -292,15 +292,23 @@ function openIntra(sym, freq, list) {
 // 在图上直接换股票：浮窗不关，周期不变
 function switchHold(from, to) { if (to && to !== from) openIntra(to, Intra.freqOf(from)); }
 function wireToggles() { document.querySelectorAll("[data-tog],[data-tog-m]").forEach(b => b.onclick = () => openIntra(b.dataset.tog || b.dataset.togM, null, HOLD.rows)); }
-// 日K做T（缠论）接下来在哪天、几点下单；和分时做T分开（2026-12-24 用户：别搞混），所以只放在列表上方，不画到分时图上
+// 日K做T（缠论）当天的下单清单：11:00 / 14:30 出预信号就下单（2026-12-24 用户：当天操作，不等第二天）；和分时做T分开，不画到分时图上
 async function loadPlan() {
+  clearTimeout(loadPlan.t);
+  const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+  if (n.getDay() % 6 && m >= 655 && m <= 960) loadPlan.t = setTimeout(loadPlan, 60000);      // 10:55–16:00 每分钟看一次
   const el = document.getElementById("plan");
   let P; try { P = await T.api("/api/orders/plan"); } catch (e) { return; }
-  el.hidden = !P.rows.length;
-  if (!P.rows.length) return;
-  const one = x => `<button class="btn sm" data-plan="${x.symbol}" style="border-color:var(--${x.side});color:var(--${x.side})"><b>${T.esc(x.stock)}</b>　${x.side === "sell" ? "10:30 卖" : "开盘买"} · ${x.direction}${x.role === "close" ? "平仓" + (x.reason ? "（" + x.reason + "）" : "") : "开仓"}</button>`;
-  el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="pad"><b>日K做T（缠论）· ${P.today ? "今天" : P.date.slice(5) + " "}要下单</b> <span class="small mute">${P.from.slice(5)} 收盘确认的信号，一般拿几天，和当天还原的分时做T是两回事；点一下看日K</span>
-    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">${P.rows.map(one).join("")}</div></div></section>`;
+  el.hidden = !P.rows.length && !(P.today && P.ran.length && !P.closed);
+  if (el.hidden) return;
+  const ST = { live: ["可以下单", ""], gone: ["已消失", "opacity:.6;text-decoration:line-through"], confirmed: ["收盘已确认", ""], unconfirmed: ["收盘没确认", "opacity:.6"], late: ["收盘才出，盘中没有预信号", "border-style:dashed"] };
+  const one = x => `<button class="btn sm" data-plan="${x.symbol}" title="点开看日K" style="height:auto;padding:6px 12px;text-align:left;border-color:var(--${x.side});color:var(--${x.side});${ST[x.state][1]}">
+      <b>${T.esc(x.stock)}　${x.side === "sell" ? "卖出" : "买入"}</b>　${x.direction}${x.role === "close" ? "平仓" + (x.reason ? "（" + x.reason + "）" : "") : "开仓"}
+      <span class="small">　${Object.entries(x.slots).sort().map(([t, p]) => `${t} ${T.px(p)}`).join(" → ") || "收盘 " + T.px(x.close)}　<b>${ST[x.state][0]}</b></span></button>`;
+  const last = P.ran[P.ran.length - 1];
+  const sub = P.closed ? "收盘已确认完" : last ? `${last} 刚按现价算过；${last} 的预信号约 ${Math.round(P.keep * 100)}% 到收盘还在${last === "11:00" ? "，14:30 再算一次" : ""}` : "";
+  el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="pad"><b>日K做T（缠论）· ${P.today ? "今天" : P.date.slice(5)}的预信号</b> <span class="small mute">${sub}</span>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">${P.rows.map(one).join("") || '<span class="small mute">你的票现在没有预信号。</span>'}</div></div></section>`;
   el.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => T.openPage("stock.html?s=" + b.dataset.plan));
 }
 

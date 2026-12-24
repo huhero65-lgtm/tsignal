@@ -325,20 +325,34 @@ def build_close(date, failed_symbols=()):
     return payloads, mobiles, summary
 
 
-def build_intraday(date, est, slot="14:30"):
-    """盘中预警（11:00 / 14:30）。est: {symbol: [{indicator, kind('sell'|'buy'|'near_buy'), score, text}]}"""
+def build_intraday(date, est, slot="14:30", firm=(), gone=()):
+    """盘中预警（11:00 / 14:30）。est: {symbol: [{indicator, kind('sell'|'buy'|'near_buy'), score, text}]}，接近阈值的；
+    firm：按现价收盘就会出的信号（run_intraday 的 est_sig），用户当天就按它下单（2026-12-24），放最前面；gone：11:00 有、现在没了的。"""
+    from .orders import KEEP
+    from .signals import DIRECTION_NAMES, REASON_NAMES
     order = {k: i for i, k in enumerate(params.enabled_indicators())}
     pk = set(params.push_indicators())
+    F = sorted((r for r in firm if r[2] in pk), key=lambda r: (r[3] != "sell", order.get(r[2], 99), r[1]))
+    done = {(r[1], r[2]) for r in F}
     per_user = []
     for u in _users():
-        rows = [(sym, e) for sym in _user_symbols(u["id"]) for e in est.get(sym, []) if e["indicator"] in pk]
-        rows.sort(key=lambda x: (x[1]["kind"] != "sell", order.get(x[1]["indicator"], 99)))
-        if rows:
-            per_user.append((u, [f"> {store.name_of(sym)}　{e['text']}" for sym, e in rows]))
+        mine = _user_symbols(u["id"]); ms = set(mine); lines = []
+        for _, sym, k, side, direction, role, reason, _, price in F:
+            if sym in ms:
+                why = f"平仓{'，' + REASON_NAMES[reason] if REASON_NAMES.get(reason) else ''}" if role == "close" else "开仓"
+                lines.append(f"> <font color=\"{'info' if side == 'sell' else 'warning'}\">**{store.name_of(sym)}　{params.signal_name(k, side)}　{price:.2f}**</font>　{DIRECTION_NAMES.get(direction, '')}{why}")
+        for sym, k, side, price in gone:
+            if sym in ms and k in pk:
+                lines.append(f"> {store.name_of(sym)}　11:00 的{params.signal_name(k, side)}（{price:.2f}）**已消失**，现价收盘不会出信号")
+        near = [(sym, e) for sym in mine for e in est.get(sym, []) if e["indicator"] in pk and (sym, e["indicator"]) not in done]
+        near.sort(key=lambda x: (x[1]["kind"] != "sell", order.get(x[1]["indicator"], 99)))
+        lines += [f"> 接近，还没出：{store.name_of(sym)}　{e['text']}" for sym, e in near]
+        if lines:
+            per_user.append((u, lines))
     if not per_user:
         return [], []
-    header = f"**做T信号 · {date} {slot} 盘中预警**\n"
-    foot = ["以 15:30 收盘确认为准；回测显示当天操作平均不如次日开盘"]
+    header = f"**日K做T · {date} {slot} 预信号**\n"
+    foot = [f"加粗的 = 按现价收盘就会出信号；{slot} 的预信号约 {KEEP[slot]:.0%} 到收盘还在，15:30 收盘确认"]
     return _assemble(per_user, header, foot, False)
 
 

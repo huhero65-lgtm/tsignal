@@ -372,7 +372,7 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
 
 @r.get("/orders/plan")
 def orders_plan(u=Depends(current_user)):
-    """自选 + 持仓里，缠论信号接下来要下单的（盘中 = 今天，收盘后 = 下一个交易日）。"""
+    """自选 + 持仓里，日K做T（缠论）当天的预信号清单：11:00 / 14:30 两场 + 收盘有没有确认。"""
     from . import orders
     p = orders.plan(_my_symbols(u))
     for x in p["rows"]:

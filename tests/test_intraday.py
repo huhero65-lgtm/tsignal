@@ -294,15 +294,31 @@ def test_v31_market_filter_and_switch_date(monkeypatch):
     assert none["hints"] == [] and any("大盘" in b for b in none["blocks"])
 
 
-def test_order_points_and_plan(env, monkeypatch):
-    """日K做T的下单计划：盘中看今天、收盘后看下一个交易日（跳过周末）。"""
+def test_order_plan_same_day(env, monkeypatch):
+    """日K做T下单清单：11:00 / 14:30 预信号当天就能做；消失、收盘确认 / 没确认、收盘才出的分开标；推送把可下单的放最前。"""
     import datetime as dt
-    from app import db, market, orders
-    ins = "INSERT OR REPLACE INTO signal(symbol,date,indicator,side,pair_no,direction,role,reason,score,close) VALUES(?,?,?,?,?,?,?,?,?,?)"
-    db.ex(ins, ("600519.SH", "2026-12-18", "chan", "sell", 1, "short", "open", "", 55, 10.0))
-    db.ex(ins, ("600519.SH", "2026-12-17", "chan", "buy", 1, "long", "close", "tp", -45, 9.5))
-    db.ex(ins, ("600519.SH", "2026-12-18", "meanrev", "buy", 1, "long", "open", "", -45, 10.0))
-    fri = dt.datetime(2026, 12, 18, 16, 0); mon = dt.datetime(2026, 12, 21, 10, 0)
-    a, b = orders.plan(["600519.SH"], fri), orders.plan(["600519.SH"], mon)
-    assert a["date"] == b["date"] == "2026-12-21" and not a["today"] and b["today"] and len(a["rows"]) == len(b["rows"]) == 1 and a["rows"][0]["side"] == "sell" and a["rows"][0]["t"] == "10:30"
-    assert orders.plan(["600519.SH"], dt.datetime(2026, 12, 18, 10, 0))["rows"][0]["side"] == "buy" and orders.plan([], mon)["rows"] == []
+    from app import db, market, orders, push
+    monkeypatch.setattr(market, "today", lambda: dt.date(2026, 12, 21))
+    D, A, B, C = "2026-12-21", "600519.SH", "000001.SZ", "300674.SZ"; syms = [A, B, C]
+    row = lambda s, side, p: (D, s, "chan", side, "short", "open" if side == "sell" else "close", "" if side == "sell" else "tp", 50.0, p)      # noqa: E731
+    run = lambda t, task="intraday": db.ex("INSERT INTO run(date, task, status, started) VALUES(?,?,'ok',?)", (D, task, f"{D}T{t}:01"))      # noqa: E731
+    assert orders.plan(syms)["rows"] == []
+    am = [row(A, "sell", 10.0), row(B, "buy", 5.0)]
+    with db.tx() as c:
+        orders.save(c, D, "11:00", am)
+    run("11:00"); p = orders.plan(syms)
+    assert p["today"] and p["ran"] == ["11:00"] and {x["symbol"]: x["state"] for x in p["rows"]} == {A: "live", B: "live"} and p["rows"][0]["slots"] == {"11:00": 10.0}
+    pm = [row(A, "sell", 10.2)]; gone = orders.vanished(D, "14:30", pm); assert gone == [(B, "chan", "buy", 5.0)] and orders.vanished(D, "11:00", pm) == []
+    with db.tx() as c:
+        orders.save(c, D, "14:30", pm)
+    run("14:30"); p = orders.plan(syms); assert {x["symbol"]: x["state"] for x in p["rows"]} == {A: "live", B: "gone"} and p["rows"][0]["slots"] == {"11:00": 10.0, "14:30": 10.2}
+    ins = "INSERT OR REPLACE INTO signal(symbol,date,indicator,side,pair_no,direction,role,reason,score,close) VALUES(?,?,'chan',?,1,'short','open','',55,?)"
+    db.ex(ins, (A, D, "sell", 10.3)); db.ex(ins, (C, D, "sell", 20.0)); run("15:31", "close")
+    assert {x["symbol"]: x["state"] for x in orders.plan(syms)["rows"]} == {A: "confirmed", B: "unconfirmed", C: "late"}
+    monkeypatch.setattr(market, "today", lambda: dt.date(2026, 12, 22))
+    p = orders.plan(syms); assert p["date"] == D and not p["today"]
+    monkeypatch.setattr(push, "_users", lambda: [{"id": 1, "username": "a", "display_name": "a"}]); monkeypatch.setattr(push, "_user_symbols", lambda u: syms)
+    got = {}
+    monkeypatch.setattr(push, "_assemble", lambda per, h, f, e: got.update(lines=per[0][1], head=h, foot=f) or ([1], []))
+    push.build_intraday(D, {A: [{"indicator": "chan", "kind": "sell", "score": 50, "text": "重复的"}], C: [{"indicator": "chan", "kind": "buy", "score": -36, "text": "估 -36"}]}, "14:30", pm, gone)
+    assert len(got["lines"]) == 3 and "10.20" in got["lines"][0] and "已消失" in got["lines"][1] and "接近" in got["lines"][2] and "95%" in got["foot"][0]

@@ -165,6 +165,10 @@ CREATE TABLE IF NOT EXISTS est_signal (        -- 14:30 估算：按当时价格
   direction TEXT, role TEXT, reason TEXT, score REAL, price REAL, created_at TEXT,
   PRIMARY KEY (date, symbol, indicator, side)
 );
+CREATE TABLE IF NOT EXISTS est_log (           -- 11:00 / 14:30 两场预信号都留着（2026-12-24 起，app/orders.py）；est_signal 只留最后一场
+  date TEXT NOT NULL, slot TEXT NOT NULL, symbol TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,
+  direction TEXT, role TEXT, reason TEXT, score REAL, price REAL, created_at TEXT, PRIMARY KEY (date, slot, symbol, indicator, side)
+);
 CREATE TABLE IF NOT EXISTS signal (
   symbol TEXT NOT NULL, date TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,   -- sell | buy
   pair_no INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', score REAL, close REAL,

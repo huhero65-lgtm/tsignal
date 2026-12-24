@@ -1,35 +1,59 @@
-"""日K做T（缠论）接下来哪天、几点下单：自选页列表上方的“要下单”。
+"""日K做T（缠论）当天的下单清单（2026-12-24 用户：按当天 11:00 / 14:30 的预信号当天就操作，不等第二天）。
 
-前一个交易日收盘确认的信号，下一个交易日下单：买入 = 开盘，卖出 = 10:30（tresearch13，docs 4.51）。
-和分时做T（当天开、当天还原）分开：不画到分时图上（2026-12-24 用户：日K做T和分时做T别搞混）。
+- 每场盘中预警把“按现价收盘会出的信号”存进 est_log（两场都留着；est_signal 只留最后一场）。
+- 清单把两场和收盘合起来看：还在 = 可以下单；11:00 有、14:30 没了 = 消失；收盘后 = 确认 / 没确认；收盘才出的另外标出来（盘中没有机会按预信号做）。
+- 125 只六年检验（docs 4.51）：预信号到收盘还在的比例 11:00 约 85%、14:30 约 95%；当天做和次日开盘做收益没有可靠差别。
+和分时做T（当天开、当天还原）是两回事，不画到分时图上。
 """
-import datetime as dt
-
 from . import db, market, params
 
-WHEN = {"buy": "09:30", "sell": "10:30"}
+SLOTS = ("11:00", "14:30")
+KEEP = {"11:00": 0.85, "14:30": 0.95}
 
 
-def next_day(d):
-    d += dt.timedelta(days=1)
-    while not market.is_trading_day(d):
-        d += dt.timedelta(days=1)
-    return d
+def save(cx, date, slot, rows):
+    """rows：run_intraday 的 est_sig。同一场重跑就换掉。"""
+    cx.execute("DELETE FROM est_log WHERE date=? AND slot=?", (date, slot))
+    cx.executemany("INSERT INTO est_log(date,symbol,indicator,side,direction,role,reason,score,price,slot,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))",
+                   [(*r, slot) for r in rows])
 
 
-def _row(x, main, d):
+def vanished(date, slot, est_sig):
+    """14:30 时：11:00 有、现在没了的预信号 [(symbol, indicator, side, price)]。"""
+    if slot != "14:30":
+        return []
+    now = {(r[1], r[2], r[3]) for r in est_sig}
+    return [(r["symbol"], r["indicator"], r["side"], r["price"]) for r in db.q("SELECT * FROM est_log WHERE date=? AND slot='11:00'", (date,))
+            if (r["symbol"], r["indicator"], r["side"]) not in now]
+
+
+def plan(symbols):
+    """{date, ran: [跑过的场次], closed, rows: [{symbol, side, state, slots: {场次: 价格}, …}]}。今天还没跑过预警时给最近一个交易日的。"""
     from .signals import DIRECTION_NAMES, REASON_NAMES
-    side = x["side"]
-    return {"d": str(d), "t": WHEN[side], "side": side, "sig_date": x["date"], "role": x["role"], "direction": DIRECTION_NAMES.get(x["direction"], ""),
-            "reason": REASON_NAMES.get(x["reason"], "") if x["role"] == "close" else "", "name": params.signal_name(main, side), "score": x["score"], "close": x.get("close")}
-
-
-def plan(symbols, now=None):
-    """接下来要下单的：盘中 = 今天（昨天收盘的信号），收盘后 = 下一个交易日（今天收盘的信号）。"""
-    now = now or market.now(); T = now.date()
-    d = T if market.is_trading_day(T) and now.time() < dt.time(15, 0) else next_day(T)
-    src = str(market.prev_trading_day(d)); main = params.main_indicator(); out = []
+    main = params.main_indicator(); T = market.today()
+    slots = lambda d: sorted({"11:00" if (r["started"] or "")[11:13] < "12" else "14:30" for r in      # noqa: E731
+                              db.q("SELECT started FROM run WHERE task='intraday' AND date=? AND status='ok'", (d,))})
+    d = str(T); ran = slots(d)
+    if not ran:
+        d = str(market.prev_trading_day(T)); ran = slots(d)
+    closed = bool(db.q1("SELECT 1 x FROM run WHERE task IN ('close','rescore') AND date=? AND status='ok' LIMIT 1", (d,)))
+    out = {}
     if symbols:
-        for x in db.q(f"SELECT * FROM signal WHERE indicator=? AND date=? AND symbol IN ({','.join('?' * len(symbols))}) ORDER BY side DESC, symbol", (main, src, *symbols)):
-            out.append({"symbol": x["symbol"], **_row(x, main, d)})
-    return {"date": str(d), "today": d == T, "from": src, "rows": out}
+        ph = ",".join("?" * len(symbols))
+        q = lambda sql: db.q(sql + f" AND indicator=? AND date=? AND symbol IN ({ph})", (main, d, *symbols))      # noqa: E731
+        info = lambda x: {"symbol": x["symbol"], "side": x["side"], "role": x["role"], "direction": DIRECTION_NAMES.get(x["direction"], ""),      # noqa: E731
+                          "reason": REASON_NAMES.get(x["reason"], "") if x["role"] == "close" else "", "slots": {}}
+        logs = q("SELECT * FROM est_log WHERE 1=1")
+        if not logs and ran:                                     # est_log 上线前的日子：只有最后一场
+            logs = [{**x, "slot": ran[-1]} for x in q("SELECT * FROM est_signal WHERE 1=1")]
+        for x in logs:
+            out.setdefault((x["symbol"], x["side"]), info(x))["slots"][x["slot"]] = x["price"]
+        done = {(x["symbol"], x["side"]): x for x in q("SELECT * FROM signal WHERE 1=1")} if closed else {}
+        for k, r in out.items():
+            r["state"] = ("confirmed" if k in done else "unconfirmed") if closed else "live" if ran and ran[-1] in r["slots"] else "gone"
+        for k, x in done.items():
+            if k not in out:
+                out[k] = {**info(x), "state": "late", "close": x["close"]}
+    order = {"live": 0, "gone": 1, "confirmed": 2, "unconfirmed": 3, "late": 4}
+    return {"date": d, "today": d == str(T), "ran": ran, "closed": closed, "keep": KEEP.get(ran[-1]) if ran else None,
+            "rows": sorted(out.values(), key=lambda r: (order[r["state"]], r["side"] != "sell", r["symbol"]))}
