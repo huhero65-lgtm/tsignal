@@ -9,7 +9,7 @@
   对照 = 只看大盘，不挑个股。
 - 9:45–14:00 发信号，下一根开盘卖出，每只每天一次，止损 max(1%, 1.5 带宽)，14:50 买回。
 - 用 2024 年净收益最高的那条（≥ 200 次、≥ 30 天）去检验。达标：扣 0.13% 后为正、按天 t ≥ 2、至少 60% 的月份为正。
-- 选出的那条存 tmodel12.json，收盘任务每天按它模拟记账（t_forward，model = mktop），不推送、不当信号。
+- 收盘任务每天按 TRACK 模拟记账（t_forward，model = KEY），不推送、不当信号。
 python -m app.tresearch12
 """
 import json
@@ -28,7 +28,8 @@ log = logging.getLogger("tsignal.tresearch12")
 S1 = SLOT["14:00"]
 GATES = ("mom", "low", "dd", "any")
 MF = ["m_day", "m_30", "m_15", "m_dd", "m_mean"]
-KEY = "mktop"
+KEY = "mktop_low"        # 选出的那条（最高 10% + dd）检验没过，不跟踪；改跟踪“最高 10% + low”（同一个阈值）——这是看过检验结果才挑的，只能靠以后的行情判断
+TRACK = {"model": "A", "gate": "low", "name": "A 顶部模型最高 10% + low"}
 
 
 def _paths():
@@ -220,7 +221,7 @@ def record(day, symbols):
     p = _paths()[0].with_name("tmodel12.json")
     if not p.exists():
         return None
-    spec = json.loads(p.read_text())
+    spec = {**json.loads(p.read_text()), **TRACK}            # 阈值用 2024 年最高 10% 那个
     bst = lgb.Booster(model_file=str(p.with_name("tmodel10_top.txt" if spec["model"] == "A" else "tmodel12_b.txt")))
     mk = intraday.market_series(day)
     if len(mk) < 40:
