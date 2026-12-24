@@ -700,3 +700,24 @@ def test_tresearch15_no_lookahead_and_random_no_edge():
                 if j < 4:
                     assert s2[j] == s[j]; seen += 1
     assert seen > 100
+
+
+def test_tresearch16_finds_planted_overnight_drop():
+    """隔夜规律：造一段每晚跌 0.5% 的行情，应当挑出“隔夜先卖”；没有规律时不达标。"""
+    import numpy as np
+    import pandas as pd
+    from app import tresearch16 as t16
+    from app.tresearch10 import SLOTS
+    days = [str(d.date()) for y in ("2022", "2024", "2025") for d in pd.bdate_range(f"{y}-01-01", f"{y}-12-31")[:200]]
+    def loader(drop):
+        def load(sym):
+            r = np.random.default_rng(int(sym)); p = 20.0; out = []
+            for d in days:
+                p *= 1 - drop + r.normal(0, .004)
+                for t in SLOTS:
+                    o = p; p = o * (1 + r.normal(drop / 48, .002)); out.append({"dt": f"{d} {t}:00", "open": o, "high": max(o, p) * 1.0005, "low": min(o, p) * .9995, "close": p, "vol": 1000})
+            return out
+        return load
+    a = t16.study([str(i) for i in range(30)], loader(.005)); b = t16.study([str(i) for i in range(30)], loader(0))
+    assert a["best"]["name"].startswith(("隔夜 14:50→次日开盘 · 先卖", "9:35→14:50 · 先买")) and a["best"]["pass"] and not b["best"]["pass"]
+    assert abs(a["rules"]["隔夜 14:50→次日开盘 · 先卖 · 全部"]["test"]["gross"] - .005) < .001
