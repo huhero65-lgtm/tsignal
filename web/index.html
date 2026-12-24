@@ -624,7 +624,7 @@ const Intra = (() => {
         下面依次是成交量、MACD（柱 = 红绿柱，线 = DIF / DEA）、KDJ（K 蓝、D 橙、J 灰）、<b>相对大盘强弱分</b>（紫线，−100 ～ +100）、<b>量价分</b>（黑线）。<br>
         <b>量价分（5 分钟）</b>：把日线的量价 v2 模型原样用到 5 分钟K，每根走完的 5 分钟K打一次分，画法同自选股页面：≥ 88（卖出线）先卖 = 正T，≤ −60（底部线）先买 = 反T，
         9:45–14:30 才开，下一根开盘成交；止盈 1 个带宽、止损 max(1%, 1.5 个带宽)，14:50 收盘还原，一天最多两轮。图上箭头标开仓 / 平仓，
-        连线 = 一轮（红 = 赚、绿 = 亏、灰虚线 = 还没还原）。<br>
+        带箭头的线 = 一轮，从开仓指到平仓（红 = 赚、绿 = 亏、灰虚线 = 还没还原）。<br>
         <b>MACD 背离</b>：分时 / 1 分钟 / 5 分钟图上，价格碰到当天前高、DIF 却不到前高时的九成 = 顶背离，标“顶背离 卖”；价格碰到当天前低、DIF 没有同样低 = 底背离，标“底背离 买”。每天每边标第一次，虚线连两个高 / 低点和对应的 DIF；之后死叉 / 金叉再标小圆点。分时 / 1 分钟的 MACD 每天从开盘重新算。只作提醒，检验里没有明显优势。<br>
         <b>量价分的箭头</b>：<b>一年回测（125 只，后半年检验）：照这些箭头做，每轮扣万一成本平均亏约 0.2%，比随机时点还差——只作参考，别照着做。</b><br>
         <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
@@ -637,6 +637,25 @@ const Intra = (() => {
         一年数据里离 10:00 后实际最高 / 最低的中位误差约 1%，各有约三分之一的天数会碰到。<br>
         MACD 金叉死叉、KDJ 照样画着供参考：一年数据里 5 分钟交叉出现时价格平均已经离高点 / 低点 1% 多，交叉之后到下一个交叉平均几乎不涨不跌，所以不当成买卖点。</div>
     </section>`;
+  }
+  // 图表库的线不支持箭头：在图上叠一层 SVG，随缩放 / 拖动重画（画法同个股详情的日K）
+  function arrows(c) {
+    const el = c.el.querySelector("[data-ch]");
+    if (!el || !c.chart || !c.main || !el.isConnected) return;
+    let svg = el.querySelector("svg.pairs");
+    if (!svg) {
+      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "pairs");
+      svg.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3";
+      el.appendChild(svg);
+    }
+    const ts0 = c.chart.timeScale(), W = ts0.width(), cols = ["#DC2626", "#16A34A", "#6B7280"];
+    svg.innerHTML = "<defs>" + `<clipPath id="ipc"><rect x="0" y="0" width="${W}" height="100%"/></clipPath>` + cols.map((x, i) =>
+      `<marker id="ip${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${x}"/></marker>`).join("") + '</defs><g clip-path="url(#ipc)">' +
+      c.segs.map(g => {
+        const x0 = ts0.timeToCoordinate(g.t0), x1 = ts0.timeToCoordinate(g.t1), y0 = c.main.priceToCoordinate(g.v0), y1 = c.main.priceToCoordinate(g.v1);
+        return [x0, x1, y0, y1].some(v => v == null) ? "" : `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${g.color}" stroke-width="2"${g.dash ? ' stroke-dasharray="5 4"' : ""} marker-end="url(#ip${cols.indexOf(g.color)})"/>`;
+      }).join("") + "</g>";
   }
   function build(sym) {
     const c = C[sym], el = c.el.querySelector("[data-ch]");
@@ -674,7 +693,9 @@ const Intra = (() => {
     // 量价分（5 分钟）：画法同自选股页面——黑线 + 卖出 / 底部两条阈值线
     c.vp = ch.addLineSeries({ priceScaleId: "vp", color: "#1A1A1A", lineWidth: 1.5, lastValueVisible: true, priceLineVisible: false });
     ch.priceScale("vp").applyOptions({ scaleMargins: { top: 0.90, bottom: 0.01 } });
-    c.vpLines = []; c.pairs = []; c.divs = [];
+    c.vpLines = []; c.segs = []; c.divs = [];
+    ch.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(() => arrows(c)));
+    ch.subscribeCrosshairMove(() => requestAnimationFrame(() => arrows(c)));      // 拖动价格轴时也跟着重画
     c.lines = [];
     // 十字线选中某根K线：左上角显示日期时间、开高低收、量和两个分数（2026-12-23 用户：不知道是今天还是昨天的K线）
     const lg = c.el.querySelector("[data-lg]");
@@ -789,15 +810,10 @@ const Intra = (() => {
       if (tm) mk.push(m.side === "sell" ? { time: tm, position: "aboveBar", color: SELL, shape: "arrowDown", text: m.text }
                                         : { time: tm, position: "belowBar", color: BUY, shape: "arrowUp", text: m.text });
     });
-    c.pairs.forEach(s0 => { try { c.chart.removeSeries(s0); } catch (e) { /* 已删 */ } }); c.pairs = [];
-    (VP.pairs || []).forEach(p => {
-      const t0 = atd(p.d || day, p.t0), t1 = atd(p.d || day, p.t1);
-      if (!t0 || !t1 || t1 <= t0) return;
-      const s0 = c.chart.addLineSeries({ color: p.open ? "#6B7280" : p.ret >= 0 ? "#DC2626" : "#16A34A", lineWidth: 2, lineStyle: p.open ? 2 : 0,
-        lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, pointMarkersVisible: true });
-      s0.setData([{ time: t0, value: p.p0 }, { time: t1, value: p.p1 }]);
-      c.pairs.push(s0);
-    });
+    // 每一轮用带箭头的线从开仓指到平仓（2026-12-24 用户：和日K一样带方向）
+    c.segs = (VP.pairs || []).map(p => ({ t0: atd(p.d || day, p.t0), t1: atd(p.d || day, p.t1), v0: p.p0, v1: p.p1, dash: !!p.open,
+      color: p.open ? "#6B7280" : p.ret >= 0 ? "#DC2626" : "#16A34A" })).filter(g => g.t0 && g.t1 && g.t1 > g.t0);
+    c.main = main; requestAnimationFrame(() => arrows(c));
     // MACD 背离买卖点（2026-12-24 用户：背离要在主图上提示买卖点）：顶背离 = 卖（上方绿箭头）、底背离 = 买（下方红箭头），
     // 虚线连价格的两个高 / 低点和 MACD 上对应的两个 DIF 峰 / 谷；之后死叉 / 金叉再标一个小圆点
     const TD = D.topdiv || {};
