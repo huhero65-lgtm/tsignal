@@ -73,6 +73,17 @@ EM_BLOCK="  location = /_em/kline { $GUARD set \$emh push2his.eastmoney.com; pro
   location = /_em/suggest { $GUARD set \$emh searchapi.eastmoney.com; proxy_pass https://\$emh/api/suggest/get\$is_args\$args; proxy_set_header Host \$emh; proxy_ssl_name \$emh; $EMP }
   location = /_qq/kline { $GUARD set \$qqh web.ifzq.gtimg.cn; proxy_pass https://\$qqh/appstock/app/fqkline/get\$is_args\$args; proxy_set_header Host \$qqh; proxy_ssl_name \$qqh; $EMP }"
 
+# 聊天窗口（site/chat.js）：和用户自己电脑上的 Claude 说话。/_chat/ 转到做T系统的 /api/relay/（那边再按管理员登录校验一次）；
+# 电脑端专用的 dev/ 接口不从这里走。脚本由 nginx 加到每个页面，书的页面文件不用改。
+CHAT_BLOCK=""; CHAT_SUB=""
+if [ "$MODE" = shared ]; then
+  CHAT_BLOCK="  location ^~ /_chat/dev/ { return 404; }
+  location ^~ /_chat/ { $GUARD proxy_pass http://$TS_APP/api/relay/; proxy_set_header Host \$host; proxy_set_header Cookie \$http_cookie; proxy_set_header Authorization \"\"; proxy_buffering off; proxy_read_timeout 30s; proxy_intercept_errors off; client_max_body_size 128k; add_header Cache-Control \"no-store\"; }"
+  if nginx -V 2>&1 | grep -q http_sub_module; then
+    CHAT_SUB="sub_filter '</head>' '<script src=\"/chat.js\" defer></script></head>'; sub_filter_once on;"
+  else echo "注意：nginx 没有 sub 模块，聊天按钮不会出现在页面上"; fi
+fi
+
 CONF=/etc/nginx/conf.d/study.conf
 cat > "$CONF" <<C
 server {
@@ -90,7 +101,8 @@ $AUTH_BLOCK
   location ~ ^/(manifest\.webmanifest|icon-(192|512)\.png|apple-touch-icon\.png)$ { auth_basic off; try_files \$uri =404; add_header Cache-Control "public, max-age=86400"; }
   location ~ /\. { deny all; }
 $EM_BLOCK
-  location / { $GUARD try_files \$uri \$uri/ =404; add_header Cache-Control "no-cache"; }
+$CHAT_BLOCK
+  location / { $GUARD $CHAT_SUB try_files \$uri \$uri/ =404; add_header Cache-Control "no-cache"; }
   gzip on;
   gzip_types text/css application/javascript application/json;
 }
