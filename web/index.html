@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的自选 · 做T信号</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/app.css?v=20261224a">
+<link rel="stylesheet" href="assets/app.css?v=20261224b">
 </head>
 <body>
 <div class="layout">
@@ -42,7 +42,7 @@
       <div id="watch-pane">
       <div class="row" id="grp-bar" role="tablist" aria-label="自选分组" style="gap:6px;flex-wrap:wrap;padding:4px 16px 8px"></div>
       <div class="scroll desk">
-        <table>
+        <table class="fz">
           <thead><tr>
             <th>股票</th><th id="rl-h" hidden title="是否在 TRS 股票限制名单里（自有资金那一栏）">TRS限制</th><th class="r">现价 <span class="small mute" id="qt-when" style="font-weight:400"></span></th><th class="r">涨跌</th>
             <th><span id="main-h">量价</span>分 <button class="btn sm" id="sort" style="height:22px;padding:0 6px">排序</button></th>
@@ -54,12 +54,12 @@
       <div class="mcards pad" id="mrows"></div>
       </div>
       <div id="hold-pane" hidden>
-        <div class="row pad" style="padding-top:0"><span class="small mute">持仓票手动添加，和自选分开；可做T股数 = 持仓的三分之一。点股票前面的 ＋ 展开分时 / 分钟K线、相对大盘强弱分和高抛 / 低吸参考价（只在页面上显示，不推送）。</span>
+        <div class="row pad" style="padding-top:0"><span class="small mute">持仓票手动添加，和自选分开；可做T股数 = 持仓的三分之一。点股票前面的“分时”，浮窗里看分时 / 分钟K线、强弱分和高抛 / 低吸参考价（只在页面上显示，不推送）。</span>
           <span class="spacer"></span><button class="btn primary" id="add-hold">＋ 添加持仓</button></div>
         <div class="scroll desk">
-          <table>
+          <table class="fz fz2">
             <thead><tr>
-              <th style="width:34px"></th><th>股票</th><th class="r">现价</th><th class="r">涨跌</th><th class="r">持仓（股）</th><th class="r">成本价</th><th class="r">浮动盈亏</th>
+              <th></th><th>股票</th><th class="r">现价</th><th class="r">涨跌</th><th class="r">持仓（股）</th><th class="r">成本价</th><th class="r">浮动盈亏</th>
               <th class="r" title="做T仓位不超过持仓的三分之一，按 100 股取整">可做T（≤ 1/3）</th><th>相对大盘强弱 · 参考价</th>
               <th><span class="main-h2">量价</span>分</th><th>结论</th><th>信号跟踪</th><th></th>
             </tr></thead>
@@ -74,9 +74,10 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261224a"></script>
+<script src="assets/app.js?v=20261224b"></script>
 <script src="assets/lightweight-charts.js"></script>
 <script>
+document.querySelectorAll(".scroll.desk").forEach(x => x.addEventListener("scroll", () => x.classList.toggle("moved", x.scrollLeft > 0), { passive: true }));
 let DATA = null, OV = null, basis = "close", sortDesc = null, QT = {}, LIVE = false, HOLD = null;
 let TAB = location.hash === "#hold" ? "hold" : "watch";
 // 现价、涨跌优先用实时行情，取不到时用最近收盘

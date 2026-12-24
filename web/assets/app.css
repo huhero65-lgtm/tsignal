@@ -41,6 +41,13 @@ tr:last-child td{border-bottom:none}
 tbody tr:hover{background:#FAFAF8}
 th.r,td.r{text-align:right}
 .scroll{overflow-x:auto}
+/* 冻结左边的股票名（2026-12-24 用户）：左右滑动时一直看得到这一行是哪只；fz2 = 前面还有一列“分时”按钮，一起冻结 */
+.fz{border-collapse:separate;border-spacing:0}
+.fz th:first-child,.fz td:first-child:not([colspan]),.fz2 th:nth-child(2),.fz2 td:nth-child(2){position:sticky;left:0;z-index:2;background:#FFF}
+.fz2 th:first-child,.fz2 td:first-child:not([colspan]){width:76px;min-width:76px;max-width:76px;box-sizing:border-box;padding-right:4px}
+.fz2 th:nth-child(2),.fz2 td:nth-child(2){left:76px}
+.fz tbody tr:hover td:not([colspan]){background:#FAFAF8}
+.moved .fz:not(.fz2) :is(th,td:not([colspan])):first-child,.moved .fz2 :is(th,td):nth-child(2){box-shadow:6px 0 8px -6px rgba(0,0,0,.22);clip-path:inset(0 -12px 0 0)}
 .pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;white-space:nowrap}
 .pill.sell{background:var(--sell);color:#FFF}.pill.buy{background:var(--buy);color:#FFF}
 .pill.sell-l{background:var(--sell-bg);color:var(--sell)}.pill.buy-l{background:var(--buy-bg);color:var(--buy)}
