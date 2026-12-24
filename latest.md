@@ -1,6 +1,6 @@
-# 部署 7a4fc234 · 2026-12-23 21:30:11 · success
+# 部署 e7ea4cd0 · 2026-12-24 11:07:34 · success
 
-提交：文档 4.43 日内方向多年重测（未达标）、4.44 分时顶背离多年检验（高抛点可靠、单独做T打平）；页面说明换成七年数据
+提交：顶背离研究加 OBV 背离、双背离（MACD + OBV）、KDJ 高位死叉、KDJ 顶背离（规则和加到图上的标准跑之前写定）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-141 passed, 167 warnings in 144.91s (0:02:24)
+141 passed, 167 warnings in 139.08s (0:02:19)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 4.0G（已用 90%）
+磁盘剩余 3.8G（已用 90%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-141 passed, 167 warnings in 298.52s (0:04:58)
+141 passed, 167 warnings in 287.89s (0:04:47)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 7a4fc234fa8478ecdd34d5d54dc346fdcaa2b04a
+✓ 已启用版本 e7ea4cd08ec6ea10d05acd290d14150ea85d3fb1
 ```
 
 ## 服务器状态
 
 ```
-版本：7a4fc234fa8478ecdd34d5d54dc346fdcaa2b04a
+版本：e7ea4cd08ec6ea10d05acd290d14150ea85d3fb1
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,30 +173,30 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                        LEFT LAST                              PASSED UNIT                        ACTIVATES
-Wed 2026-12-23 21:30:30 CST  13s Wed 2026-12-23 21:25:30 CST 4min 46s ago tsignal-feed.timer          tsignal-feed.service
-Thu 2026-12-24 09:00:05 CST  11h Wed 2026-12-23 14:59:05 CST       6h ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-24 09:14:00 CST  11h Wed 2026-12-23 09:14:00 CST      12h ago tsignal-auction.timer       tsignal-auction.service
-Thu 2026-12-24 11:00:00 CST  13h Wed 2026-12-23 14:30:00 CST       7h ago tsignal-intraday.timer      tsignal-intraday.service
-Thu 2026-12-24 15:30:00 CST  17h Wed 2026-12-23 15:30:00 CST       6h ago tsignal-close.timer         tsignal-close.service
+NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
+Thu 2026-12-24 11:08:05 CST      23s Thu 2026-12-24 11:07:05 CST      36s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-24 14:30:00 CST 3h 22min Thu 2026-12-24 11:00:00 CST     7min ago tsignal-intraday.timer      tsignal-intraday.service
+Thu 2026-12-24 15:30:00 CST 4h 22min Wed 2026-12-23 15:30:00 CST      19h ago tsignal-close.timer         tsignal-close.service
+Thu 2026-12-24 15:35:00 CST 4h 27min Wed 2026-12-23 15:35:00 CST      19h ago tsignal-market.timer        tsignal-market.service
+Thu 2026-12-24 17:10:00 CST       6h Wed 2026-12-23 17:40:00 CST      17h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-成分股失败，改用数据中心：东方财富不可用（clist）：最近断连，暂用备用数据
-[sector_export] 导出 ok 4 个板块，已写进 Supabase
 ok 
-[sector_export] 导出 ok 4 个板块，已写进 Supabase
+[auction] 交易日检查 ok 
+[auction] 竞价快照 ok 12 次，平均每次 5582 只；自选股 9:20 后加拍 15 次；同花顺实时竞价对照 297 条
+[auction] 竞价指标 ok 5445 只有竞价成交；按 v2（v1 + 匹配量按全市场前 30%、未匹配买单 ≥ 100 万，待验证） 标记抢筹 6 只，自选股没有
+[auction] 同花顺异动标签 ok 895 条，其中竞价抢筹 198 只，自选股 3 只：格尔软件、飞天诚信、恒而达
+[auction] 同花顺核对 ok 官方竞价终态 5222 只
 ok 
-取回文章：复盘 ['2026-12-23']，板块点评 []
-[review_push] 找文章 ok 全文发群
-[review_push] 推送 ok 1 条（文字）
-取回文章：复盘 []，板块点评 ['2026-12-23']
-/srv/tsignal/backup/tsignal-20261223.db
+2026-12-24 09:30:06 到价提醒 3 条
+2026-12-24 09:30:06 quant-tick 成交 3 笔
+2026-12-24 09:30:06 底部放量 成交 1 笔，新选股 0 只
+[intraday] 交易日检查 ok 
+[intraday] 取实时行情 ok 32/32（1 只停牌：珂玛科技）
+[intraday] 估算分 ok 18 条预警，按现价收盘会出 4 个信号
+[intraday] 推送 ok 2 条
+ok 
 
-/dev/vda2        40G   34G  4.0G  90% /
-Mem:            3723        1072        1870           3        1042        2650
+/dev/vda2        40G   34G  3.8G  90% /
+Mem:            3723        1159        1612           3        1214        2563
 ```
