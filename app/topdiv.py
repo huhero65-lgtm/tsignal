@@ -62,7 +62,7 @@ def compute(symbol, freq, m1=None, m5=None, closed_until=None):
         info = {}
         hits = scan_day(o, h, l, c, dif, dea, ids, times, band, k, gap, gwin, hold, info)
         pt = lambda p: {"t": times[p[0]], "price": round(float(h[ids[p[0]]]), 3), "dif_t": times[p[3]], "dif": round(float(p[2]), 4)}  # noqa: E731
-        w = lambda p: float(sum(bars[ids[x]].get("vol") or 0 for x in range(max(0, p[0] - k), min(len(ids), p[0] + k + 1))))  # noqa: E731
+        w = lambda p: float(sum(bars[ids[x]].get("vol") or 0 for x in range(max(0, p[0] - k), p[0] + 1)))  # noqa: E731  只用到高点那根，不看后面
         # V0 = 价格碰到前高、这根 DIF 不到前高时的 90%：背离，可以高抛（用户：明显背离了就可以卖，不一定等死叉）；V2 = 之后死叉确认
         for v, kind in (("V0", "背离"), ("V2", "死叉确认")):
             if v not in hits or not info.get(v):

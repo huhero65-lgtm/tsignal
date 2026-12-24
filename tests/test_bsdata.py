@@ -529,3 +529,41 @@ def test_topdiv_compute_m5():
     e0 = [e for e in ev if e["var"] == "V0"][0]
     assert e0["dif_ratio"] < 0.9 and e0["p2"]["price"] >= e0["p1"]["price"] * 0.999 and e0["vol_ratio"] < 1
     assert topdiv.compute("600519.SH", "m30")["ok"] is False
+
+
+def test_tresearch10_no_lookahead_and_run(env):
+    import datetime as _dt
+    import numpy as np
+    from app import tresearch10 as T
+    rng = np.random.default_rng(3)
+    d0, days = _dt.date(2023, 7, 3), []
+    while len(days) < 480:
+        if d0.weekday() < 5:
+            days.append(d0.isoformat())
+        d0 += _dt.timedelta(days=1)
+    for sym in ("600519.SH", "000001.SZ", "300750.SZ"):
+        rows, px = [], 20.0
+        for d in days:
+            for t in T.SLOTS:
+                o = px; px = px * (1 + rng.normal(0, 0.003))
+                rows.append({"dt": f"{d} {t}", "open": o, "high": max(o, px) * 1.001, "low": min(o, px) * 0.999, "close": px, "vol": float(rng.integers(500, 5000))})
+        bsdata.save(sym, rows, "b5h")
+    T.run()
+    r = T.status()
+    assert r["state"]["msg"] == "完成", r["state"]
+    for k in ("top", "bottom"):
+        s = r["result"][k]["rules"]["touch E1"]["train"]
+        assert s["n"] > 100 and abs(s["edge"]) < 0.003          # 随机游走：没有优势
+    # 特征不偷看：截掉后面的K线，已有的不变
+    b = bsdata.load("600519.SH", "b5h")[:48 * 12]
+    o, h, l, c, v = (np.array([x[k] for x in b], float) for k in ("open", "high", "low", "close", "vol"))
+    slot = np.tile(np.arange(48), 12)
+
+    def go(n):
+        nd = -(-n // 48); d0 = np.array([48 * k for k in range(nd)] + [n])
+        dif = T._ema(c[:n], 12) - T._ema(c[:n], 26); K, D = T._kd(h[:n], l[:n], c[:n])
+        return T._scan(o[:n], h[:n], l[:n], c[:n], v[:n], slot[:n], d0, np.full(nd, .01), nd, dif, T._ema(dif, 9), K, D, np.full(nd, 20.), np.zeros(nd))
+    F, G = go(576)
+    for n in (500, 520, 541):
+        f, g = go(n)
+        assert np.array_equal(F[:n], f, equal_nan=True) and np.array_equal(G[:n], g)
