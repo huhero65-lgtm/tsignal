@@ -570,3 +570,28 @@ def test_tresearch10_no_lookahead_and_run(env):
     for n in (500, 520, 541):
         f, g = go(n)
         assert np.array_equal(F[:n], f, equal_nan=True) and np.array_equal(G[:n], g)
+
+
+def test_tresearch11_no_edge_and_no_lookahead():
+    """看大盘做T：随机游走上扣成本不该赚钱；进场只用当时及以前的大盘。"""
+    import numpy as np
+    from app import tresearch11 as t11
+    from app.tresearch10 import SLOTS
+    rng = np.random.default_rng(3); days = [f"{y}-{m:02d}-{d:02d}" for y in (2022, 2024, 2025) for m in range(1, 13) for d in range(1, 21)]
+    mk = rng.normal(0, .0012, (len(days), 48))
+    def load(sym):
+        r = np.random.default_rng(int(sym)); p = 20.0; out = []
+        for i, d in enumerate(days):
+            for k, t in enumerate(SLOTS):
+                o = p; p = o * (1 + mk[i, k] + r.normal(0, .002)); out.append({"dt": f"{d} {t}:00", "open": o, "high": max(o, p) * 1.0005, "low": min(o, p) * .9995, "close": p})
+        return out
+    res = t11.study(*t11.panel([str(i) for i in range(31)], load))
+    assert set(res["best"]) == {"先卖", "先买"}
+    for b in res["best"].values():
+        assert not b["pass"] and abs(b["test"]["gross"]) < .003
+    m = np.cumsum(mk[0]) * 3
+    for rn, x in t11.SELL + t11.BUY:
+        s = t11.entry(m, rn, x)
+        if s >= 0:
+            z = m.copy(); z[s + 1:] = 9
+            assert t11.entry(z, rn, x) == s

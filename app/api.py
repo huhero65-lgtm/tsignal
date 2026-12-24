@@ -523,6 +523,19 @@ def tresearch10_result(u=Depends(admin_user)):
     return tresearch10.status()
 
 
+@r.post("/admin/tresearch11")
+def tresearch11_start(u=Depends(admin_user)):
+    """分时顶、底分开分析（不偷看的对照），低优先级子进程。"""
+    from . import tresearch11
+    return tresearch11.start()
+
+
+@r.get("/admin/tresearch11")
+def tresearch11_result(u=Depends(admin_user)):
+    from . import tresearch11
+    return tresearch11.status()
+
+
 @r.post("/admin/tresearch9")
 def tresearch9_start(src: str = "b5h", u=Depends(admin_user)):
     """分时顶背离（价格新高 MACD 没新高 + 死叉 / 金叉失败）事先定好规则的检验，低优先级子进程。src = b5h / b5 / m1。"""

@@ -858,7 +858,7 @@ const Intra = (() => {
       const ev = (TD.events || []).filter(e => (e.d || day) === day), pct = x => x == null ? "—" : Math.round(x * 100) + "%";
       if (ev.length) st += `<div class="banner warn" style="margin-top:6px"><b>MACD 背离</b>：` + ev.map(e => {
         const top = e.side !== "bottom";
-        return e.var === "V0" ? `<b style="color:var(--${top ? "sell" : "buy"})">${e.t} ${top ? "顶背离 卖" : "底背离 买"} ${T.px(e.price)}</b>（前${top ? "高" : "低"} ${e.p1.t} ${T.px(e.p1.price)}，DIF 只有那时的 ${pct(e.dif_ratio)}，量 ${pct(e.vol_ratio)}）` : `${e.t} ${e.kind}`;
+        return e.var === "V0" ? `<b style="color:var(--${top ? "sell" : "buy"})">${e.t} ${top ? "顶背离 卖" : "底背离 买"} ${T.px(e.price)}</b>（前${top ? "高" : "低"} ${e.p1.t} ${T.px(e.p1.price)}，${e.dif_ratio < 0 ? `DIF 已经转${top ? "负" : "正"}` : `DIF 只有那时的 ${pct(e.dif_ratio)}`}，量 ${pct(e.vol_ratio)}）` : `${e.t} ${e.kind}`;
       }).join("；") + `。<span class="small">只作提醒：2020–2026 年 125 只的检验里，在背离处做和同一时刻随便做差不多，单靠它做T不够成本。</span></div>`;
     }
     if (VP.ok) {
