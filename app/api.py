@@ -553,6 +553,32 @@ def tresearch12_result(u=Depends(admin_user)):
     return tresearch12.status()
 
 
+@r.post("/admin/tresearch13")
+def tresearch13_start(u=Depends(admin_user)):
+    """分时顶、底分开分析（不偷看的对照），低优先级子进程。"""
+    from . import tresearch13
+    return tresearch13.start()
+
+
+@r.get("/admin/tresearch13")
+def tresearch13_result(u=Depends(admin_user)):
+    from . import tresearch13
+    return tresearch13.status()
+
+
+@r.post("/admin/tresearch14")
+def tresearch14_start(u=Depends(admin_user)):
+    """分时顶、底分开分析（不偷看的对照），低优先级子进程。"""
+    from . import tresearch14
+    return tresearch14.start()
+
+
+@r.get("/admin/tresearch14")
+def tresearch14_result(u=Depends(admin_user)):
+    from . import tresearch14
+    return tresearch14.status()
+
+
 @r.post("/admin/tresearch9")
 def tresearch9_start(src: str = "b5h", u=Depends(admin_user)):
     """分时顶背离（价格新高 MACD 没新高 + 死叉 / 金叉失败）事先定好规则的检验，低优先级子进程。src = b5h / b5 / m1。"""

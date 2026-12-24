@@ -622,3 +622,52 @@ def test_tresearch12_live_matches_study_and_no_edge(tmp_path, monkeypatch):
     m = {t: float(v) for t, v in zip(SLOTS, np.linspace(.01, -.02, 48))}
     s = t12.signal(b[:48 * 9], days[8], m, {"model": "B", "th": -9, "gate": "any"}, bst)
     assert s and "09:45" <= s["t"] <= "14:00" and abs(s["ret"]) < .1
+
+
+def test_tresearch13_scores_match_and_random_no_edge():
+    """缠论下单时间：估算分用完整K线算 = 线上缠论分；回放和线上 replay 一致；随机游走上不达标。"""
+    import numpy as np
+    import pandas as pd
+    import indicators as ind
+    from app import params, signals, tresearch13 as t13
+    from app.tresearch10 import SLOTS
+    days = [str(d.date()) for d in pd.bdate_range("2021-06-01", "2026-06-30")]
+    def make(seed):
+        r = np.random.default_rng(seed); e = r.normal(0, .003, (len(days), 48)); lp = np.cumsum(e.ravel()).reshape(e.shape)
+        c = 20 * np.exp(lp); o = np.r_[20.0, c.ravel()[:-1]].reshape(e.shape); h = np.maximum(o, c) * 1.0005; l = np.minimum(o, c) * .9995
+        bars = [{"dt": f"{d} {t}:00", "open": o[i, k], "high": h[i, k], "low": l[i, k], "close": c[i, k], "vol": 1000} for i, d in enumerate(days) for k, t in enumerate(SLOTS)]
+        return pd.DataFrame({"date": days, "open": o[:, 0], "high": h.max(1), "low": l.min(1), "close": c[:, -1], "amount": 1e8}), bars
+    items = [(str(i), *make(i), i % 2 == 0) for i in range(8)]
+    g = ind.compute_all(items[0][1]); h, l, c, a = (g[k].to_numpy(float) for k in ("high", "low", "close", "atr"))
+    s, ea = t13.est_scores(h, l, c, a, h, l, c)
+    assert np.allclose(s[62:], g["score_chan"].to_numpy()[62:]) and np.allclose(ea[62:], a[62:])
+    o = g["open"].to_numpy(float); Q = params.BASE; sell, bot = Q["thresholds"]["chan"]
+    P = {**Q}
+    ev, _ = signals.replay(days, o, c, a, g["score_chan"].to_numpy(float), "x_chan", lambda d: {**P, "thresholds": {"x_chan": [sell, bot]}}, 80)
+    x = t13.pairs(c, g["score_chan"].to_numpy(float), a, np.r_[o[1:], np.nan], 80, float(sell), float(bot), float(Q["tp_atr"]), float(Q["sl_atr"]), int(Q["max_days"]))
+    assert [e.idx for e in ev if e.role == "open"][:len(x[0])] == x[0].tolist() and [e.idx for e in ev if e.role == "close"][:len(x[1])] == x[1].tolist()
+    res = t13.study(items)
+    assert res["meta"]["events"] > 100 and abs(res["next_day"]["10:00 价"]["train"]["mean"]) < .003
+    assert not res.get("best", {}).get("pass")
+
+
+def test_tresearch14_no_lookahead_and_random_no_edge():
+    """四大战法：标记不看后面；每条都会出现；随机游走上不达标。"""
+    import numpy as np
+    import pandas as pd
+    from app import tresearch14 as t14
+    from app.tresearch10 import SLOTS
+    days = [str(d.date()) for y in ("2022", "2024", "2025") for d in pd.bdate_range(f"{y}-01-01", f"{y}-12-31")[:200]]
+    def load(sym):
+        r = np.random.default_rng(int(sym)); p = 20.0; out = []
+        for d in days:
+            for t in SLOTS:
+                o = p; p = o * (1 + r.normal(0, .004)); out.append({"dt": f"{d} {t}:00", "open": o, "high": max(o, p) * (1 + abs(r.normal(0, .001))), "low": min(o, p) * (1 - abs(r.normal(0, .001))), "close": p, "vol": 1000 * r.uniform(.3, 2)})
+        return out
+    b = load("1"); n = 48 * 60 + 30
+    for side in (-1, 1):
+        G, G2 = t14.marks(t14.prep(b), side), t14.marks(t14.prep(b[:n]), side)
+        assert (G[:n] == G2).all() and np.delete(G[:, :12], 1, 1).any(0).all()      # 震荡市偏离很少见，随机数据里不一定有
+    res = t14.study([str(i) for i in range(20)], load)
+    for k in ("先卖", "先买"):
+        assert not res[k]["best"]["pass"] and abs(res[k]["rules"]["rsi E3"]["train"]["edge"]) < .003 and abs(res[k]["rules"]["dev E4"]["train"]["edge"]) < .003
