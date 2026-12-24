@@ -293,9 +293,9 @@ function openIntra(sym, freq, list) {
 function switchHold(from, to) { if (to && to !== from) openIntra(to, Intra.freqOf(from)); }
 function wireToggles() { document.querySelectorAll("[data-tog],[data-tog-m]").forEach(b => b.onclick = () => openIntra(b.dataset.tog || b.dataset.togM, null, HOLD.rows)); }
 async function showLedger() {
-  const L = await T.api("/api/orders/ledger"), st = x => x.n ? `${x.n} 轮，赚 ${x.win} 轮，平均 ${T.pct(x.avg, 2)}` : "还没有完成的";
-  T.popup("模拟记账 · 日K做T（缠论）", box => { box.innerHTML = `<div class="pad"><p><b>14:30 预信号当天做</b>：${st(L.A)}<br><b>收盘确认、次日开盘做</b>：${st(L.B)}</p>
-    <p class="small mute">${L.start} 起，你的自选和持仓。每轮已扣 0.13%。当天做的规则：按 14:30 当时价格成交；开仓后收盘没确认，次日开盘还原；平仓信号收盘才出，次日开盘平。几十轮以上才看得出好坏。</p></div>
+  const L = await T.api("/api/orders/ledger"), st = (x, o) => (x.n ? `完成 ${x.n} 轮，赚 ${x.win} 轮，平均 ${T.pct(x.avg, 2)}` : "还没有完成的") + (o && o.n ? `；进行中 ${o.n} 轮，目前平均 ${T.pct(o.avg, 2)}` : "");
+  T.popup("模拟记账 · 日K做T（缠论）", box => { box.innerHTML = `<div class="pad"><p><b>14:30 预信号当天做</b>：${st(L.A, L.Ao)}<br><b>收盘确认、次日开盘做</b>：${st(L.B, L.Bo)}</p>
+    <p class="small mute">${L.start} 起，你的自选和持仓。每轮已扣 0.13%。当天做的规则：按 14:30 当时价格成交；开仓后收盘没确认，次日开盘还原；平仓信号收盘才出，次日开盘平。只算当时真的算过预信号的票和日子。赚的往往先平掉，所以要连进行中的一起看；几十轮以上才看得出好坏。</p></div>
     <div class="scroll"><table><thead><tr><th>股票</th><th>方向</th><th>开仓</th><th>平仓</th><th class="r">这一轮</th><th>怎么结束</th></tr></thead><tbody>${L.rounds.map(r => `<tr><td><b>${T.esc(r.stock)}</b></td><td>${r.direction}</td><td>${r.d0.slice(5)} ${T.px(r.p0)}</td><td>${r.d1 ? r.d1.slice(5) : "现在"} ${T.px(r.p1)}</td><td class="r num">${T.pctc(r.ret, 2)}</td><td class="small">${r.why}</td></tr>`).join("")}</tbody></table></div>`; });
 }
 // 日K做T（缠论）当天的下单清单：11:00 / 14:30 出预信号就下单（2026-12-24 用户：当天操作，不等第二天）；和分时做T分开，不画到分时图上
@@ -316,7 +316,8 @@ async function loadPlan() {
       <b>${T.esc(x.stock)}　${x.side === "sell" ? "卖出" : "买入"}</b>　${x.direction}${x.role === "close" ? "平仓" + (x.reason ? "（" + x.reason + "）" : "") : "开仓"}
       <span class="small">　${Object.entries(x.slots).sort().map(([t, p]) => `${t} ${T.px(p)}`).join(" → ") || "收盘 " + T.px(x.close)}　<b>${ST[x.state][0]}</b></span>${past(x)}</button>`;
   const G = P.ledger || {}, has = G.A && (G.A.n || G.open);
-  const led = has ? `<div class="small mute" style="margin-top:10px">模拟记账（${G.start} 起，每轮扣 0.13%）：14:30 当天做 <b>${G.A.n}</b> 轮${G.A.n ? `，赚 ${G.A.win} 轮，平均 ${T.pct(G.A.avg, 2)}` : ""}${G.open ? `，进行中 ${G.open} 轮` : ""}；次日开盘做 ${G.B.n} 轮${G.B.n ? `，平均 ${T.pct(G.B.avg, 2)}` : ""}　<button class="btn sm" id="led">看明细</button></div>` : "";
+  const side = (x, o) => `${x.n + (o ? o.n : 0)} 轮${x.n ? `，完成 ${x.n} 轮平均 ${T.pct(x.avg, 2)}` : ""}${o && o.n ? `，进行中 ${o.n} 轮目前平均 ${T.pct(o.avg, 2)}` : ""}`;
+  const led = has ? `<div class="small mute" style="margin-top:10px">模拟记账（${G.start.slice(5)} 起，每轮扣 0.13%）　<b>14:30 当天做</b> ${side(G.A, G.Ao)}　<b>次日开盘做</b> ${side(G.B, G.Bo)}　<button class="btn sm" id="led">看明细</button></div>` : "";
   const last = P.ran[P.ran.length - 1];
   const sub = P.closed ? "收盘已确认完" : last ? `${last} 刚按现价算过；${last} 的预信号约 ${Math.round(P.keep * 100)}% 到收盘还在${last === "11:00" ? "，14:30 再算一次" : ""}` : "";
   el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="pad"><b>日K做T（缠论）· ${P.today ? "今天" : P.date.slice(5)}的预信号</b> <span class="small mute">${sub}</span>

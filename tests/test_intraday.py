@@ -332,6 +332,7 @@ def test_order_history_and_ledger(env, monkeypatch):
     for d, (o, c) in zip(ds, px):
         db.ex("INSERT INTO bars(symbol,date,open,high,low,close,amount) VALUES(?,?,?,?,?,?,1)", (S, d, o, max(o, c), min(o, c), c))
         db.ex("INSERT INTO run(date, task, status, started) VALUES(?,'intraday','ok',?)", (d, d + "T14:30:01")); db.ex("INSERT INTO run(date, task, status, started) VALUES(?,'close','ok',?)", (d, d + "T15:31:01"))
+        db.ex("INSERT INTO score(symbol,date,indicator,basis,score) VALUES(?,?,'chan','est',0)", (S, d))
     def e(d, side, role, p):
         with db.tx() as c:
             orders.save(c, d, "14:30", [(d, S, "chan", side, "short", role, "", 50, p)])
@@ -344,4 +345,5 @@ def test_order_history_and_ledger(env, monkeypatch):
     assert "没确认" in r[ds[0]]["why"] and abs(r[ds[0]]["ret"] - (1 - 11 / 10.5 - .0013)) < 1e-9 and abs(r[ds[2]]["ret"] - (1 - 9 / 12.5 - .0013)) < 1e-9
     assert abs(L["B"]["avg"] - (1 - 9 / 11 - .0013)) < 1e-9
     h = orders.history([S], pool=[])[(S, "short")]; assert h["n"] == h["win"] == 1 and abs(h["avg"] - L["B"]["avg"]) < 1e-9 and orders.history([S], pool=[])[(S, "long")]["n"] == 0
-    e(ds[4], "sell", "open", 9.2); sg(ds[4], "sell", "open", 2, None); assert orders.ledger([S])["open"] == 1 and orders.round_now(S, 9) is None
+    e(ds[4], "sell", "open", 9.2); sg(ds[4], "sell", "open", 2, None); assert orders.ledger([S])["open"] == 1 and orders.ledger([S])["Ao"]["n"] == 1 and orders.round_now(S, 9) is None
+    db.ex("DELETE FROM score WHERE symbol=? AND date<=?", (S, ds[3])); L = orders.ledger([S]); assert L["A"]["n"] == L["B"]["n"] == 0      # 当时没算过预信号的不算

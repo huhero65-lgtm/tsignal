@@ -382,7 +382,7 @@ def orders_plan(u=Depends(current_user)):
         x["hist"] = H.get((x["symbol"], {"正T": "short", "反T": "long"}.get(x["direction"]))) if x["role"] == "open" else None
         x["round"] = orders.round_now(x["symbol"], last) if x["role"] == "close" else None
     L = orders.ledger(_my_symbols(u))
-    p["ledger"] = {k: L.get(k) for k in ("start", "A", "B", "open")}
+    p["ledger"] = {k: L.get(k) for k in ("start", "A", "B", "open", "Ao", "Bo")}
     return p
 
 

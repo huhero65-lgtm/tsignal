@@ -92,7 +92,8 @@ def round_now(symbol, price):
 def ledger(symbols):
     """模拟记账（2026-12-24 用户同意）：两种做法，同样的票、同样的日子。每次现算，不占表。
     A 当天做 = 14:30 预信号按当时价格成交；开仓的收盘没确认 → 次日开盘还原；平仓的盘中没预信号、收盘才出 → 次日开盘平。收盘才出的开仓不做。
-    B 次日做 = 收盘确认、次日开盘成交。只算有 14:30 预信号记录以来的。"""
+    B 次日做 = 收盘确认、次日开盘成交。
+    两边只算当时真的算过 14:30 预信号的票和日子（后来才加进自选的，补算出来的旧信号不算，不然是事后挑的）；进行中的也给出目前平均，免得只看见先赚了平掉的。"""
     main = params.main_indicator()
     ph = ",".join("?" * len(symbols)) or "''"
     est = {}
@@ -106,8 +107,9 @@ def ledger(symbols):
     start = runs[0]; sig = {}
     for r in db.q(f"SELECT * FROM signal WHERE indicator=? AND date>=? AND symbol IN ({ph})", (main, start, *symbols)):
         sig[(r["symbol"], r["date"])] = r
+    cover = {(r["symbol"], r["date"]) for r in db.q(f"SELECT symbol, date FROM score WHERE basis='est' AND indicator=? AND date>=? AND symbol IN ({ph})", (main, start, *symbols))}
     done = {r["date"] for r in db.q("SELECT DISTINCT date FROM run WHERE task IN ('close','rescore') AND status='ok' AND date>=?", (start,))}
-    rounds, b = [], []
+    rounds, b, bo = [], [], []
     for s in symbols:
         days = db.q("SELECT date, open, close FROM bars WHERE symbol=? AND date>=? ORDER BY date", (s, start)); pos = None; todo = None; bp = None; btodo = None
         sgn = lambda d: -1 if d == "short" else 1      # noqa: E731
@@ -123,17 +125,19 @@ def ledger(symbols):
                     bp = {"direction": btodo["direction"], "p": x["open"]}
                 elif bp:
                     b.append((x["open"] / bp["p"] - 1) * sgn(bp["direction"]) - COST); bp = None
-            btodo = c
+            btodo = c if c and (c["role"] == "close" or (s, d) in cover) else None
             if pos and e and e["role"] == "close" and e["direction"] == pos["direction"]:
                 shut(d, e["price"], "14:30 平仓"); pos = None
             elif pos and c and c["role"] == "close" and c["direction"] == pos["direction"]:
                 todo = "收盘才出平仓，次日开盘平"
-            elif not pos and e and e["role"] == "open":
+            elif not pos and e and e["role"] == "open" and (s, d) in cover:
                 pos = {"direction": e["direction"], "d": d, "p": e["price"]}
                 if d in done and not (c and c["role"] == "open" and c["side"] == e["side"]):
                     todo = "收盘没确认，次日开盘还原"
+        if bp and days:
+            bo.append((days[-1]["close"] / bp["p"] - 1) * sgn(bp["direction"]) - COST)
         if pos and days:
             px = days[-1]["close"]
             rounds.append({"symbol": s, "direction": pos["direction"], "d0": pos["d"], "p0": pos["p"], "d1": None, "p1": px, "why": "进行中", "ret": (px / pos["p"] - 1) * sgn(pos["direction"]) - COST})
     fin = [r["ret"] for r in rounds if r["d1"]]
-    return {"start": start, "A": _stat(fin), "B": _stat(b), "open": sum(1 for r in rounds if not r["d1"]), "rounds": sorted(rounds, key=lambda r: (r["d1"] or "9", r["d0"]), reverse=True)}
+    return {"start": start, "A": _stat(fin), "B": _stat(b), "open": sum(1 for r in rounds if not r["d1"]), "Ao": _stat([r["ret"] for r in rounds if not r["d1"]]), "Bo": _stat(bo), "rounds": sorted(rounds, key=lambda r: (r["d1"] or "9", r["d0"]), reverse=True)}
