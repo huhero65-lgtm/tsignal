@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的自选 · 做T信号</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/app.css?v=20261224c">
+<link rel="stylesheet" href="assets/app.css?v=20261224d">
 </head>
 <body>
 <div class="layout">
@@ -75,7 +75,7 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261224c"></script>
+<script src="assets/app.js?v=20261224d"></script>
 <script src="assets/lightweight-charts.js"></script>
 <script>
 document.querySelectorAll(".scroll.desk").forEach(x => x.addEventListener("scroll", () => x.classList.toggle("moved", x.scrollLeft > 0), { passive: true }));
@@ -287,21 +287,21 @@ function openIntra(sym, freq, list) {
   const r = ILIST.find(x => x.symbol === sym);
   if (!r) return;
   if (HBOX) { Intra.unmountAll(); Intra.mount(r, HBOX, freq); return; }
-  T.popup("分时图 · 做T", box => { HBOX = box; Intra.mount(r, box, freq); }, () => { Intra.unmountAll(); HBOX = null; });
+  T.popup("分时做T（当天开、当天还原）", box => { HBOX = box; Intra.mount(r, box, freq); }, () => { Intra.unmountAll(); HBOX = null; });
 }
 // 在图上直接换股票：浮窗不关，周期不变
 function switchHold(from, to) { if (to && to !== from) openIntra(to, Intra.freqOf(from)); }
 function wireToggles() { document.querySelectorAll("[data-tog],[data-tog-m]").forEach(b => b.onclick = () => openIntra(b.dataset.tog || b.dataset.togM, null, HOLD.rows)); }
-// 缠论信号接下来在哪天、几点下单（2026-12-24 用户：要盘中看到下单位置）；点股票名直接开分时图
+// 日K做T（缠论）接下来在哪天、几点下单；和分时做T分开（2026-12-24 用户：别搞混），所以只放在列表上方，不画到分时图上
 async function loadPlan() {
   const el = document.getElementById("plan");
   let P; try { P = await T.api("/api/orders/plan"); } catch (e) { return; }
   el.hidden = !P.rows.length;
   if (!P.rows.length) return;
   const one = x => `<button class="btn sm" data-plan="${x.symbol}" style="border-color:var(--${x.side});color:var(--${x.side})"><b>${T.esc(x.stock)}</b>　${x.side === "sell" ? "10:30 卖" : "开盘买"} · ${x.direction}${x.role === "close" ? "平仓" + (x.reason ? "（" + x.reason + "）" : "") : "开仓"}</button>`;
-  el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="pad"><b>${P.today ? "今天" : P.date.slice(5) + " "}要下单（缠论）</b> <span class="small mute">${P.from.slice(5)} 收盘确认的信号；点一下看分时图上的下单位置</span>
+  el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="pad"><b>日K做T（缠论）· ${P.today ? "今天" : P.date.slice(5) + " "}要下单</b> <span class="small mute">${P.from.slice(5)} 收盘确认的信号，一般拿几天，和当天还原的分时做T是两回事；点一下看日K</span>
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">${P.rows.map(one).join("")}</div></div></section>`;
-  el.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => openIntra(b.dataset.plan, "line", P.rows.map(x => ({ symbol: x.symbol, name: x.stock, code: x.symbol.slice(0, 6) }))));
+  el.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => T.openPage("stock.html?s=" + b.dataset.plan));
 }
 
 // ---------------- 每行的做T状态 + 新提示提醒（盘中每 30 秒） ----------------
@@ -847,14 +847,6 @@ const Intra = (() => {
       seg(a0, e.p1.price, a1, e.p2.price, "right");
       seg(d0, e.p1.dif, d1, e.p2.dif, "macd");
     });
-    // 缠论下单位置：前一天收盘确认的信号，买 = 开盘那根，卖 = 10:30 那根；当天 11:00 / 14:30 的临时信号标“临时”
-    const OD = D.orders || [], odb = o => B.find(x => (x.d || day) === o.d && x.t >= o.t);
-    OD.forEach(o => {
-      const b = odb(o); if (!b) return;
-      const sell = o.side === "sell", est = o.kind === "est";
-      mk.push({ time: ts(b.d || day, b.t), position: sell ? "aboveBar" : "belowBar", color: est ? "#6B7280" : sell ? SELL : BUY, shape: sell ? "arrowDown" : "arrowUp", size: est ? 1 : 3,
-        text: est ? `${o.name}·临时` : `★ 下单：${o.name}` });
-    });
     mk.sort((a, b) => a.time - b.time);
     c.k.setMarkers(line ? [] : mk); c.ln.setMarkers(line ? mk : []);
     c.leg = { B, tt, day, D, mk: mkAt, pc: B.map((b, i) => i ? B[i - 1].c : null),
@@ -890,13 +882,6 @@ const Intra = (() => {
     // 当前状态
     const L = S.latest;
     let st = "";
-    OD.filter(o => o.d === day).forEach(o => {
-      const b = odb(o), sell = o.side === "sell", col = `var(--${o.side})`, what = `${o.direction}${o.role === "close" ? "平仓" + (o.reason ? "（" + o.reason + "）" : "") : "开仓"}`;
-      st += o.kind === "est"
-        ? `<div class="banner" style="margin-bottom:6px;display:block;background:#F4F4F1"><b style="color:${col}">${o.name} · 临时信号</b>（${o.t} 按当时价格 ${T.px(o.price)} 估算，${what}）。收盘确认了才算数。</div>`
-        : `<div class="banner" style="margin-bottom:6px;display:block;border:2px solid ${col}"><b style="color:${col};font-size:15px">今天下单：${o.name}，${sell ? "10:30 左右卖" : "开盘买"}</b>（${o.sig_date.slice(5)} 收盘确认，${what}）
-          ${b ? `，下单位置 <b>${T.px(sell ? b.c : b.o)}</b>，图上标 ★` : "，还没到时间"}。<span class="small mute">${sell ? "历史上等到 10:30 比开盘平均多卖 0.1% 左右" : "历史上越等越贵"}。</span></div>`;
-    });
     if (L) {
       const lab = L.pct >= 98 ? "明显强于大盘" : L.pct <= 2 ? "明显弱于大盘" : L.score >= 40 ? "偏强" : L.score <= -40 ? "偏弱" : "和大盘差不多";
       st += `<div class="banner ${L.pct >= 98 ? "warn" : L.pct <= 2 ? "info" : ""}" style="${L.pct > 2 && L.pct < 98 ? "background:var(--bg,#FAFAF8)" : ""}">
@@ -918,12 +903,17 @@ const Intra = (() => {
         return e.var === "V0" ? `<b style="color:var(--${top ? "sell" : "buy"})">${e.t} ${top ? "顶背离 卖" : "底背离 买"} ${T.px(e.price)}</b>（前${top ? "高" : "低"} ${e.p1.t} ${T.px(e.p1.price)}，${e.dif_ratio < 0 ? `DIF 已经转${top ? "负" : "正"}` : `DIF 只有那时的 ${pct(e.dif_ratio)}`}，量 ${pct(e.vol_ratio)}）` : `${e.t} ${e.kind}`;
       }).join("；") + `。<span class="small">只作提醒：2020–2026 年 125 只的检验里，在背离处做和同一时刻随便做差不多，单靠它做T不够成本。</span></div>`;
     }
+    if (VP.ok && VP.position) {
+      const P = VP.position, buy = P.dir === "反T", col = `var(--${buy ? "buy" : "sell"})`;
+      st = `<div class="banner" style="display:block;margin-bottom:6px;border:2px solid ${col}"><b style="color:${col};font-size:15px">分时做T：${P.t0} ${buy ? "先买" : "先卖"}${P.p0 ? "，下单位置 " + T.px(P.p0) : "，下一根 5 分钟K开盘下单"}</b>
+        ${P.p0 ? `　止盈 <b>${T.px(P.tp_price)}</b>　止损 <b>${T.px(P.sl_price)}</b>　都没碰到就 14:50 ${buy ? "卖出" : "买回"}还原` : ""}
+        <span class="small mute">量价分信号；一年回测照做每轮平均亏约 0.2%，还没有达标，只作参考。</span></div>` + st;
+    }
     if (VP.ok) {
-      const P = VP.position, lv = VP.latest;
+      const lv = VP.latest;
       const done = (VP.pairs || []).filter(p => !p.open && (p.d || VP.day) === VP.day);
       st += `<div class="small" style="margin-top:6px"><b>量价分（5 分钟）${lv ? `${lv.score > 0 ? "+" : ""}${lv.score}</b>（${lv.t}）` : "</b>还没有"}：≥ 88 先卖、≤ −60 先买（一年回测照做每轮平均亏约 0.2%，只作参考）。
-        今天 ${VP.rounds || 0} 轮${done.length ? "：" + done.map(p => `${p.t0} ${p.dir} → ${p.t1} ${p.why} ${(p.ret * 100).toFixed(2)}%`).join("；") : ""}。
-        ${P ? `<b>持有中：${P.dir}</b>（${P.t0} 发出${P.p0 ? `，成交 ${T.px(P.p0)}；止盈 ${T.px(P.tp_price)}、止损 ${T.px(P.sl_price)}，14:50 没碰到就收盘还原` : "，下一根开盘成交"}）` : ""}</div>`;
+        今天 ${VP.rounds || 0} 轮${done.length ? "：" + done.map(p => `${p.t0} ${p.dir} → ${p.t1} ${p.why} ${(p.ret * 100).toFixed(2)}%`).join("；") : ""}。</div>`;
     } else if (VP.msg) st += `<div class="small mute" style="margin-top:6px">${T.esc(VP.msg)}</div>`;
     c.el.querySelector("[data-st]").innerHTML = st || '<div class="small mute">还没有当天走完的 5 分钟K。</div>';
   }

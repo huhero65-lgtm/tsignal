@@ -364,12 +364,6 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     except Exception as e:      # noqa: BLE001
         out["topdiv"] = {"ok": False, "msg": f"顶背离没算出来：{type(e).__name__}"}
     try:
-        from . import orders
-        out["orders"] = orders.points(symbol, out.get("days") or [])
-    except Exception as e:      # noqa: BLE001
-        log.warning("下单位置没取到 %s：%s", symbol, e)
-        out["orders"] = []
-    try:
         out["market"] = intraday.market_line(freq, out.get("days") or [])
     except Exception as e:      # noqa: BLE001
         out["market"] = {"ok": False, "msg": f"大盘线取不到：{type(e).__name__}"}

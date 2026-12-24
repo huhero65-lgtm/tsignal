@@ -1,9 +1,7 @@
-"""缠论信号的盘中下单位置（2026-12-24 用户：盘后推送里写时间没意义，要在盘中的图上看到下单位置）。
+"""日K做T（缠论）接下来哪天、几点下单：自选页列表上方的“要下单”。
 
-- 前一个交易日收盘确认的信号，今天下单：买入 = 开盘，卖出 = 10:30（tresearch13：124 只票，卖出等到 10:30 比开盘平均多卖 0.10%–0.16%，
-  买入等着只会更贵；docs 4.51）。同一只同一天买卖各最多一条。
-- 当天 11:00 / 14:30 的估算信号：标在算出来的那个时刻，写明“临时”，收盘确认才算数。
-只看主指标（缠论）。
+前一个交易日收盘确认的信号，下一个交易日下单：买入 = 开盘，卖出 = 10:30（tresearch13，docs 4.51）。
+和分时做T（当天开、当天还原）分开：不画到分时图上（2026-12-24 用户：日K做T和分时做T别搞混）。
 """
 import datetime as dt
 
@@ -22,20 +20,8 @@ def next_day(d):
 def _row(x, main, d):
     from .signals import DIRECTION_NAMES, REASON_NAMES
     side = x["side"]
-    return {"d": str(d), "t": WHEN[side], "side": side, "kind": "order", "sig_date": x["date"], "role": x["role"], "direction": DIRECTION_NAMES.get(x["direction"], ""),
+    return {"d": str(d), "t": WHEN[side], "side": side, "sig_date": x["date"], "role": x["role"], "direction": DIRECTION_NAMES.get(x["direction"], ""),
             "reason": REASON_NAMES.get(x["reason"], "") if x["role"] == "close" else "", "name": params.signal_name(main, side), "score": x["score"], "close": x.get("close")}
-
-
-def points(symbol, days):
-    """图上这几天的下单位置：[{d, t, side, kind: order / est, ...}]。"""
-    main, out = params.main_indicator(), []
-    for d in days:
-        day = dt.date.fromisoformat(d); prev = str(market.prev_trading_day(day))
-        out += [_row(x, main, day) for x in db.q("SELECT * FROM signal WHERE symbol=? AND indicator=? AND date=? ORDER BY side", (symbol, main, prev))]
-    if days and days[-1] == str(market.today()):
-        for x in db.q("SELECT * FROM est_signal WHERE symbol=? AND indicator=? AND date=?", (symbol, main, days[-1])):
-            out.append({**_row({**x, "close": None}, main, market.today()), "kind": "est", "t": (x["created_at"] or "")[11:16], "price": x["price"]})
-    return out
 
 
 def plan(symbols, now=None):
