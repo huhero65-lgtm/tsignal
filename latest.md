@@ -1,16 +1,12 @@
-# 部署 5be5bff9 · 2026-12-24 11:50:26 · success
+# 部署 8575b6b3 · 2026-12-24 12:01:43 · success
 
-提交：页面跳转改浮窗；分时图浮窗、副图指标名、顶/底背离买卖点；4.46 顶底分开检验
+提交：看大盘做T的检验（tresearch11）；背离提示里 DIF 变号的写法
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 部署输出
 
 ```
-    warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
-
-tests/test_app.py::test_close_job_waits_and_alerts_when_no_data
-  /home/runner/work/tsignal/tsignal/tests/conftest.py:47: UserWarning: test_close_job_waits_and_alerts_when_no_data 想联网（已拦下，当作连不上）：['qt.gtimg.cn']
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 tests/test_app.py::test_intraday_estimate
@@ -100,6 +96,10 @@ tests/test_bsdata.py::test_multi_year_research
   /home/runner/work/tsignal/tsignal/app/tresearch7.py:360: ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
     ic_te = float(spearmanr(np.concatenate(px), np.concatenate(py)).correlation)
 
+tests/test_bsdata.py::test_tresearch11_no_edge_and_no_lookahead
+  /home/runner/work/tsignal/tsignal/app/tresearch11.py:119: RuntimeWarning: Mean of empty slice
+    M = np.nanmean(ret, 1) if nd else None
+
 tests/test_factors.py::test_refresh_panel_and_score
 tests/test_factors.py::test_daily_tag_track_and_api
   /home/runner/work/tsignal/tsignal/app/factors.py:245: RuntimeWarning: Mean of empty slice
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-142 passed, 167 warnings in 245.48s (0:04:05)
+143 passed, 168 warnings in 125.54s (0:02:05)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -149,20 +149,20 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 磁盘剩余 3.8G（已用 91%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-142 passed, 167 warnings in 290.26s (0:04:50)
+143 passed, 168 warnings in 300.14s (0:05:00)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 5be5bff936172ac9e55f65c6db2c822bbad87014
+✓ 已启用版本 8575b6b367a0732f0baf212f75d45915bbffbb28
 ```
 
 ## 服务器状态
 
 ```
-版本：5be5bff936172ac9e55f65c6db2c822bbad87014
+版本：8575b6b367a0732f0baf212f75d45915bbffbb28
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,11 +174,11 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Thu 2026-12-24 11:51:05 CST      35s Thu 2026-12-24 11:50:05 CST      24s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-24 14:30:00 CST 2h 39min Thu 2026-12-24 11:00:00 CST    50min ago tsignal-intraday.timer      tsignal-intraday.service
-Thu 2026-12-24 15:30:00 CST 3h 39min Wed 2026-12-23 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
-Thu 2026-12-24 15:35:00 CST 3h 44min Wed 2026-12-23 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
-Thu 2026-12-24 17:10:00 CST 5h 19min Wed 2026-12-23 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
+Thu 2026-12-24 12:02:05 CST      18s Thu 2026-12-24 12:01:05 CST      40s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-24 14:30:00 CST 2h 28min Thu 2026-12-24 11:00:00 CST  1h 1min ago tsignal-intraday.timer      tsignal-intraday.service
+Thu 2026-12-24 15:30:00 CST 3h 28min Wed 2026-12-23 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
+Thu 2026-12-24 15:35:00 CST 3h 33min Wed 2026-12-23 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
+Thu 2026-12-24 17:10:00 CST  5h 8min Wed 2026-12-23 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
 ok 
@@ -198,5 +198,5 @@ ok
 ok 
 
 /dev/vda2        40G   34G  3.8G  91% /
-Mem:            3723        1186        1643           3        1156        2536
+Mem:            3723        1174        1638           3        1173        2548
 ```
