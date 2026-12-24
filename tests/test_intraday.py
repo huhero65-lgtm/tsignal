@@ -292,3 +292,19 @@ def test_v31_market_filter_and_switch_date(monkeypatch):
     assert intraday.hints(m5, day="2026-12-18", mode="v2", opts=dict(base, mkt=True), ctx={"prev_close": 10.0, "mkt": rising})["hints"] == []
     none = intraday.hints(m5, day="2026-12-18", mode="v2", opts=dict(base, mkt=True), ctx={"prev_close": 10.0})
     assert none["hints"] == [] and any("大盘" in b for b in none["blocks"])
+
+
+def test_order_points_and_plan(env, monkeypatch):
+    """缠论信号的盘中下单位置：买 = 次日开盘、卖 = 次日 10:30；计划盘中看今天、收盘后看下一个交易日（跳过周末）。"""
+    import datetime as dt
+    from app import db, market, orders
+    ins = "INSERT OR REPLACE INTO signal(symbol,date,indicator,side,pair_no,direction,role,reason,score,close) VALUES(?,?,?,?,?,?,?,?,?,?)"
+    db.ex(ins, ("600519.SH", "2026-12-18", "chan", "sell", 1, "short", "open", "", 55, 10.0))
+    db.ex(ins, ("600519.SH", "2026-12-17", "chan", "buy", 1, "long", "close", "tp", -45, 9.5))
+    db.ex(ins, ("600519.SH", "2026-12-18", "meanrev", "buy", 1, "long", "open", "", -45, 10.0))
+    p = orders.points("600519.SH", ["2026-12-18", "2026-12-21"])
+    assert [(x["d"], x["t"], x["side"]) for x in p] == [("2026-12-18", "09:30", "buy"), ("2026-12-21", "10:30", "sell")]
+    fri = dt.datetime(2026, 12, 18, 16, 0); mon = dt.datetime(2026, 12, 21, 10, 0)
+    a, b = orders.plan(["600519.SH"], fri), orders.plan(["600519.SH"], mon)
+    assert a["date"] == b["date"] == "2026-12-21" and not a["today"] and b["today"] and len(a["rows"]) == len(b["rows"]) == 1 and a["rows"][0]["side"] == "sell"
+    assert orders.plan(["600519.SH"], dt.datetime(2026, 12, 18, 10, 0))["rows"][0]["side"] == "buy" and orders.plan([], mon)["rows"] == []

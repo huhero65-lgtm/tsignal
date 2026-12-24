@@ -339,8 +339,8 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     """持仓票当天分钟K（1 / 5 分钟）+ 做T提示（按 5 分钟K，只用走完的K线）。"""
     from . import intraday
     h = db.q1("SELECT * FROM holding WHERE user_id=? AND symbol=?", (u["id"], symbol))
-    if not h and u["role"] != "admin":
-        raise HTTPException(404, "持仓里没有这只股票")
+    if not h and u["role"] != "admin" and symbol not in _my_symbols(u):
+        raise HTTPException(404, "自选和持仓里没有这只股票")
     if freq not in intraday.FREQS:
         raise HTTPException(400, "freq 只能是 line（分时）、m1、m5、m15、m30、m60")
     try:
@@ -364,10 +364,26 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     except Exception as e:      # noqa: BLE001
         out["topdiv"] = {"ok": False, "msg": f"顶背离没算出来：{type(e).__name__}"}
     try:
+        from . import orders
+        out["orders"] = orders.points(symbol, out.get("days") or [])
+    except Exception as e:      # noqa: BLE001
+        log.warning("下单位置没取到 %s：%s", symbol, e)
+        out["orders"] = []
+    try:
         out["market"] = intraday.market_line(freq, out.get("days") or [])
     except Exception as e:      # noqa: BLE001
         out["market"] = {"ok": False, "msg": f"大盘线取不到：{type(e).__name__}"}
     return out
+
+
+@r.get("/orders/plan")
+def orders_plan(u=Depends(current_user)):
+    """自选 + 持仓里，缠论信号接下来要下单的（盘中 = 今天，收盘后 = 下一个交易日）。"""
+    from . import orders
+    p = orders.plan(_my_symbols(u))
+    for x in p["rows"]:
+        x["stock"] = store.name_of(x["symbol"])
+    return p
 
 
 @r.get("/holdings/tstatus")
