@@ -81,7 +81,7 @@ def panel():
                     z[:, j] *= pc / c0
             row[:, j] = (x["open"], x["price"], x["high"], x["low"], (x.get("turnover") or np.nan) / frac, (x.get("amount") or np.nan) / frac)
         arr = [np.vstack([a, r]) for a, r in zip(arr, row)]
-        P.dates = np.r_[P.dates, T]
+        P.dates = np.append(P.dates, T)
     return P, arr
 
 
