@@ -671,3 +671,32 @@ def test_tresearch14_no_lookahead_and_random_no_edge():
     res = t14.study([str(i) for i in range(20)], load)
     for k in ("先卖", "先买"):
         assert not res[k]["best"]["pass"] and abs(res[k]["rules"]["rsi E3"]["train"]["edge"]) < .003 and abs(res[k]["rules"]["dev E4"]["train"]["edge"]) < .003
+
+
+def test_tresearch15_no_lookahead_and_random_no_edge():
+    """Gemini 三套：信号不看后面；随机游走上扣成本后不赚。"""
+    import numpy as np
+    import pandas as pd
+    from app import tresearch15 as t15
+    from app.tresearch10 import SLOTS
+    days = [str(d.date()) for y in ("2022", "2024", "2025") for d in pd.bdate_range(f"{y}-01-01", f"{y}-12-31")[:200]]
+    def load(sym):
+        r = np.random.default_rng(int(sym)); p = 20.0; out = []
+        for d in days:
+            for t in SLOTS:
+                o = p; p = o * (1 + r.normal(0, .0065)); out.append({"dt": f"{d} {t}:00", "open": o, "high": max(o, p) * (1 + abs(r.normal(0, .001))), "low": min(o, p) * (1 - abs(r.normal(0, .001))), "close": p, "vol": 1000 * r.uniform(.3, 2)})
+        return out
+    res = t15.study([str(i) for i in range(30)], load)
+    for k, v in res["rules"].items():
+        assert v["all"]["n"] >= 30 and not v["pass"] and abs(v["all"]["gross"]) < 4 * .03 / v["all"]["n"] ** .5 + .001, (k, v["all"])
+    r = np.random.default_rng(1); seen = 0
+    for _ in range(3000):
+        c = 20 * np.exp(np.cumsum(r.normal(0, .0065, 48))); o = np.r_[20, c[:-1]]; h = np.maximum(o, c) * 1.001; l = np.minimum(o, c) * .999; v = r.uniform(300, 2000, 48); hh = np.cumsum(r.normal(0, 1, 48))
+        s, _, _ = t15.day_run(o, h, l, c, v, hh, 20.0, 19.0, np.zeros(48))
+        for j in range(6):
+            if s[j] >= 0 and s[j] < 45:
+                k = s[j] + 2; f = lambda x: np.r_[x[:k], x[k:][::-1] * 1.05]      # noqa: E731
+                s2, _, _ = t15.day_run(f(o), f(h), f(l), f(c), f(v), f(hh), 20.0, 19.0, np.zeros(48))
+                if j < 4:
+                    assert s2[j] == s[j]; seen += 1
+    assert seen > 100
