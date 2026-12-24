@@ -1,6 +1,6 @@
-# 部署 152a291a · 2026-12-24 12:45:35 · success
+# 部署 a234b77f · 2026-12-24 15:16:11 · success
 
-提交：大盘转弱+顶部模型合并检验与模拟记账（tresearch12）；分时图叠加大盘线
+提交：自选 / 持仓表格冻结股票名；climb 形状比对
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-144 passed, 168 warnings in 193.89s (0:03:13)
+148 passed, 168 warnings in 292.71s (0:04:52)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 3.8G（已用 91%）
+磁盘剩余 3.8G（已用 90%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-144 passed, 168 warnings in 306.16s (0:05:06)
+148 passed, 168 warnings in 340.89s (0:05:40)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 152a291a179ae754be561951c3ed9b6becad5188
+✓ 已启用版本 a234b77f318fcd2e338c5ebf33235c7013437b82
 ```
 
 ## 服务器状态
 
 ```
-版本：152a291a179ae754be561951c3ed9b6becad5188
+版本：a234b77f318fcd2e338c5ebf33235c7013437b82
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -173,19 +173,14 @@ TSP Token                已配置
 企业微信 Webhook     已配置
 
 下次定时任务：
-NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Thu 2026-12-24 12:46:05 CST      24s Thu 2026-12-24 12:45:05 CST      35s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Thu 2026-12-24 14:30:00 CST 1h 44min Thu 2026-12-24 11:00:00 CST 1h 45min ago tsignal-intraday.timer      tsignal-intraday.service
-Thu 2026-12-24 15:30:00 CST 2h 44min Wed 2026-12-23 15:30:00 CST      21h ago tsignal-close.timer         tsignal-close.service
-Thu 2026-12-24 15:35:00 CST 2h 49min Wed 2026-12-23 15:35:00 CST      21h ago tsignal-market.timer        tsignal-market.service
-Thu 2026-12-24 17:10:00 CST 4h 24min Wed 2026-12-23 17:40:00 CST      19h ago tsignal-sector-export.timer tsignal-sector-export.service
+NEXT                            LEFT LAST                           PASSED UNIT                        ACTIVATES
+Thu 2026-12-24 15:30:00 CST    13min Wed 2026-12-23 15:30:00 CST   23h ago tsignal-close.timer         tsignal-close.service
+Thu 2026-12-24 15:35:00 CST    18min Wed 2026-12-23 15:35:00 CST   23h ago tsignal-market.timer        tsignal-market.service
+Thu 2026-12-24 17:10:00 CST 1h 53min Wed 2026-12-23 17:40:00 CST   21h ago tsignal-sector-export.timer tsignal-sector-export.service
+Thu 2026-12-24 18:00:30 CST 2h 44min Wed 2026-12-23 21:55:30 CST   17h ago tsignal-feed.timer          tsignal-feed.service
+Thu 2026-12-24 20:30:00 CST 5h 13min Wed 2026-12-23 20:30:00 CST   18h ago tsignal-backup.timer        tsignal-backup.service
 
 最近任务日志：
-ok 
-[auction] 交易日检查 ok 
-[auction] 竞价快照 ok 12 次，平均每次 5582 只；自选股 9:20 后加拍 15 次；同花顺实时竞价对照 297 条
-[auction] 竞价指标 ok 5445 只有竞价成交；按 v2（v1 + 匹配量按全市场前 30%、未匹配买单 ≥ 100 万，待验证） 标记抢筹 6 只，自选股没有
-[auction] 同花顺异动标签 ok 895 条，其中竞价抢筹 198 只，自选股 3 只：格尔软件、飞天诚信、恒而达
 [auction] 同花顺核对 ok 官方竞价终态 5222 只
 ok 
 2026-12-24 09:30:06 到价提醒 3 条
@@ -196,7 +191,12 @@ ok
 [intraday] 估算分 ok 18 条预警，按现价收盘会出 4 个信号
 [intraday] 推送 ok 2 条
 ok 
+[intraday] 交易日检查 ok 
+[intraday] 取实时行情 ok 34/34（1 只停牌：珂玛科技）
+[intraday] 估算分 ok 18 条预警，按现价收盘会出 4 个信号
+[intraday] 推送 ok 2 条
+ok 
 
-/dev/vda2        40G   34G  3.8G  91% /
-Mem:            3723        1169        1413           3        1402        2553
+/dev/vda2        40G   34G  3.8G  90% /
+Mem:            3723        1163        1670           3        1151        2559
 ```
