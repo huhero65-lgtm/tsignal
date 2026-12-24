@@ -93,31 +93,66 @@ def panel():
     return P, arr
 
 
-def main(check="300674.SZ"):
+def like(O, C, H, L, V, A, t, M, tpl):
+    """和模板比形状：把最低点对齐，比较最低点前 15 天到现在的走势和量能（长度不同就拉伸到一样）。返回距离（越小越像，不合格为 inf）和硬条件。"""
+    N = C.shape[1]; F, I = at(C, H, L, V, A, t, M); d = np.full(N, np.inf)
+    hard = F[:, [0, 1, 6, 8, 10]].all(1) & (I["tight"] <= .12) & (C[t] / I["top"] - 1 >= -.06) & (I["ago"] >= 10) & (I["ago"] <= 25)
+    for j in np.flatnonzero(hard):
+        k = t - int(I["ago"][j]); x = slice(k, t + 1); c = C[x, j]; o = O[x, j]; ret = c[1:] / C[k:t, j] - 1
+        if not np.isfinite(C[k - 21:t + 1, j]).all() or not np.isfinite(V[k - 21:t + 1, j]).all():
+            continue
+        if ret[:3].max() < .05 or ret.min() < -.06 or (c[1:] >= o[1:]).mean() < .55:       # 见底后 3 天内有大阳、没有大阴、阳线多
+            continue
+        if (c[4:] < M[0][k + 4:t + 1, j] * .985).sum() > 1:                                # 基本没跌破 10 日线
+            continue
+        if V[t - 4:t + 1, j].mean() < 1.0 * V[k + 1:k + 6, j].mean():                       # 量能是越来越大，不是一次性
+            continue
+        u = shape(C, V, k, t, j); d[j] = np.sqrt(((u[0] - tpl[0]) ** 2).mean()) / .06 + .5 * np.sqrt(((u[1] - tpl[1]) ** 2).mean())
+    return d, I
+
+
+def shape(C, V, k, t, j, n=20):
+    q = np.linspace(0, t - k, n); pre = C[k - 15:k, j] / C[k, j] - 1; post = np.interp(q, np.arange(t - k + 1), C[k:t + 1, j] / C[k, j] - 1)
+    v = V[k - 16:t + 1, j]; v = np.convolve(v, np.ones(3) / 3, "same") / V[k - 21:k, j].mean()
+    return np.r_[pre, post], np.log(np.r_[v[1:16], np.interp(q, np.arange(t - k + 1), v[16:])])
+
+
+def main(check="300674.SZ", day="2026-12-18"):
     warnings.filterwarnings("ignore")
+    import json
     from . import restricted
-    P, (O, C, H, L, V, A) = panel(); names = [P.names.get(s, "") for s in P.syms]
-    bad = np.array(["ST" in n.upper() or "退" in n or s.endswith(".BJ") for s, n in zip(P.syms, names)]); M = (ma(C, 10), ma(C, 20), ma(C, 60)); t = len(C) - 1
-    print("日期", P.dates[0], P.dates[-1], "只数", P.N, "今天有价", int(np.isfinite(C[t]).sum()))
-    j = list(P.syms).index(check)
-    for u in range(t - 9, t + 1):
-        F, I = at(C, H, L, V, A, u, M)
-        print(check, P.dates[u], f"{C[u, j]:.2f}", "缺:", [c for c, f in zip(CONDS, F[j]) if not f], {x: round(float(I[x][j]), 2) for x in ("gain", "ago", "drop", "vr", "up", "tight", "r2", "dd")})
-    F, I = at(C, H, L, V, A, t, M); hit = np.flatnonzero(F.all(1) & ~bad)
-    print("逐条剩下", [int((F[:, :i + 1].all(1) & ~bad).sum()) for i in range(11)], "符合", len(hit))
-    if len(hit):
-        sc = score(I, hit); lk = restricted.lookup([P.syms[j] for j in hit])
-        for i in np.argsort(-sc)[:40]:
-            j = hit[i]
-            print("R", P.syms[j], names[j], f"{C[t, j]:.2f} 今{(C[t, j] / C[t - 1, j] - 1) * 100:+.1f}% 分{sc[i]:.0f} 低点{I['lo'][j]:.2f}/{I['ago'][j]}天前 涨{I['gain'][j] * 100:.0f}% 量{I['vr'][j]:.1f}倍 涨跌量比{I['up'][j]:.1f} 平滑{I['r2'][j]:.2f} 5日幅{I['tight'][j] * 100:.1f}% 前高{I['top'][j]:.2f} MA10 {I['ma10'][j]:.2f} MA60 {I['ma60'][j]:.2f} 额{np.nanmean(A[t - 5:t, j]) / 1e8:.1f}亿", "限制名单" if lk.get(P.syms[j]) else "")
-    for k, e in study(O, C, H, L, V, A, bad).items():
-        if len(e) < 30:
-            print(k, "次数太少", len(e)); continue
-        print("历史", {"a": "形态出现就买", "b": "高分一半", "c": "等放量突破再买"}[k], len(e), "次", len(set(e[:, 0])), "天", P.dates[int(e[0, 0])], P.dates[int(e[-1, 0])])
-        for i, n in enumerate(("5天", "10天", "20天")):
-            w = np.isfinite(e[:, 1 + i]); x = e[w, 1 + i]; ex = x - e[w, 6 + i]; _, inv = np.unique(e[w, 0], return_inverse=True); z = np.bincount(inv, weights=ex - ex.mean())
-            print(n, f"平均{x.mean() * 100:+.2f}% 中位{np.median(x) * 100:+.2f}% 上涨{(x > 0).mean() * 100:.0f}% 比同日全部{ex.mean() * 100:+.2f}% 按天t{ex.mean() / (np.sqrt((z ** 2).sum()) / len(ex)):.1f}")
-        print(f"20天内涨过20%：{e[:, 4].mean() * 100:.0f}%（同日全部 {e[:, 9].mean() * 100:.0f}%）；跌过10%：{e[:, 5].mean() * 100:.0f}%（{e[:, 10].mean() * 100:.0f}%）")
+    P, (O, C, H, L, V, A) = panel(); names = [P.names.get(s, "") for s in P.syms]; ds = list(P.dates)
+    bad = np.array(["ST" in n.upper() or "退" in n or s.endswith(".BJ") for s, n in zip(P.syms, names)]); M = (ma(C, 10), ma(C, 20), ma(C, 60)); T = len(C) - 1
+    j0 = list(P.syms).index(check); t0 = ds.index(day); _, I0 = at(C, H, L, V, A, t0, M); tpl = shape(C, V, t0 - int(I0["ago"][j0]), t0, j0)
+    print("日期", ds[0], ds[-1], "模板自己的距离", like(O, C, H, L, V, A, t0, M, tpl)[0][j0])
+    d, I = like(O, C, H, L, V, A, T, M, tpl); d[bad] = np.inf; o = [j for j in np.argsort(d)[:16] if np.isfinite(d[j])]; print("符合", int(np.isfinite(d).sum()))
+    lk = restricted.lookup([P.syms[j] for j in o])
+
+    def out(j, t, x):
+        s = slice(max(0, t - 69), t + 1); f = lambda z, n=3: [None if not np.isfinite(y) else round(float(y), n) for y in z[s, j]]      # noqa: E731
+        print("J" + json.dumps({"s": P.syms[j], "n": names[j], "d": [str(z) for z in ds[s]], "o": f(O), "h": f(H), "l": f(L), "c": f(C), "v": f(V, 2), "x": x}, ensure_ascii=False))
+    out(j0, t0, {})
+    for j in o:
+        out(j, T, {"dist": round(float(d[j]), 2), "gain": round(float(I["gain"][j]), 3), "ago": int(I["ago"][j]), "top": round(float(I["top"][j]), 2), "ma10": round(float(M[0][T, j]), 2),
+                   "chg": round(float(C[T, j] / C[T - 1, j] - 1), 4), "vr": round(float(I["vr"][j]), 1), "amt": round(float(np.nanmean(A[T - 5:T, j]) / 1e8), 1), "limit": bool(lk.get(P.syms[j]))})
+    ev = {3: [], 10: []}; last = np.full(P.N, -99)
+    for t in range(121, T - 20):
+        e, _ = like(O, C, H, L, V, A, t, M, tpl); e[bad] = np.inf; buy = np.where(H[t + 1] > L[t + 1], O[t + 1], np.nan)
+        F, _ = at(C, H, L, V, A, t, M); ok = F[:, 10] & ~bad & np.isfinite(buy)
+        r = [C[t + 10] / buy - 1, C[t + 20] / buy - 1, (np.nanmax(H[t + 1:t + 21], 0) / buy - 1 >= .2).astype(float), (np.nanmin(L[t + 1:t + 21], 0) / buy - 1 <= -.1).astype(float)]
+        b = [np.nanmean(x[ok]) for x in r]; c = [j for j in np.argsort(e) if np.isfinite(e[j]) and np.isfinite(buy[j])]
+        for n in ev:
+            for j in c[:n]:
+                if n == 3 or t - last[j] > 20:
+                    ev[n].append([t, *[x[j] for x in r], *b])
+                if n == 10 and t - last[j] > 20:
+                    last[j] = t
+    for n, e in ev.items():
+        e = np.array(e, float)
+        if len(e) < 20:
+            print("历史 前", n, "太少", len(e)); continue
+        print("历史 每天最像的前", n, len(e), "次", len(set(e[:, 0])), "天 10天", (np.nanmean(e[:, 1]) * 100).round(2), "同日", (e[:, 5].mean() * 100).round(2), "20天", (np.nanmean(e[:, 2]) * 100).round(2), "同日", (e[:, 6].mean() * 100).round(2),
+              "涨过20%", (e[:, 3].mean() * 100).round(0), "同日", (e[:, 7].mean() * 100).round(0), "跌过10%", (e[:, 4].mean() * 100).round(0), "同日", (e[:, 8].mean() * 100).round(0))
 
 
 if __name__ == "__main__":
