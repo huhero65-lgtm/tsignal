@@ -371,6 +371,17 @@ def run_market(date=None, force=False):
         except Exception as e:
             log.exception("因子分")
             R.step("因子分", "warn", f"{type(e).__name__}: {e}"[:120])
+        # 日K做T当天确认的开仓信号标强弱（用刚更新的全市场日K）
+        try:
+            if config.S.data_source != "parquet":
+                sg = db.q("SELECT symbol, side, score FROM signal WHERE date=? AND indicator=? AND role='open'", (date, params.main_indicator()))
+                if sg:
+                    from . import cgrade
+                    n = cgrade.record(date, "close", [(r["symbol"], r["side"], r["score"], (lambda b: b[b.date.astype(str) <= date])(store.load_bars(r["symbol"]))) for r in sg])
+                    R.step("信号强弱", "ok", f"{n}/{len(sg)} 个开仓信号")
+        except Exception as e:      # noqa: BLE001
+            log.warning("信号强弱没标：%s", e)
+            R.step("信号强弱", "warn", f"{type(e).__name__}: {e}"[:120])
         # 板块数据导出给板块点评任务（写进 Supabase；没配置就只存文件）
         try:
             if config.S.data_source != "parquet":
@@ -474,7 +485,7 @@ def run_intraday():
         frac = market.elapsed_trading_fraction()
         P = params.current()
         ks = params.enabled_indicators()
-        est, nolive, rows, est_sig = {}, [], [], []
+        est, nolive, rows, est_sig, opens = {}, [], [], [], []
         for s in syms:
             try:
                 bars, meta, live = store.fetch(s, include_live=False)
@@ -494,6 +505,8 @@ def run_intraday():
                         if e.date == date:
                             est_sig.append((date, s, k, e.side, e.direction, e.role, e.reason or "",
                                             None if e.score is None else round(float(e.score), 2), round(float(e.close), 3)))
+                            if k == params.main_indicator() and e.role == "open":
+                                opens.append((s, e.side, e.score, b))
             except Exception:          # noqa: BLE001
                 log.exception("%s 回放失败 %s", slot, s)
                 g = ind.compute_all(b)
@@ -586,6 +599,13 @@ def run_intraday():
                 except push.PushError as e:
                     push.record(date, push_kind, "failed")
                     R.step("推送", "failed", str(e))     # 盘中预警允许失败，只记录不重试
+        if opens and config.S.data_source != "parquet":     # 开仓预信号标强弱（要取全市场行情，放在推送后面，不耽误推送）
+            try:
+                from . import cgrade
+                R.step("信号强弱", "ok", f"{cgrade.record(date, slot, opens)}/{len(opens)} 个开仓预信号")
+            except Exception as e:      # noqa: BLE001
+                log.warning("信号强弱没标：%s", e)
+                R.step("信号强弱", "warn", f"{type(e).__name__}: {e}"[:120])
         R.finish("ok")
     except Exception as e:
         log.exception("盘中预警失败")

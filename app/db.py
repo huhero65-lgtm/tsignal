@@ -177,6 +177,10 @@ CREATE TABLE IF NOT EXISTS est_log (           -- 11:00 / 14:30 两场预信号�
   date TEXT NOT NULL, slot TEXT NOT NULL, symbol TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,
   direction TEXT, role TEXT, reason TEXT, score REAL, price REAL, created_at TEXT, PRIMARY KEY (date, slot, symbol, indicator, side)
 );
+CREATE TABLE IF NOT EXISTS chan_grade (        -- 日K做T开仓信号的强弱（app/cgrade.py，2026-12-25 起试运行）：11:00 / 14:30 / close
+  date TEXT NOT NULL, slot TEXT NOT NULL, symbol TEXT NOT NULL, side TEXT NOT NULL,
+  grade TEXT NOT NULL, pred REAL, feats TEXT, PRIMARY KEY (date, slot, symbol, side)
+);
 CREATE TABLE IF NOT EXISTS signal (
   symbol TEXT NOT NULL, date TEXT NOT NULL, indicator TEXT NOT NULL, side TEXT NOT NULL,   -- sell | buy
   pair_no INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '', score REAL, close REAL,

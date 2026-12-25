@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的自选 · 做T信号</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/app.css?v=20261224f">
+<link rel="stylesheet" href="assets/app.css?v=20261225a">
 </head>
 <body>
 <div class="layout">
@@ -75,7 +75,7 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261224f"></script>
+<script src="assets/app.js?v=20261225a"></script>
 <script src="assets/lightweight-charts.js"></script>
 <script>
 document.querySelectorAll(".scroll.desk").forEach(x => x.addEventListener("scroll", () => x.classList.toggle("moved", x.scrollLeft > 0), { passive: true }));
@@ -314,10 +314,12 @@ async function loadPlan() {
   };
   const one = x => `<button class="btn sm" data-plan="${x.symbol}" title="点开看日K" style="height:auto;padding:6px 12px;text-align:left;border-color:var(--${x.side});color:var(--${x.side});${ST[x.state][1]}">
       <b>${T.esc(x.stock)}　${x.side === "sell" ? "卖出" : "买入"}</b>　${x.direction}${x.role === "close" ? "平仓" + (x.reason ? "（" + x.reason + "）" : "") : "开仓"}
-      <span class="small">　${Object.entries(x.slots).sort().map(([t, p]) => `${t} ${T.px(p)}`).join(" → ") || "收盘 " + T.px(x.close)}　<b>${ST[x.state][0]}</b></span>${past(x)}</button>`;
+      <span class="small">　${Object.entries(x.slots).sort().map(([t, p]) => `${t} ${T.px(p)}`).join(" → ") || "收盘 " + T.px(x.close)}　<b>${ST[x.state][0]}</b></span>${gr(x)}${past(x)}</button>`;
+  const gr = x => !x.grade ? "" : `　<span class="pill ${{ 强: "ok", 中: "gray", 弱: "bad" }[x.grade.grade]}" title="试运行，不影响信号。按大盘和个股的 18 个条件算：弱的做半份，中的一份，强的一份半">${x.grade.grade} · ${{ 强: "一份半", 中: "一份", 弱: "半份或不做" }[x.grade.grade]}</span>`;
   const G = P.ledger || {}, has = G.A && (G.A.n || G.open);
+  const Q = G.grade;
   const side = (x, o) => `${x.n + (o ? o.n : 0)} 轮${x.n ? `，完成 ${x.n} 轮平均 ${T.pct(x.avg, 2)}` : ""}${o && o.n ? `，进行中 ${o.n} 轮目前平均 ${T.pct(o.avg, 2)}` : ""}`;
-  const led = has ? `<div class="small mute" style="margin-top:10px">模拟记账（${G.start.slice(5)} 起，每轮扣 0.13%）　<b>14:30 当天做</b> ${side(G.A, G.Ao)}　<b>次日开盘做</b> ${side(G.B, G.Bo)}　<button class="btn sm" id="led">看明细</button></div>` : "";
+  const led = has ? `<div class="small mute" style="margin-top:10px">模拟记账（${G.start.slice(5)} 起，每轮扣 0.13%）　<b>14:30 当天做</b> ${side(G.A, G.Ao)}　<b>次日开盘做</b> ${side(G.B, G.Bo)}　<button class="btn sm" id="led">看明细</button>${Q ? `<div>信号强弱（试运行，含进行中 ${Q.n} 轮）　${["强", "中", "弱"].filter(k => Q.by[k].n).map(k => `<b>${k}</b> ${Q.by[k].n} 轮平均 ${T.pct(Q.by[k].avg, 2)}`).join("　")}　每轮一样多 ${T.pct(Q.equal, 2)}，按强弱分份 ${T.pct(Q.sized, 2)}</div>` : ""}</div>` : "";
   const last = P.ran[P.ran.length - 1];
   const sub = P.closed ? "收盘已确认完" : last ? `${last} 刚按现价算过；${last} 的预信号约 ${Math.round(P.keep * 100)}% 到收盘还在${last === "11:00" ? "，14:30 再算一次" : ""}` : "";
   el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="pad"><b>日K做T（缠论）· ${P.today ? "今天" : P.date.slice(5)}的预信号</b> <span class="small mute">${sub}</span>

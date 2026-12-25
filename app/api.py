@@ -375,14 +375,18 @@ def orders_plan(u=Depends(current_user)):
     """自选 + 持仓里，日K做T（缠论）当天的预信号清单：11:00 / 14:30 两场 + 收盘有没有确认。"""
     from . import orders
     p = orders.plan(_my_symbols(u))
+    from . import cgrade
     H = orders.history([x["symbol"] for x in p["rows"]]) if p["rows"] else {}
+    GR = cgrade.of(p["date"])
     for x in p["rows"]:
         x["stock"] = store.name_of(x["symbol"])
         last = list(x["slots"].values())[-1] if x["slots"] else x.get("close")
         x["hist"] = H.get((x["symbol"], {"正T": "short", "反T": "long"}.get(x["direction"]))) if x["role"] == "open" else None
+        x["grade"] = GR.get((x["symbol"], x["side"])) if x["role"] == "open" else None
         x["round"] = orders.round_now(x["symbol"], last) if x["role"] == "close" else None
     L = orders.ledger(_my_symbols(u))
     p["ledger"] = {k: L.get(k) for k in ("start", "A", "B", "open", "Ao", "Bo")}
+    p["ledger"]["grade"] = cgrade.track(L["rounds"])
     return p
 
 
