@@ -20,24 +20,7 @@ jobs:
           ssh-keyscan -T 20 "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
           printf 'Host srv\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  BatchMode yes\n  ConnectTimeout 20\n' \
             "$HOST" "${SSH_USER:-ubuntu}" > ~/.ssh/config
-      - name: 诊断
+      - uses: actions/checkout@v4
+      - name: 只读扫描（不写任何东西）
         run: |
-          ssh srv 'sudo bash -s' <<'EOF'
-          echo "== df"; df -h; echo; df -i | head -5
-          echo "== /tmp"; ls -ld /tmp /var/tmp; mount | grep -E " /tmp | / " ; sudo -u tsignal touch /tmp/.tsig_probe && echo "tsignal 可写 /tmp" && rm -f /tmp/.tsig_probe
-          echo "== /tmp 最大"; du -xsh /tmp/* 2>/dev/null | sort -rh | head -15
-          echo "== / 一级目录"; du -xsh /* 2>/dev/null | sort -rh | head -12
-          echo "== /var"; du -xsh /var/* 2>/dev/null | sort -rh | head -8
-          echo "== /var/log"; du -xsh /var/log/* 2>/dev/null | sort -rh | head -8
-          echo "== journal"; journalctl --disk-usage
-          echo "== /srv"; du -xsh /srv/* 2>/dev/null | sort -rh | head; du -xsh /srv/tsignal/* 2>/dev/null | sort -rh | head -12
-          echo "== /home"; du -xsh /home/* /root 2>/dev/null | sort -rh | head
-          echo "== /srv/quant 明细"; du -xsh /srv/quant/* 2>/dev/null | sort -rh | head -10
-          for d in $(du -xs /srv/quant/* 2>/dev/null | sort -rn | head -3 | cut -f2); do echo "-- $d"; du -xsh $d/* 2>/dev/null | sort -rh | head -8; done
-          echo "== /home 明细"; for h in /home/*; do du -xsh $h/* $h/.[!.]* 2>/dev/null | sort -rh | head -10; done
-          echo "== /var/lib"; du -xsh /var/lib/* 2>/dev/null | sort -rh | head -6
-          echo "== /srv/tsignal/backup"; ls -la /srv/tsignal/backup | tail -8
-          echo "== swap"; swapon --show
-          echo "== 最近一天变大的大文件"; find / -xdev -type f -size +200M -mmin -1440 -printf '%s %p\n' 2>/dev/null | sort -rn | head -10
-          echo "== mem"; free -m
-          EOF
+          ssh srv 'cd /srv/tsignal/app && sudo -u tsignal env HOME=/tmp NUMBA_CACHE_DIR=/tmp/tsignal-numba $(grep -v "^#" /srv/tsignal/tsignal.env | xargs) nice -n 19 /srv/tsignal/venv/bin/python -c "import sys; exec(compile(sys.stdin.read(), \"climb\", \"exec\"), {\"__name__\": \"__main__\", \"__package__\": \"app\"})"' < research/diag_dry.py
