@@ -256,6 +256,15 @@ def run_close(wait=True, deadline=(19, 0), interval=15 * 60, manual=False):
         except Exception as e:
             log.warning("大盘转弱先卖 模拟记账失败：%s", e)
             R.step("大盘转弱先卖 模拟", "warn", type(e).__name__)
+        # “放量见顶”提醒的实际结果（2026-12-31 起，只记账）
+        try:
+            if syms and config.S.data_source != "parquet":
+                from . import voltop
+                vn, vm = voltop.record(str(market.today()), syms)
+                R.step("放量见顶记录", "ok", f"{vn} 只，提醒 {vm} 次")
+        except Exception as e:
+            log.warning("放量见顶记录失败：%s", e)
+            R.step("放量见顶记录", "warn", type(e).__name__)
         # 数据不全就提醒管理员（一天一次）
         try:
             bad = health.problems(["daily", "minutes"], at_least="est")

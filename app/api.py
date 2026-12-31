@@ -364,6 +364,13 @@ def holding_intraday(symbol: str, freq: str = "m1", u=Depends(current_user)):
     except Exception as e:      # noqa: BLE001
         out["topdiv"] = {"ok": False, "msg": f"顶背离没算出来：{type(e).__name__}"}
     try:
+        from . import voltop
+        q = quotes.get([symbol]).get(symbol) or {}
+        last = (intraday.fetch(symbol, "m5") or [{"dt": ""}])[-1]["dt"][:10]
+        out["voltop"] = voltop.compute(symbol, freq, q.get("prev_close") if str(q.get("time") or "")[:10] == last else None)
+    except Exception as e:      # noqa: BLE001
+        out["voltop"] = {"ok": False, "events": [], "msg": f"放量见顶没算出来：{type(e).__name__}"}
+    try:
         out["market"] = intraday.market_line(freq, out.get("days") or [])
     except Exception as e:      # noqa: BLE001
         out["market"] = {"ok": False, "msg": f"大盘线取不到：{type(e).__name__}"}

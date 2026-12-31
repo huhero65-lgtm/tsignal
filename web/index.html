@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的自选 · 做T信号</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/app.css?v=20261225a">
+<link rel="stylesheet" href="assets/app.css?v=20261231a">
 </head>
 <body>
 <div class="layout">
@@ -75,7 +75,7 @@
   </main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
-<script src="assets/app.js?v=20261225a"></script>
+<script src="assets/app.js?v=20261231a"></script>
 <script src="assets/lightweight-charts.js"></script>
 <script>
 document.querySelectorAll(".scroll.desk").forEach(x => x.addEventListener("scroll", () => x.classList.toggle("moved", x.scrollLeft > 0), { passive: true }));
@@ -664,6 +664,7 @@ const Intra = (() => {
         9:45–14:30 才开，下一根开盘成交；止盈 1 个带宽、止损 max(1%, 1.5 个带宽)，14:50 收盘还原，一天最多两轮。图上箭头标开仓 / 平仓，
         带箭头的线 = 一轮，从开仓指到平仓（红 = 赚、绿 = 亏、灰虚线 = 还没还原）。<br>
         <b>MACD 背离</b>：分时 / 1 分钟 / 5 分钟图上，价格碰到当天前高、DIF 却不到前高时的九成 = 顶背离，标“顶背离 卖”；价格碰到当天前低、DIF 没有同样低 = 底背离，标“底背离 买”。每天每边标第一次，虚线连两个高 / 低点和对应的 DIF；之后死叉 / 金叉再标小圆点。分时 / 1 分钟的 MACD 每天从开盘重新算。只作提醒，检验里没有明显优势。<br>
+        <b>放量见顶</b>：10:00–14:30，涨 5% 以上、创当天新高、没碰到涨停的那根 5 分钟K收绿，量是前 6 根平均的 2 倍以上；3 倍以上标得更大。2025 年以来的检验里 2 倍量 51%、3 倍量 64% 是当天顶，看错时通常再涨 1% 左右。等这根走完才标，只作高抛提醒，不推微信。<br>
         <b>量价分的箭头</b>：<b>一年回测（125 只，后半年检验）：照这些箭头做，每轮扣万一成本平均亏约 0.2%，比随机时点还差——只作参考，别照着做。</b><br>
         <b>相对大盘强弱分</b>：评分模型每根走完的 5 分钟K打一次分，判断这只票接下来一小时比大盘（中证1000）强还是弱；+ 号 = 偏强，− 号 = 偏弱，
         到极端（前后 2%）标“偏强 / 偏弱”；只在 9:50–14:25 打分（模型只学过这一段）。一年回测里它能看出相对大盘的强弱，但看不出绝对涨跌——大盘往哪走要你自己判断：
@@ -854,6 +855,11 @@ const Intra = (() => {
     c.main = main; requestAnimationFrame(() => arrows(c));
     // MACD 背离买卖点（2026-12-24 用户：背离要在主图上提示买卖点）：顶背离 = 卖（上方绿箭头）、底背离 = 买（下方红箭头），
     // 虚线连价格的两个高 / 低点和 MACD 上对应的两个 DIF 峰 / 谷；之后死叉 / 金叉再标一个小圆点
+    const VT = D.voltop || {};
+    (VT.events || []).forEach(e => {
+      const tm = atd(e.d, e.t);
+      if (tm) mk.push({ time: tm, position: "aboveBar", color: e.broken ? "#9AA0A6" : e.strong ? SELL : "#D97706", shape: "arrowDown", size: e.strong ? 3 : 2, text: `放量见顶${e.strong ? " " + e.ratio + "倍量" : ""}${e.broken ? "（已突破）" : ""}` });
+    });
     const TD = D.topdiv || {};
     c.divs.forEach(s0 => { try { c.chart.removeSeries(s0); } catch (e) { /* 已删 */ } }); c.divs = [];
     (TD.events || []).forEach(e => {
@@ -920,6 +926,10 @@ const Intra = (() => {
         <span style="color:${x.quality === "good" ? (x.side === "hi" ? "var(--sell)" : "var(--buy)") : "inherit"}">${T.esc(x.note)}</span></div>`;
     });
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
+    const vt = (VT.events || []).filter(e => e.d === day);
+    if (vt.length) st += `<div class="banner warn" style="margin-top:6px"><div><b>放量见顶</b>：` + vt.map(e => `<b style="color:var(--sell)">${e.t} 最高 ${T.px(e.high)}</b>（涨 ${(e.up * 100).toFixed(1)}%，量是前 6 根平均的 ${e.ratio} 倍，历史上这种 ${e.strong ? "64" : "51"}% 是当天顶）` +
+      (e.broken ? `，<b>${e.broken} 已涨过这个高点，这次看错了</b>` : `，再涨过 ${T.px(e.high)} 就是看错了`)).join("；") + `。<span class="small">可以高抛一部分做T仓位，不适合全卖。` +
+      (VT.stat && VT.stat.n ? `${VT.stat.since.slice(5)} 起全部跟踪的票出过 ${VT.stat.n} 次，${VT.stat.top} 次是顶${VT.stat.avg == null ? "" : `，卖出后 14:50 买回平均 ${T.pct(VT.stat.avg, 2)}`}。` : "") + `</span></div></div>`;
     if (TD.ok) {
       const ev = (TD.events || []).filter(e => (e.d || day) === day), pct = x => x == null ? "—" : Math.round(x * 100) + "%";
       if (ev.length) st += `<div class="banner warn" style="margin-top:6px"><b>MACD 背离</b>：` + ev.map(e => {
