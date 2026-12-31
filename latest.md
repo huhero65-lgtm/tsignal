@@ -1,6 +1,6 @@
-# 部署 28ad6837 · 2026-12-25 12:26:34 · success
+# 部署 88f65113 · 2026-12-31 11:51:02 · success
 
-提交：日K做T：开仓信号标强弱（试运行，不改信号和推送）+ 研究 4.53
+提交：放量见顶：典型形态单独标出和记录 + 研究 4.55
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 
@@ -137,7 +137,7 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
     warnings.warn(f"{request.node.name} 想联网（已拦下，当作连不上）：{sorted(set(map(str, _tried)))}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-154 passed, 174 warnings in 301.94s (0:05:01)
+155 passed, 176 warnings in 182.58s (0:03:02)
 == 软件包（已安装的不动）
 == 用户与目录
 == 证书（自签；本系统走单独端口）
@@ -146,23 +146,23 @@ tests/test_vp.py::test_vp_flag_persist_api_and_push
 ✓ 服务器初始化完成
 == 依赖
 == 自检（新版本目录里跑测试，用临时库，不碰正式数据）
-磁盘剩余 3.4G（已用 91%）
+磁盘剩余 2.2G（已用 95%）
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-154 passed, 174 warnings in 351.03s (0:05:51)
+155 passed, 176 warnings in 356.35s (0:05:56)
 == 密钥（来自 GitHub Secrets，合并进 secrets.env）
 已更新：TSP_TOKEN WECOM_WEBHOOK HITHINK_FINANCE_API_KEY 
 == 管理员（只在没有任何用户时创建）
 管理员 admin 已存在，跳过
 == 有任务在写库 / 推送时等它写完再切换（最多等 30 分钟；收盘任务在等数据时不用等）
 == 切换版本
-✓ 已启用版本 28ad68375c7671eef5985151c1b1ad104700cc8a
+✓ 已启用版本 88f65113573fe7ee1b2836d5dc1464c187194293
 ```
 
 ## 服务器状态
 
 ```
-版本：28ad68375c7671eef5985151c1b1ad104700cc8a
+版本：88f65113573fe7ee1b2836d5dc1464c187194293
 tsignal-web              active
 tsignal-intraday.timer   active
 tsignal-close.timer      active
@@ -174,29 +174,29 @@ TSP Token                已配置
 
 下次定时任务：
 NEXT                            LEFT LAST                              PASSED UNIT                        ACTIVATES
-Fri 2026-12-25 12:27:05 CST      28s Fri 2026-12-25 12:26:05 CST      31s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
-Fri 2026-12-25 14:30:00 CST  2h 3min Fri 2026-12-25 11:00:00 CST 1h 26min ago tsignal-intraday.timer      tsignal-intraday.service
-Fri 2026-12-25 15:30:00 CST  3h 3min Thu 2026-12-24 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
-Fri 2026-12-25 15:35:00 CST  3h 8min Thu 2026-12-24 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
-Fri 2026-12-25 17:10:00 CST 4h 43min Thu 2026-12-24 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
+Thu 2026-12-31 11:51:05 CST    203ms Thu 2026-12-31 11:50:05 CST      59s ago tsignal-quant-tick.timer    tsignal-quant-tick.service
+Thu 2026-12-31 14:30:00 CST 2h 38min Thu 2026-12-31 11:00:00 CST    51min ago tsignal-intraday.timer      tsignal-intraday.service
+Thu 2026-12-31 15:30:00 CST 3h 38min Wed 2026-12-30 15:30:00 CST      20h ago tsignal-close.timer         tsignal-close.service
+Thu 2026-12-31 15:35:00 CST 3h 43min Wed 2026-12-30 15:35:00 CST      20h ago tsignal-market.timer        tsignal-market.service
+Thu 2026-12-31 17:10:00 CST 5h 18min Wed 2026-12-30 17:40:00 CST      18h ago tsignal-sector-export.timer tsignal-sector-export.service
 
 最近任务日志：
-[auction] 竞价快照 ok 12 次，平均每次 5582 只；自选股 9:20 后加拍 15 次；同花顺实时竞价对照 363 条
-[auction] 竞价指标 ok 5446 只有竞价成交；按 v2（v1 + 匹配量按全市场前 30%、未匹配买单 ≥ 100 万，待验证） 标记抢筹 5 只，自选股没有
-[auction] 同花顺异动标签 ok 833 条，其中竞价抢筹 190 只，自选股 5 只：国芯科技、大业股份、南凌科技、恒而达、联合化学
-[auction] 同花顺核对 ok 官方竞价终态 5221 只
 ok 
-2026-12-25 09:30:06 到价提醒 3 条
-2026-12-25 09:32:06 到价提醒 1 条
-2026-12-25 09:38:06 到价提醒 1 条
-2026-12-25 10:00:06 到价提醒 1 条
-2026-12-25 10:42:06 到价提醒 1 条
+2026-12-31 09:30:06 到价提醒 4 条
+2026-12-31 09:30:06 quant-tick 成交 1 笔
+2026-12-31 09:33:06 到价提醒 1 条
+2026-12-31 09:39:06 到价提醒 1 条
+2026-12-31 09:43:06 到价提醒 1 条
+2026-12-31 09:49:06 到价提醒 1 条
 [intraday] 交易日检查 ok 
-[intraday] 取实时行情 ok 40/40
-[intraday] 估算分 ok 42 条预警，按现价收盘会出 23 个信号
+[intraday] 取实时行情 ok 39/39
+[intraday] 估算分 ok 27 条预警，按现价收盘会出 19 个信号
 [intraday] 推送 skipped 11:00 只在页面显示，14:30 才推送
+/srv/tsignal/releases/28ad68375c7671eef5985151c1b1ad104700cc8a/app/cgrade.py:50: RuntimeWarning: Mean of empty slice
+  r = np.nanmean(np.where(U, np.clip(C / pc - 1, -.21, .21), np.nan)[1:], axis=1)
+[intraday] 信号强弱 ok 3/3 个开仓预信号
 ok 
 
-/dev/vda2        40G   35G  3.4G  91% /
-Mem:            3723        1183        1463           3        1340        2539
+/dev/vda2        40G   36G  2.2G  95% /
+Mem:            3723        1177        1248           3        1560        2545
 ```
