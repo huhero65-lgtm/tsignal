@@ -927,7 +927,7 @@ const Intra = (() => {
     });
     if (S.trend_note) st += `<div class="banner warn" style="margin-top:6px">${T.esc(S.trend_note)}</div>`;
     const vt = (VT.events || []).filter(e => e.d === day);
-    if (vt.length) st += `<div class="banner warn" style="margin-top:6px"><div><b>放量见顶</b>：` + vt.map(e => `<b style="color:var(--sell)">${e.t} 最高 ${T.px(e.high)}</b>（涨 ${(e.up * 100).toFixed(1)}%，量是前 6 根平均的 ${e.ratio} 倍，历史上这种 ${e.strong ? "64" : "51"}% 是当天顶）` +
+    if (vt.length) st += `<div class="banner warn" style="margin-top:6px"><div><b>放量见顶</b>：` + vt.map(e => `<b style="color:var(--sell)">${e.t} 最高 ${T.px(e.high)}</b>（涨 ${(e.up * 100).toFixed(1)}%，量是前 6 根平均的 ${e.ratio} 倍，历史上这种 ${e.strong ? "64" : "51"}% 是当天顶${e.shape ? "；前面价升量缩、这根量又回到开盘水平，是典型的样子" : ""}）` +
       (e.broken ? `，<b>${e.broken} 已涨过这个高点，这次看错了</b>` : `，再涨过 ${T.px(e.high)} 就是看错了`)).join("；") + `。<span class="small">可以高抛一部分做T仓位，不适合全卖。` +
       (VT.stat && VT.stat.n ? `${VT.stat.since.slice(5)} 起全部跟踪的票出过 ${VT.stat.n} 次，${VT.stat.top} 次是顶${VT.stat.avg == null ? "" : `，卖出后 14:50 买回平均 ${T.pct(VT.stat.avg, 2)}`}。` : "") + `</span></div></div>`;
     if (TD.ok) {

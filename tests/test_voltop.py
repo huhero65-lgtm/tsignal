@@ -22,6 +22,10 @@ def test_voltop(app_env, monkeypatch):  # noqa: F811
     ev = voltop.scan(_day(B, 1), 10, .2)
     assert len(ev) == 1 and ev[0]["t"] == "11:15" and not ev[0]["strong"] and ev[0]["ratio"] == 2.5 and ev[0]["broken"] is None
     assert voltop.scan(_day(B, 1, mult=3.2), 10, .2)[0]["strong"] and voltop.scan(_day(B, 1, after=10.9), 10, .2)[0]["broken"] == "11:20"
+    d = _day(B, 1); assert not ev[0]["shape"]
+    for x in d[:8]:
+        x["vol"] = 2800
+    assert voltop.scan(d, 10, .2)[0]["shape"]                   # 开盘量大、越涨越缩、最后又放出来
     assert voltop.scan(_day(B, 1, mult=1.8), 10, .2) == [] and voltop.scan(_day(B, 1), 10.5, .2) == [] and voltop.scan(_day(B, 1), 10, .08) == []      # 量不够 / 涨幅不够 / 碰到涨停
     assert voltop.scan(_day(B, 1)[1:], 10, .2) == [] and voltop.scan(_day(B, 1, k0=3), 10, .2) == []      # 缺K线 / 太早
     r = voltop.compute(S, "m5", m5=prev + _day(B, 1), closed_until="11:10"); assert r["ok"] and r["events"] == []      # 那根还没走完

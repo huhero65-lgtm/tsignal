@@ -2,6 +2,7 @@
 
 规则（按走完的 5 分钟K）：10:00–14:30，这根量 ≥ 同一天前 6 根平均的 2 倍、收 < 开、最高价是当天到现在最高、比昨收涨 5% 以上、没碰到涨停。
 每天标第一次；3 倍以上的标成强的（第一次不到 3 倍、后面又出 3 倍的，再标一次）。
+“典型”= 前面价升量缩（前 6 根均量 ≤ 更早均量的 70%、均价更高）、这根的量又回到今天之前最大一根的 80% 以上：4.55，只有 46 次，单独记着看。
 历史（125 只，2025 年起）：51% 是当天顶，3 倍量 64%；单靠它做T没过标准，所以只在图上提醒，不推送、不改别的信号。
 收盘后把当天的都记进 vol_top，看实际效果：下一根开盘卖、14:50 买回，扣 0.13%。
 """
@@ -12,7 +13,7 @@ COST = 0.0013
 FROM, TO, BACK = SLOT["10:00"], SLOT["14:30"], SLOT["14:50"]
 SCHEMA = """CREATE TABLE IF NOT EXISTS vol_top (       -- 放量见顶提醒的实际结果（app/voltop.py，2026-12-31 起）
   date TEXT NOT NULL, symbol TEXT NOT NULL, t TEXT NOT NULL, strong INTEGER NOT NULL, ratio REAL, high REAL, up REAL,
-  p0 REAL, p1 REAL, ret REAL, is_top INTEGER, PRIMARY KEY (date, symbol, t)
+  p0 REAL, p1 REAL, ret REAL, is_top INTEGER, shape INTEGER, PRIMARY KEY (date, symbol, t)
 );"""
 
 
@@ -34,10 +35,11 @@ def scan(bars, pc, lim):
         ma = sum(x["vol"] or 0 for x in bars[i - 6:i]) / 6; up = b["high"] / pc - 1
         if ma <= 0 or (b["vol"] or 0) < 2 * ma or up < .05 or up >= lim - .003:
             continue
-        strong = b["vol"] >= 3 * ma
+        strong = b["vol"] >= 3 * ma; old = bars[:i - 6]; mean = lambda q, k: sum(x[k] or 0 for x in q) / len(q)      # noqa: E731
+        shape = len(old) >= 3 and ma <= .7 * mean(old, "vol") and mean(bars[i - 6:i], "close") > mean(old, "close") and b["vol"] >= .8 * max(x["vol"] or 0 for x in bars[:i])
         if not out or (strong and not any(e["strong"] for e in out)):
             br = next((x["dt"][11:16] for x in bars[i + 1:] if x["high"] > b["high"]), None)
-            out.append({"i": i, "d": b["dt"][:10], "t": b["dt"][11:16], "strong": strong, "ratio": round(b["vol"] / ma, 1), "high": b["high"], "price": b["close"], "up": round(up, 4), "broken": br})
+            out.append({"i": i, "d": b["dt"][:10], "t": b["dt"][11:16], "strong": strong, "shape": shape, "ratio": round(b["vol"] / ma, 1), "high": b["high"], "price": b["close"], "up": round(up, 4), "broken": br})
     return out
 
 
@@ -75,7 +77,7 @@ def record(day, symbols):
             cx.execute("DELETE FROM vol_top WHERE date=? AND symbol=?", (day, s))
             for e in ev:
                 nx = bars[e["i"] + 1]; p1 = bars[BACK]["close"]; p0 = nx["open"] if nx["high"] > nx["low"] else None
-                cx.execute("INSERT INTO vol_top VALUES(?,?,?,?,?,?,?,?,?,?,?)", (day, s, e["t"], int(e["strong"]), e["ratio"], e["high"], e["up"], p0, p1, (1 - p1 / p0 - COST) if p0 else None, int(not e["broken"])))
+                cx.execute("INSERT INTO vol_top VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (day, s, e["t"], int(e["strong"]), e["ratio"], e["high"], e["up"], p0, p1, (1 - p1 / p0 - COST) if p0 else None, int(not e["broken"]), int(e["shape"])))
         m += len(ev)
     return n, m
 
