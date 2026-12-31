@@ -858,7 +858,7 @@ const Intra = (() => {
     const VT = D.voltop || {};
     (VT.events || []).forEach(e => {
       const tm = atd(e.d, e.t);
-      if (tm) mk.push({ time: tm, position: "aboveBar", color: e.broken ? "#9AA0A6" : e.strong ? SELL : "#D97706", shape: "arrowDown", size: e.strong ? 3 : 2, text: `放量见顶${e.strong ? " " + e.ratio + "倍量" : ""}${e.broken ? "（已突破）" : ""}` });
+      if (tm) mk.unshift({ time: tm, position: "aboveBar", color: e.broken ? "#9AA0A6" : e.strong ? SELL : "#D97706", shape: "arrowDown", size: e.strong ? 2 : 1, text: `放量见顶${e.strong ? " " + e.ratio + "倍量" : ""}${e.broken ? "（已突破）" : ""}` });
     });
     const TD = D.topdiv || {};
     c.divs.forEach(s0 => { try { c.chart.removeSeries(s0); } catch (e) { /* 已删 */ } }); c.divs = [];
