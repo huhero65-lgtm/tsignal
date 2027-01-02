@@ -65,7 +65,7 @@ jobs:
         run: |
           ok=0
           for try in 1 2 3; do
-            timeout 300 rsync -rt --delete --chmod=D755,F644 --rsync-path="sudo rsync" site/ srv:/srv/study/site/ && { ok=1; break; }
+            timeout 300 rsync -rtz --delete --chmod=D755,F644 --rsync-path="sudo rsync" site/ srv:/srv/study/site/ && { ok=1; break; }
             echo "失败，第 $try 次重试"; sleep 5
           done
           test $ok = 1
