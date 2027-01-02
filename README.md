@@ -14,6 +14,8 @@
 
 - 聊天窗口（`site/chat.js`，每页右下角“问 Claude”）：手机或电脑上打开学习站，直接和自己电脑上的 Claude Code 说话。消息经 `/_chat/` 存在做T系统的 `relay_msg` 表，电脑上运行的 `claude-bridge.py`（在聊天窗口“连接”里下载，自带配对密钥）主动来取，调用本机 `claude -p` 回答并边答边传。电脑端只放开网页搜索和打开网页。代码在 `main` 分支的 `app/relay.py`、`app/assets_bridge/`。只在和做T系统同机部署时可用；和上面的“中转”互不影响。
 
+- 《资治通鉴》（`books/zztj/`）是阅读器，不是交易书那套章节页：`v/<卷>.json` 是 294 卷原文，`meta.json` 是导读、名篇、词典、年份索引。内容源在 `tools/zztj/`，改完跑 `python tools/zztj/build.py`（要 `opencc-python-reimplemented`）。正文来源：殆知阁标点本为底，缺字据四库胡注本和另一标点本补（`tools/zztj/text/`）；导读、白话、词典是自己写的，没有用出版社的白话译本。进度、收藏存 `study_progress` 的 `zztj:web`（`read` / `marks` 值是毫秒时间，负数 = 取消；`pos` 是读到哪一段）。页面用 `cc-ask` 事件把选中的段落交给聊天窗口。
+
 ## 目录
 
 ```

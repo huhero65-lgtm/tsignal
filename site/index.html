@@ -48,7 +48,7 @@ h1,h2{font-family:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;font-w
 <body>
 <header class="top"><div class="wrap">
   <h1>读书学习站</h1>
-  <p>每本书按原书结构做成网页：讲解、真实 K 线案例、跟踪大盘的验证题和与 Claude 的对练。章节格子变绿，就是那一章过关了。</p>
+  <p>交易书按原书结构做成网页：讲解、真实 K 线案例、跟踪大盘的验证题和与 Claude 的对练，章节格子变绿就是过关了。也放值得慢慢读的书。</p>
 </div></header>
 <main class="wrap">
   <div class="shelf" id="shelf" aria-live="polite"><p class="stat">正在读取书单…</p></div>
@@ -76,8 +76,8 @@ function card(b,p){
  return `<article class="book"><div class="spine"></div><div class="in">
   <h2>${esc(b.title)}</h2><p class="sub">${esc(b.subtitle)}</p>
   <div class="rib"><div class="cells" style="grid-template-columns:repeat(${Math.max(1,chs.length)},minmax(0,1fr))">${cells}</div>
-  <span class="stat">已读 ${nd} / ${chs.length} 章 · 过关 ${np} 章${upd?` · 最近学习 ${esc(upd.slice(0,10))}`:''}</span></div>
-  <div class="acts"><a class="btn pri" href="${path}">${nd?'继续学习':'开始学习'}</a>${safe(b.claude)?`<a class="btn" href="${esc(safe(b.claude))}" target="_blank" rel="noopener">和 Claude 对练（claude.ai）</a>`:''}</div>
+  <span class="stat">${b.total?`已读 ${Number(p&&p.nread)||0} / ${b.total} ${esc(b.unit)}`:`已读 ${nd} / ${chs.length} 章 · 过关 ${np} 章`}${upd?` · 最近学习 ${esc(upd.slice(0,10))}`:''}</span></div>
+  <div class="acts"><a class="btn pri" href="${path}">${nd||(p&&p.pos)?'继续学习':'开始学习'}</a>${safe(b.claude)?`<a class="btn" href="${esc(safe(b.claude))}" target="_blank" rel="noopener">和 Claude 对练（claude.ai）</a>`:''}</div>
  </div></article>`;
 }
 async function load(){

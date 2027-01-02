@@ -100,10 +100,10 @@ async function poll() {
   } catch (e) { const s = $('.st'); s.classList.remove('on'); s.lastElementChild.textContent = e.message; }
   if (!document.hidden) timer = setTimeout(poll, busy ? 1000 : 6000);
 }
-async function ask(q) {
+async function ask(q, ctx) {
   q = (q ?? ta.value).trim(); if (!q || busy) return;
   const b = { chat: S.chat, text: q };
-  if (S.page) { const p = page(), k = S.chat + '|' + location.pathname + '|' + p.title; if (k !== S.sent) { Object.assign(b, p); S.sent = k; } }
+  if (S.page || ctx) { const p = ctx || page(), k = S.chat + '|' + location.pathname + '|' + p.title; if (k !== S.sent) { Object.assign(b, p); S.sent = k; } }
   send.disabled = true;
   try { await api('ask', b); ta.value = ''; ta.style.height = ''; save(); await poll(); log.scrollTop = log.scrollHeight; }
   catch (e) { S.sent = ''; log.insertAdjacentHTML('beforeend', `<p class="err">${esc(e.message)}</p>`); log.scrollTop = log.scrollHeight; }
@@ -142,6 +142,12 @@ function toggle(on) {
   if (on) { $('.ctx span').textContent = '带上正在看的：' + page().title; draw(true); poll(); if (!matchMedia('(max-width:600px)').matches) ta.focus(); } else { clearTimeout(timer); $('.fab').focus(); }
 }
 $('.fab').onclick = () => toggle(true);
+/* 页面里的按钮可以直接提问：dispatchEvent(new CustomEvent('cc-ask', { detail: { q, title, page } }))。电脑没连上就先把问题填好 */
+addEventListener('cc-ask', async e => {
+  const d = e.detail || {}; show('log'); toggle(true); await poll();
+  if (!st.paired || busy) { ta.value = d.q; return; }
+  ask(d.q, { title: String(d.title || '').slice(0, 120), page: String(d.page || '').slice(0, 7500) });
+});
 send.onclick = async () => { if (!busy) return ask(); try { await api('cancel', { chat: S.chat }); } catch (e) { /* 下次轮询会显示状态 */ } poll(); };
 ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; };
 ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); ask(); } };

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>资治通鉴 · 读书学习站</title>
+<link rel="icon" href="/icon-192.png" type="image/png">
+<meta name="theme-color" content="#c3161d">
+<style>
+/* IDEA 一本能随手翻、随手问的编年史；正文第一，工具都收在一行里
+   COLOUR 白底黑字、朱红只用在年份和司马光评语；TYPE 宋体正文，黑体界面；LAYOUT 单栏 38 字宽 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131315);--ink:light-dark(#1b1b1e,#dcdad5);--mute:light-dark(#5f5f67,#a09fa6);--line:light-dark(#e2e0db,#303036);--soft:light-dark(#f4f4f2,#1e1e22);--red:light-dark(#b8141f,#ff7a78);--redbg:light-dark(#fdf1f0,#2a1a1b);--band:light-dark(#c3161d,#5c0e13);--green:light-dark(#0b7a4a,#4fd39b);--fs:19px;--serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;--sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;--body:var(--serif)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=eye]{color-scheme:light;--bg:#e6efdf;--soft:#dae6d1;--line:#c2d2b8;--ink:#20281c;--mute:#4f5c49;--redbg:#f0e6dc}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 var(--sans);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}a{color:var(--red)}[hidden]{display:none!important}
+:is(button,a,input,select,summary,[tabindex]):focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,h2,h3{font-family:var(--serif);line-height:1.3;margin:0;text-wrap:balance}
+.w{max-width:860px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-left))}
+.bar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .w{display:flex;align-items:center;gap:4px;height:56px}
+.bar b{flex:1;font:600 16px/1.3 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.ib{min-width:44px;height:44px;padding:0 10px;border:0;border-radius:8px;background:none;cursor:pointer;color:inherit;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.ib:hover{background:var(--soft)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none}.btn:hover{background:var(--soft)}.btn.pri{background:var(--band);border-color:var(--band);color:#fff}
+.top{background:var(--band);color:#fff;padding:22px 0 30px}.top a{color:#fff;text-decoration:none}.top h1{font-size:clamp(38px,8vw,60px);margin:10px 0 8px}.top p{margin:0;max-width:34em}
+.top .btn{background:#fff;color:#8f0f15;border-color:#fff;font-weight:600;margin-top:18px;max-width:100%}
+.find{display:flex;gap:8px;margin:22px 0 6px}.find input{flex:1;height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 22px;overflow-x:auto}.tabs button{flex:none;height:46px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:none;cursor:pointer}.tabs button[aria-selected=true]{border-color:var(--red);font-weight:600}
+.small{font-size:14.5px;color:var(--mute)}
+.sty{display:grid;gap:0 32px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));list-style:none;margin:0;padding:0}
+.sty a{display:block;padding:14px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.sty a:hover h3{color:var(--red)}.sty h3{font-size:21px}.sty span{display:block;margin-top:3px}
+details.era{border-bottom:1px solid var(--line)}.era summary{padding:14px 0;cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}.era summary::-webkit-details-marker{display:none}.era summary h3{font-size:22px;min-width:3.4em}.era summary .n{margin-left:auto}
+.era>p{margin:0 0 10px;max-width:40em}.vol{display:grid;grid-template-columns:2.6em 1fr auto;gap:0 10px;padding:10px 6px;border-top:1px solid var(--line);color:inherit;text-decoration:none;align-items:baseline}.vol:hover{background:var(--soft)}.vol i{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}.vol.ok i{color:var(--green)}
+.how{max-width:38em}.how h3{font-size:21px;margin:26px 0 4px}.how p{margin:0}
+.vh{padding:28px 0 4px}.vh h1{font-size:clamp(28px,6vw,40px);margin:4px 0 12px}
+.gd{background:var(--soft);border-radius:10px;padding:16px 18px;max-width:42em}.gd p{margin:0 0 10px}
+.ch{display:flex;flex-wrap:wrap;gap:8px}.ch button,.ch a{min-height:40px;padding:4px 13px;border:1px solid var(--line);border-radius:20px;background:var(--bg);cursor:pointer;color:inherit;text-decoration:none;display:inline-flex;align-items:center}.ch button:hover,.ch a:hover{border-color:var(--red)}
+.yr{max-width:38em;margin:46px auto 14px;font-size:24px;color:var(--red)}.yr small{font:400 14.5px var(--sans);color:var(--mute);margin-left:8px}
+.tx{max-width:38em;margin:0 auto}.p{font:var(--fs)/2 var(--body);margin:0 0 .9em;padding:2px 10px;margin-inline:-10px;border-radius:6px;cursor:pointer;text-align:justify;overflow-wrap:anywhere}
+.p span.b{display:block}.p span.b+span.b{margin-top:.55em}.p.on{background:var(--soft)}.p.hit{animation:hit 2.6s}@keyframes hit{0%,60%{background:color-mix(in srgb,var(--red) 20%,var(--bg))}}
+.p.cm{background:var(--redbg);border:1px solid color-mix(in srgb,var(--red) 32%,var(--bg));padding:12px 16px}.p.cm::before{content:attr(data-w);display:block;font:600 14px/1.8 var(--sans);color:var(--red)}
+.p.mk::after{content:"已收藏";font:13px var(--sans);color:var(--red);margin-left:8px}
+.g{border-bottom:1px dotted var(--mute);cursor:help}.nog .g{border:0;cursor:inherit}mark{background:color-mix(in srgb,#ffc400 45%,var(--bg));color:inherit}
+.act{max-width:38em;margin:-4px auto 18px;display:flex;flex-wrap:wrap;gap:8px}.act .btn{font-size:15px;padding:4px 13px}
+.pop{position:absolute;z-index:30;max-width:min(320px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 14px;font-size:15.5px;line-height:1.6;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.end{max-width:38em;margin:50px auto 0;border-top:1px solid var(--line);padding:24px 0 120px;display:flex;flex-wrap:wrap;gap:10px}
+.set{border-bottom:1px solid var(--line);background:var(--bg)}.set .w{display:flex;flex-wrap:wrap;gap:10px 22px;padding-block:12px;align-items:center}.set label{display:flex;gap:8px;align-items:center}.set select{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px}.set input{width:20px;height:20px;accent-color:var(--red)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 30px;border-top:1px solid var(--line);padding:18px 0}.pair .o{font:var(--fs)/1.95 var(--body);margin:0}.pair .t{margin:0;font-size:calc(var(--fs) - 2px);line-height:1.95;color:var(--ink)}
+.see{background:var(--redbg);border-radius:10px;padding:16px 18px;max-width:42em;margin:10px 0 22px}.see b{color:var(--red)}
+.res a{display:block;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.res a:hover{background:var(--soft)}.res p{margin:2px 0 0;font-family:var(--serif)}
+@media(max-width:700px){.pair{grid-template-columns:1fr;gap:10px}.pair .t{padding:12px 14px;background:var(--soft);border-radius:8px}.hm{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app"><p class="w" style="padding-top:40px">正在打开…</p></div>
+<script>
+{
+const SB='https://crwltenijjuiknnrlllu.supabase.co/rest/v1/study_progress',KEY='sb_publishable_P5Lf126Sn9GYBGAkLbBSjA_DIPhbPeX';
+const app=document.getElementById('app'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ad=y=>y<0?`前 ${-y}`:`${y}`,span=(a,b)=>a===b?`公元${y0(a)}年`:`公元${y0(a)}至${y0(b)}年`,y0=y=>y<0?`前 ${-y} `:` ${y} `;
+/* ---------- 进度：本机 + 同步（手机电脑共用） ---------- */
+const LS='zztj',D0={read:{},pos:null,marks:{},t:''};
+let P;try{P={...D0,...JSON.parse(localStorage.getItem(LS)||'{}')}}catch(e){P={...D0}}
+let O;try{O={fs:19,theme:'',face:'serif',g:true,...JSON.parse(localStorage.getItem(LS+'-set')||'{}')}}catch(e){O={fs:19,theme:'',face:'serif',g:true}}
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let sync=0;
+function save(){P.t=new Date().toISOString();put(LS,P);clearTimeout(sync);sync=setTimeout(push,4000)}
+function push(){clearTimeout(sync);sync=0;const done=M?M.eras.map((e,i)=>{for(let n=e[1];n<=e[2];n++)if(!isRead(n))return null;return 'e'+(i+1)}).filter(Boolean):[];
+ return fetch(SB,{method:'POST',keepalive:true,headers:{apikey:KEY,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:'zztj:web',data:{...P,done,nread:Object.values(P.read).filter(x=>x>0).length,book:'zztj',updated:P.t,via:'web'},updated_at:P.t})}).catch(()=>{})}
+function merge(r){if(!r)return;for(const f of['read','marks'])for(const[k,v]of Object.entries(r[f]||{}))if(Math.abs(v)>Math.abs(P[f][k]||0))P[f][k]=v;if(r.pos&&(!P.pos||r.pos.t>P.pos.t))P.pos=r.pos;put(LS,P)}
+const pull=()=>fetch(SB+'?select=data&id=eq.zztj:web',{headers:{apikey:KEY}}).then(r=>r.ok?r.json():[]).then(r=>merge(r[0]&&r[0].data)).catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&sync)push()});
+const isRead=n=>(P.read[n]||0)>0,isMk=k=>(P.marks[k]||0)>0;
+function look(){const r=document.documentElement;r.style.setProperty('--fs',O.fs+'px');r.style.setProperty('--body',O.face==='sans'?'var(--sans)':'var(--serif)');O.theme?r.dataset.theme=O.theme:delete r.dataset.theme;r.classList.toggle('nog',!O.g);put(LS+'-set',O)}
+/* ---------- 数据 ---------- */
+let M=null;const V=new Map();
+function vol(n){if(!V.has(n))V.set(n,fetch(`v/${n}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{d.p=d.ys.flatMap(y=>y[4]);return d}).catch(e=>{V.delete(n);throw e}));return V.get(n)}
+const eraOf=n=>M.eras.findIndex(e=>n>=e[1]&&n<=e[2]);
+let GR=null;const multi=()=>GR||(GR=new RegExp(Object.keys(M.gloss).filter(k=>k.length>1).sort((a,b)=>b.length-a.length).join('|'),'g'));
+/* ---------- 页面 ---------- */
+const bar=(t,back,btn='')=>`<div class="bar"><div class="w"><a class="ib" href="${back}" aria-label="返回">‹ 返回</a><b>${t}</b>${btn}<button class="ib" data-a="set" aria-expanded="false">Aa</button></div></div><div class="set" hidden><div class="w">
+<span>字号 <button class="ib" data-a="fs-" aria-label="字小一点">小</button><button class="ib" data-a="fs+" aria-label="字大一点">大</button></span>
+<label>背景<select data-o="theme">${[['','跟随系统'],['light','白'],['eye','护眼绿'],['dark','夜间']].map(x=>`<option value="${x[0]}"${O.theme===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select></label>
+<label>字体<select data-o="face"><option value="serif">宋体</option><option value="sans"${O.face==='sans'?' selected':''}>黑体</option></select></label>
+<label><input type="checkbox" data-o="g"${O.g?' checked':''}>标出可以点开解释的词</label></div></div>`;
+let tab='sty';try{tab=sessionStorage.getItem('zztj-tab')||'sty'}catch(e){}
+function home(){
+ document.title='资治通鉴 · 读书学习站';const n=M.vols.filter((_,i)=>isRead(i+1)).length,c=P.pos;
+ app.innerHTML=`<header class="top"><div class="w"><a href="/">‹ 书架</a><h1>资治通鉴</h1><p>从三家分晋到五代末年，1362 年，294 卷原文全本。每卷有导读，每个年号都换算成公元年，看不懂的词点一下就有解释。</p>
+ <a class="btn" href="${c?`#/v/${c.v}/${c.p}`:'#/s/0'}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c?`接着读：卷 ${c.v}　${esc(M.vols[c.v-1][1])}`:'第一次来，先读一段名篇'}</span></a></div></header>
+ <main class="w"><form class="find"><input name="q" type="search" placeholder="搜人名、事件，或输入年份，如 208、前 260" aria-label="搜索" autocomplete="off"><button class="btn pri">搜索</button></form>
+ <p class="small">已读 ${n} / 294 卷</p>
+ <div class="tabs" role="tablist">${[['sty','名篇'],['cat','目录'],['how','怎么读'],['mk','收藏']].map(t=>`<button role="tab" data-t="${t[0]}" aria-selected="${tab===t[0]}">${t[1]}</button>`).join('')}</div><div id="pane" style="padding-bottom:110px"></div></main>`;
+ pane()}
+function pane(){const e=document.getElementById('pane');document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+ if(tab==='sty')e.innerHTML=`<p class="small" style="margin-top:0">${M.stories.length} 段最有名的故事和议论，原文和白话对照，每段几分钟。</p><ul class="sty">${M.stories.map((s,i)=>`<li><a href="#/s/${i}"><h3>${esc(s[1])}</h3><span class="small">${esc(s[2])}</span></a></li>`).join('')}</ul>`;
+ if(tab==='cat'){const cur=P.pos?eraOf(P.pos.v):-1;e.innerHTML=M.eras.map((r,i)=>{let k=0,h='';for(let n=r[1];n<=r[2];n++){const v=M.vols[n-1];if(isRead(n))k++;h+=`<a class="vol${isRead(n)?' ok':''}" href="#/v/${n}"><i>${n}</i><span>${esc(v[1])}</span><span class="small">${ad(v[4])}${v[4]===v[5]?'':' – '+ad(v[5])}${isRead(n)?' ✓':''}</span></a>`}
+  return `<details class="era"${i===cur?' open':''}><summary><h3>${r[0]}</h3><span>${esc(r[3])}</span><span class="small n">${k?`已读 ${k} / `:''}${r[2]-r[1]+1} 卷</span></summary><p>${esc(r[4])}</p>${h}</details>`}).join('')}
+ if(tab==='how')e.innerHTML=`<div class="how">${M.how.map(h=>`<h3>${h[0]}</h3><p>${h[1]}</p>`).join('')}</div>`;
+ if(tab==='mk'){const k=Object.entries(P.marks).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);e.innerHTML=k.length?'<div class="res"></div>':'<p>读原文时点一下段落，再点“收藏”，就会出现在这里。</p>';const r=e.querySelector('.res');
+  k.slice(0,200).forEach(([id])=>{const[v,p]=id.split('.').map(Number),a=document.createElement('a');a.href=`#/v/${v}/${p}`;a.innerHTML=`<span class="small">卷 ${v}　${esc(M.vols[v-1][1])}</span><p>…</p>`;r.append(a);vol(v).then(d=>a.lastChild.textContent=(d.p[p]||'').slice(0,90)+'…').catch(()=>{})})}}
+/* 长段按句子切开显示，正文一个字不改 */
+function cut(s){if(s.length<420)return[s];const o=[];let b=0,q=0;for(let i=0;i<s.length;i++){if(s[i]==='“')q++;if(s[i]==='”')q=Math.max(0,q-1);if(i-b>=(q?330:210)&&(/[。！？]/.test(s[i])&&s[i+1]!=='”'&&s[i+1]!=='’'||s[i]==='”'&&/[。！？]/.test(s[i-1]))&&s.length-i>90){o.push(s.slice(b,i+1));b=i+1}}o.push(s.slice(b));return o}
+const CM=/^(臣光|班固|太史公|扬子《法言》|荀悦|陈寿|习凿齿|孙盛|干宝|裴子野|沈约|萧子显|欧阳修|崔鸿|袁宏|范晔|华峤|徐众|虞喜|李延寿|柳芳|苏冕|权德舆|李德裕|仲长统|傅玄|鱼豢|司马彪|袁准)(昌言|论)?[曰赞评]/;
+let io=null,seen=null;
+async function volume(n,pid){
+ const v=M.vols[n-1];document.title=`卷${n} ${v[1]} · 资治通鉴`;
+ if(app.dataset.v!==String(n)){app.innerHTML=bar(`卷 ${n}　${esc(v[1])}`,'#/')+'<p class="w" style="padding-top:30px">正在取原文…</p>';
+ let d;try{d=await vol(n)}catch(e){app.innerHTML=bar(`卷 ${n}`,'#/')+'<p class="w" style="padding-top:30px">原文没取到，请检查网络后刷新。</p>';return}
+ if(!location.hash.startsWith('#/v/'+n))return;
+ const used=new Set(),gl=s=>esc(s).replace(multi(),w=>used.has(w)?w:(used.add(w),`<span class="g" tabindex="0" role="button">${w}</span>`)),st=M.stories.map((s,i)=>[s,i]).filter(x=>x[0][0]===n);
+ app.innerHTML=bar(`卷 ${n}　${esc(v[1])}`,'#/')+`<main class="w"><div class="vh"><span class="small">卷第 ${n}　${v[0]}　${span(v[4],v[5])}　约 ${Math.max(1,Math.round(v[6]/350))} 分钟</span><h1>${esc(v[1])}</h1></div>
+ <div class="gd"><p>${esc(v[2])}</p><div class="ch" aria-label="跳到原文">${v[3].map(k=>`<button data-go="${k[1]}">${esc(k[0])}</button>`).join('')}${st.map(x=>`<a href="#/s/${x[1]}">白话：${esc(x[0][1])}</a>`).join('')}</div>
+ ${d.ys.length>1?`<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:12px">按年份跳 <select class="btn" data-y style="flex:1;max-width:22em"><option value="">选一年…</option>${d.ys.map(y=>`<option value="${y[3]}">${y0(y[0]).trim()}　${esc(y[1])}</option>`).join('')}</select></label>`:''}</div>
+ <p class="small">点一下段落，可以让 Claude 讲解、收藏或朗读。</p>
+ ${d.ys.map(y=>`<h2 class="yr" id="y${y[3]}">${esc(y[1])}<small>公元${y0(y[0])}年　${y[2]}</small></h2><div class="tx">${y[4].map((p,i)=>{const id=y[3]+i,c=p.match(CM);return `<p class="p${c?' cm':''}${isMk(n+'.'+id)?' mk':''}" id="p${id}"${c?` data-w="${c[1]==='臣光'?'司马光的评论':esc(c[1])+'的评论'}"`:''}>${cut(p).map(b=>`<span class="b">${gl(b)}</span>`).join('')}</p>`}).join('')}</div>`).join('')}
+ <div class="end"><button class="btn${isRead(n)?'':' pri'}" data-a="read">${isRead(n)?'✓ 已读完，点此取消':'这一卷读完了'}</button>${n>1?`<a class="btn" href="#/v/${n-1}">上一卷</a>`:''}${n<294?`<a class="btn" href="#/v/${n+1}">下一卷：${esc(M.vols[n][1])}</a>`:''}</div></main>`;
+ app.dataset.v=n;if(n<294)setTimeout(()=>vol(n+1).catch(()=>{}),2500)}
+ if(pid!=null&&pid>0)go(pid,false);else scrollTo(0,0);
+ watch(n)}
+function go(p,hit=true){const e=document.getElementById('p'+p);if(!e)return;e.scrollIntoView({block:'start'});if(hit){e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit')}}
+function watch(n){if(io)io.disconnect();let t=0;const on=new Set();io=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?on.add(+e.target.id.slice(1)):on.delete(+e.target.id.slice(1)));clearTimeout(t);t=setTimeout(()=>{if(on.size&&app.dataset.v===String(n)){const p=Math.min(...on);if(!P.pos||P.pos.v!==n||P.pos.p!==p){P.pos={v:n,p,t:new Date().toISOString()};save()}}},900)},{rootMargin:'-60px 0px -40% 0px'});document.querySelectorAll('.p').forEach(e=>io.observe(e))}
+function story(i){const s=M.stories[i];if(!s)return location.hash='#/';document.title=`${s[1]} · 资治通鉴`;const v=M.vols[s[0]-1];
+ app.innerHTML=bar(esc(s[1]),'#/',`<button class="ib" data-a="say">朗读</button>`)+`<main class="w"><div class="vh"><span class="small">名篇 ${i+1} / ${M.stories.length}　出自卷 ${s[0]}「${esc(v[1])}」</span><h1>${esc(s[1])}</h1><p style="max-width:38em;margin:0 0 18px">${esc(s[2])}</p></div>
+ ${s[3].map(x=>`<section class="pair"><p class="o">${esc(x[0]).replace(multi(),w=>`<span class="g" tabindex="0" role="button">${w}</span>`)}</p><p class="t">${esc(x[1])}</p></section>`).join('')}
+ <div class="see"><b>看点</b><br>${esc(s[4])}</div><div class="end" style="margin-top:0;border:0;padding-top:0"><a class="btn" href="#/v/${s[0]}/${s[3][0][2]}">去原文看前后经过</a><button class="btn" data-a="asks">问 Claude 这一段</button>${i+1<M.stories.length?`<a class="btn pri" href="#/s/${i+1}">下一篇：${esc(M.stories[i+1][1])}</a>`:''}</div></main>`;app._s=s;scrollTo(0,0)}
+/* ---------- 搜索 ---------- */
+let run=0;const snip=(t,q,i)=>{const a=Math.max(0,i-28);return (a?'…':'')+esc(t.slice(a,i))+`<mark>${esc(q)}</mark>`+esc(t.slice(i+q.length,i+q.length+56))+'…'};
+async function search(q,era){
+ const me=++run;document.title=`搜索 ${q} · 资治通鉴`;const m=q.replace(/\s/g,'').match(/^(公元)?(前)?(\d{1,4})年?$/);
+ app.innerHTML=bar('搜索','#/')+`<main class="w"><form class="find"><input name="q" type="search" value="${esc(q)}" aria-label="搜索"><button class="btn pri">搜索</button></form><label class="small" style="display:flex;gap:8px;align-items:center">范围 <select class="btn" data-era><option value="">全书</option>${M.eras.map((e,i)=>`<option value="${i}"${String(era)===String(i)?' selected':''}>${e[0]}</option>`).join('')}</select></label><p class="small" id="st" aria-live="polite"></p><div class="res" id="rs" style="padding-bottom:110px"></div></main>`;scrollTo(0,0);
+ const rs=document.getElementById('rs'),say=t=>{document.getElementById('st').textContent=t};
+ if(m){const y=(m[2]?-1:1)*+m[3];let h=M.years.filter(x=>x[0]===y);if(h.length){say(`公元${y0(y)}年在这里：`);rs.innerHTML=h.map(x=>`<a href="#/v/${x[1]}/${x[2]}/y"><b>卷 ${x[1]}　${esc(M.vols[x[1]-1][1])}</b><p>${esc(M.vols[x[1]-1][2])}</p></a>`).join('')}
+  else{const b=M.years.slice().sort((a,c)=>Math.abs(a[0]-y)-Math.abs(c[0]-y))[0];say(y<-403||y>959||!y?'《通鉴》只写公元前 403 年到公元 959 年。离它最近的一年：':'这一年书里没有记事，离它最近的一年：');rs.innerHTML=`<a href="#/v/${b[1]}/${b[2]}/y"><b>公元${y0(b[0])}年　卷 ${b[1]}　${esc(M.vols[b[1]-1][1])}</b></a>`}return}
+ const r=era===''||era==null?[1,294]:[M.eras[era][1],M.eras[era][2]];let hits=0,done=0,tot=r[1]-r[0]+1,bad=0;const box={};
+ const gd=M.vols.map((v,i)=>[v,i+1]).filter(x=>x[1]>=r[0]&&x[1]<=r[1]&&(x[0][1]+x[0][2]).includes(q)).slice(0,12),ss=M.stories.map((s,i)=>[s,i]).filter(x=>(x[0][1]+x[0][2]).includes(q));
+ rs.innerHTML=ss.map(x=>`<a href="#/s/${x[1]}"><b>名篇：${esc(x[0][1])}</b><p>${esc(x[0][2])}</p></a>`).join('')+gd.map(x=>`<a href="#/v/${x[1]}"><b>导读：卷 ${x[1]}　${esc(x[0][1])}</b><p>${esc(x[0][2])}</p></a>`).join('');
+ const list=Array.from({length:tot},(_,i)=>r[0]+i);let at=0,next=r[0];const flush=()=>{while(box[next]!==undefined){if(box[next])rs.insertAdjacentHTML('beforeend',box[next]);delete box[next];next++}};
+ const work=async()=>{while(at<list.length&&me===run){const n=list[at++];let h='';try{const d=await vol(n);d.p.forEach((t,p)=>{const i=t.indexOf(q);if(i>=0){hits++;if(hits<=400)h+=`<a href="#/v/${n}/${p}"><span class="small">卷 ${n}　${esc(d.ys.filter(y=>y[3]<=p).pop()[1])}</span><p>${snip(t,q,i)}</p></a>`}})}catch(e){bad++}
+  if(me!==run)return;box[n]=h;done++;flush();say(done<tot?`正在找原文：${done} / ${tot} 卷，已找到 ${hits} 段`:`原文里有 ${hits} 段${hits>400?'，只列出前 400 段，可以缩小范围':''}${bad?`；有 ${bad} 卷没取到，刷新再试`:''}。${hits?'':'书里常只写名不写姓，可以去掉姓再搜。'}`)}};
+ await Promise.all(Array.from({length:6},work))}
+/* ---------- 问 Claude、朗读、点词 ---------- */
+function ask(q,title,page){if(document.getElementById('cc-host')){dispatchEvent(new CustomEvent('cc-ask',{detail:{q,title,page}}));return}const t=q+'\n\n'+page;navigator.clipboard?navigator.clipboard.writeText(t).then(()=>tip(innerWidth/2,scrollY+innerHeight/2,'问题和原文已复制，可以粘贴给 Claude')):0}
+function say(t){if(!window.speechSynthesis)return tip(innerWidth/2,scrollY+innerHeight/2,'这个浏览器不支持朗读');if(speechSynthesis.speaking){speechSynthesis.cancel();return}(t.match(/[^。！？；]+[。！？；”’]*/g)||[t]).forEach(x=>{const u=new SpeechSynthesisUtterance(x);u.lang='zh-CN';u.rate=.9;speechSynthesis.speak(u)})}
+let pop=null;const unpop=()=>{if(pop){pop.remove();pop=null}};
+function tip(x,y,h){unpop();pop=document.createElement('div');pop.className='pop';pop.setAttribute('role','status');pop.innerHTML=h;document.body.append(pop);const w=pop.offsetWidth;pop.style.left=Math.max(12,Math.min(x-w/2,innerWidth-w-12))+'px';pop.style.top=y+'px'}
+const word=e=>{const r=e.getBoundingClientRect(),w=e.textContent;tip(r.left+r.width/2,r.bottom+scrollY+6,`<b>${w}</b>　${esc(M.gloss[w])}`)};
+const ctx=p=>{const n=+app.dataset.v,a=[...document.querySelectorAll('.p')],i=a.indexOf(p),y=p.closest('.tx').previousElementSibling.innerText.replace(/\s+/g,' '),tx=e=>e?e.textContent:'';return[`资治通鉴 卷${n} ${M.vols[n-1][1]} · ${y}`,`本卷导读：${M.vols[n-1][2]}\n年份：${y}\n\n【前一段】${tx(a[i-1]).slice(-600)}\n\n【要讲的这一段】${tx(p)}\n\n【后一段】${tx(a[i+1]).slice(0,400)}`]};
+let cur=null;function act(p){const old=document.querySelector('.act');if(old)old.remove();if(cur)cur.classList.remove('on');if(cur===p||!p){cur=null;return}cur=p;p.classList.add('on');const k=app.dataset.v+'.'+p.id.slice(1),d=document.createElement('div');d.className='act';
+ d.innerHTML=`<button class="btn pri" data-a="tr">译成白话</button><button class="btn" data-a="ex">讲讲来龙去脉</button><button class="btn" data-a="mk">${isMk(k)?'取消收藏':'收藏'}</button><button class="btn" data-a="sayp">朗读</button><button class="btn" data-a="cp">复制</button>`;p.after(d)}
+document.addEventListener('click',e=>{
+ const g=e.target.closest('.g');if(g&&O.g){e.stopPropagation();return word(g)}unpop();
+ const b=e.target.closest('[data-a],[data-go],[data-t]');
+ if(b){if(b.dataset.go)return go(+b.dataset.go);if(b.dataset.t){tab=b.dataset.t;try{sessionStorage.setItem('zztj-tab',tab)}catch(x){}return pane()}
+  const a=b.dataset.a,n=+app.dataset.v;
+  if(a==='set'){const s=document.querySelector('.set');s.hidden=!s.hidden;b.setAttribute('aria-expanded',!s.hidden);if(!s.hidden&&scrollY>80){s.style.cssText='position:sticky;top:57px;z-index:19'}else s.style.cssText=''}
+  if(a==='fs+'||a==='fs-'){O.fs=Math.max(15,Math.min(30,O.fs+(a==='fs+'?1:-1)));look()}
+  if(a==='read'){const t=Date.now();P.read[n]=isRead(n)?-t:t;save();b.textContent=isRead(n)?'✓ 已读完，点此取消':'这一卷读完了';b.classList.toggle('pri',!isRead(n))}
+  if(a==='mk'){const k=n+'.'+cur.id.slice(1),t=Date.now();P.marks[k]=isMk(k)?-t:t;save();cur.classList.toggle('mk',isMk(k));b.textContent=isMk(k)?'取消收藏':'收藏'}
+  if(a==='tr')ask('把【要讲的这一段】逐句译成通顺的现代白话，补出省略的人名和官职，难懂的词在后面括号里简单解释。不要评论。',...ctx(cur));
+  if(a==='ex')ask('用大白话讲讲【要讲的这一段】：前因后果是什么，几个人各是谁、各想要什么，最关键的一步在哪里。先说结论，别太长。拿不准的地方要说明。',...ctx(cur));
+  if(a==='sayp')say(cur.textContent);if(a==='cp'&&navigator.clipboard)navigator.clipboard.writeText(cur.textContent).then(()=>{b.textContent='已复制'});
+  if(a==='say')say(app._s[3].map(x=>x[0]).join(''));
+  if(a==='asks'){const s=app._s;ask('我刚读完这一段，考考我有没有读懂：先问我一个问题，等我回答后再点评。',`资治通鉴 卷${s[0]} ${s[1]}`,s[2]+'\n\n'+s[3].map(x=>x[0]+'\n（白话）'+x[1]).join('\n\n')+'\n\n看点：'+s[4])}
+  return}
+ const p=e.target.closest('.p');if(p&&String(getSelection()).length<1)act(p)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')unpop();if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('g')){e.preventDefault();word(e.target)}});
+document.addEventListener('selectionchange',()=>{const s=String(getSelection()).trim();if(M&&s&&s.length<=4&&M.gloss[s]){const r=getSelection().getRangeAt(0);if(r.startContainer.parentElement.closest('.p,.o')){const b=r.getBoundingClientRect();tip(b.left+b.width/2,b.bottom+scrollY+8,`<b>${s}</b>　${esc(M.gloss[s])}`)}}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.o){O[t.dataset.o]=t.type==='checkbox'?t.checked:t.value;look()}if(t.dataset.y!==undefined&&t.value!=='')document.getElementById('y'+t.value).scrollIntoView();if(t.dataset.era!==undefined)location.hash=`#/q/${encodeURIComponent(document.querySelector('[name=q]').value.trim())}/${t.value}`});
+document.addEventListener('submit',e=>{e.preventDefault();const q=e.target.q.value.trim(),er=document.querySelector('[data-era]');if(q)location.hash=`#/q/${encodeURIComponent(q)}/${er?er.value:''}`});
+/* ---------- 路由 ---------- */
+function route(){unpop();cur=null;run++;if(window.speechSynthesis)speechSynthesis.cancel();const h=location.hash.slice(2).split('/');if(h[0]!=='v'){delete app.dataset.v;if(io)io.disconnect()}
+ if(h[0]==='v'&&+h[1]>=1&&+h[1]<=294){const p=h[2]===undefined?null:+h[2];return volume(+h[1],p).then(()=>{if(h[3]==='y'){const y=document.getElementById('y'+p);if(y)y.scrollIntoView()}})}
+ if(h[0]==='s')return story(+h[1]);if(h[0]==='q')return search(decodeURIComponent(h[1]||''),h[2]);home()}
+look();fetch('meta.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(m=>{M=m;addEventListener('hashchange',route);route();pull().then(()=>{if(!location.hash||location.hash==='#/')home()})}).catch(()=>{app.innerHTML='<p class="w" style="padding-top:40px">目录没取到，请刷新。</p>'});
+}
+</script>
+</body>
+</html>
